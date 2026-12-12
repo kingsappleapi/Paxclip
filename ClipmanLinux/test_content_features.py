@@ -111,7 +111,7 @@ class LinkLabelTests(unittest.TestCase):
         self.assertEqual(clipman.decode_multiple_entry_separator("custom", "\\n--\\t"), "\n--\t")
 
     def test_desktop_status_combines_connection_state_and_active_count(self):
-        app = clipman.ClipVaultApplication.__new__(clipman.ClipVaultApplication)
+        app = clipman.ClipmanApplication.__new__(clipman.ClipmanApplication)
         app.section = "links"
         app.entries = [
             {"section": "links", "rich_text": None},
@@ -174,7 +174,7 @@ class LinkLabelTests(unittest.TestCase):
     def test_numbered_resource_and_root_labels_are_concise(self):
         self.assertEqual(
             clipman.link_row_text("https://github.com/OnjLouis/Clipman/issues/50"),
-            "Issues 50; github.com/OnjLouis/ClipVault/issues/50",
+            "Issues 50; github.com/OnjLouis/Clipman/issues/50",
         )
         self.assertEqual(
             clipman.link_row_text("https://example.com/2024/03/how-to-fix-the-thing"),
@@ -195,8 +195,8 @@ class LinkLabelTests(unittest.TestCase):
     def test_website_title_disclosure_names_the_sent_request(self):
         self.assertEqual(
             clipman.website_title_disclosure("example.com"),
-            "ClipVault will contact example.com once to read the page title. "
-            "The website can see that it was contacted. ClipVault sends the selected link request, "
+            "Paxclip will contact example.com once to read the page title. "
+            "The website can see that it was contacted. Paxclip sends the selected link request, "
             "but no cookies, credentials or other clipboard content.",
         )
 
@@ -211,7 +211,7 @@ class LinkLabelTests(unittest.TestCase):
             }
             self.assertEqual(
                 clipman.entry_display_text(entry),
-                "Issues 50; github.com/OnjLouis/ClipVault/issues/50",
+                "Issues 50; github.com/OnjLouis/Clipman/issues/50",
             )
             searchable = clipman.entry_search_text(entry)
             self.assertIn("Issues 50", searchable)
@@ -294,7 +294,7 @@ class FileClipboardURLTests(unittest.TestCase):
             stream = mock.Mock()
             stream.read_bytes_finish.return_value.get_data.return_value = payload.encode("utf-8")
             clipboard = object()
-            clipman.ClipVaultApplication._clipboard_file_payload_read(
+            clipman.ClipmanApplication._clipboard_file_payload_read(
                 app, stream, None, (clipboard, "text/uri-list", force)
             )
             return app, clipboard

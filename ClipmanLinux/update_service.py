@@ -12,7 +12,7 @@ import urllib.parse
 import urllib.request
 
 
-RELEASES_URL = "https://api.github.com/repos/OnjLouis/Clipman/releases?per_page=30"
+RELEASES_URL = "https://api.github.com/repos/kingscodesforyou/Paxclip/releases?per_page=30"
 MAX_DOWNLOAD_BYTES = 128 * 1024 * 1024
 
 
@@ -58,7 +58,7 @@ def normalized_architecture(value=None):
 def fetch_releases(timeout=20):
     request = urllib.request.Request(
         RELEASES_URL,
-        headers={"Accept": "application/vnd.github+json", "User-Agent": "ClipVault Linux updater"},
+        headers={"Accept": "application/vnd.github+json", "User-Agent": "Paxclip Linux updater"},
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -91,7 +91,7 @@ def find_update(current_version, releases=None, architecture=None):
                 continue
             name = str(asset.get("name") or "")
             lower = name.casefold()
-            if not lower.startswith("clipvault-linux-gui-") or not lower.endswith(f"-linux-{architecture}.tar.gz"):
+            if not lower.startswith("paxclip-linux-gui-") or not lower.endswith(f"-linux-{architecture}.tar.gz"):
                 continue
             digest = str(asset.get("digest") or "").casefold()
             size = int(asset.get("size") or 0)
@@ -119,12 +119,12 @@ def _safe_members(archive):
 
 
 def stage_update(candidate, opener=None):
-    temporary = pathlib.Path(tempfile.mkdtemp(prefix="clipvault-linux-update-"))
+    temporary = pathlib.Path(tempfile.mkdtemp(prefix="paxclip-linux-update-"))
     archive_path = temporary / candidate.asset_name
     extract_path = temporary / "extract"
     extract_path.mkdir()
     opener = opener or urllib.request.urlopen
-    request = urllib.request.Request(candidate.download_url, headers={"User-Agent": "ClipVault Linux updater"})
+    request = urllib.request.Request(candidate.download_url, headers={"User-Agent": "Paxclip Linux updater"})
     digest = hashlib.sha256()
     received = 0
     try:
@@ -152,14 +152,14 @@ def stage_update(candidate, opener=None):
             raise UpdateError(f"The update archive could not be extracted: {error}") from error
         roots = [path.parent for path in extract_path.rglob("VERSION") if (path.parent / "install.sh").is_file()]
         if len(roots) != 1:
-            raise UpdateError("The update archive does not contain one recognizable ClipVault package.")
+            raise UpdateError("The update archive does not contain one recognizable Paxclip package.")
         package = roots[0]
         packaged_version = normalized_version((package / "VERSION").read_text(encoding="utf-8"))
         if packaged_version != normalized_version(candidate.version):
             raise UpdateError("The packaged version does not match the GitHub release.")
         required = [
             "clipman.py", "clipman-hotkeys.py", "clipman-updater.py", "update_service.py", "context_help.py",
-            "install.sh", "libexec/clipvault-gui-backend", "Manual.html", "LICENSE.txt",
+            "install.sh", "libexec/paxclip-gui-backend", "Manual.html", "LICENSE.txt",
             "BUILD_STAMP",
         ]
         if any(not (package / name).is_file() for name in required):

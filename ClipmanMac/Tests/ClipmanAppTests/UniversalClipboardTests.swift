@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 import ClipmanCore
-@testable import ClipVault
+@testable import Paxclip
 
 final class UniversalClipboardTests: XCTestCase {
     func testExistingSettingsKeepCaptureEnabledAndOptOutRoundTrips() throws {

@@ -25,12 +25,12 @@ class ContextHelpTests(unittest.TestCase):
         app.section = "links"
         app.selected_entry.return_value = {"text": "https://example.com/test"}
         app.selected_entries.return_value = [app.selected_entry.return_value]
-        clipman.ClipVaultApplication.open_selected_link(app)
+        clipman.ClipmanApplication.open_selected_link(app)
         app._open_uri.assert_called_once_with("https://example.com/test")
         app.window.set_visible.assert_called_once_with(False)
         app.reset_mock()
         app._open_uri.side_effect = OSError("no default browser")
-        clipman.ClipVaultApplication.open_selected_link(app)
+        clipman.ClipmanApplication.open_selected_link(app)
         app.window.set_visible.assert_not_called()
         app.sounds.play.assert_called_once_with("skip")
 
@@ -39,13 +39,13 @@ class ContextHelpTests(unittest.TestCase):
         app.section = "files"
         app.selected_entries.return_value = [{"files": ["test.txt"]}]
         app.go_to_selected_file.return_value = True
-        clipman.ClipVaultApplication.open_selected_link(app)
+        clipman.ClipmanApplication.open_selected_link(app)
         app.go_to_selected_file.assert_called_once()
         app._open_uri.assert_not_called()
         app.window.set_visible.assert_called_once_with(False)
         app.reset_mock()
         app.go_to_selected_file.return_value = False
-        clipman.ClipVaultApplication.open_selected_link(app)
+        clipman.ClipmanApplication.open_selected_link(app)
         app.window.set_visible.assert_not_called()
 
     def test_open_image_preserves_bytes_history_and_clipboard(self):
@@ -57,7 +57,7 @@ class ContextHelpTests(unittest.TestCase):
             app.selected_entries.return_value = [entry]
             app.selected_entry.return_value = entry
             app.image_viewer_cache = clipman.ClipboardImageFileCache(pathlib.Path(scratch))
-            clipman.ClipVaultApplication.open_selected_link(app)
+            clipman.ClipmanApplication.open_selected_link(app)
             path = app.image_viewer_cache.current
             self.assertEqual(path.read_bytes(), small_png())
             self.assertEqual(path.stat().st_mtime, 1700000000)
@@ -67,20 +67,20 @@ class ContextHelpTests(unittest.TestCase):
             app.window.set_visible.assert_called_once_with(False)
             app.reset_mock()
             app._open_uri.side_effect = OSError("no image viewer")
-            clipman.ClipVaultApplication.open_selected_link(app)
+            clipman.ClipmanApplication.open_selected_link(app)
             app.window.set_visible.assert_not_called()
 
     def test_open_multiple_items_keeps_history_open(self):
         app = mock.Mock()
         app.section = "links"
         app.selected_entries.return_value = [{"text": "https://example.com/a"}, {"text": "https://example.com/b"}]
-        clipman.ClipVaultApplication.open_selected_link(app)
+        clipman.ClipmanApplication.open_selected_link(app)
         app._open_uri.assert_not_called()
         app.window.set_visible.assert_not_called()
 
     def test_quick_clip_restores_hidden_history_on_cancel(self):
         with tempfile.TemporaryDirectory() as scratch, mock.patch("clipman.config_home", return_value=pathlib.Path(scratch)):
-            app = clipman.ClipVaultApplication()
+            app = clipman.ClipmanApplication()
             app.window = Gtk.Window()
             self.assertFalse(app.window.get_visible())
             app.handle_global_hotkey("quick-clip")
@@ -196,10 +196,10 @@ class ContextHelpTests(unittest.TestCase):
 
     def test_every_preference_control_has_tailored_help(self):
         with tempfile.TemporaryDirectory() as scratch, mock.patch("clipman.config_home", return_value=pathlib.Path(scratch)):
-            application = clipman.ClipVaultApplication()
+            application = clipman.ClipmanApplication()
             application.window = Gtk.Window()
             application.show_preferences()
-            dialog = next(window for window in Gtk.Window.get_toplevels() if window.get_title() == "ClipVault Preferences")
+            dialog = next(window for window in Gtk.Window.get_toplevels() if window.get_title() == "Paxclip Preferences")
             missing = []
             def inspect(widget):
                 if isinstance(widget, (Gtk.Entry, Gtk.TextView, Gtk.DropDown, Gtk.SpinButton, Gtk.CheckButton, Gtk.Button, Gtk.Notebook)):
@@ -223,13 +223,13 @@ class ContextHelpTests(unittest.TestCase):
 
     def test_update_rejects_a_package_without_context_help(self):
         files = ("clipman.py", "clipman-hotkeys.py", "clipman-updater.py", "update_service.py",
-                 "install.sh", "libexec/clipvault-gui-backend", "Manual.html", "LICENSE.txt", "BUILD_STAMP")
+                 "install.sh", "libexec/paxclip-gui-backend", "Manual.html", "LICENSE.txt", "BUILD_STAMP")
         for include_help in (False, True):
             payload = io.BytesIO()
             with tarfile.open(fileobj=payload, mode="w:gz") as archive:
                 for name in (*files, "VERSION", *(("context_help.py",) if include_help else ())):
                     data = b"3.1.9\n" if name == "VERSION" else b"test\n"
-                    member = tarfile.TarInfo("ClipVault-Linux-GUI/" + name)
+                    member = tarfile.TarInfo("Paxclip-Linux-GUI/" + name)
                     member.size = len(data)
                     archive.addfile(member, io.BytesIO(data))
             data = payload.getvalue()

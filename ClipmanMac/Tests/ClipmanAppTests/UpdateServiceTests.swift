@@ -2,7 +2,7 @@ import Foundation
 import MachO
 import XCTest
 import ClipmanCore
-@testable import ClipVault
+@testable import Paxclip
 
 final class UpdateServiceTests: XCTestCase {
     @MainActor func testInstallerReplacesAppAndCleansStaging() throws {
@@ -21,9 +21,9 @@ final class UpdateServiceTests: XCTestCase {
         let temporary = ProcessInfo.processInfo.environment["CLIPMAN_TEST_TEMP"].map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.temporaryDirectory
         let root = temporary.appendingPathComponent("ClipVaultUpdateTests-\(UUID().uuidString)").appendingPathComponent("Owner's update")
-        let target = root.appendingPathComponent("Applications/ClipVault.app")
+        let target = root.appendingPathComponent("Applications/Paxclip.app")
         let staging = root.appendingPathComponent("staging")
-        let source = staging.appendingPathComponent("extract/ClipVault.app")
+        let source = staging.appendingPathComponent("extract/Paxclip.app")
         defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
         for folder in [target, source] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -50,7 +50,7 @@ final class UpdateServiceTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: target.appendingPathComponent("marker"), encoding: .utf8), failure == nil ? "new app" : "previous app")
         XCTAssertEqual(try String(contentsOf: settings, encoding: .utf8), "retained settings")
         let siblings = try FileManager.default.contentsOfDirectory(atPath: target.deletingLastPathComponent().path)
-        XCTAssertEqual(siblings, ["ClipVault.app"], "Temporary replacement or rollback app was left behind.")
+        XCTAssertEqual(siblings, ["Paxclip.app"], "Temporary replacement or rollback app was left behind.")
         XCTAssertEqual(FileManager.default.fileExists(atPath: staging.path), failure != nil)
         if failure != nil { XCTAssertTrue(FileManager.default.fileExists(atPath: staging.appendingPathComponent("install.log").path)) }
     }
@@ -128,7 +128,7 @@ final class UpdateServiceTests: XCTestCase {
     @MainActor func testArchitectureValidationRejectsMissingOrMalformedExecutables() throws {
         let fixture = try makeApp(architectures: [.appleSilicon])
         defer { try? FileManager.default.removeItem(at: fixture.deletingLastPathComponent()) }
-        let executable = fixture.appendingPathComponent("Contents/MacOS/ClipVault")
+        let executable = fixture.appendingPathComponent("Contents/MacOS/Paxclip")
         try Data("not a Mach-O executable".utf8).write(to: executable)
         XCTAssertThrowsError(try UpdateService().verifyArchitecture(of: fixture, architecture: .appleSilicon))
         try FileManager.default.removeItem(at: executable)
@@ -139,11 +139,11 @@ final class UpdateServiceTests: XCTestCase {
         let temporary = ProcessInfo.processInfo.environment["CLIPMAN_TEST_TEMP"].map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.temporaryDirectory
         let root = temporary.appendingPathComponent("ClipVaultUpdateTests-\(UUID().uuidString)")
-        let app = root.appendingPathComponent("ClipVault.app")
+        let app = root.appendingPathComponent("Paxclip.app")
         let executables = app.appendingPathComponent("Contents/MacOS")
         try FileManager.default.createDirectory(at: executables, withIntermediateDirectories: true)
         let info: [String: Any] = [
-            "CFBundleExecutable": "ClipVault", "CFBundlePackageType": "APPL",
+            "CFBundleExecutable": "Paxclip", "CFBundlePackageType": "APPL",
             "CFBundleIdentifier": "me.example.clipman.fixture.\(UUID().uuidString)"
         ]
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
@@ -180,7 +180,7 @@ final class UpdateServiceTests: XCTestCase {
                 binary.append(header(architecture))
             }
         }
-        try binary.write(to: executables.appendingPathComponent("ClipVault"))
+        try binary.write(to: executables.appendingPathComponent("Paxclip"))
         return app
     }
 }

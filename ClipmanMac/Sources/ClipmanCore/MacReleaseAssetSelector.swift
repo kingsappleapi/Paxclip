@@ -41,9 +41,9 @@ public enum MacReleaseAssetSelector {
     private static func expectedName(version: String, architecture: Architecture) -> String {
         switch architecture {
         case .appleSilicon:
-            return "ClipVault-macOS-\(version).zip"
+            return "Paxclip-macOS-\(version).zip"
         case .intel:
-            return "ClipVault-macOS-Intel-\(version).zip"
+            return "Paxclip-macOS-Intel-\(version).zip"
         }
     }
 }

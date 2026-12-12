@@ -15,7 +15,7 @@ final class StartupService {
     private static let launchctlTimeout: TimeInterval = 3
     private static let launchctlTerminationTimeout: TimeInterval = 1
 
-    private let label = "app.clipvault.login"
+    private let label = "app.paxclip.login"
     private static let legacyLabel = "com.andrelouis.clipman.login"
     private let fileManager: FileManager
     private let launchAgentsDirectory: URL

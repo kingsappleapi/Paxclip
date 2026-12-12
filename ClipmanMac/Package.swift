@@ -8,7 +8,7 @@ let package = Package(
     ],
     products: [
         .library(name: "ClipmanCore", targets: ["ClipmanCore"]),
-        .executable(name: "ClipVault", targets: ["ClipVault"])
+        .executable(name: "Paxclip", targets: ["Paxclip"])
     ],
     dependencies: [],
     targets: [
@@ -26,7 +26,7 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "ClipVault",
+            name: "Paxclip",
             dependencies: [
                 "ClipmanCore"
             ],
@@ -64,6 +64,6 @@ let package = Package(
                 "ClipmanCore"
             ]
         ),
-        .testTarget(name: "ClipmanAppTests", dependencies: ["ClipVault"])
+        .testTarget(name: "ClipmanAppTests", dependencies: ["Paxclip"])
     ]
 )

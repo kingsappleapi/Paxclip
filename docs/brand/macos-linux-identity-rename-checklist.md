@@ -256,3 +256,30 @@
 - [ ] Linux 256px PNG 是否需要补其他 `hicolor/<size>/apps/` 档位。
 - [ ] 签名 Team `83NN3HS237` 是否在 Paxclip 品牌下沿用，或更换为新主体开发者账号。
 - [ ] 各平台更新器对资产名前缀、UA、桌面 ID 的匹配规则，服务端一侧是否需要同步放宽或更名。
+
+## 7. Phase C 落地状态（本次提交）
+
+> 工具链现状：本机 Go 1.23.12、Python 3.13.16 可校验；**无 Xcode/SwiftPM、无 GTK4/PyGObject**，Swift 与 Linux GTK 运行时未在此机出包验证。
+
+### 7.1 已改名（身份标识 / 出包命名 / UA）
+
+- **Linux 客户端**：桌面 ID `app.paxclip.linux`；桌面包 `app.paxclip.linux.{desktop,metainfo.xml,xml,png}`；启动二进制 `paxclip-linux`；后端 `paxclip-gui-backend`；归档 `Paxclip-Linux-GUI`；更新资产前缀 `paxclip-linux-gui-`；UA `paxclip-linux/`、`paxclip-linux-gui/`；关于页 / 外链指向 `kingscodesforyou/Paxclip`；临时单元前缀 `paxclip-linux-restart-`。
+- **macOS 客户端**：Swift 可执行 target / 产物 `Paxclip`；`Paxclip.app`；Bundle ID `app.paxclip.mac` / 开发版 `app.paxclip.mac.dev`；登录项 `app.paxclip.login`；公证 profile `PaxclipNotary`；ZIP `Paxclip-macOS-*.zip`；UA `PaxclipMac/`；更新器应用路径、签名 requirement、资产选择器 `Paxclip-macOS-*.zip` 同步；`@testable import Paxclip`。
+- **macOS 服务端外壳**：`Paxclip Server.app`；可执行 `Paxclip Server`；Bundle ID `app.paxclip.server`；ZIP `PaxclipServerMac-*.zip` / 组合包 `PaxclipServer-*.zip`；登录项 `app.paxclip.server.plist`；更新资产名 `PaxclipServer-<ver>.zip`；修正失效的 `$ROOT/ClipVaultServer/` 路径为实际目录 `$ROOT/ClipmanServer/`。
+- **图标**：`ClipVault.icns`、`ClipVaultServer.icns` 已移除，替换为品牌母版导出的 `Paxclip.icns` / `PaxclipServer.icns`。
+
+### 7.2 刻意保留（兼容旧配置 / 历史，本轮未改）
+
+- 磁盘数据 / 配置目录段：Linux `clipvault-linux`、`~/.clipvault`、`clipvault-viewer`；macOS 应用支持目录 `ClipVault` / `ClipVault Clipboard Files`；服务端 `ClipVault Server` 目录段。
+- 历史库与配置文件名：`clipvault-history.clipdb`、`clipvault-server-settings.json`、`clipvault-server-connection.txt`、`clipvault-server-setup-link.json`、`clipvault-server-wrapper.log` 等。
+- 环境变量 `CLIPVAULT_*` / `CLIPMAN_*`；MIME `application/x-clipman-server-connection`；`.clpconf` 后缀。
+- 钥匙串服务名 `ClipVault.clipdb.password` / `ClipVault.server.token` 及其到 `Clipman.*` 的遗留映射；Go module 路径；C# namespace；Python 类名 `ClipmanApplication`；签名 Team `83NN3HS237`。
+- 内部调试标识：派发队列标签、NSError 域、`ClipVaultServerUpdate`、隐藏暂存 / 回滚目录 `.clipvault-server-update-` / `.clipvault-server-rollback-`、内部方法名与临时目录名。
+
+### 7.3 待办 / 延后项
+
+- **数据目录段更名**：若最终改为 `paxclip-*` / `~/.paxclip`，必须先补旧目录读取与一次性迁移兜底（见 2.3.5），否则旧配置与历史不可见。
+- **钥匙串新服务名**：macOS 尚未新增 `Paxclip.*` 服务名并补充 `Paxclip.* → ClipVault.* → Clipman.*` 读取链。
+- **Windows 外壳**：组合脚本中 `ClipVault Server.exe` 文件名、Windows 客户端二进制 / 互斥体 / 目录名本轮未改，属独立 Windows 改名批次。
+- **Android / iOS / CLI / ServerLinux 内部标识**：清单范围外，仍保留 `ClipVault` / `clipvault` 内部 ID。
+- **Swift 出包验证**：需在装有 Xcode/SwiftPM 的 macOS 环境跑 `swift build` / `swift test`，核对 Info.plist、签名 requirement、公证 profile 与升级链路。

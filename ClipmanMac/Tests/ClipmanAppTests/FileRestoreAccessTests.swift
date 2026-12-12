@@ -1,7 +1,7 @@
 import Foundation
 import Darwin
 import XCTest
-@testable import ClipVault
+@testable import Paxclip
 
 final class FileRestoreAccessTests: XCTestCase {
     func testDuplicatePathsAreRestoredOnceInFirstSeenOrder() throws {

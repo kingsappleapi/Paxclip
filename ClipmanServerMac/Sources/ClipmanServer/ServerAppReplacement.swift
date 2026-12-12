@@ -5,7 +5,7 @@ enum ServerAppReplacement {
                                       systemVersion: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion) throws {
         let data = try Data(contentsOf: source.appendingPathComponent("Contents/Info.plist"))
         guard let info = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-              info["CFBundleIdentifier"] as? String == "app.clipvault.server",
+              info["CFBundleIdentifier"] as? String == "app.paxclip.server",
               let minimum = info["LSMinimumSystemVersion"] as? String else {
             throw NSError(domain: "ClipVaultServerUpdate", code: 4, userInfo: [NSLocalizedDescriptionKey:
                 "The server update has missing or invalid Mac compatibility information. The installed app has not been changed."])

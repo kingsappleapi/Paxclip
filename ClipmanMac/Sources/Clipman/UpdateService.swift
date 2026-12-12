@@ -178,7 +178,7 @@ final class UpdateService {
 
     private func stageAndInstall(zipURL: URL, version: String) throws {
         let fileManager = FileManager.default
-        let staging = fileManager.temporaryDirectory.appendingPathComponent("ClipVaultMacUpdate-\(UUID().uuidString)", isDirectory: true)
+        let staging = fileManager.temporaryDirectory.appendingPathComponent("PaxclipMacUpdate-\(UUID().uuidString)", isDirectory: true)
         var installerStarted = false
         defer {
             if !installerStarted { try? fileManager.removeItem(at: staging) }
@@ -186,7 +186,7 @@ final class UpdateService {
         let extract = staging.appendingPathComponent("extract", isDirectory: true)
         try fileManager.createDirectory(at: extract, withIntermediateDirectories: true)
 
-        let copiedZip = staging.appendingPathComponent("ClipVaultMac-\(version).zip")
+        let copiedZip = staging.appendingPathComponent("PaxclipMac-\(version).zip")
         if fileManager.fileExists(atPath: copiedZip.path) {
             try fileManager.removeItem(at: copiedZip)
         }
@@ -195,15 +195,15 @@ final class UpdateService {
 
         let stagedApp = findClipVaultApp(in: extract)
         guard let stagedApp else {
-            throw NSError(domain: "ClipVaultUpdate", code: 1, userInfo: [NSLocalizedDescriptionKey: "The update ZIP did not contain ClipVault.app."])
+            throw NSError(domain: "ClipVaultUpdate", code: 1, userInfo: [NSLocalizedDescriptionKey: "The update ZIP did not contain Paxclip.app."])
         }
 
         try validateUpdate(of: stagedApp, architecture: .current)
 
         let targetApp = Bundle.main.bundleURL.path.hasPrefix("/Applications/")
             ? Bundle.main.bundleURL
-            : URL(fileURLWithPath: "/Applications/ClipVault.app")
-        let scriptURL = staging.appendingPathComponent("install-clipvault-update.zsh")
+            : URL(fileURLWithPath: "/Applications/Paxclip.app")
+        let scriptURL = staging.appendingPathComponent("install-paxclip-update.zsh")
         let script = installationScript(stagedApp: stagedApp, targetApp: targetApp, staging: staging,
                                         processID: ProcessInfo.processInfo.processIdentifier)
         try script.write(to: scriptURL, atomically: true, encoding: .utf8)
@@ -281,7 +281,7 @@ final class UpdateService {
     }
 
     private func verifyReleaseSignature(of appURL: URL) throws {
-        let requirement = "anchor apple generic and certificate leaf[subject.OU] = \"83NN3HS237\" and identifier \"app.clipvault.mac\""
+        let requirement = "anchor apple generic and certificate leaf[subject.OU] = \"83NN3HS237\" and identifier \"app.paxclip.mac\""
         try run(
             "/usr/bin/codesign",
             arguments: ["--verify", "--deep", "--strict", "--test-requirement", "=" + requirement, appURL.path]
@@ -292,7 +292,7 @@ final class UpdateService {
         guard let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey]) else {
             return nil
         }
-        for case let url as URL in enumerator where url.lastPathComponent == "ClipVault.app" {
+        for case let url as URL in enumerator where url.lastPathComponent == "Paxclip.app" {
             return url
         }
         return nil

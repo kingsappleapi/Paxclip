@@ -2,7 +2,7 @@ import AppKit
 import Carbon
 import XCTest
 import ClipmanCore
-@testable import ClipVault
+@testable import Paxclip
 
 final class ContextHelpTests: XCTestCase {
     @MainActor func testPreviewDetailsHelpFollowsSelectedProperty() {

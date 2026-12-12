@@ -2,5 +2,5 @@
 set -eu
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 root="${CLIPVAULT_LINUX_ROOT:-${CLIPMAN_LINUX_ROOT:-$data_home/clipvault-linux}}"
-export CLIPVAULT_GUI_BACKEND="${CLIPVAULT_GUI_BACKEND:-${CLIPMAN_GUI_BACKEND:-$root/libexec/clipvault-gui-backend}}"
+export CLIPVAULT_GUI_BACKEND="${CLIPVAULT_GUI_BACKEND:-${CLIPMAN_GUI_BACKEND:-$root/libexec/paxclip-gui-backend}}"
 exec python3 "$root/clipman.py" "$@"

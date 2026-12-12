@@ -101,7 +101,7 @@ private final class PinnedConnectionAttempt: @unchecked Sendable {
     private let maximumHeaderBytes: Int
     private let maximumWireBodyBytes: Int
     private let maximumDecodedBodyBytes: Int
-    private let queue = DispatchQueue(label: "app.clipvault.website-title-connection")
+    private let queue = DispatchQueue(label: "app.paxclip.website-title-connection")
     private let completionSignal = DispatchSemaphore(value: 0)
     private var connection: NWConnection?
     private var received = Data()

@@ -3,23 +3,23 @@ import XCTest
 
 final class MacReleaseAssetSelectorTests: XCTestCase {
     func testAppleSiliconSelectsItsOwnAssetRegardlessOfListingOrder() {
-        let assets = ["ClipVault-macOS-Intel-3.1.5.zip", "ClipVault-macOS-3.1.5.zip"]
+        let assets = ["Paxclip-macOS-Intel-3.1.5.zip", "Paxclip-macOS-3.1.5.zip"]
 
         XCTAssertEqual(
             MacReleaseAssetSelector.preferredName(in: assets, version: "3.1.5", architecture: .appleSilicon),
-            "ClipVault-macOS-3.1.5.zip"
+            "Paxclip-macOS-3.1.5.zip"
         )
     }
 
     func testIntelSelectsOnlyAnIntelAsset() {
-        let assets = ["ClipVault-macOS-3.1.5.zip", "ClipVault-macOS-Intel-3.1.5.zip"]
+        let assets = ["Paxclip-macOS-3.1.5.zip", "Paxclip-macOS-Intel-3.1.5.zip"]
 
         XCTAssertEqual(
             MacReleaseAssetSelector.preferredName(in: assets, version: "3.1.5", architecture: .intel),
-            "ClipVault-macOS-Intel-3.1.5.zip"
+            "Paxclip-macOS-Intel-3.1.5.zip"
         )
         XCTAssertNil(MacReleaseAssetSelector.preferredName(
-            in: ["ClipVault-macOS-3.1.5.zip", "ClipVaultMac-3.1.5.zip"],
+            in: ["Paxclip-macOS-3.1.5.zip", "ClipVaultMac-3.1.5.zip"],
             version: "3.1.5",
             architecture: .intel
         ))
@@ -27,7 +27,7 @@ final class MacReleaseAssetSelectorTests: XCTestCase {
 
     func testIgnoresDifferentVersionsAndLookalikeNames() {
         XCTAssertNil(MacReleaseAssetSelector.preferredName(
-            in: ["ClipVault-macOS-Intel-3.1.4.zip", "ClipVault-macOS-Intel-3.1.5-debug.zip"],
+            in: ["Paxclip-macOS-Intel-3.1.4.zip", "Paxclip-macOS-Intel-3.1.5-debug.zip"],
             version: "3.1.5",
             architecture: .intel
         ))
@@ -42,16 +42,16 @@ final class MacReleaseAssetSelectorTests: XCTestCase {
             architecture: .intel
         ) {
             fetchCount += 1
-            return ["ClipVault-macOS-3.1.5.zip", "ClipVault-macOS-Intel-3.1.5.zip"]
+            return ["Paxclip-macOS-3.1.5.zip", "Paxclip-macOS-Intel-3.1.5.zip"]
         }
 
-        XCTAssertEqual(selected, "ClipVault-macOS-Intel-3.1.5.zip")
+        XCTAssertEqual(selected, "Paxclip-macOS-Intel-3.1.5.zip")
         XCTAssertEqual(fetchCount, 1)
     }
 
     func testDoesNotFetchWhenEmbeddedListContainsTheMatchingAsset() async throws {
         let selected = try await MacReleaseAssetSelector.preferredAsset(
-            in: ["ClipVault-macOS-3.1.5.zip"],
+            in: ["Paxclip-macOS-3.1.5.zip"],
             name: \.self,
             version: "3.1.5",
             architecture: .appleSilicon
@@ -60,6 +60,6 @@ final class MacReleaseAssetSelectorTests: XCTestCase {
             return []
         }
 
-        XCTAssertEqual(selected, "ClipVault-macOS-3.1.5.zip")
+        XCTAssertEqual(selected, "Paxclip-macOS-3.1.5.zip")
     }
 }

@@ -14,7 +14,7 @@ command -v xdotool >/dev/null 2>&1 || missing="$missing xdotool"
 python3 -c 'import gi; gi.require_version("Gtk", "4.0"); from gi.repository import Gtk' >/dev/null 2>&1 || missing="$missing GTK-4/PyGObject"
 python3 -c 'import gi; gi.require_version("Gtk", "3.0"); gi.require_version("Keybinder", "3.0"); from gi.repository import Gtk, Keybinder' >/dev/null 2>&1 || missing="$missing Keybinder-3"
 if [ -n "$missing" ]; then
-    printf 'ClipVault needs:%s\n' "$missing" >&2
+    printf 'Paxclip needs:%s\n' "$missing" >&2
     printf 'Arch: sudo pacman -S gtk4 python-gobject libkeybinder3 xdotool\n' >&2
     printf 'Debian/Ubuntu: sudo apt install gir1.2-gtk-4.0 gir1.2-keybinder-3.0 python3-gi xdotool\n' >&2
     printf 'Fedora: sudo dnf install gtk4 python3-gobject keybinder3 xdotool\n' >&2
@@ -26,21 +26,21 @@ install -m 0755 clipman.py "$root/clipman.py"
 install -m 0755 clipman-hotkeys.py "$root/clipman-hotkeys.py"
 install -m 0755 clipman-updater.py "$root/clipman-updater.py"
 install -m 0644 update_service.py context_help.py VERSION BUILD_STAMP "$root/"
-install -m 0755 clipvault-linux "$bin/clipvault-linux"
-install -m 0755 libexec/clipvault-gui-backend "$root/libexec/clipvault-gui-backend"
+install -m 0755 paxclip-linux "$bin/paxclip-linux"
+install -m 0755 libexec/paxclip-gui-backend "$root/libexec/paxclip-gui-backend"
 install -m 0644 Manual.html LICENSE.txt "$root/"
 install -m 0644 sounds/*.wav "$root/sounds/"
 install -m 0644 locales/*.json "$root/locales/"
-install -m 0644 app.clipvault.linux.desktop "$applications/"
-install -m 0644 app.clipvault.linux.png "$icons/app.clipvault.linux.png"
-install -m 0644 app.clipvault.linux.metainfo.xml "$metainfo/"
-install -m 0644 app.clipvault.linux.xml "$mime/"
+install -m 0644 app.paxclip.linux.desktop "$applications/"
+install -m 0644 app.paxclip.linux.png "$icons/app.paxclip.linux.png"
+install -m 0644 app.paxclip.linux.metainfo.xml "$metainfo/"
+install -m 0644 app.paxclip.linux.xml "$mime/"
 
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$applications" >/dev/null 2>&1 || true
 command -v update-mime-database >/dev/null 2>&1 && update-mime-database "${XDG_DATA_HOME:-$HOME/.local/share}/mime" >/dev/null 2>&1 || true
 command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor" >/dev/null 2>&1 || true
 
-printf 'ClipVault installed. Open ClipVault from the application menu or run: clipvault-linux\n'
+printf 'Paxclip installed. Open Paxclip from the application menu or run: paxclip-linux\n'
 case ":$PATH:" in
     *":$bin:"*) ;;
     *) printf 'Your shell PATH does not include %s. The application-menu entry will still work.\n' "$bin" ;;

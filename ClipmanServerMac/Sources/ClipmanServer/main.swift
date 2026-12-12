@@ -129,7 +129,7 @@ final class ServerController: NSObject, NSApplicationDelegate {
         }
 
         guard FileManager.default.fileExists(atPath: scriptURL.path) else {
-            showAlert("clipman_server.py was not found inside ClipVault Server.app.")
+            showAlert("clipman_server.py was not found inside Paxclip Server.app.")
             refreshMenu()
             return
         }
@@ -619,7 +619,7 @@ final class ServerController: NSObject, NSApplicationDelegate {
 
     private var launchAgentURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/LaunchAgents/app.clipvault.server.plist")
+            .appendingPathComponent("Library/LaunchAgents/app.paxclip.server.plist")
     }
 
     private func isRunAtLoginEnabled() -> Bool {
@@ -634,10 +634,10 @@ final class ServerController: NSObject, NSApplicationDelegate {
             <plist version="1.0">
             <dict>
               <key>Label</key>
-              <string>app.clipvault.server</string>
+              <string>app.paxclip.server</string>
               <key>ProgramArguments</key>
               <array>
-                <string>\(appBundle.bundlePath)/Contents/MacOS/ClipVault Server</string>
+                <string>\(appBundle.bundlePath)/Contents/MacOS/Paxclip Server</string>
               </array>
               <key>RunAtLoad</key>
               <true/>
@@ -787,10 +787,10 @@ enum ServerUpdateService {
     private static func startUpdate(downloadURL: URL, expectedDigest: String) {
         let appPath = Bundle.main.bundlePath
         let executablePath = Bundle.main.executablePath ?? ""
-        let temp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ClipVaultServerUpdater-\(UUID().uuidString)", isDirectory: true)
+        let temp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("PaxclipServerUpdater-\(UUID().uuidString)", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
-            let updater = temp.appendingPathComponent("ClipVault Server Updater")
+            let updater = temp.appendingPathComponent("Paxclip Server Updater")
             try FileManager.default.copyItem(atPath: executablePath, toPath: updater.path)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: updater.path)
             let process = Process()
@@ -806,7 +806,7 @@ enum ServerUpdateService {
             try process.run()
             NSApp.terminate(nil)
         } catch {
-            showAlert("Could not start ClipVault Server updater:\n\n\(error.localizedDescription)")
+            showAlert("Could not start Paxclip Server updater:\n\n\(error.localizedDescription)")
         }
     }
 
@@ -823,7 +823,7 @@ enum ServerUpdateService {
             waitForProcess(pid)
         }
 
-        let temp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ClipVaultServerUpdate-\(UUID().uuidString)", isDirectory: true)
+        let temp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("PaxclipServerUpdate-\(UUID().uuidString)", isDirectory: true)
         let zip = temp.appendingPathComponent("server.zip")
         let stage = temp.appendingPathComponent("stage", isDirectory: true)
         do {
@@ -836,7 +836,7 @@ enum ServerUpdateService {
             try ReleaseSignature.verify(digest: expectedDigest.dropFirst(7).lowercased(), signature: signature)
             try run("/usr/bin/unzip", ["-q", zip.path, "-d", stage.path])
             guard let sourceApp = findMacServerApp(in: stage) else {
-                throw NSError(domain: "ClipVaultServerUpdate", code: 1, userInfo: [NSLocalizedDescriptionKey: "The server update ZIP did not contain macOS/ClipVault Server.app."])
+                throw NSError(domain: "ClipVaultServerUpdate", code: 1, userInfo: [NSLocalizedDescriptionKey: "The server update ZIP did not contain macOS/Paxclip Server.app."])
             }
             try ServerAppReplacement.replace(source: sourceApp, destination: URL(fileURLWithPath: appPath))
             try? FileManager.default.removeItem(at: temp)
@@ -855,7 +855,7 @@ enum ServerUpdateService {
             guard (row["draft"] as? Bool) != true, (row["prerelease"] as? Bool) != true else { return nil }
             let tag = ((row["tag_name"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard let version = serverVersion(from: tag) else { return nil }
-            let expectedName = "ClipVaultServer-\(version).zip"
+            let expectedName = "PaxclipServer-\(version).zip"
             guard !version.isEmpty,
                   let assets = row["assets"] as? [[String: Any]],
                   let asset = assets.first(where: {
@@ -907,7 +907,7 @@ enum ServerUpdateService {
     private static func findMacServerApp(in folder: URL) -> URL? {
         let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)
         while let url = enumerator?.nextObject() as? URL {
-            if url.lastPathComponent == "ClipVault Server.app" && url.path.contains("/macOS/") {
+            if url.lastPathComponent == "Paxclip Server.app" && url.path.contains("/macOS/") {
                 return url
             }
         }

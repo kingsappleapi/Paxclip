@@ -30,7 +30,7 @@ def write_result(path, value):
 def relaunch(executable):
     systemd_run = shutil.which("systemd-run")
     if systemd_run and os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
-        unit = "clipvault-linux-restart-" + uuid.uuid4().hex
+        unit = "paxclip-linux-restart-" + uuid.uuid4().hex
         result = subprocess.run(
             [systemd_run, "--user", "--unit=" + unit, "--collect", executable],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
@@ -59,7 +59,7 @@ def main():
     error = ""
     try:
         if process_exists(args.wait_pid):
-            raise RuntimeError("ClipVault did not close before the update timeout.")
+            raise RuntimeError("Paxclip did not close before the update timeout.")
         completed = subprocess.run(
             [str(args.package / "install.sh")], cwd=args.package,
             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -73,7 +73,7 @@ def main():
     try:
         write_result(args.result, {"ok": success, "version": args.version, "error": error})
     except OSError:
-        # A damaged result path must not strand ClipVault in a closed state.
+        # A damaged result path must not strand Paxclip in a closed state.
         pass
     try:
         relaunch(args.launcher)

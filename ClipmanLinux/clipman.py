@@ -29,7 +29,7 @@ from update_service import UpdateError, find_update, stage_update
 import context_help
 
 
-APP_ID = "app.clipvault.linux"
+APP_ID = "app.paxclip.linux"
 VERSION_FILE = pathlib.Path(__file__).resolve().parent / "VERSION"
 BUILD_STAMP_FILE = pathlib.Path(__file__).resolve().parent / "BUILD_STAMP"
 try:
@@ -65,7 +65,7 @@ MAX_IMAGE_INPUT_BYTES = 16 * 1024 * 1024
 MAX_STORED_IMAGE_BYTES = 512 * 1024
 MAX_LINK_URL_CHARACTERS = 8192
 IMAGE_METADATA_DISCLOSURE = (
-    "ClipVault preserves image metadata when possible. Metadata can include camera or location information. "
+    "Paxclip preserves image metadata when possible. Metadata can include camera or location information. "
     "Retained metadata follows your history encryption and sync choices. "
     "Images are limited to 512 KiB each and 8 MiB in total."
 )
@@ -139,8 +139,8 @@ SENSITIVE_PRESETS = (
     ("software-license-key", "Software license key"),
     ("us-drivers-license", "US driver license, approximate"),
 )
-GLib.set_prgname("ClipVault")
-GLib.set_application_name("ClipVault")
+GLib.set_prgname("Paxclip")
+GLib.set_application_name("Paxclip")
 
 
 def config_home():
@@ -331,8 +331,8 @@ def link_row_text(text, name=""):
 def website_title_disclosure(host):
     host = _clean_link_text(host) or "the selected website"
     return (
-        "ClipVault will contact " + host + " once to read the page title. "
-        "The website can see that it was contacted. ClipVault sends the selected link request, "
+        "Paxclip will contact " + host + " once to read the page title. "
+        "The website can see that it was contacted. Paxclip sends the selected link request, "
         "but no cookies, credentials or other clipboard content."
     )
 
@@ -551,7 +551,7 @@ def image_clipboard_filename(entry, image):
     parts = [value for value in (timestamp, device) if value]
     if not parts:
         original = pathlib.Path(str(image.get("filename") or "")).stem
-        parts = [_safe_clipboard_filename_component(original) or "ClipVault image"]
+        parts = [_safe_clipboard_filename_component(original) or "Paxclip image"]
     extension = pathlib.Path(str(image.get("filename") or "")).suffix.casefold()
     if image.get("mime") == "image/png":
         extension = ".png"
@@ -598,7 +598,7 @@ class ClipboardImageFileCache:
         if not self.directory.exists():
             return
         if self.directory.is_symlink() or not self.directory.is_dir():
-            raise OSError("ClipVault's clipboard image cache path is not a directory")
+            raise OSError("Paxclip's clipboard image cache path is not a directory")
         for child in self.directory.iterdir():
             if child.is_file() and not child.is_symlink():
                 child.unlink()
@@ -1524,8 +1524,8 @@ class Backend:
         self.lock = threading.Lock()
         executable = os.environ.get("CLIPVAULT_GUI_BACKEND") or os.environ.get("CLIPMAN_GUI_BACKEND")
         if not executable:
-            adjacent = pathlib.Path(__file__).resolve().parent / "libexec" / "clipvault-gui-backend"
-            executable = str(adjacent if adjacent.exists() else "clipvault-gui-backend")
+            adjacent = pathlib.Path(__file__).resolve().parent / "libexec" / "paxclip-gui-backend"
+            executable = str(adjacent if adjacent.exists() else "paxclip-gui-backend")
         try:
             self.process = subprocess.Popen(
                 [executable], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -1533,7 +1533,7 @@ class Backend:
             )
         except OSError as error:
             self.process = None
-            GLib.idle_add(self.on_failure, f"Could not start ClipVault's history service: {error}")
+            GLib.idle_add(self.on_failure, f"Could not start Paxclip's history service: {error}")
             return
         threading.Thread(target=self._read_stdout, daemon=True).start()
         threading.Thread(target=self._read_stderr, daemon=True).start()
@@ -1548,7 +1548,7 @@ class Backend:
                 GLib.idle_add(self._deliver, message)
         finally:
             if self.process.poll() not in (0, None):
-                GLib.idle_add(self.on_failure, "ClipVault's history service stopped unexpectedly.")
+                GLib.idle_add(self.on_failure, "Paxclip's history service stopped unexpectedly.")
 
     def _read_stderr(self):
         for _line in self.process.stderr:
@@ -1571,7 +1571,7 @@ class Backend:
     def call(self, action, params=None, callback=None):
         if not self.process or self.process.poll() is not None:
             if callback:
-                callback({"ok": False, "error": "ClipVault's history service is not running."})
+                callback({"ok": False, "error": "Paxclip's history service is not running."})
             return
         with self.lock:
             request_id = self.next_id
@@ -1585,7 +1585,7 @@ class Backend:
             except OSError:
                 self.callbacks.pop(request_id, None)
                 if callback:
-                    callback({"ok": False, "error": "ClipVault's history service is unavailable."})
+                    callback({"ok": False, "error": "Paxclip's history service is unavailable."})
 
     def close(self):
         if self.process and self.process.poll() is None:
@@ -1966,7 +1966,7 @@ class ClipmanApplication(Gtk.Application):
             self.set_accels_for_action(action, keys)
 
     def _build_window(self):
-        self.window = Gtk.ApplicationWindow(application=self, title="ClipVault")
+        self.window = Gtk.ApplicationWindow(application=self, title="Paxclip")
         self.window.set_default_size(780, 620)
         self.window.connect("close-request", self._hide_window)
 
@@ -2035,7 +2035,7 @@ class ClipmanApplication(Gtk.Application):
         self.listbox.connect("selected-rows-changed", lambda *_: self._update_action_states())
         self.scroller.set_child(self.listbox)
 
-        self.status = Gtk.Label(label="Starting ClipVault...", xalign=0, accessible_role=Gtk.AccessibleRole.STATUS)
+        self.status = Gtk.Label(label="Starting Paxclip...", xalign=0, accessible_role=Gtk.AccessibleRole.STATUS)
         self.status.set_wrap(True)
         root.append(self.status)
         self._add_key_controller()
@@ -2051,7 +2051,7 @@ class ClipmanApplication(Gtk.Application):
         view = Gio.Menu(); view.append("_Text History", "app.text"); view.append("_Links History", "app.links"); view.append("_Rich Text History", "app.rich"); view.append("File H_istory", "app.files"); view.append("Move tab l_eft", "app.move-tab-left"); view.append("Move tab ri_ght", "app.move-tab-right"); view.append("Go to T_op", "app.top"); view.append("Go to _Bottom", "app.bottom")
         self.sort_menu = Gio.Menu(); view.append_submenu("_Sort", self.sort_menu)
         options = Gio.Menu(); options.append("_Preferences", "app.preferences"); options.append("File T_ransfer...", "app.file-transfer-devices"); options.append("Transfer A_ctivity...", "app.file-transfer-activity"); options.append("S_ecrets", "app.secrets"); options.append("_Open settings folder", "app.open-settings"); options.append("_Toggle monitoring", "app.toggle-monitoring")
-        help_menu = Gio.Menu(); help_menu.append("Help for _Focused Control", "app.context-help"); help_menu.append("_Manual", "app.manual"); help_menu.append("_Check for Updates...", "app.check-updates"); help_menu.append("_Version History", "app.version-history"); help_menu.append("_Project page", "app.project"); help_menu.append("Con_tact", "app.contact"); help_menu.append("_Donate", "app.donate"); help_menu.append("Dia_gnostics", "app.diagnostics"); help_menu.append("_About ClipVault", "app.about")
+        help_menu = Gio.Menu(); help_menu.append("Help for _Focused Control", "app.context-help"); help_menu.append("_Manual", "app.manual"); help_menu.append("_Check for Updates...", "app.check-updates"); help_menu.append("_Version History", "app.version-history"); help_menu.append("_Project page", "app.project"); help_menu.append("Con_tact", "app.contact"); help_menu.append("_Donate", "app.donate"); help_menu.append("Dia_gnostics", "app.diagnostics"); help_menu.append("_About Paxclip", "app.about")
         menu.append_submenu("_File", file_menu); menu.append_submenu("_Edit", self.edit_menu); menu.append_submenu("Grou_ps", self.groups_menu); menu.append_submenu("_Quick Paste", self.quick_paste_menu); menu.append_submenu("_Actions", self.actions_menu); menu.append_submenu("_View", view); menu.append_submenu("_Options", options); menu.append_submenu("_Help", help_menu)
         self._populate_section_menus()
         self._populate_quick_paste_menu()
@@ -3209,7 +3209,7 @@ class ClipmanApplication(Gtk.Application):
         if rows and not self.listbox.get_selected_rows(): self.listbox.select_row(self.listbox.get_row_at_index(0))
         self._update_section_tabs()
         titles = {"text": "Text History", "links": "Links History", "rich": "Rich Text History", "files": "File History"}
-        self.window.set_title("ClipVault - " + titles[self.section])
+        self.window.set_title("Paxclip - " + titles[self.section])
         self.group_picker.set_visible(self.section != "files")
         self.group_label.set_visible(self.section != "files")
         if hasattr(self, "edit_menu"):
@@ -3880,7 +3880,7 @@ class ClipmanApplication(Gtk.Application):
 
     def _clipdb_file_dialog(self, title):
         chooser = Gtk.FileDialog(title=title)
-        file_filter = Gtk.FileFilter(); file_filter.set_name("ClipVault clipboard history (*.clipdb)"); file_filter.add_pattern("*.clipdb")
+        file_filter = Gtk.FileFilter(); file_filter.set_name("Paxclip clipboard history (*.clipdb)"); file_filter.add_pattern("*.clipdb")
         filters = Gio.ListStore.new(Gtk.FileFilter); filters.append(file_filter)
         chooser.set_filters(filters); chooser.set_default_filter(file_filter)
         return chooser
@@ -3891,7 +3891,7 @@ class ClipmanApplication(Gtk.Application):
         dialog = Gtk.Dialog(title="Clear Clipboard History", transient_for=self.window, modal=True)
         dialog.add_button("Cancel", Gtk.ResponseType.CANCEL); dialog.add_button("Clear History", Gtk.ResponseType.OK)
         area = dialog.get_content_area(); area.set_spacing(8); area.set_margin_top(12); area.set_margin_bottom(12); area.set_margin_start(12); area.set_margin_end(12)
-        area.append(Gtk.Label(label="This removes every text and link entry from the shared ClipVault database. Enter the history password to confirm.", wrap=True, xalign=0))
+        area.append(Gtk.Label(label="This removes every text and link entry from the shared Paxclip database. Enter the history password to confirm.", wrap=True, xalign=0))
         password = Gtk.PasswordEntry(show_peek_icon=True); context_help.set_properties(password, [Gtk.AccessibleProperty.LABEL], ["History password"]); area.append(password)
         def response(_dialog, code):
             if code == Gtk.ResponseType.OK:
@@ -4498,7 +4498,7 @@ class ClipmanApplication(Gtk.Application):
             self.backend.call(action, {"ids": [entry["id"] for entry in entries], "pinned": pinned}, self._history_response)
 
     def show_secrets(self, *_args):
-        dialog = Gtk.Dialog(title="Unlock ClipVault Secrets", transient_for=self.window, modal=True)
+        dialog = Gtk.Dialog(title="Unlock Paxclip Secrets", transient_for=self.window, modal=True)
         dialog.add_button("Cancel", Gtk.ResponseType.CANCEL); dialog.add_button("Unlock", Gtk.ResponseType.OK)
         area = dialog.get_content_area(); area.set_spacing(8); area.set_margin_top(12); area.set_margin_bottom(12); area.set_margin_start(12); area.set_margin_end(12)
         area.append(Gtk.Label(label="Enter the current history password to show secret names and hotkeys.", wrap=True, xalign=0))
@@ -4515,7 +4515,7 @@ class ClipmanApplication(Gtk.Application):
         self._open_secrets_manager(message["result"].get("secrets", []))
 
     def _open_secrets_manager(self, secrets):
-        dialog = Gtk.Dialog(title="ClipVault Secrets", transient_for=self.window, modal=True)
+        dialog = Gtk.Dialog(title="Paxclip Secrets", transient_for=self.window, modal=True)
         dialog.add_button("Close", Gtk.ResponseType.CLOSE)
         dialog.set_default_size(620, 430)
         area = dialog.get_content_area(); area.set_spacing(8); area.set_margin_top(12); area.set_margin_bottom(12); area.set_margin_start(12); area.set_margin_end(12)
@@ -4662,7 +4662,7 @@ class ClipmanApplication(Gtk.Application):
         GLib.timeout_add(100, self._quick_paste_send, {"text": previous, "rich_text": previous_rich})
 
     def show_setup(self):
-        self._connection_dialog("Set Up ClipVault Server", configuring=True)
+        self._connection_dialog("Set Up Paxclip Server", configuring=True)
 
     def show_connection_settings(self, parent):
         self.backend.call("configuration", {}, lambda message: self._connection_settings_response(message, parent))
@@ -4670,13 +4670,13 @@ class ClipmanApplication(Gtk.Application):
     def _connection_settings_response(self, message, parent):
         if not message.get("ok"):
             self.show_error(message.get("error")); return
-        self._connection_dialog("Change ClipVault Server", initial=message.get("result", {}), parent=parent)
+        self._connection_dialog("Change Paxclip Server", initial=message.get("result", {}), parent=parent)
 
     def show_unlock(self):
-        dialog = Gtk.Dialog(title="Unlock ClipVault History", transient_for=self.window, modal=True)
+        dialog = Gtk.Dialog(title="Unlock Paxclip History", transient_for=self.window, modal=True)
         dialog.add_button("Quit", Gtk.ResponseType.CANCEL); dialog.add_button("Unlock", Gtk.ResponseType.OK)
         area = dialog.get_content_area(); area.set_spacing(8); area.set_margin_top(12); area.set_margin_bottom(12); area.set_margin_start(12); area.set_margin_end(12)
-        area.append(Gtk.Label(label="Enter the history password for this ClipVault Server database.", wrap=True, xalign=0))
+        area.append(Gtk.Label(label="Enter the history password for this Paxclip Server database.", wrap=True, xalign=0))
         password = Gtk.PasswordEntry(show_peek_icon=True, placeholder_text="History password"); area.append(password)
         context_help.set_properties(password, [Gtk.AccessibleProperty.LABEL], ["History password"])
         remember = Gtk.CheckButton(label="Remember on this device"); area.append(remember)
@@ -4734,7 +4734,7 @@ class ClipmanApplication(Gtk.Application):
         remove_authority.connect("clicked", remove_private_authority)
         authority_buttons.append(import_authority); authority_buttons.append(remove_authority); area.append(authority_buttons)
         remember = Gtk.CheckButton(label="Remember history password on this device", active=(initial or {}).get("password_saved", True)); area.append(remember)
-        import_button = Gtk.Button(label="Import ClipVault Server Connection File")
+        import_button = Gtk.Button(label="Import Paxclip Server Connection File")
         import_button.connect("clicked", lambda *_: self._choose_connection_file(fields, authority, authority_status)); area.append(import_button)
         def response(_dialog, code):
             if code == Gtk.ResponseType.OK:
@@ -4747,7 +4747,7 @@ class ClipmanApplication(Gtk.Application):
         dialog.connect("response", response); self._present(dialog)
 
     def _choose_connection_file(self, fields, authority, authority_status):
-        chooser = Gtk.FileDialog(title="Import ClipVault Server Connection")
+        chooser = Gtk.FileDialog(title="Import Paxclip Server Connection")
         chooser.open(self.window, None, lambda d, r: self._connection_file_chosen(d, r, fields, authority, authority_status))
 
     def _connection_file_chosen(self, dialog, result, fields, authority, authority_status):
@@ -4783,7 +4783,7 @@ class ClipmanApplication(Gtk.Application):
                 f"Subject: {details.get('ca_subject', '')}\n"
                 f"Expires: {details.get('ca_expires', '')}\n"
                 f"SHA-256 fingerprint: {details.get('ca_fingerprint', '')}\n\n"
-                "ClipVault will trust this authority only for the displayed server host."
+                "Paxclip will trust this authority only for the displayed server host."
             ),
             buttons=["Cancel", "Import"],
             cancel_button=0,
@@ -4836,7 +4836,7 @@ class ClipmanApplication(Gtk.Application):
     def _open_connection_response(self, message, configuring=False):
         if not message.get("ok"):
             self.show_error(message.get("error")); return
-        self._connection_dialog("Import ClipVault Server Connection", configuring=configuring, initial=message["result"])
+        self._connection_dialog("Import Paxclip Server Connection", configuring=configuring, initial=message["result"])
 
     def _connection_details_response(self, message, fields, authority, authority_status):
         if not message.get("ok"): self.show_error(message.get("error")); return
@@ -4857,7 +4857,7 @@ class ClipmanApplication(Gtk.Application):
     # --- Sync rules -----------------------------------------------------
 
     SYNC_RULES_MIXED_FLEET_WARNING = (
-        "Enable sync rules only after every device runs a ClipVault version that "
+        "Enable sync rules only after every device runs a Paxclip version that "
         "supports them. Older devices will continue to sync the main history only."
     )
 
@@ -5428,7 +5428,7 @@ class ClipmanApplication(Gtk.Application):
         scroll = Gtk.ScrolledWindow(); scroll.set_vexpand(True); scroll.set_child(self.file_transfer_device_list)
         box.append(scroll)
         note = Gtk.Label(
-            label="Pairing pins the other device's certificate. Files and clipboard text travel directly over your local network; ClipVault Server is not used.",
+            label="Pairing pins the other device's certificate. Files and clipboard text travel directly over your local network; Paxclip Server is not used.",
             wrap=True, xalign=0)
         box.append(note)
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -5482,7 +5482,7 @@ class ClipmanApplication(Gtk.Application):
             row.file_transfer_device = device
             line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
             line.set_margin_top(6); line.set_margin_bottom(6); line.set_margin_start(6); line.set_margin_end(6)
-            title = Gtk.Label(label=device.get("name") or "ClipVault device", xalign=0)
+            title = Gtk.Label(label=device.get("name") or "Paxclip device", xalign=0)
             title.set_hexpand(True)
             line.append(title)
             if device.get("paired"):
@@ -5899,7 +5899,7 @@ class ClipmanApplication(Gtk.Application):
         self.send_paths(paths)
 
     def show_preferences(self, *_args):
-        dialog = Gtk.Dialog(title="ClipVault Preferences", transient_for=self.window, modal=True)
+        dialog = Gtk.Dialog(title="Paxclip Preferences", transient_for=self.window, modal=True)
         dialog.add_button("Cancel", Gtk.ResponseType.CANCEL); dialog.add_button("Save and Close", Gtk.ResponseType.OK)
         dialog.set_default_size(720, 620)
         area = dialog.get_content_area(); area.set_spacing(10); area.set_margin_top(10); area.set_margin_bottom(10); area.set_margin_start(10); area.set_margin_end(10)
@@ -5935,8 +5935,8 @@ class ClipmanApplication(Gtk.Application):
         context_help.set_properties(language, [Gtk.AccessibleProperty.DESCRIPTION], ["Changes the interface language immediately. Menus and windows reopen with the new language."])
         general.append(language_label); general.append(language)
 
-        monitor = Gtk.CheckButton(label="Monitor clipboard text, links and files while ClipVault is running", active=self.preferences.values["monitor_clipboard"])
-        startup = Gtk.CheckButton(label="Add current clipboard item when ClipVault starts", active=self.preferences.values["capture_on_start"])
+        monitor = Gtk.CheckButton(label="Monitor clipboard text, links and files while Paxclip is running", active=self.preferences.values["monitor_clipboard"])
+        startup = Gtk.CheckButton(label="Add current clipboard item when Paxclip starts", active=self.preferences.values["capture_on_start"])
         sounds = Gtk.CheckButton(label="Play sounds", active=self.preferences.values["play_sounds"])
         clipmerge = Gtk.CheckButton(label="Enable ClipMerge", active=self.preferences.values["clipmerge_enabled"])
         context_help.set_properties(clipmerge, [Gtk.AccessibleProperty.DESCRIPTION], ["Copy the same text or file selection twice within the merge window to append it to the clipboard. This is off by default."])
@@ -5978,7 +5978,7 @@ class ClipmanApplication(Gtk.Application):
         remove_tracking = Gtk.CheckButton(label="Automatically remove tracking from copied links", active=self.preferences.values["auto_remove_url_tracking"])
         links_enabled = Gtk.CheckButton(label="Show Links History", active=self.preferences.values["links_history_enabled"])
         rich_enabled = Gtk.CheckButton(label="Preserve copied formatting and show Rich Text history", active=self.preferences.values["rich_text_history_enabled"])
-        context_help.set_properties(rich_enabled, [Gtk.AccessibleProperty.DESCRIPTION], ["When checked, ClipVault preserves available HTML and RTF formatting alongside plain text and shows a separate Rich Text history section. Enable this before copying formatted content. This is off by default."])
+        context_help.set_properties(rich_enabled, [Gtk.AccessibleProperty.DESCRIPTION], ["When checked, Paxclip preserves available HTML and RTF formatting alongside plain text and shows a separate Rich Text history section. Enable this before copying formatted content. This is off by default."])
         include_images = Gtk.CheckButton(label="Include images in Rich Text history", active=self.preferences.values["include_images_in_rich_text_history"])
         include_images.set_margin_start(24)
         include_images.set_sensitive(rich_enabled.get_active())
@@ -6038,7 +6038,7 @@ class ClipmanApplication(Gtk.Application):
         for control in (save_position, duplicates, confirm_deletions, confirm_website_titles, auto_name_links):
             general.append(control)
 
-        startup_run = Gtk.CheckButton(label="Run ClipVault when this desktop session starts", active=self.preferences.values["run_at_startup"])
+        startup_run = Gtk.CheckButton(label="Run Paxclip when this desktop session starts", active=self.preferences.values["run_at_startup"])
         remove_unavailable = Gtk.CheckButton(label="Automatically remove unavailable file-history events", active=self.preferences.values["auto_remove_unavailable_file_history"])
         file_history.append(remove_unavailable)
         file_history.append(Gtk.Label(label="File history is stored only on this device, encrypted with the history password. Pinned events survive clearing and automatic cleanup.", wrap=True, xalign=0))
@@ -6072,8 +6072,8 @@ class ClipmanApplication(Gtk.Application):
 
         connection = Gtk.Button(label="Change Server Connection and Device Name")
         connection.connect("clicked", lambda *_: self.show_connection_settings(dialog))
-        storage.append(Gtk.Label(label="ClipVault Server connection", xalign=0)); storage.append(connection)
-        storage.append(Gtk.Label(label="The server token and remembered history password are protected for this Linux user. ClipVault Server stores only encrypted clipboard database blobs and cannot read the history password.", wrap=True, xalign=0))
+        storage.append(Gtk.Label(label="Paxclip Server connection", xalign=0)); storage.append(connection)
+        storage.append(Gtk.Label(label="The server token and remembered history password are protected for this Linux user. Paxclip Server stores only encrypted clipboard database blobs and cannot read the history password.", wrap=True, xalign=0))
         sync_rules_button = Gtk.Button(label="Sync Rules...")
         sync_rules_button.connect("clicked", lambda *_: self.show_sync_rules(dialog))
         storage.append(sync_rules_button)
@@ -6098,12 +6098,12 @@ class ClipmanApplication(Gtk.Application):
             control = Gtk.CheckButton(label=L10N.t(title), active=preset_id in enabled_sensitive)
             context_help.set_properties(control, [Gtk.AccessibleProperty.DESCRIPTION], ["Exclude this detected pattern from automatic capture when Sensitive data mode is Exclude from history. Existing clips and the system clipboard are unchanged."])
             sensitive_data.append(control); sensitive_checks.append((preset_id, control))
-        sensitive_data.append(Gtk.Label(label="Exclusions apply only to automatic clipboard capture. They do not remove text from the system clipboard, and manually adding clipboard content from the ClipVault window still works.", wrap=True, xalign=0))
+        sensitive_data.append(Gtk.Label(label="Exclusions apply only to automatic clipboard capture. They do not remove text from the system clipboard, and manually adding clipboard content from the Paxclip window still works.", wrap=True, xalign=0))
 
         ft_enabled = Gtk.CheckButton(label="Enable file transfer on the local network", active=self.preferences.values["file_transfer_enabled"])
         ft_device_name = Gtk.Entry(text=self.preferences.values["file_transfer_device_name"])
         ft_device_name.set_placeholder_text(self.machine_name or "This device")
-        context_help.set_properties(ft_device_name, [Gtk.AccessibleProperty.LABEL], ["Device name shown to other ClipVault devices"])
+        context_help.set_properties(ft_device_name, [Gtk.AccessibleProperty.LABEL], ["Device name shown to other Paxclip devices"])
         ft_auto_receive = Gtk.CheckButton(label="Put received files and text on the clipboard", active=self.preferences.values["file_transfer_auto_receive"])
         ft_auto_send_files = Gtk.CheckButton(label="Send copied files to paired devices automatically", active=self.preferences.values["file_transfer_auto_send_files"])
         ft_sync_text = Gtk.CheckButton(label="Send copied text to paired devices automatically", active=self.preferences.values["file_transfer_sync_text"])
@@ -6146,7 +6146,7 @@ class ClipmanApplication(Gtk.Application):
             button = Gtk.Button(label=label); button.connect("clicked", callback); ft_buttons.append(button)
         file_transfer.append(ft_buttons)
         file_transfer.append(ft_usage)
-        file_transfer.append(Gtk.Label(label="Transfers run directly between paired devices over the local network and do not use ClipVault Server. Pairing pins each device's certificate, and the code is valid once for five minutes.", wrap=True, xalign=0))
+        file_transfer.append(Gtk.Label(label="Transfers run directly between paired devices over the local network and do not use Paxclip Server. Pairing pins each device's certificate, and the code is valid once for five minutes.", wrap=True, xalign=0))
 
         controller = Gtk.EventControllerKey()
         def preference_key(_controller, keyval, _keycode, state):
@@ -6277,7 +6277,7 @@ class ClipmanApplication(Gtk.Application):
         self.preferences.values["last_update_check_unix_ms"] = int(time.time() * 1000)
         self.preferences.save()
         if manual:
-            self.set_status("Checking for ClipVault updates...", True)
+            self.set_status("Checking for Paxclip updates...", True)
         threading.Thread(target=self._update_check_worker, args=(manual,), daemon=True).start()
 
     def _update_check_worker(self, manual):
@@ -6300,7 +6300,7 @@ class ClipmanApplication(Gtk.Application):
         if not candidate:
             if manual:
                 dialog = Gtk.AlertDialog(
-                    message="ClipVault is up to date",
+                    message="Paxclip is up to date",
                     detail=f"Installed Linux version: {VERSION}", buttons=["OK"],
                 )
                 dialog.show(self.window)
@@ -6309,8 +6309,8 @@ class ClipmanApplication(Gtk.Application):
             self._download_update(candidate)
             return False
         dialog = Gtk.AlertDialog(
-            message=f"ClipVault {candidate.version} is available",
-            detail=f"Download and install {candidate.asset_name}, then relaunch ClipVault?",
+            message=f"Paxclip {candidate.version} is available",
+            detail=f"Download and install {candidate.asset_name}, then relaunch Paxclip?",
             buttons=["Install", "Version History", "Later"], cancel_button=2, default_button=0,
         )
         dialog.choose(self.window, None, lambda value, result: self._update_choice(value, result, candidate))
@@ -6330,7 +6330,7 @@ class ClipmanApplication(Gtk.Application):
         if self.update_busy:
             return
         self.update_busy = True
-        self.set_status(f"Downloading ClipVault {candidate.version}...", True)
+        self.set_status(f"Downloading Paxclip {candidate.version}...", True)
         threading.Thread(target=self._download_update_worker, args=(candidate,), daemon=True).start()
 
     def _download_update_worker(self, candidate):
@@ -6360,7 +6360,7 @@ class ClipmanApplication(Gtk.Application):
         helper = temporary / "clipman-updater.py"
         shutil.copy2(pathlib.Path(__file__).resolve().parent / "clipman-updater.py", helper)
         helper.chmod(0o700)
-        launcher = str(pathlib.Path.home() / ".local" / "bin" / "clipvault-linux")
+        launcher = str(pathlib.Path.home() / ".local" / "bin" / "paxclip-linux")
         result_path = config_home() / "clipvault-linux" / "update-result.json"
         command = [
             sys.executable, str(helper), "--wait-pid", str(os.getpid()),
@@ -6393,18 +6393,18 @@ class ClipmanApplication(Gtk.Application):
         except (OSError, ValueError):
             return
         if result.get("ok"):
-            self.set_status(f"ClipVault updated to {result.get('version', VERSION)}.", True)
+            self.set_status(f"Paxclip updated to {result.get('version', VERSION)}.", True)
         else:
-            self.show_error("ClipVault could not install the update. " + str(result.get("error") or "No error details were provided."))
+            self.show_error("Paxclip could not install the update. " + str(result.get("error") or "No error details were provided."))
 
     def show_about(self, *_args):
-        about = Gtk.AboutDialog(transient_for=self.window, modal=True, program_name="ClipVault for Linux", version=VERSION, comments="Accessible clipboard history for Linux, connected to ClipVault Server.", website="https://github.com/OnjLouis/Clipman", license_type=Gtk.License.MIT_X11, authors=["ZhuRiver", "Andre Louis (original Clipman)"])
+        about = Gtk.AboutDialog(transient_for=self.window, modal=True, program_name="Paxclip for Linux", version=VERSION, comments="Accessible clipboard history for Linux, connected to Paxclip Server.", website="https://github.com/kingscodesforyou/Paxclip", license_type=Gtk.License.MIT_X11, authors=["ZhuRiver", "Andre Louis (original Clipman)"])
         self._present(about)
 
     def _set_startup(self, enabled):
-        target = config_home() / "autostart" / "app.clipvault.linux.desktop"
+        target = config_home() / "autostart" / "app.paxclip.linux.desktop"
         if enabled:
-            source = data_home() / "applications" / "app.clipvault.linux.desktop"
+            source = data_home() / "applications" / "app.paxclip.linux.desktop"
             target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             if source.exists(): shutil.copyfile(source, target)
         elif target.exists(): target.unlink()
@@ -6443,7 +6443,7 @@ class ClipmanApplication(Gtk.Application):
             for value in rich_entries
         )
         text = "\n".join([
-            f"ClipVault for Linux: {VERSION}",
+            f"Paxclip for Linux: {VERSION}",
             f"Build: {VERSION}.0",
             f"Build stamp: {BUILD_STAMP}",
             f"Display backend: {os.environ.get('XDG_SESSION_TYPE', 'Unknown')}",
@@ -6455,9 +6455,9 @@ class ClipmanApplication(Gtk.Application):
             f"File-history events: {len(self.file_events)}",
             f"Global hotkeys: {self.hotkeys.summary()}",
             f"GUI preferences: {self.preferences.path}",
-            f"ClipVault data folder: {pathlib.Path.home() / '.clipman'}",
+            f"Paxclip data folder: {pathlib.Path.home() / '.clipman'}",
         ])
-        dialog = Gtk.Dialog(title="ClipVault Diagnostics", transient_for=self.window, modal=True)
+        dialog = Gtk.Dialog(title="Paxclip Diagnostics", transient_for=self.window, modal=True)
         dialog.add_button("Close", Gtk.ResponseType.CLOSE)
         area = dialog.get_content_area(); area.set_margin_top(12); area.set_margin_bottom(12); area.set_margin_start(12); area.set_margin_end(12)
         view = Gtk.TextView(editable=False, cursor_visible=True, wrap_mode=Gtk.WrapMode.WORD_CHAR)
@@ -6477,10 +6477,10 @@ class ClipmanApplication(Gtk.Application):
         window.present()
 
     def open_version_history(self, *_args):
-        self._open_uri("https://github.com/OnjLouis/Clipman/releases")
+        self._open_uri("https://github.com/kingscodesforyou/Paxclip/releases")
 
     def open_project(self, *_args):
-        self._open_uri("https://github.com/OnjLouis/Clipman")
+        self._open_uri("https://github.com/kingscodesforyou/Paxclip")
 
     @staticmethod
     def _open_uri(uri):
@@ -6489,7 +6489,7 @@ class ClipmanApplication(Gtk.Application):
 
     def show_error(self, message):
         self.sounds.play("skip"); self.set_status(message, True)
-        dialog = Gtk.AlertDialog(message=L10N.t("ClipVault could not complete that action"), detail=L10N.t(message), buttons=["OK"])
+        dialog = Gtk.AlertDialog(message=L10N.t("Paxclip could not complete that action"), detail=L10N.t(message), buttons=["OK"])
         dialog.show(self.window)
 
     def _fatal_error(self, message): self.show_error(message)
@@ -6570,5 +6570,5 @@ class ClipmanApplication(Gtk.Application):
 
 
 if __name__ == "__main__":
-    app = ClipVaultApplication()
+    app = ClipmanApplication()
     raise SystemExit(app.run(sys.argv))

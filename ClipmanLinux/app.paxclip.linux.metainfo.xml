@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.paxclip.linux</id>
+  <name>Paxclip</name>
+  <summary>Accessible encrypted clipboard history</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="app.paxclip"><name>ZhuRiver</name></developer>
+  <description>
+    <p>Paxclip provides an accessible GTK interface to encrypted clipboard history stored by Paxclip Server.</p>
+  </description>
+  <launchable type="desktop-id">app.paxclip.linux.desktop</launchable>
+  <url type="homepage">https://github.com/kingscodesforyou/Paxclip</url>
+  <provides><binary>paxclip-linux</binary></provides>
+  <content_rating type="oars-1.1"/>
+</component>

@@ -4,12 +4,12 @@ export PYTHONDONTWRITEBYTECODE=1
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 repo=$(CDPATH= cd -- "$script_dir/.." && pwd)
-output=${1:-"${TMPDIR:-/tmp}/clipvault-linux-build"}
+output=${1:-"${TMPDIR:-/tmp}/paxclip-linux-build"}
 case "$output" in
     /*) ;;
     *) output="$(pwd -P)/$output" ;;
 esac
-stage="$output/ClipVault-Linux-GUI"
+stage="$output/Paxclip-Linux-GUI"
 architecture=$(uname -m)
 version=$(tr -d '\r\n' < "$script_dir/VERSION")
 shared_version=$(sed -nE 's/.*AssemblyInformationalVersion\("([^"]+)"\).*/\1/p' "$repo/src/AssemblyInfo.cs" | head -n 1)
@@ -19,16 +19,16 @@ if [ -z "$shared_version" ] || [ "$version" != "$shared_version" ]; then
     exit 1
 fi
 if [ -z "$build_stamp" ]; then
-    printf 'Could not read the shared ClipVault build stamp.\n' >&2
+    printf 'Could not read the shared Paxclip build stamp.\n' >&2
     exit 1
 fi
-archive="ClipVault-Linux-GUI-$version-linux-$architecture.tar.gz"
+archive="Paxclip-Linux-GUI-$version-linux-$architecture.tar.gz"
 
 rm -rf "$output"
 mkdir -p "$stage/libexec" "$stage/sounds" "$stage/locales"
 cd "$repo/ClipmanLinuxBackend"
 go test ./...
-CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$version" -o "$stage/libexec/clipvault-gui-backend" ./cmd/clipman-gui-backend
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$version" -o "$stage/libexec/paxclip-gui-backend" ./cmd/clipman-gui-backend
 cd "$repo"
 python3 -c 'import pathlib; source=pathlib.Path("ClipmanLinux/clipman.py"); compile(source.read_text(encoding="utf-8"), str(source), "exec")'
 python3 -c 'import pathlib; source=pathlib.Path("ClipmanLinux/clipman-hotkeys.py"); compile(source.read_text(encoding="utf-8"), str(source), "exec")'
@@ -145,11 +145,11 @@ assert 'Leave blank to keep the stored history password' in source
 assert 'set_placeholder_text("Stored' not in source
 assert "if self.backend_is_ready:\n            self._open_pending_connection(configuring=not self.backend_configured)" in source
 assert 'lambda message: self._open_connection_response(message, configuring)' in source
-assert 'rm -f "$config/autostart/app.clipvault.linux.desktop"' in pathlib.Path("ClipmanLinux/uninstall.sh").read_text(encoding="utf-8")
+assert 'rm -f "$config/autostart/app.paxclip.linux.desktop"' in pathlib.Path("ClipmanLinux/uninstall.sh").read_text(encoding="utf-8")
 manual = pathlib.Path("ClipmanLinux/Manual.html").read_text(encoding="utf-8")
 for required in (
     "checks the server every two seconds", "File History", "Groups", "Import and export",
-    "Ctrl+Shift+1", "Alt+I", "Alt+R", "Rich Text history", "Storage and Password", "ClipVault project on GitHub",
+    "Ctrl+Shift+1", "Alt+I", "Alt+R", "Rich Text history", "Storage and Password", "Paxclip project on GitHub",
     "Quick Paste", "Secrets", "Sensitive Data", "Ctrl+A", "seven tabs", "tab list", "Left Arrow",
     "File transfer", "Language",
 ):
@@ -244,11 +244,11 @@ assert module.ClipmanApplication._key_pressed(
 assert copied_with_enter[-1] == "name-content"
 
 fake_release = {
-    "tag_name": "v9.8.7", "html_url": "https://github.com/OnjLouis/Clipman/releases/tag/v9.8.7",
+    "tag_name": "v9.8.7", "html_url": "https://github.com/kingscodesforyou/Paxclip/releases/tag/v9.8.7",
     "draft": False, "prerelease": False,
     "assets": [{
-        "name": "ClipVault-Linux-GUI-9.8.7-linux-x86_64.tar.gz",
-        "browser_download_url": "https://github.com/OnjLouis/Clipman/releases/download/v9.8.7/Clipman-Linux-GUI-9.8.7-linux-x86_64.tar.gz",
+        "name": "paxclip-linux-gui-9.8.7-linux-x86_64.tar.gz",
+        "browser_download_url": "https://github.com/kingscodesforyou/Paxclip/releases/download/v9.8.7/paxclip-linux-gui-9.8.7-linux-x86_64.tar.gz",
         "digest": "sha256:" + "a" * 64, "size": 100,
     }],
 }
@@ -261,7 +261,7 @@ assert not update_service.trusted_download_url("http://github.com/example")
 assert not update_service.trusted_download_url("https://github.com.example.invalid/update")
 
 with tempfile.TemporaryDirectory() as directory:
-    package = pathlib.Path(directory) / "ClipVault-Linux-GUI-9.8.7"
+    package = pathlib.Path(directory) / "Paxclip-Linux-GUI-9.8.7"
     package.mkdir()
     for name in (
         "clipman.py", "clipman-hotkeys.py", "clipman-updater.py", "update_service.py", "context_help.py",
@@ -270,7 +270,7 @@ with tempfile.TemporaryDirectory() as directory:
         (package / name).write_text("test\n", encoding="utf-8")
     (package / "VERSION").write_text("9.8.7\n", encoding="utf-8")
     (package / "BUILD_STAMP").write_text("1785011869882\n", encoding="utf-8")
-    backend = package / "libexec" / "clipvault-gui-backend"
+    backend = package / "libexec" / "paxclip-gui-backend"
     backend.parent.mkdir(); backend.write_text("test\n", encoding="utf-8")
     payload_file = pathlib.Path(directory) / "update.tar.gz"
     with tarfile.open(payload_file, "w:gz") as archive:
@@ -623,24 +623,24 @@ assert module.file_event_summary({
     "operation": "Copy", "source": "Files", "device": "Fedora",
 }).startswith("example.txt; Operation: Copy; Files: 1; Source: Files; Device: Fedora")
 PY
-install -m 0755 ClipmanLinux/clipman.py ClipmanLinux/clipman-hotkeys.py ClipmanLinux/clipman-updater.py ClipmanLinux/clipvault-linux ClipmanLinux/install.sh ClipmanLinux/uninstall.sh "$stage/"
-install -m 0644 ClipmanLinux/update_service.py ClipmanLinux/context_help.py ClipmanLinux/VERSION ClipmanLinux/Manual.html LICENSE.txt ClipmanLinux/app.clipvault.linux.desktop ClipmanLinux/app.clipvault.linux.metainfo.xml ClipmanLinux/app.clipvault.linux.xml ClipmanLinux/app.clipvault.linux.png "$stage/"
+install -m 0755 ClipmanLinux/clipman.py ClipmanLinux/clipman-hotkeys.py ClipmanLinux/clipman-updater.py ClipmanLinux/paxclip-linux ClipmanLinux/install.sh ClipmanLinux/uninstall.sh "$stage/"
+install -m 0644 ClipmanLinux/update_service.py ClipmanLinux/context_help.py ClipmanLinux/VERSION ClipmanLinux/Manual.html LICENSE.txt ClipmanLinux/app.paxclip.linux.desktop ClipmanLinux/app.paxclip.linux.metainfo.xml ClipmanLinux/app.paxclip.linux.xml ClipmanLinux/app.paxclip.linux.png "$stage/"
 printf '%s\n' "$build_stamp" > "$stage/BUILD_STAMP"
 install -m 0644 Assets/sounds/*.wav "$stage/sounds/"
 install -m 0644 locales/*.json "$stage/locales/"
 
-if command -v appstreamcli >/dev/null 2>&1; then appstreamcli validate --no-net "$stage/app.clipvault.linux.metainfo.xml"; fi
-if command -v desktop-file-validate >/dev/null 2>&1; then desktop-file-validate "$stage/app.clipvault.linux.desktop"; fi
-if [ ! -x "$stage/libexec/clipvault-gui-backend" ]; then
+if command -v appstreamcli >/dev/null 2>&1; then appstreamcli validate --no-net "$stage/app.paxclip.linux.metainfo.xml"; fi
+if command -v desktop-file-validate >/dev/null 2>&1; then desktop-file-validate "$stage/app.paxclip.linux.desktop"; fi
+if [ ! -x "$stage/libexec/paxclip-gui-backend" ]; then
     printf 'Linux package is missing the executable GUI backend.\n' >&2
     exit 1
 fi
 tar --sort=name --mtime='UTC 2020-01-01' --owner=0 --group=0 --numeric-owner -C "$output" -czf "$output/$archive" "$(basename "$stage")"
-if ! tar -tzf "$output/$archive" | grep -qx 'ClipVault-Linux-GUI/libexec/clipvault-gui-backend'; then
+if ! tar -tzf "$output/$archive" | grep -qx 'Paxclip-Linux-GUI/libexec/paxclip-gui-backend'; then
     printf 'Linux archive is missing the GUI backend.\n' >&2
     exit 1
 fi
-if ! tar -tzf "$output/$archive" | grep -qx 'ClipVault-Linux-GUI/locales/zh-CN.json'; then
+if ! tar -tzf "$output/$archive" | grep -qx 'Paxclip-Linux-GUI/locales/zh-CN.json'; then
     printf 'Linux archive is missing the Chinese locale.\n' >&2
     exit 1
 fi

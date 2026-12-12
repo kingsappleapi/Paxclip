@@ -218,7 +218,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
     private func enforceSingleRunningInstance() -> Bool {
         RuntimeLogger.debug("Checking for another running Paxclip instance.")
         let currentPID = ProcessInfo.processInfo.processIdentifier
-        let bundleIdentifier = Bundle.main.bundleIdentifier ?? "app.clipvault.mac"
+        let bundleIdentifier = Bundle.main.bundleIdentifier ?? "app.paxclip.mac"
         let otherInstances = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
             .filter { $0.processIdentifier != currentPID && !$0.isTerminated }
         RuntimeLogger.debug("Single-instance query completed.", details: "otherInstanceCount=\(otherInstances.count)")

@@ -396,7 +396,7 @@ func (c *Client) request(ctx context.Context, method, path string, body io.Reade
 		return nil, err
 	}
 	request.Header.Set("Authorization", "Bearer "+c.Token)
-	request.Header.Set("User-Agent", "clipvault-linux-gui/"+c.Version)
+	request.Header.Set("User-Agent", "paxclip-linux-gui/"+c.Version)
 	return request, nil
 }
 func (c *Client) databasePath() string { return "/api/v1/database/" + url.PathEscape(c.DatabaseID) }

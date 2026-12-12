@@ -65,7 +65,7 @@ final class ServerStorageClient: @unchecked Sendable {
     private let token: String
     private let databaseID: String
     private let certificateAuthority: ServerCertificateAuthority?
-    private let userAgent = "ClipVaultMac/" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown")
+    private let userAgent = "PaxclipMac/" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown")
 
     init(serverURL: String, token: String, databasePassword: String, caCertPEM: String = "", caHost: String = "") {
         let cleanedURL = ServerSettingsSanitizer.cleanTransportURL(serverURL)

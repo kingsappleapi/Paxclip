@@ -519,7 +519,7 @@ func (s *session) activate(cfg config.Config, password string) error {
 	if cfg.CACertPEM != "" {
 		options = append(options, server.WithExclusiveCACertPEM([]byte(cfg.CACertPEM)))
 	}
-	client, err := server.New(cfg.Server, token, databaseID, "clipvault-linux/"+version+" ("+runtime.GOOS+"/"+runtime.GOARCH+")", options...)
+	client, err := server.New(cfg.Server, token, databaseID, "paxclip-linux/"+version+" ("+runtime.GOOS+"/"+runtime.GOARCH+")", options...)
 	if err != nil {
 		return err
 	}

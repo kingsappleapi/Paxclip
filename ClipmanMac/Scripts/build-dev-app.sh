@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TEMP_ROOT="${CLIPMAN_TEMP_ROOT:-$HOME/Projects/Codex/Temp/clipman}"
 SCRATCH="${CLIPMAN_MAC_BUILD_DIR:-$TEMP_ROOT/mac-dev-build}"
-APP="${CLIPMAN_MAC_APP:-$TEMP_ROOT/mac-dev/ClipVault.app}"
+APP="${CLIPMAN_MAC_APP:-$TEMP_ROOT/mac-dev/Paxclip.app}"
 LOG_DIR="$TEMP_ROOT/logs"
 VERSION="$(zsh "$ROOT/Scripts/shared-version.sh" version)"
 BUILD_VERSION="$(zsh "$ROOT/Scripts/shared-version.sh" build)"
@@ -14,7 +14,7 @@ cleanup_build() {
   local exit_code=$?
   trap - EXIT
   if [[ -z "$SCRATCH" || "$SCRATCH" == "/" || "$SCRATCH" == "$HOME" || "$SCRATCH" == "$ROOT" ]]; then
-    echo "Refusing to clean unsafe ClipVault build path: $SCRATCH" >&2
+    echo "Refusing to clean unsafe Paxclip build path: $SCRATCH" >&2
     exit 1
   fi
   rm -rf "$SCRATCH"
@@ -31,16 +31,16 @@ BIN_DIR="$(swift build --package-path "$ROOT" --scratch-path "$SCRATCH" --show-b
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_DIR/ClipVault" "$APP/Contents/MacOS/ClipVault"
+cp "$BIN_DIR/Paxclip" "$APP/Contents/MacOS/Paxclip"
 cp -R "$ROOT/Sources/Clipman/Resources/sounds" "$APP/Contents/Resources/sounds"
 cp "$ROOT/../Manual.html" "$APP/Contents/Resources/Manual.html"
 cp "$ROOT/../LICENSE.txt" "$APP/Contents/Resources/LICENSE.txt"
-ICON="$ROOT/Sources/Clipman/Resources/ClipVault.icns"
+ICON="$ROOT/Sources/Clipman/Resources/Paxclip.icns"
 if [[ ! -f "$ICON" ]]; then
-  echo "ClipVault app icon is missing at $ICON." >&2
+  echo "Paxclip app icon is missing at $ICON." >&2
   exit 1
 fi
-cp "$ICON" "$APP/Contents/Resources/ClipVault.icns"
+cp "$ICON" "$APP/Contents/Resources/Paxclip.icns"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -48,15 +48,15 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleExecutable</key>
-  <string>ClipVault</string>
+  <string>Paxclip</string>
   <key>CFBundleIconFile</key>
-  <string>ClipVault</string>
+  <string>Paxclip</string>
   <key>CFBundleIdentifier</key>
-  <string>app.clipvault.mac.dev</string>
+  <string>app.paxclip.mac.dev</string>
   <key>CFBundleName</key>
-  <string>ClipVault</string>
+  <string>Paxclip</string>
   <key>CFBundleDisplayName</key>
-  <string>ClipVault</string>
+  <string>Paxclip</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
@@ -66,7 +66,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>ClipmanBuildStampUtcMs</key>
   <string>$BUILD_STAMP</string>
   <key>NSNetworkVolumesUsageDescription</key>
-  <string>ClipVault needs access to restore files you select from network shares and use your chosen history folder.</string>
+  <string>Paxclip needs access to restore files you select from network shares and use your chosen history folder.</string>
   <key>NSAppTransportSecurity</key>
   <dict>
     <key>NSAllowsArbitraryLoads</key>
@@ -81,8 +81,8 @@ PLIST
 codesign --force --sign - "$APP" >"$LOG_DIR/mac-dev-codesign.log" 2>&1 || true
 
 if [[ "${1:-}" == "--restart" ]]; then
-  pkill -f "$APP/Contents/MacOS/ClipVault|swift run.*Clipman" 2>/dev/null || true
-  open -n "$APP" || (nohup "$APP/Contents/MacOS/ClipVault" >"$LOG_DIR/mac-dev.log" 2>&1 &)
+  pkill -f "$APP/Contents/MacOS/Paxclip|swift run.*Clipman" 2>/dev/null || true
+  open -n "$APP" || (nohup "$APP/Contents/MacOS/Paxclip" >"$LOG_DIR/mac-dev.log" 2>&1 &)
 fi
 
 echo "$APP"
