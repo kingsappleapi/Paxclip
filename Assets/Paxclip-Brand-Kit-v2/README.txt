@@ -1,1 +1,0 @@
-Paxclip Brand Kit V2\nThe SVG files are the editable vector masters. Preview PNGs are in preview/.\nSee BRAND-GUIDELINES.md for usage rules.\n

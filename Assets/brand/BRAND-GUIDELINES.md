@@ -7,11 +7,11 @@
 - 核心图形：两枚斜向交叠的圆角链环，表达设备连接与内容流转。
 
 ## 标志使用
-- 主标志：`svg/paxclip-logo-horizontal.svg`
-- 独立图形标：`svg/paxclip-mark.svg`
-- 应用图标：`svg/paxclip-app-icon.svg`
-- 单色深色：`svg/paxclip-mark-dark.svg`
-- 单色浅色：`svg/paxclip-mark-light.svg`
+- 主标志：`paxclip-logo-horizontal.svg`
+- 独立图形标：`paxclip-mark.svg`
+- 应用图标：`paxclip-app-icon.svg`
+- 单色深色：`paxclip-mark-dark.svg`
+- 单色浅色：`paxclip-mark-light.svg`
 - 所有版本由同一图形母版派生；不要单独拉伸或改变链环比例。
 - 建议最小尺寸：横版宽度 160 px；图形标 24 px。
 - 四周留白至少为图形标宽度的 20%。

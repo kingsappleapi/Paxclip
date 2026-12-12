@@ -26,12 +26,15 @@
 | `paxclip-logo-horizontal.svg` | 横向主标志（图形标 + 字标 + 口号） |
 | `paxclip-app-icon.svg` | 应用图标 SVG 母版 |
 | `brand-guidelines.html` | 自包含品牌视觉规范（内联 CSS，无外部 CDN，相对路径引用同目录 SVG） |
+| `BRAND-GUIDELINES.md` | 品牌规范 Markdown 简版（色板、留白、最小尺寸、UI 语言、图标适配） |
+| `README.txt` | 品牌目录说明 |
 | `icons/paxclip.ico` | Windows 多尺寸 ICO（16/24/32/48/64/128/256） |
 | `icons/paxclip.icns` | macOS ICNS |
 | `icons/paxclip-icon-256.png`、`paxclip-icon-1024.png` | 通用位图 |
 | `icons/paxclip-mark-512.png`、`paxclip-logo-horizontal-1024.png` | 文档 / 预览位图 |
+| `preview/paxclip-app-icon-preview.png`、`paxclip-logo-preview.png`、`paxclip-mark-preview.png` | 母版预览图 |
 
-母版源目录：`Assets/Paxclip-Brand-Kit-v2/svg/`；预览 PNG：`Assets/Paxclip-Brand-Kit-v2/preview/`。
+母版 SVG、规范文档与预览图均位于 `Assets/brand/`（预览 PNG 在 `preview/` 子目录）。
 
 ### 2.1 品牌色板（v2）
 
