@@ -118,7 +118,7 @@
 - [ ] **商标核验**：检索目标市场（中国 / 美国 / 欧盟等）是否已有相同或近似注册商标，必要时提交注册。
 - [ ] **域名核验**：本轮初查 `paxclip.com` / `.app` / `.dev` / `.io` 均未解析；正式注册前仍需在域名注册商处二次确认占用与可用性。
 - [ ] **应用商店名称核验**：在 Google Play、App Store、Microsoft Store 等目标渠道检索同名 / 近似名，确认可使用。
-- [ ] **源码内部标识定稿**：当前内部标识恢复为 ClipVault/clipvault 基线；若后续要整体迁移到 Paxclip（包名、命名空间、模块名、数据目录、CLI 名、scheme、App Group 等），需另立 ADR 并制定数据迁移 / 重签方案。
+- [ ] **源码内部标识定稿**：当前内部标识恢复为 ClipVault/clipvault 基线；若后续要整体迁移到 Paxclip（包名、命名空间、模块名、数据目录、CLI 名、scheme、App Group 等），需另立 ADR 并制定数据迁移 / 重签方案。macOS / Linux 侧的图标、显示名与身份标识逐项改动清单见 `docs/brand/macos-linux-identity-rename-checklist.md`。
 - [ ] **跨平台构建验证**：Windows、macOS、Android、iOS、Linux、服务端分别出包，按 5.3 清单验证。
 
 ## 7. 名称占用初查结论（2026-12-12）
