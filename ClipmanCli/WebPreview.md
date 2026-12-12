@@ -1,6 +1,6 @@
 # Paxclip browser history
 
-Paxclip Server 2.7.0 includes an opt-in HTTPS browser interface at `/web/`. See the [server manual](https://onjlouis.github.io/Paxclip/server/manual.html#browser-history) for setup and security limits. Native apps and the database format are unchanged.
+Paxclip Server 2.7.0 includes an opt-in HTTPS browser interface at `/web/`. See the [server manual](../docs/help/server-manual.html#browser-history) for setup and security limits. Native apps and the database format are unchanged.
 
 The Go browser program runs the existing encrypted-container codec and channel-aware sync engine in a dedicated WebAssembly worker. Browser-native PBKDF2 uses exactly the existing database parameters; native CLI behavior is unchanged. Text, links and existing Rich Text can be displayed. Secrets, file history and templates are excluded. This does not expand the separate CLI agent's plain-text/link permissions.
 

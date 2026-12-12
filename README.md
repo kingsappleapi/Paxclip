@@ -14,16 +14,11 @@ Paxclip 围绕快速键盘操作和屏幕阅读器使用来设计。历史是一
 
 ## 获取 Paxclip
 
-- [按平台下载 Paxclip](https://onjlouis.github.io/Clipman/downloads.html)。
-- [获取预编译的 Linux 桌面版（x86-64）](https://onjlouis.github.io/Clipman/downloads.html#linux)。
-- [下载最新的 Paxclip Server 安装包](https://onjlouis.github.io/Clipman/server/download.html)。
-- [从 App Store 下载 iPhone 与 iPad 版 Paxclip](https://apps.apple.com/app/clipman/id6793250105)。
-- [阅读入门指南，含屏幕阅读器用户的分步示例](https://onjlouis.github.io/Clipman/getting-started.html)。
-- [阅读完整的 Paxclip 手册](https://onjlouis.github.io/Clipman/manual.html)。
-- [阅读 Paxclip Server 手册](https://onjlouis.github.io/Clipman/server/manual.html)。
-- [浏览全部版本说明与源码归档](https://github.com/OnjLouis/Clipman/releases)。
+- [阅读入门指南，含屏幕阅读器用户的分步示例](docs/help/getting-started.html)。
+- [阅读完整的 Paxclip 手册](docs/help/manual.html)。
+- [阅读 Paxclip Server 手册](docs/help/server-manual.html)。
 
-**仍在使用 Windows 3.1.14 或更早版本？** 在 Paxclip 中使用 **帮助 → 检查更新** 升级到 3.1.16。这次升级会使用旧版更新器；此后 Paxclip 会校验发布者签名。也可以[直接下载 Windows 版 Paxclip 3.1.16](https://github.com/OnjLouis/Clipman/releases/download/v3.1.16/Clipman-Windows-x64-3.1.16.zip)。
+**仍在使用 Windows 3.1.14 或更早版本？** 在 Paxclip 中使用 **帮助 → 检查更新** 升级到 3.1.16。这次升级会使用旧版更新器；此后 Paxclip 会校验发布者签名。旧版安装包下载入口待 Paxclip 官方渠道发布后补充。
 
 Windows 版为便携版；macOS 提供已签名并公证的 Apple Silicon 与 Intel 构建；Linux 提供按用户安装的安装程序；移动端使用各平台常规安装流程。Paxclip Server 是独立的可选下载，普通使用 Paxclip 不需要它。
 
@@ -46,32 +41,29 @@ Windows 版为便携版；macOS 提供已签名并公证的 Apple Silicon 与 In
 3. 按回车或激活某个条目，把它送回剪贴板。桌面端「编辑」菜单还提供「复制名称和内容」，便于同时取得条目的短名称与完整内容。
 4. 想直接输入新的已保存条目时使用快速剪藏；想启用可选视图、加密、同步、声音等行为时打开「首选项」或「设置」。
 
-以上足以应付日常本地使用。[入门指南](https://onjlouis.github.io/Clipman/getting-started.html)用完整示例走一遍日常任务与共享文件夹设置；[完整手册](https://onjlouis.github.io/Clipman/manual.html)覆盖每条命令、各平台快捷键、无障碍行为、导入导出选项、隐私控制与同步流程。
+以上足以应付日常本地使用。[入门指南](docs/help/getting-started.html)用完整示例走一遍日常任务与共享文件夹设置；[完整手册](docs/help/manual.html)覆盖每条命令、各平台快捷键、无障碍行为、导入导出选项、隐私控制与同步流程。
 
 ## 选择历史的存放方式
 
 - **本地：** 历史只留在一台设备上。这是移动端的默认方式，也始终可用。
 - **共享文件夹：** 在 Windows 与 Mac 上，把数据文件夹放进云同步文件夹或已挂载的网络共享。
-- **Paxclip Server：** 在 Linux、macOS、Windows、树莓派、NAS 或 VPS 上自建服务器。一个 token 可以服务多份彼此独立的历史：历史密码相同的客户端互相同步，不同密码则对应不同的数据库分桶。这不是按用户的服务器访问控制。[了解共用一个服务器的方式](https://onjlouis.github.io/Clipman/server/manual.html#sharing-a-server)。面向公网的服务器必须使用 HTTPS。
+- **Paxclip Server：** 在 Linux、macOS、Windows、树莓派、NAS 或 VPS 上自建服务器。一个 token 可以服务多份彼此独立的历史：历史密码相同的客户端互相同步，不同密码则对应不同的数据库分桶。这不是按用户的服务器访问控制。[了解共用一个服务器的方式](docs/help/server-manual.html#sharing-a-server)。面向公网的服务器必须使用 HTTPS。
 
 服务器无法解密剪贴板历史。服务器连接文件可以携带地址、token，以及可选的私有 CA（用于应用内 HTTPS 信任），因此配置新客户端时无需手工转录凭据。Server 2.6 还能生成短期有效、可撤销的浏览器设置页，把该文件下载到新设备；公开页面要求 HTTPS，且绝不包含历史密码。
 
 ## 更多用法
 
-可选的 [HTTPS 浏览器界面](https://onjlouis.github.io/Clipman/server/manual.html#browser-history)让你无需安装客户端即可搜索并复制已有的加密文本、链接和受支持的富文本，或发送快速剪藏。需由服务器管理员启用；请只在可信设备与浏览器上使用。登录状态不会保存，闲置五分钟即断开。
+可选的 [HTTPS 浏览器界面](docs/help/server-manual.html#browser-history)让你无需安装客户端即可搜索并复制已有的加密文本、链接和受支持的富文本，或发送快速剪藏。需由服务器管理员启用；请只在可信设备与浏览器上使用。登录状态不会保存，闲置五分钟即断开。
 
-[Paxclip CLI](https://github.com/OnjLouis/Clipman/releases/tag/cli-v0.10.0)是面向 AI 代理、shell 脚本、终端工作流和无头系统的命令行伙伴，支持 Windows、macOS 与 Linux。它可以初始化连接、查看状态、列出、获取、新增、删除并同步服务器端文本历史，支持交互式选择与机器可读的 JSON 输出。可选的、有边界的代理搜索与随附的历史技能，能帮助代理按需找到相关剪贴内容，而不会暴露自动的历史流。它遵循与图形客户端相同的加密格式与同步规则；在接口稳定之前，其当前版本仍是 1.0 之前的预览版。
+**Paxclip CLI** 是面向 AI 代理、shell 脚本、终端工作流和无头系统的命令行伙伴，支持 Windows、macOS 与 Linux。它可以初始化连接、查看状态、列出、获取、新增、删除并同步服务器端文本历史，支持交互式选择与机器可读的 JSON 输出。可选的、有边界的代理搜索与随附的历史技能，能帮助代理按需找到相关剪贴内容，而不会暴露自动的历史流。它遵循与图形客户端相同的加密格式与同步规则；在接口稳定之前，其当前版本仍是 1.0 之前的预览版。CLI 发布包入口待 Paxclip 官方渠道发布后补充。
 
 ## 项目
 
-- [版本历史与下载](https://github.com/OnjLouis/Clipman/releases)
+- 版本历史与下载入口待 Paxclip 官方渠道发布后补充。
 - [代码签名与隐私政策](CODE_SIGNING_POLICY.md)
 - [安全政策与私密漏洞报告](SECURITY.md)
-- [报告问题或提出改进建议](https://github.com/OnjLouis/Clipman/issues)
-- [联系 Andre Louis](https://onj.me/contact)
-- [支持开发](https://onj.me/donate)
 
-Paxclip 基于 MIT 许可证免费开源。见 [LICENSE.txt](https://github.com/OnjLouis/Clipman/blob/main/LICENSE.txt)。
+Paxclip 基于 MIT 许可证免费开源。见 [LICENSE.txt](LICENSE.txt)。
 
 ## 代码签名
 

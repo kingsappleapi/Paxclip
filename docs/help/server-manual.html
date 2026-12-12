@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>Paxclip Server 手册</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      line-height: 1.5;
+      max-width: 58rem;
+      margin: 2rem auto;
+      padding: 0 1rem;
+    }
+    code, pre {
+      font-family: Consolas, "Liberation Mono", monospace;
+    }
+    pre {
+      border: 1px solid #bbb;
+      padding: 0.75rem;
+      overflow-x: auto;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+    th, td {
+      border: 1px solid #bbb;
+      padding: 0.4rem;
+      text-align: left;
+      vertical-align: top;
+    }
+  </style>
+</head>
+<body>
+  <h1>Paxclip Server 手册</h1>
+
+  <p>Paxclip Server 是 Paxclip 的可选服务端基础设施。它托管加密或压缩的 <code>.clipdb</code> 历史数据库，使多个 Paxclip 客户端可通过同一台服务器同步，而不必只依赖云同步文件夹或网络共享。</p>
+
+  <p>服务器不知道 Paxclip 历史密码，也不解密剪贴板历史。Paxclip 客户端在本地解锁、合并并保存历史，再带上修订校验上传合并后的数据库块。</p>
+
+  <h2>目录</h2>
+  <ul>
+    <li><a href="#downloads">下载与客户端应用</a></li>
+    <li><a href="#server-program">服务器程序</a></li>
+    <li><a href="#security">安全模型</a></li>
+    <li><a href="#sharing-a-server">共享一台服务器</a></li>
+    <li><a href="#linux-install">推荐的 Linux 安装方式</a></li>
+    <li><a href="#docker">Docker 与 GHCR</a></li>
+    <li><a href="#first-run">首次运行</a></li>
+    <li><a href="#startup">随系统启动</a></li>
+    <li><a href="#updates">更新</a></li>
+    <li><a href="#temporary-setup">临时浏览器设置</a></li>
+    <li><a href="#browser-history">可选浏览器历史</a></li>
+    <li><a href="#connection-info">连接详情文件</a></li>
+    <li><a href="#settings-example">带注释的设置示例</a></li>
+    <li><a href="#linux-helper">Linux 辅助命令</a></li>
+    <li><a href="#existing-history">从已有历史起步</a></li>
+    <li><a href="#client-settings">客户端设置</a></li>
+    <li><a href="#private-network">私有局域网或 VPN</a></li>
+    <li><a href="#private-ca">私有 CA 的 HTTPS</a></li>
+    <li><a href="#public">VPS 或公网环境</a></li>
+    <li><a href="#paths">文件与路径</a></li>
+    <li><a href="#multiple-databases">多个数据库</a></li>
+    <li><a href="#database-maintenance">数据库维护</a></li>
+    <li><a href="#backups">备份</a></li>
+    <li><a href="#logs">日志</a></li>
+    <li><a href="#api">API 摘要</a></li>
+  </ul>
+
+  <h2 id="downloads">下载与客户端应用</h2>
+  <p>常规的 Paxclip 应用下载包就是客户端，不含服务器。想自建共享历史时，再单独下载 Paxclip Server。</p>
+
+  <p>（服务器安装包待 Paxclip 官方渠道发布后补充；原项目发布历史与项目仓库链接已移除占位。）</p>
+
+  <h2 id="server-program">服务器程序</h2>
+  <p>Paxclip Server 包运行：</p>
+
+  <pre><code>clipman_server.py</code></pre>
+
+  <p>它在 Linux、macOS 与 Windows 上借助 Python 3 运行。Windows EXE 与 macOS 应用都是同一 Python 服务器的后台包装器，并非独立的原生服务器实现。各平台使用同一服务器程序，以保持安全模型一致：随机首次运行端口、随机承载令牌、按密码隔离的数据库分桶、轻量修订轮询、滚动备份、在受支持平台上的私有文件权限、轮转日志、数据库 ID 日志脱敏，以及可选的直连 TLS。</p>
+  <p>直连 HTTPS 连接在独立工作线程中完成 TLS 握手，握手超时 15 秒，因此停滞的客户端不会阻塞监听器。HTTP 连接（含空闲保活连接）有 60 秒套接字不活动超时。活跃连接可继续发起请求；这些不是对服务器运行时长的限制。</p>
+
+  <h2 id="security">安全模型</h2>
+  <p>服务器保存原始 <code>.clipdb</code> 块。若使用了 Paxclip 历史密码，剪贴板文本在服务器上保持加密。服务器仍承担敏感职责：</p>
+
+  <ul>
+    <li>它持有服务器承载令牌。</li>
+    <li>它接受来自知道该令牌的客户端的上传。</li>
+    <li>它能看到连接时序、数据库块大小与客户端 IP 地址。</li>
+    <li>若以不安全方式暴露，攻击者即使无法读取，也可能尝试替换或删除加密块。</li>
+  </ul>
+
+  <p>使用 Paxclip 同步规则功能的客户端，会在同一服务器令牌下创建额外数据库分桶：每个同步频道一个分桶，另加一个存放规则文档的小分桶。服务器把每个分桶视为普通分桶，有各自的大小与连接时序，与看待其他分桶方式相同；它看不到分桶背后的频道名、设备名或内容。由于这些分桶共享令牌、且往往由同一客户端 IP 一起轮询，服务器运维者仍可能注意到一组分桶很可能属于同一客户端——这与服务器如今已能看到的连接元数据属同类信息。</p>
+
+  <p>采用以下部署模式之一：</p>
+
+  <table>
+    <thead>
+      <tr><th>场景</th><th>推荐传输方式</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>单机测试</td><td>仅本地回环。</td></tr>
+      <tr><td>家庭局域网、Tailscale 或私有 VPN</td><td>Paxclip 客户端中使用 <code>clipman://host:port</code>。</td></tr>
+      <tr><td>VPS 或公网</td><td>HTTPS，直连 TLS 或受信任反向代理均可。</td></tr>
+    </tbody>
+  </table>
+
+  <p>不要把明文 HTTP 或明文 <code>clipman://</code> 直接暴露到公网。</p>
+
+  <h2 id="sharing-a-server">共享一台服务器</h2>
+  <p>一台 Paxclip Server 可以为多人或多组保存彼此独立的历史。服务器令牌是连接该服务器的共享凭据，不是某个人的账户，也不是加密历史的密码。每个 Paxclip 客户端把令牌与自身历史密码结合，选择一个数据库分桶。服务器从不收到历史密码。</p>
+
+  <p>例如，两位家庭成员可以导入同一 <code>.clpconf</code> 连接文件，并选择不同的强历史密码。他们的客户端使用不同分桶，通常彼此不同步。要刻意共享一份历史，需把这些客户端配置为使用同一服务器令牌<em>且</em>同一历史密码。简单类比：令牌打开大楼，历史密码选择房间。</p>
+
+  <p><strong>这不是独立的用户账户级安全。</strong>任何拥有服务器令牌的人都能向服务器发起请求，服务器不按人强制分桶权限或配额。若某人还知道或猜出某组的历史密码，就能推导出该组的分桶 ID。令牌与连接文件须保密，公网使用 HTTPS，并为每份独立历史设置强而唯一的密码。若人们需要可独立撤销的访问或独立的服务器级权限，请运行带独立令牌的独立服务器实例。更改客户端历史密码会选择不同分桶；更改服务器令牌会影响使用该服务器的所有客户端。</p>
+
+  <h2 id="linux-install">推荐的 Linux 安装方式</h2>
+  <p>在 Linux 上（尤其树莓派或小型常开服务器），从解压后的服务器包运行安装程序：</p>
+
+  <pre><code>sh Linux/install-clipman-server.sh</code></pre>
+
+  <p>安装程序把服务器复制到用户本地应用文件夹，创建启动器，写入首次运行设置，并生成可导入与纯文本两种连接文件：</p>
+
+  <pre><code>Program:            ~/.local/lib/clipman-server/clipman_server.py
+Launcher:           ~/.local/bin/clipman-server
+Settings:           ~/.config/clipman-server/clipman-server-settings.json
+Importable connection: ~/.config/clipman-server/clipman-server-connection.clpconf
+Readable connection:   ~/.config/clipman-server/clipman-server-connection.txt</code></pre>
+
+  <p>安装程序支持 systemd 与 runit。使用用户级 systemd 时，它在 <code>~/.config/systemd/user</code> 下写入服务与更新定时器，并启用用户驻留（lingering），使服务在最后一次登录结束后继续运行、并在开机时无需交互登录即可启动。若系统策略阻止安装程序启用驻留，它会打印所需的确切管理员命令。在 Void Linux 这类 runit 系统上，持久的每用户服务需要 turnstile；安装 turnstile 后，安装程序在 <code>~/.config/service</code> 下写入原生 runit 服务目录。安装程序自动检测服务管理器，也可用 <code>CLIPMAN_SERVER_INIT_SYSTEM=systemd</code> 或 <code>CLIPMAN_SERVER_INIT_SYSTEM=runit</code> 显式选择。这样解压下载文件夹可随意丢弃，主目录保持整洁。</p>
+
+  <p>若 runit 可用但没有 turnstile，程序与命令行辅助命令仍会安装，但不会创建持久的每用户服务。在 Void Linux 上，用 <code>sudo xbps-install -S turnstile</code> 安装 turnstile，启用其系统服务，再重新运行 Paxclip Server 安装程序。</p>
+
+  <h3>已有系统服务</h3>
+  <p>已把 Paxclip Server 作为加固系统服务运行的管理员，无需替换该服务或移动其设置与数据，即可加入相同的管理与更新命令。从解压包中显式设置已有路径与服务名：</p>
+
+  <pre><code>sudo env \
+  CLIPMAN_SERVER_APP_DIR=/path/to/server/program \
+  CLIPMAN_SERVER_CONFIG_FILE=/path/to/server-settings.json \
+  CLIPMAN_SERVER_SERVICE=your-service.service \
+  sh Linux/install-clipman-server-system-helper.sh</code></pre>
+
+  <p>对于已有原生 runit 服务，设置 <code>CLIPMAN_SERVER_INIT_SYSTEM=runit</code>，使用不带 <code>.service</code> 后缀的目录名；若服务目录不在 <code>/etc/sv</code> 下，传入其服务目录：</p>
+
+  <pre><code>sudo env \
+  CLIPMAN_SERVER_INIT_SYSTEM=runit \
+  CLIPMAN_SERVER_APP_DIR=/path/to/server/program \
+  CLIPMAN_SERVER_CONFIG_FILE=/path/to/server-settings.json \
+  CLIPMAN_SERVER_SERVICE=your-service \
+  CLIPMAN_SERVER_SERVICE_FILE=/etc/sv/your-service \
+  sh Linux/install-clipman-server-system-helper.sh</code></pre>
+
+  <p>安装程序校验每个必需的已有文件，添加系统级 <code>clipmanserver</code> 辅助命令与一个可选的禁用更新服务，并不改动正在运行的服务。系统级 runit 服务使用 <code>/etc/sv</code> 下的原生服务目录，通过 <code>/var/service</code> 启用，不需要 turnstile。后续更新只替换打包的程序与文档文件。已有服务定义、带令牌的设置、数据库分桶、证书、日志、备份、属主与监听配置保留在原位置。</p>
+
+  <h2 id="docker">Docker 与 GHCR</h2>
+  <p>Paxclip Server 也可作为容器运行，适合 NAS、VPS、家庭实验室或反向代理等以容器而非直接安装程序方式管理服务的场景。</p>
+
+  <p>发布的镜像在相同标签下支持 64 位 x86、64 位 ARM 与 32 位 ARMv7 主机：</p>
+
+  <pre><code>ghcr.io/onjlouis/clipman-server:latest</code></pre>
+
+  <p>典型反向代理部署如下：</p>
+
+  <pre><code>docker run --detach \
+  --name clipman-server \
+  --restart unless-stopped \
+  --network dockernet \
+  -e CLIPMAN_IS_BEHIND_REVERSE_PROXY=true \
+  -e CLIPMAN_PORT=8080 \
+  -e CLIPMAN_ADVERTISE_URL=https://clipman.example \
+  -v /data/docker/clipman:/data \
+  ghcr.io/onjlouis/clipman-server:latest</code></pre>
+
+  <p>容器把设置、连接详情、数据库、备份与日志保存在挂载的 <code>/data</code> 卷下，请对该卷做好备份。容器内部默认监听 <code>0.0.0.0:8080</code>，以便反向代理或 Docker 网络访问。</p>
+
+  <p>若使用 Caddy、nginx、Traefik 或其他 TLS 反向代理，在私有 Docker 网络内把 Paxclip Server 保留为纯 HTTP，只把反向代理暴露到公网。设置 <code>CLIPMAN_IS_BEHIND_REVERSE_PROXY=true</code>，使服务器允许该私有容器监听器。把 <code>CLIPMAN_ADVERTISE_URL</code> 设为客户端实际使用的 HTTPS 地址（端口非 443 时包含端口）。生成的连接文件将写入该公网地址，而非容器私有 HTTP 端口。</p>
+
+  <p>要把生成的连接文件从运行中的容器拷出：</p>
+
+  <pre><code>docker cp clipman-server:/data/clipman-server-connection.clpconf ./clipman-server-connection.clpconf</code></pre>
+
+  <p>把该文件导入 Paxclip，然后安全地保存或移除本地副本。它含服务器承载令牌，不要贴到公开问题中，也不要打印到容器日志。要在不永久暴露文件的情况下接入另一台设备，可创建临时设置链接：</p>
+
+  <pre><code>docker exec clipman-server python3 /app/clipman_server.py \
+  --config /data/clipman-server-settings.json \
+  --create-setup-link</code></pre>
+
+  <p>链接会过期并有下载次数限制；也可用同一命令改用 <code>--revoke-setup-link</code> 提前撤销。若设置页应使用独立的、仅 VPN 可访问的主机名，创建链接时传入 <code>--setup-base-url https://setup.example</code>，并在反向代理处限制该主机名。连接文件仍会把客户端指向 <code>CLIPMAN_ADVERTISE_URL</code>。永久设置链接会授予对服务器令牌的长期访问，不受支持。</p>
+
+  <p>在浏览器打开服务器根 URL 会显示一条基础运行提示，不暴露连接文件或令牌。</p>
+
+  <p>对于发布端口仅受信任局域网或 VPN 可达的服务器，显式允许该私有纯 HTTP 传输：</p>
+
+  <pre><code>docker run --detach \
+  --name clipman-server \
+  --restart unless-stopped \
+  -p 8080:8080 \
+  -e CLIPMAN_ALLOW_INSECURE_REMOTE=true \
+  -v /opt/clipman-server:/data \
+  ghcr.io/onjlouis/clipman-server:latest</code></pre>
+
+  <p>对于直接暴露到公网的端口，不要使用 <code>CLIPMAN_ALLOW_INSECURE_REMOTE=true</code>。在没有 TLS、反向代理模式或这一明确可信网络覆盖的情况下，容器会说明所需选择并停止，而不是打开不安全监听器。</p>
+
+  <p>常用容器环境变量：</p>
+
+  <table>
+    <thead>
+      <tr><th>变量</th><th>含义</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>CLIPMAN_DATA_DIR</code></td><td>容器数据文件夹，默认 <code>/data</code>。</td></tr>
+      <tr><td><code>CLIPMAN_HOST</code></td><td>容器内监听主机，默认 <code>0.0.0.0</code>。</td></tr>
+      <tr><td><code>CLIPMAN_PORT</code></td><td>容器内监听端口，默认 <code>8080</code>。</td></tr>
+      <tr><td><code>CLIPMAN_ADVERTISE_HOST</code></td><td>直连时面向客户端的主机。当 <code>CLIPMAN_HOST</code> 为通配符、而客户端连接服务器自身端口时设置此项。</td></tr>
+      <tr><td><code>CLIPMAN_ADVERTISE_URL</code></td><td>TLS 反向代理的完整公网 HTTPS 根地址，必要时含非标准公网端口。覆盖生成的客户端连接文件中的主机与端口。</td></tr>
+      <tr><td><code>CLIPMAN_IS_BEHIND_REVERSE_PROXY</code></td><td>TLS 由反向代理处理时设为 <code>true</code>。</td></tr>
+      <tr><td><code>CLIPMAN_ALLOW_INSECURE_REMOTE</code></td><td>仅当发布端口限制在可信局域网或 VPN 时设为 <code>true</code>。</td></tr>
+      <tr><td><code>CLIPMAN_CERT_FILE</code> 与 <code>CLIPMAN_KEY_FILE</code></td><td>容器内可选的直连 TLS 证书与密钥路径。</td></tr>
+    </tbody>
+  </table>
+
+  <p>服务器 ZIP 还含一个 <code>Docker</code> 文件夹，提供 Dockerfile，供希望从下载包本地构建镜像的用户使用。</p>
+  <h2 id="first-run">首次运行</h2>
+  <p>Windows 与 macOS 用户通常应通过应用包装器启动 Paxclip Server，而不是终端窗口。包装器在后台启动共享 Python 服务器，使其不进入 Alt-Tab、Dock 与 Command-Tab，把输出重定向到日志，并提供托盘或状态菜单界面执行常用操作。</p>
+
+  <h3>Windows</h3>
+  <p>运行：</p>
+
+  <pre><code>Windows\Clipman Server.exe</code></pre>
+
+  <p>Paxclip Server 出现在 Windows 通知区域。它不打开控制台窗口，也不作为普通 Alt-Tab 窗口出现。右键通知区域图标，可复制连接详情、打开设置、打开日志、重启服务器、启用或禁用开机启动，或退出。</p>
+
+  <p>Windows EXE 内含共享服务器脚本，启动时解压到 <code>%LOCALAPPDATA%\Clipman Server\Runtime</code>。解压包后，Windows 用户无需保留 Linux 或 macOS 文件夹。把 <code>Manual.html</code> 与 <code>LICENSE.txt</code> 放在可访问处备查。仍须安装 Python 3，因为 EXE 只是共享 Python 服务器的后台包装器，不捆绑 Python 运行时。</p>
+
+  <h3>macOS</h3>
+  <p>Mac 服务器应用要求 macOS 13 或更新版本，含 macOS 26。更新会在替换已安装应用前检查声明的最低 macOS 版本。若已装了不兼容更新，下载当前服务器 ZIP，仅替换 <code>Clipman Server.app</code>；设置与数据库保留在 Application Support 中。</p>
+  <p>运行：</p>
+
+  <pre><code>macOS/Clipman Server.app</code></pre>
+
+  <p>Paxclip Server 出现在 macOS 菜单栏。它不保留终端窗口，也不出现在 Dock 或 Command-Tab。点击菜单栏条目，可复制连接详情、打开设置、打开日志、重启服务器、启用或禁用登录启动，或退出。</p>
+
+  <p>macOS 应用在 Resources 文件夹中捆绑共享服务器脚本，用 Python 3 运行。必须安装 Python 3。包装器依次查找 <code>/opt/homebrew/bin/python3</code>、<code>/usr/local/bin/python3</code> 与 <code>/usr/bin/python3</code>。干净的 Mac 上，用 Homebrew 安装 Python 3，或安装 Apple 命令行工具（若它在你的系统上提供 <code>/usr/bin/python3</code>）。</p>
+
+  <h3>Linux</h3>
+  <p>Linux 上（尤其树莓派或 VPS）优先使用上文所述安装程序。要从解压包临时手动运行：</p>
+
+  <pre><code>python3 clipman_server.py</code></pre>
+
+  <h3>命令行诊断</h3>
+  <p>仅用于排查问题：保留了完整服务器包的用户可从包根目录直接运行共享 Python 服务器：</p>
+
+  <pre><code>python3 clipman_server.py        # macOS 或 Linux
+py -3 clipman_server.py          # 装有 Python 启动器的 Windows</code></pre>
+
+  <p>这在你刻意需要控制台输出时有用，不是日常推荐的运行方式。Windows 与 macOS 上，包装器菜单的<strong>打开设置文件夹</strong>、<strong>打开日志文件夹</strong>与<strong>复制连接详情</strong>命令通常比手动运行服务器更方便。</p>
+
+  <p>首次运行时，服务器创建设置文件，含随机持久监听端口、随机承载令牌、私有数据目录、受管日志文件，以及设置文件旁可导入与可读两种连接文件。新端口选在 Windows 通常为临时连接保留的范围之外，使 Windows 重启后保存的端口更不容易不可用。</p>
+
+  <p>后续启动在无改动时读取已有设置，不覆盖设置文件。较新服务器引入的设置在旧文件缺失时于内存中应用；不会只因缺少默认值就展开文件。首次运行默认值与刻意的命令行改动仍会保存。Paxclip Server 还阻止两个服务器进程同时使用同一数据文件夹；第二个进程以明确消息退出。正常停止或崩溃后，操作系统锁自动释放，旧锁标记无需手动清理。</p>
+
+  <p>之后可用以下命令显示令牌：</p>
+
+  <pre><code>python3 clipman_server.py --show-token</code></pre>
+
+  <h2 id="startup">随系统启动</h2>
+  <p>Paxclip Server 旨在后台安静运行。使用下文对应平台的启动方式，而不是留一个终端开着。</p>
+
+  <h3>Windows 启动</h3>
+  <ol>
+    <li>启动 <code>Windows\Clipman Server.exe</code>。</li>
+    <li>打开 Paxclip Server 通知区域菜单。</li>
+    <li>选择<strong>开机时运行</strong>。</li>
+  </ol>
+
+  <p>Windows 包装器写入每用户启动项，并隐藏启动 Python 服务器。之后若移动服务器文件夹，把启动关闭再开启一次，使启动项指向新位置。</p>
+
+  <h3>macOS 登录启动</h3>
+  <ol>
+    <li>启动 <code>macOS/Clipman Server.app</code>。</li>
+    <li>打开 Paxclip Server 状态菜单。</li>
+    <li>选择<strong>登录时运行</strong>。</li>
+  </ol>
+
+  <p>macOS 包装器创建每用户 LaunchAgent，在登录时启动菜单栏服务器应用。之后若移动应用，把登录运行关闭再开启一次，使 LaunchAgent 指向新位置。</p>
+
+  <h3>Linux 启动</h3>
+  <p>Linux 安装程序为 systemd 或（配合 turnstile 的）runit 写入用户服务。便携辅助命令启动所选服务类型：</p>
+
+  <pre><code>clipmanserver start</code></pre>
+
+  <p>systemd 上，<code>clipmanserver start</code> 还会检查用户驻留并尝试启用。等效的直接设置为：</p>
+
+  <pre><code>sudo loginctl enable-linger "$USER"
+systemctl --user enable --now clipman-server.service</code></pre>
+
+  <p><code>clipmanserver status</code> 报告无需登录即可开机启动是否已启用。安装程序之后不会自动禁用驻留，因为其他每用户服务可能依赖它。在移除所有此类服务后要刻意禁用，运行 <code>sudo loginctl disable-linger "$USER"</code>。</p>
+
+  <p>runit 上，服务由 <code>~/.config/service/clipman-server</code> 监督。两种服务管理器的日常服务控制都用 <code>clipmanserver status</code>、<code>clipmanserver restart</code> 与 <code>clipmanserver stop</code>。</p>
+
+  <h2 id="updates">更新</h2>
+  <p>服务器更新以独立的 <code>ClipmanServer-...</code> ZIP 发布；稳定的最新服务器下载始终指向最新发布的服务器包。服务器包可自行更新，而不改动 Paxclip 客户端设置或服务器数据库，因为它们保存在每用户数据文件夹，而非解压下载文件夹内。</p>
+
+  <p><strong>主要版本要点（按原项目更新记录译述，原问题/PR 链接已移除占位）：</strong></p>
+  <ul>
+    <li>2.7.2：修复 Mac 包意外要求构建机器较新 macOS 版本的问题；Mac 服务器明确面向 macOS 13 及以上（含 macOS 26），并在替换已安装应用前检查更新声明的最低 macOS 版本。</li>
+    <li>2.7.1：修复连接处理缺陷——停滞的 TLS 握手占住监听器时，服务器可能停止响应所有客户端。TLS 握手现运行于工作线程、15 秒超时，空闲 HTTP 连接 60 秒过期。该修复覆盖 Linux、Docker 与 Windows/Mac 包装器，无需客户端更新或数据库迁移。</li>
+    <li>2.7.0：为已有加密历史增加可选 HTTPS 浏览器界面；浏览器访问默认关闭，需要服务器令牌与已有历史密码，不保存登录态；原生客户端及其数据库格式不变。</li>
+    <li>2.7.0 起，ZIP 更新还要求固定发布者签名；缺失或无效签名会在替换文件前中止更新。Linux 用 OpenSSL 校验。旧服务器首次升级无法强制此校验，后续更新使用新校验器。</li>
+    <li>2.6.7：修复 HTTPS 反向代理后的 Docker 接入；生成的连接文件现使用配置的公网 HTTPS 地址与端口，而非私有容器端口；访问服务器根只显示最小运行提示，不暴露凭据；临时设置链接仍限时且可撤销。</li>
+    <li>2.6.6：启动时及此后每小时，跨每个数据库分桶（含不活跃的同步规则与频道分桶）强制备份保留；新备份使用实际创建时间。</li>
+    <li>2.6.5：官方容器发布为一个多平台镜像，覆盖 64 位 x86、64 位 ARM 与 32 位 ARMv7（含新旧树莓派）；收紧数据库分桶路径校验；Linux 服务器更新要求 TLS 1.2 或更新版本。</li>
+    <li>2.6.4：改进私有 HTTPS 证书创建；交互式 Linux 设置检测活动的非回环 IPv4/IPv6 地址并询问是否纳入；Windows 提供可访问的勾选地址列表；Mac 提供全部包含、跳过或取消；各平台也接受逗号分隔的额外主机名。</li>
+    <li>2.6.3：让用户级 systemd 安装在树莓派 OS Lite 等无头系统上真正持久化；安装程序与 <code>clipmanserver start</code> 在允许时检测并启用用户驻留，<code>clipmanserver status</code> 报告开机免登录状态，受阻时给出所需管理员命令。</li>
+    <li>2.6.2：修复 Void Linux 等 runit 系统上的更新；更新备份保留持久服务定义，回滚保留活跃监督状态。</li>
+    <li>2.6.1：加固系统安装上，管理员更改设置或创建临时设置链接时，保留配置服务账户为属主，使在线服务能读取其私有 <code>0600</code> 设置与设置状态文件。</li>
+    <li>2.6.0：新增临时浏览器接入；服务器管理员可创建短期设置页，在新设备打开并下载已有可导入 <code>.clpconf</code> 连接文件，无需手动复制地址或令牌。随机设置码仅以 SHA-256 哈希存储，设置路径从日志脱敏，页面不发送分析或外部资源，链接同时按时间与下载次数过期。公开设置页要求 HTTPS；明文 HTTP 仅接受本地、私有网络或 VPN 地址。</li>
+    <li>2.5.0：为 Void Linux 及其他 runit 系统新增原生 runit 与 turnstile 支持，同时保留既有 systemd 与手动启动选择；阻止两个服务器进程写同一数据文件夹；常规启动不再仅为在内存中套用缺失默认值而重写已有设置文件。</li>
+    <li>2.4.3：为已有系统级 Linux 服务提供受支持的管理与事务性更新；保留专用服务账户与加固服务定义的同时，使用常规 <code>clipmanserver</code> 命令；程序替换保留文件属主与权限，本地校验重启后的服务器，健康检查失败则还原先前程序。</li>
+    <li>2.4.2：新增安全的 Linux 命令更改监听主机；阻止连接文件含不可用的通配符地址；新地址无法启动时还原先前可用配置。</li>
+    <li>2.4.1：修复 HTTPS 安装（宣传地址无法连回服务器私有监听端口）的 Linux 更新；更新程序在校验宣传 TLS 证书名的同时检查本地监听器；服务确实无法启动时，更新错误在还原先前程序前给出有用的服务状态详情。</li>
+  </ul>
+
+  <p>Windows 与 macOS 默认每天检查服务器更新并自动安装。在通知区域或菜单栏菜单中用<strong>自动安装更新</strong>开关关闭或恢复该行为；<strong>检查更新</strong>仍可用于立即手动检查。若有更新的服务器 ZIP，包装器下载 ZIP、关闭包装器、替换对应平台服务器应用，再重启更新后的包装器。</p>
+
+  <p>2.3.0 起，打包服务器版本与 Paxclip 2.3.0 对齐，Windows、macOS 与新 Linux 安装默认自动更新，并确保服务器更新程序忽略普通 Paxclip 客户端版本号；此后服务器与客户端发布相互独立。</p>
+
+  <p>Windows 与 macOS 包装器还为脚本与诊断支持以下命令行开关：</p>
+
+  <table>
+    <thead>
+      <tr><th>开关</th><th>用途</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>--version</code></td><td>显示服务器包装器版本。</td></tr>
+      <tr><td><code>--check-updates</code></td><td>在 GitHub 发布中检查是否有更新的 Paxclip Server 包。</td></tr>
+      <tr><td><code>--install-update</code></td><td>检查更新的 Paxclip Server 包，有则安装。</td></tr>
+      <tr><td><code>--install-update --silent</code></td><td>在可能时不提示即安装更新的服务器包。</td></tr>
+    </tbody>
+  </table>
+
+  <p>已安装的 Linux 服务器提供：</p>
+
+  <pre><code>clipmanserver check-update
+clipmanserver update</code></pre>
+
+  <p>每个服务器更新程序都通过 HTTPS 下载确切版本的服务器 ZIP，并在替换程序文件前校验其 GitHub SHA-256 摘要。Linux 还拒绝不安全归档路径、检查包清单并暂存替换。常规每用户更新会备份已安装的程序、启动器、辅助命令与服务文件；系统受管更新只快照其获准替换的程序文件。两种模式都不含设置、数据库、日志、备份、证书或令牌。安装后重启服务器并检查健康端点；若更新后服务未恢复健康，先前程序文件会自动还原并重启。</p>
+
+  <p>新 Linux 安装支持通过 systemd 用户定时器或受监督 runit 更新服务进行每日自动更新。用以下命令查看、启用或禁用：</p>
+
+  <pre><code>clipmanserver enable-auto-updates
+clipmanserver update-status
+clipmanserver disable-auto-updates</code></pre>
+
+  <p>systemd 定时器在开机后至少等待 15 分钟，每天最多运行一次、带随机延迟，并记住错过的运行。runit 更新服务在启动后等待 15 分钟，受监督期间每天检查一次。容器安装应继续通过拉取更新镜像来更新，而不是修改运行中的容器。</p>
+
+  <h3>监听端口不可用</h3>
+  <p>若其他程序或操作系统占用了已保存的监听端口，Paxclip Server 报告<strong>端口不可用</strong>并停止，而不是反复重启。设置、令牌、证书、数据库与备份保持不变。</p>
+
+  <p>Windows 或 macOS 上，打开服务器通知区域或菜单栏菜单，选择<strong>更改监听端口</strong>。服务器建议一个可用的持久端口，保存它，刷新两个连接文件并重启。已安装的 Linux 服务器运行：</p>
+
+  <pre><code>clipmanserver port</code></pre>
+
+  <p>也可直接指定一个已校验端口，例如 <code>clipmanserver port 25766</code>。更改端口后，在每个 Paxclip 客户端更新服务器地址，或导入刷新后的 <code>clipman-server-connection.clpconf</code> 文件。更改端口不会改变令牌，也不选择不同数据库分桶。</p>
+
+  <h2 id="temporary-setup">临时浏览器设置</h2>
+  <p>临时浏览器设置是配置另一台 Paxclip 客户端的便捷方式，不必长期在线保留连接页。Windows 或 macOS 上，打开服务器菜单，选择<strong>创建临时设置链接</strong>。服务器复制 URL、在默认浏览器打开，并报告其过期时间与下载次数。接入完成后尽快选择<strong>撤销临时设置链接</strong>。</p>
+
+  <p>已安装的 Linux 服务器使用：</p>
+
+  <pre><code>clipmanserver setup-link
+clipmanserver revoke-setup-link</code></pre>
+
+  <p>默认链接持续 30 分钟，允许五次连接文件下载。可选值设置存活分钟数与下载次数：</p>
+
+  <pre><code>clipmanserver setup-link 10 2</code></pre>
+
+  <p>创建另一个链接会替换前一个。服务器只在 <code>clipman-server-setup-link.json</code> 中保存随机设置码的哈希，不保存可用的设置 URL。成功下载连接文件会在文件发出前消耗一次使用，因此中断传输可能消耗一次使用而不暴露额外凭据。浏览器预览与 <code>HEAD</code> 请求不消耗使用。</p>
+
+  <p>页面含一个明确的连接文件下载、简明的平台说明、指向当前 Paxclip 下载的链接，不含脚本、分析、外部图片或自动下载。浏览器识别仅用于把最相关说明排在前面；各平台说明与下载链接仍然可用。</p>
+
+  <p>下载的文件含永久服务器令牌，以及配置时的公网私有证书机构。它从不含 Paxclip 历史密码。像普通连接文件一样对待：只传输到你控制的设备，导入后删除。</p>
+
+  <p>私有局域网、Tailscale 或其他 VPN 下，Paxclip Server 可从 <code>AdvertiseHost</code> 与 <code>Port</code> 推断浏览器 URL。公网反向代理下，把其 HTTPS 根地址加入生效设置文件，例如：</p>
+
+  <pre><code>"SetupBaseUrl": "https://clipman.example"</code></pre>
+
+  <p>即使主服务器监听器被刻意允许使用不安全远程 HTTP，公开 HTTP 设置链接仍会被拒绝。也可使用直连私有 CA HTTPS，但浏览器必须已信任该私有机构；下载的 <code>.clpconf</code> 继续为 Paxclip 自身提供应用级信任。</p>
+
+  <h2 id="browser-history">可选浏览器历史</h2>
+  <p>浏览器历史与临时接入相互独立。管理员必须显式开启。开启期间它在 <code>https://your-server.example/web/</code> 可用，不是会过期的设置链接。仅在可信设备与浏览器上使用，并遵守雇主的安装与网络策略。</p>
+  <h3>启用或关闭访问</h3>
+  <p>先配置可用的 HTTPS。Windows 或 Mac 上，在服务器托盘或菜单附加项中选择<strong>启用浏览器访问</strong>，再选择<strong>打开浏览器历史</strong>。启用会在保存前校验配置并重启服务器。再次选择启用浏览器访问即关闭。</p>
+  <p>已安装的 Linux 用户服务：</p>
+  <pre><code>clipman-server --enable-web-client
+clipmanserver restart
+clipman-server --show-web-url</code></pre>
+  <p>用 <code>clipman-server --disable-web-client</code> 关闭，再重启。<code>clipman-server</code> 是已安装程序启动器；<code>clipmanserver</code> 管理其服务。系统服务则把其常规 <code>--config</code> 路径传给 <code>clipman_server.py</code> 并重启该服务。这些开关只改设置并退出，不会再启动一个监听器。即使旧更新程序只替换服务器程序，打包服务器仍自带浏览器资源。</p>
+  <h3>HTTPS 与反向代理</h3>
+  <p>直连 HTTPS 使用已有证书与宣传服务器地址。私有机构必须被浏览器或操作系统信任；导入原生 Paxclip 配置文件并不建立浏览器信任。不要绕过证书警告。公网证书对浏览器通常更简单。</p>
+  <p>HTTPS 反向代理后，把 <code>AdvertiseUrl</code> 设为公网 HTTPS 源站，把 <code>WebProxyAddresses</code> 设为连接 Paxclip 的代理确切 IP。代理必须把上游 <code>Host</code> 替换为该公网主机名与端口，并把 <code>X-Forwarded-Proto</code> 替换为 <code>https</code>。上游监听器保持私有。原样转发现有 API 与 <code>/web/</code>，不支持额外 URL 前缀。其他对等方发来的转发头不被信任。</p>
+  <pre><code>python3 clipman_server.py --config /path/to/settings.json \
+  --advertise-url https://clip.example.com \
+  --web-proxy-address 127.0.0.1 --enable-web-client</code></pre>
+  <p>Docker 中，直连 TLS 用 <code>CLIPMAN_WEB_CLIENT=true</code>；或配合 <code>CLIPMAN_IS_BEHIND_REVERSE_PROXY=true</code>、<code>CLIPMAN_ADVERTISE_URL</code> 与 <code>CLIPMAN_WEB_PROXY_ADDRESSES</code>。最后一个变量是空格分隔的字面代理对等 IP 列表，不是客户端地址、主机名或网络。示例 IP 仅在它确实是代理对等方时适用。设 <code>CLIPMAN_WEB_CLIENT=false</code> 在容器启动时关闭访问；省略则保留已保存设置。</p>
+  <h3>使用已有历史</h3>
+  <p>打开浏览器地址，输入服务器令牌或导入其连接文件，再输入已有的非空历史密码。浏览器拒绝创建缺失的历史分桶，因此错误密码不会静默产生空历史。其连接文件必须指向同一 HTTPS 源站。不支持明文或压缩、未加密的历史。</p>
+  <p>搜索文本、链接、富文本，或文本与链接组合。编号分页控件出现在列表上下方，下方有分页导航标题。链接单独打开，不向 Paxclip 授予 opener 访问。富文本支持语义 HTML 与受限大小的 PNG/JPEG 图片；活动内容、外部图片与样式会被移除。纯 RTF 条目可作为纯文本查看与复制。这些显示限制不改动已保存历史。</p>
+  <p>快速剪藏添加纯文本或链接。回车插入换行；Control+Enter 或 Command+Enter 发送。剪贴板权限因浏览器而异，手动复制与普通文本框粘贴仍可用。选择刷新获取其他客户端的更改。导航与搜索使用已加载历史，无额外请求，没有后台轮询。完整加密历史在筛选前下载，因此大历史与慢速网络可能耗时。</p>
+  <p>此处不可用：编辑、删除、文件历史、模板与机器本地机密。这些操作请用原生客户端。频道订阅遵循已有同步规则，不是按用户的访问控制。</p>
+  <h3>隐私限制</h3>
+  <p>解密与同步在 WebAssembly 工作线程中运行。密码与解锁历史保留在浏览器中，不上传服务器。所选条目由页面自身显示。登录态与历史不保存到 Cookie、本地存储、会话存储、IndexedDB 或服务工作线程。断开连接会清除界面并终止工作线程；五分钟无交互也断开。关闭标签页结束会话。已断开的操作无法重新打开私有查看器或草稿。</p>
+  <p>不过，浏览器会执行你服务器与代理提供的代码。被攻陷的主机、扩展或借用的电脑可读取你解锁的内容；HTTPS 不能让不可信设备变得安全。无缓存头与断开连接无法保证内存擦除、清除操作系统剪贴板，或撤回服务器已收到的上传。关闭界面只停止其常规请求，不撤销某人已知的令牌或密码。使用强而不同的密码，并保持服务器与浏览器更新。</p>
+
+  <h2 id="connection-info">连接文件</h2>
+  <p>提供 <code>clipman-server-connection.clpconf</code>，是为了让用户不必打开或编辑 JSON 设置、也不必逐项复制取值。从 Paxclip 设置或首选项的服务器分区导入。Android 与 iOS 上也可直接从系统文件浏览器打开该文件。Paxclip 要求正常解锁设备，显示服务器地址供核对，令牌保持隐藏，要求非空历史密码，并在应用前等待<strong>保存</strong>。</p>
+
+  <p>服务器还写 <code>clipman-server-connection.txt</code>，用于可读的手动设置与旧客户端。它含：</p>
+
+  <pre><code>Server address:
+Port:
+Token:</code></pre>
+
+  <p>两个文件都含私有服务器令牌。所有 Paxclip 客户端配置完成后，删除它们，或把详情移到密码管理器。若两个都删了，服务器不会在每次启动时重建它们。Windows 与 macOS 上，再次需要地址、端口与令牌时，用包装器菜单的<strong>复制连接详情</strong>命令。</p>
+
+  <p>默认连接详情位置：</p>
+
+  <table>
+    <thead>
+      <tr><th>平台</th><th>可导入连接文件</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Windows 包装器</td><td><code>%LOCALAPPDATA%\Clipman Server\clipman-server-connection.clpconf</code></td></tr>
+      <tr><td>macOS 包装器</td><td><code>~/Library/Application Support/Clipman Server/clipman-server-connection.clpconf</code></td></tr>
+      <tr><td>Linux 安装程序</td><td><code>~/.config/clipman-server/clipman-server-connection.clpconf</code></td></tr>
+      <tr><td>直接运行包</td><td><code>./Settings/clipman-server-connection.clpconf</code></td></tr>
+    </tbody>
+  </table>
+
+  <p>Linux 安装上，可有意重建该文件：</p>
+
+  <pre><code>clipmanserver connection</code></pre>
+
+  <p>没有 Linux 安装程序时，直接运行 Python 服务器：</p>
+
+  <pre><code>python3 clipman_server.py --write-connection-info        # macOS 或 Linux
+py -3 clipman_server.py --write-connection-info          # 装有 Python 启动器的 Windows</code></pre>
+
+  <h2 id="settings-example">带注释的设置示例</h2>
+  <p>服务器包含一份带注释的设置示例：</p>
+
+  <pre><code>clipman-server-settings.example.jsonc</code></pre>
+
+  <p>该文件列出每个服务器设置，解释其作用，并给出私有网络、VPN、直连 HTTPS、日志与备份的常用取值。当真实设置文件显得过于简略时，可对照本手册阅读。</p>
+
+  <p>生效设置文件是普通 JSON，不支持注释。不要把整段带注释示例覆盖到生效设置文件。相反，把想要的具体设置名与值复制到 <code>clipman-server-settings.json</code>，再重启 Paxclip Server。</p>
+
+  <p>若通过 Windows 或 macOS 包装器运行 Paxclip Server，用包装器菜单打开设置文件夹。Linux 安装上，设置文件通常位于：</p>
+
+  <pre><code>~/.config/clipman-server/clipman-server-settings.json</code></pre>
+
+  <h2 id="linux-helper">Linux 辅助命令</h2>
+  <p>Linux 安装程序在 <code>~/.local/bin</code> 创建两个启动器：</p>
+
+  <table>
+    <thead>
+      <tr><th>命令</th><th>用途</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>clipman-server</code></td><td>直接运行服务器程序，接受每个高级命令行开关。</td></tr>
+      <tr><td><code>clipmanserver</code></td><td>仅 Linux 的友好辅助命令，用于常见管理任务。</td></tr>
+    </tbody>
+  </table>
+
+  <p>辅助命令：</p>
+
+  <pre><code>clipmanserver start
+clipmanserver stop
+clipmanserver restart
+clipmanserver status
+clipmanserver list
+clipmanserver list-json
+clipmanserver prune [days]
+clipmanserver delete &lt;database-id&gt;
+clipmanserver force-delete &lt;database-id&gt;
+clipmanserver console
+clipmanserver token
+clipmanserver connection
+clipmanserver host [listening-address] [client-address]
+clipmanserver version
+clipmanserver check-update
+clipmanserver update
+clipmanserver enable-auto-updates
+clipmanserver disable-auto-updates
+clipmanserver update-status</code></pre>
+
+  <p><code>start</code>、<code>stop</code>、<code>restart</code> 与 <code>status</code> 在可用时使用已安装的用户 systemd 或 turnstile 管理的 runit 服务。<code>console</code> 在当前终端运行服务器，可直接查看消息；控制台模式按 Ctrl+C 干净停止服务器。<code>host</code> 不带地址时报告当前监听器；带地址时更新设置、刷新连接文件、重启并校验服务器，失败则还原先前配置。<code>list</code> 显示易读的短 ID；<code>list-json</code> 显示完整 ID 以便维护。<code>prune</code> 把按配置天数不活跃的分桶移出，或按命令后输入的天数。<code>delete</code> 拒绝最近 24 小时内接触过的分桶；<code>force-delete</code> 是你仔细核对后刻意使用的覆盖选项。由于服务器用独占进程锁保护数据根，已安装辅助命令会为确认的清理或删除工作短暂停止运行中的受管服务，并在之后始终尝试重启。更新命令使用上文所述的安全更新与回滚流程。</p>
+
+  <h2 id="existing-history">从已有历史起步</h2>
+  <p>不要手动把已有 <code>.clipdb</code> 复制到服务器数据库文件夹。服务器数据库分桶由 Paxclip 客户端根据服务器令牌与 Paxclip 历史密码推导。服务器刻意不知道该历史密码，因此无法安全判断导入文件属于哪个分桶。</p>
+
+  <p>要从已有历史启动新服务器，使用已含所需历史的 Paxclip 客户端：</p>
+
+  <ol>
+    <li>安装并启动 Paxclip Server。</li>
+    <li>在 Paxclip 首选项导入 <code>clipman-server-connection.clpconf</code>，或从可读文本文件复制地址与令牌。</li>
+    <li>在已有所需历史的 Paxclip 客户端上打开首选项。</li>
+    <li>把存储类型设为<strong>Paxclip Server</strong>，输入服务器地址与令牌，并保持相同 Paxclip 历史密码。</li>
+    <li>让该客户端先连接。它会把已有历史上传或合并到正确的、按密码隔离的服务器分桶。</li>
+    <li>然后用同一服务器令牌与历史密码连接其他客户端。</li>
+  </ol>
+
+  <h2 id="client-settings">客户端设置</h2>
+  <p>在 Paxclip 首选项中：</p>
+
+  <ol>
+    <li>选择<strong>导入服务器文件</strong>，选择 <code>clipman-server-connection.clpconf</code>，或手动输入服务器主机与令牌。</li>
+    <li>核对导入的服务器地址，再保存首选项。</li>
+    <li>Paxclip 数据文件夹保留在该机器本地，用于设置与缓存。</li>
+  </ol>
+
+  <p>服务器路径是额外存储路径，不替代本地缓存与设置。</p>
+
+  <h2 id="private-network">私有局域网或 VPN</h2>
+  <p>对于仅 Tailscale 的已安装服务器，直接绑定其 Tailscale 地址：</p>
+
+  <pre><code>clipmanserver host 100.64.0.10</code></pre>
+
+  <p>把示例替换为服务器自身的 Tailscale 地址。若服务器已被刻意配置为允许全接口 HTTP 监听器，可同时提供两个值，给客户端一个真实可达地址：</p>
+
+  <pre><code>clipmanserver host 0.0.0.0 100.64.0.10</code></pre>
+
+  <p>第一个值控制服务器监听位置；可选第二个值写入连接文件供客户端使用。<code>0.0.0.0</code>、<code>::</code> 等通配符值从不导出为客户端目标。<code>host</code> 命令不会削弱 HTTP 安全检查，也不会启用公网不安全监听。</p>
+
+  <p>然后用以下方式配置 Paxclip 客户端：</p>
+
+  <pre><code>clipman://server-name-or-tailscale-ip:port</code></pre>
+
+  <p>仅当端口只从可信私有网络或 VPN 客户端可达时使用此方式。</p>
+
+  <h2 id="private-ca">私有 CA 的 HTTPS</h2>
+  <p>对于不想购买证书、也不想通过公网 DNS 发布私有服务器而又需要 HTTPS 的用户，Paxclip Server 可创建自己的私有证书机构与服务器证书。需要 OpenSSL。生成的私钥保留在服务器设置文件夹，绝不能复制到客户端设备。</p>
+
+  <p>Windows 上，从 Paxclip Server 通知区域菜单选择<strong>创建或续期 HTTPS 证书</strong>。macOS 上在菜单栏菜单使用同一命令。已安装的 Linux 服务器运行：</p>
+
+  <pre><code>clipmanserver cert</code></pre>
+
+  <p>交互式证书创建检测电脑活动的非回环 IP 地址，列出完整清单并询问是否纳入。随后接受逗号分隔的额外主机名。本地回环、已配置的监听与宣传地址、电脑名自动纳入。接受前核对检测到的地址，尤其在有临时 VPN 或 IPv6 地址的电脑上。</p>
+
+  <p>脚本与无人值守设置中，为客户端使用的每个 DNS 名或地址显式重复 <code>--cert-host</code> 与 <code>--cert-ip</code>，例如 <code>clipmanserver cert --cert-host server-name --cert-ip 100.64.0.10</code>。提供任一选项即保持命令非交互。正常续期时服务器复用已有私有机构，创建有效期 397 天的新服务器证书，更新 HTTPS 设置，并用 <code>https://</code> 地址重写连接文件。用 <code>--new-ca</code> 创建新机构是刻意的恢复操作，因为每个已连接客户端都必须导入替换机构。</p>
+
+  <h3>连接现有客户端</h3>
+  <ol>
+    <li>通过可信渠道，把 <code>clipman-server-connection.clpconf</code> 从服务器设置文件夹传出。文件含私有服务器令牌与公网机构。</li>
+    <li>在 Paxclip 中打开或导入文件。核对显示的 HTTPS 主机、机构主题、到期日期与 SHA-256 指纹。</li>
+    <li>单独输入历史密码，再选择保存或应用。仅导入不会更改活跃连接。</li>
+    <li>在移除任何旧操作系统信任条目之前，先确认同步成功。</li>
+  </ol>
+
+  <p>现有客户端校验内嵌机构，且只在 Paxclip 内部、只针对已核对的 HTTPS 主机使用它。主机名、有效期、签名用途与服务器证书用途检查仍然适用。配置内嵌机构后，Paxclip 不会为该配置文件回退到公网系统机构。再次导出连接时，若机构仍匹配已保存主机，会保留该机构。</p>
+
+  <p>Windows 与 macOS 服务器菜单可复制机构指纹。已安装的 Linux 服务器运行：</p>
+
+  <pre><code>clipmanserver fingerprint</code></pre>
+
+  <h3>旧客户端与恢复</h3>
+  <p>旧客户端不识别内嵌机构。对这些客户端或手动恢复，使用 Windows 或 macOS 服务器菜单的<strong>分享证书机构</strong>，或运行：</p>
+
+  <pre><code>clipmanserver share-ca</code></pre>
+
+  <p>这会在随机高位端口与不可猜测路径上临时提供公网 <code>clipman-server-ca.crt</code>。首次成功下载或十分钟后停止。仅在可信局域网或 VPN 上使用，并通过独立可信渠道比对 SHA-256 指纹。分享命令从不提供任一私钥。</p>
+
+  <p>旧版操作系统安装位置：Windows 当前用户受信任根证书机构，macOS 钥匙串访问信任设置，Android 用户 CA 设置，iPhone 或 iPad 的描述文件与证书信任设置。升级后，导入刷新的 <code>.clpconf</code>，验证同步，移除旧操作系统机构，重启 Paxclip，再次验证同步。旧机构移除前，它在 Paxclip 之外仍受信任。</p>
+
+  <p>即使机构正确，不同地址也会主机名校验失败。更改已保存主机会清除应用级机构信任，需要复核或重新导入。移除机构不会删除服务器地址、令牌或历史密码，但除非再次导入机构或操作系统仍信任它，私有 CA 服务器会停止同步。活跃证书剩余不足 30 天时，Paxclip Server 向日志写入警告；健康响应含证书到期日期。证书或密钥任一缺失、不可读或不匹配时，服务器拒绝打开监听器，并报告确切配置问题，而不是回退到 HTTP。</p>
+
+  <p>Paxclip Server 自行终止 TLS 时，内嵌机构流程直接适用。使用公网受信任证书的反向代理不需要内嵌机构；使用私有机构的反向代理需要单独导入该机构并绑定到公网 HTTPS 主机。</p>
+
+  <h3>Docker</h3>
+  <p>设 <code>CLIPMAN_SELF_SIGNED_CERT=true</code>，在挂载的 <code>/data</code> 卷中创建并复用私有机构。可选逗号分隔的 <code>CLIPMAN_CERT_HOSTS</code> 与 <code>CLIPMAN_CERT_IPS</code> 值向服务器证书添加名称与地址。保持卷持久：删除卷也会删除续期所需的私有机构。</p>
+
+  <h2 id="public">VPS 或公网环境</h2>
+  <p>VPS 或任何面向互联网的部署，使用 HTTPS。</p>
+
+  <p>直连 TLS 示例：</p>
+
+  <pre><code>python3 clipman_server.py \
+  --host 0.0.0.0 \
+  --advertise-host example.com \
+  --cert-file /etc/letsencrypt/live/example.com/fullchain.pem \
+  --key-file /etc/letsencrypt/live/example.com/privkey.pem</code></pre>
+
+  <p><code>--host</code> 控制服务器监听位置；<code>--advertise-host</code> 控制写入连接文件的主机名。服务器绑定私有 IP 地址时，用证书 DNS 名作为宣传主机。</p>
+
+  <p>也可在 localhost 运行服务器，置于 nginx、Caddy 或 Apache 等反向代理之后。此时公网客户端地址仍应为 HTTPS。</p>
+
+  <h2 id="paths">文件与路径</h2>
+  <p>从解压服务器包直接运行时，设置与连接文件保留在该包旁：</p>
+
+  <pre><code>Settings file:      ./Settings/clipman-server-settings.json
+Importable connection: ./Settings/clipman-server-connection.clpconf
+Readable connection:   ./Settings/clipman-server-connection.txt</code></pre>
+
+  <p>默认数据与日志位置因操作系统而异：</p>
+
+  <h3>Linux</h3>
+
+  <pre><code>Settings:           ~/.config/clipman-server/clipman-server-settings.json
+Importable connection: ~/.config/clipman-server/clipman-server-connection.clpconf
+Readable connection:   ~/.config/clipman-server/clipman-server-connection.txt
+Databases:          ~/.local/share/clipman-server/Databases/&lt;database-id&gt;/clipman-history.clipdb
+Backups:            ~/.local/share/clipman-server/Databases/&lt;database-id&gt;/ServerBackups/
+Logs:               ~/.local/state/clipman-server/logs/clipman-server.log</code></pre>
+
+  <h3>Windows</h3>
+
+  <pre><code>Settings:           %LOCALAPPDATA%\Clipman Server\clipman-server-settings.json
+Importable connection: %LOCALAPPDATA%\Clipman Server\clipman-server-connection.clpconf
+Readable connection:   %LOCALAPPDATA%\Clipman Server\clipman-server-connection.txt
+Runtime script:     %LOCALAPPDATA%\Clipman Server\Runtime\clipman_server.py
+Databases:          %LOCALAPPDATA%\Clipman Server\Databases\&lt;database-id&gt;\clipman-history.clipdb
+Backups:            %LOCALAPPDATA%\Clipman Server\Databases\&lt;database-id&gt;\ServerBackups\
+Logs:               %LOCALAPPDATA%\Clipman Server\logs\clipman-server.log</code></pre>
+
+  <h3>macOS</h3>
+
+  <pre><code>Settings:           ~/Library/Application Support/Clipman Server/clipman-server-settings.json
+Importable connection: ~/Library/Application Support/Clipman Server/clipman-server-connection.clpconf
+Readable connection:   ~/Library/Application Support/Clipman Server/clipman-server-connection.txt
+Runtime script:     Clipman Server.app/Contents/Resources/clipman_server.py
+Databases:          ~/Library/Application Support/Clipman Server/Databases/&lt;database-id&gt;/clipman-history.clipdb
+Backups:            ~/Library/Application Support/Clipman Server/Databases/&lt;database-id&gt;/ServerBackups/
+Logs:               ~/Library/Logs/Clipman Server/logs/clipman-server.log</code></pre>
+
+  <p>系统服务使用管理员拥有的路径，例如：</p>
+
+  <pre><code>/etc/clipman-server/clipman-server-settings.json
+/var/lib/clipman-server
+/var/log/clipman-server/clipman-server.log</code></pre>
+
+  <h2 id="multiple-databases">多个数据库</h2>
+  <p>如<a href="#sharing-a-server">共享一台服务器</a>所述，客户端根据服务器令牌与 Paxclip 历史密码推导服务端数据库 ID。因此一台服务器可保存多份独立的 Paxclip 历史，无需为每份发放不同令牌。</p>
+
+  <p>使用同一令牌与同一历史密码的客户端使用同一数据库分桶。使用错误或不同历史密码的客户端使用不同分桶，无法覆盖已有历史。</p>
+
+  <p>使用 Paxclip 同步规则功能的客户端，在同一令牌与密码下创建更多分桶：每个同步频道一个额外分桶，另加一个存放规则文档的小分桶。维护上它们与其他数据库分桶行为相同，包括列出、备份与陈旧分桶清理。备份按分桶进行，因此频道分桶与规则分桶各自保留备份历史，与核心分桶并列。用户从同步规则删除某频道后，客户端把条目改道他处，随后在服务器上把该频道分桶留空；服务器无法知道频道已删除，因此清空的分桶不会自动移除。管理员可用下文所述同样的 <code>--delete-database</code> 与陈旧分桶工具找到并移除这类孤立分桶。</p>
+
+  <h2 id="database-maintenance">数据库维护</h2>
+  <p>服务器在每个数据库分桶旁记录少量元数据，包括首次见到、最后见到与最后写入时间。这有助于你不打开剪贴板数据库本身，就能发现旧的错误密码分桶或测试数据库。最后见到元数据被限流，使常规轮询不会每隔几秒写盘。</p>
+
+  <p>列出活跃数据库分桶：</p>
+
+  <pre><code>clipmanserver list</code></pre>
+
+  <p>要显示完整 ID 以便删除或写脚本：</p>
+
+  <pre><code>clipmanserver list-json</code></pre>
+
+  <p>或不使用 Linux 辅助命令：</p>
+
+  <pre><code>python3 clipman_server.py --list-databases
+python3 clipman_server.py --list-databases-json</code></pre>
+
+  <p>服务器无法可靠判断某个数据库是否被永久弃用。笔记本可能关机，用户可能在旅行，客户端也可能只是偶尔连接。因此 Paxclip Server 从不静默擦除数据库分桶。陈旧清理把旧分桶移入 <code>DeletedDatabases</code>，以便之后恢复或永久移除。</p>
+
+  <p>自动陈旧清理默认关闭。要启用，在服务器设置文件中设置 <code>DatabasePruneDays</code>，例如 <code>DatabasePruneDays: 30</code> 把 30 天未见或未写的分桶移出。服务器启动时检查一次，此后每隔 <code>DatabasePruneIntervalHours</code> 检查一次，默认 24 小时。</p>
+
+  <p>只查看陈旧分桶而不做改动：</p>
+
+  <pre><code>clipman-server --prune-databases-days 30              # Linux 已安装启动器
+python3 clipman_server.py --prune-databases-days 30   # 直接运行包</code></pre>
+
+  <p>在 Linux 上按配置天数把陈旧分桶移出活跃数据库文件夹：</p>
+
+  <pre><code>clipmanserver prune</code></pre>
+
+  <p>直接指定天数：</p>
+
+  <pre><code>clipmanserver prune 30</code></pre>
+
+  <p>不使用 Linux 辅助命令时，用直接服务器命令：</p>
+
+  <pre><code>clipman-server --prune-databases-days 30 --confirm              # Linux 已安装启动器
+python3 clipman_server.py --prune-databases-days 30 --confirm   # 直接运行包</code></pre>
+
+  <p>在 Linux 上按 ID 移出某个已知分桶：</p>
+
+  <pre><code>clipmanserver delete &lt;database-id&gt;</code></pre>
+
+  <p>此命令拒绝移出最近 24 小时内接触过的分桶，以防误删真正活跃的数据库。若已核对完整 ID 并确定近期分桶可弃用，使用刻意覆盖：</p>
+
+  <pre><code>clipmanserver force-delete &lt;database-id&gt;</code></pre>
+
+  <p>不使用 Linux 辅助命令时，用直接服务器命令：</p>
+
+  <pre><code>clipman-server --delete-database &lt;database-id&gt; --confirm              # Linux 已安装启动器
+python3 clipman_server.py --delete-database &lt;database-id&gt; --confirm   # 直接运行包</code></pre>
+
+  <p>不使用辅助命令要绕过 24 小时保护，加 <code>--force-recent</code>。</p>
+
+  <p>这些命令把数据库文件夹移入 <code>DeletedDatabases</code>，不粉碎或永久擦除。确认数据不再需要后，按你自己的备份策略保留或删除该文件夹。</p>
+
+  <h2 id="backups">备份</h2>
+  <p>备份是原始 <code>.clipdb</code> 副本，服务器不解密。</p>
+
+  <pre><code>BackupIntervalMinutes: 60
+BackupRetentionHours: 24
+MaxBackups: 48
+CreateBackupBeforeEveryUpload: true</code></pre>
+
+  <p>备份位于每个数据库分桶下：</p>
+
+  <pre><code>Databases/&lt;database-id&gt;/ServerBackups/</code></pre>
+
+  <p>当上传与服务器上已有数据库逐字节一致时，服务器返回当前修订，不重写文件也不另建备份。这避免树莓派等小型主机上不必要的磁盘写入。</p>
+
+  <p><code>MaxDatabaseBytes</code> 限制单个上传数据库大小，默认 67108864 字节，即 64 MiB。超出限制的请求被拒绝，不改动已存数据库。仅当合法 Paxclip 历史确实超过该大小时再调高。</p>
+
+  <h2 id="logs">日志</h2>
+  <p>服务器写轮转日志。数据库 ID 在请求日志中脱敏为：</p>
+
+  <pre><code>/api/v1/database/&lt;database-id&gt;</code></pre>
+
+  <p>常规成功的轮询请求被抑制，避免忙碌的一组客户端产生过多日志噪音。</p>
+
+  <p>健康端点含轻量内存运行计数，如运行时长、请求数、唯一客户端数、上传字节、下载字节与冲突次数。服务器重启时这些计数清零。它们保留在内存中，使小型主机上服务器不必不断把统计写盘。</p>
+
+  <p>服务器干净关闭时，向日志写一行运行摘要。这便于查看两次运行之间服务器处理了多少流量，而不另建数据文件。</p>
+
+  <h2 id="api">API 摘要</h2>
+  <p>无需认证：</p>
+
+  <pre><code>GET /api/v1/health</code></pre>
+
+  <p>使用 <code>Authorization: Bearer &lt;server-token&gt;</code> 认证：</p>
+
+  <pre><code>HEAD /api/v1/database/&lt;database-id&gt;
+GET  /api/v1/database/&lt;database-id&gt;
+PUT  /api/v1/database/&lt;database-id&gt;</code></pre>
+
+  <p>下载返回 <code>X-Clipman-Revision</code> 与 <code>ETag</code>。上传可含 <code>If-Match</code>。若另一客户端先写入，服务器返回 HTTP 409，客户端可下载、合并并重试，而不是覆盖更新的历史。</p>
+  <p>客户端通常用 <code>HEAD</code> 轮询。轮询反复失败时，客户端退避并稍后重试，同时继续使用本地缓存。</p>
+</body>
+</html>
+</body>
+</html>

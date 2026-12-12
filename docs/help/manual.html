@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paxclip 手册</title>
+  <style>
+    body {
+      font-family: "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+      line-height: 1.5;
+      margin: 2rem;
+      max-width: 56rem;
+      color: #111;
+      background: #fff;
+    }
+    h1, h2 {
+      line-height: 1.2;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 1rem 0;
+    }
+    th, td {
+      border: 1px solid #888;
+      padding: 0.45rem 0.6rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f0f0f0;
+    }
+    code {
+      font-family: Consolas, "Courier New", monospace;
+    }
+    .copy-test {
+      margin: 0.2rem 0 0.8rem 0;
+    }
+    .copy-test code {
+      display: inline-block;
+      margin-right: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <h1>Paxclip：无障碍剪贴板管理工具</h1>
+
+  <p>Paxclip 是一款面向 Windows、macOS、Linux、Android、iPhone 与 iPad 的小型无障碍剪贴板管理工具，围绕快速键盘操作与屏幕阅读器使用设计。它保存可搜索的剪贴板历史，可在 Windows 与 macOS 上通过云服务或网络共享共享历史，在 Android 与 iOS 上通过系统选定的文件夹共享，或在所有受支持平台上通过可选的 Paxclip Server 存储共享。在一台设备上新增、移除、移动、重命名、分组、固定或编辑条目后，监视同一共享历史的其他设备可自动跟随该更改。</p>
+
+  <p>（分平台下载入口待 Paxclip 官方渠道发布后补充；原项目下载页、项目仓库与 App Store 链接已移除占位。）</p>
+  <p>初次使用 Paxclip？可跟随<a href="getting-started.html">入门指南</a>查看分步示例，包括键盘、屏幕阅读器与共享文件夹工作流。本手册仍是完整参考。</p>
+
+  <h2 id="contents">目录</h2>
+  <ul>
+    <li><a href="#changelog">更新日志</a></li>
+    <li><a href="#notes">说明</a></li>
+    <li><a href="#basic-use">基本使用</a></li>
+    <li><a href="#keyboard-shortcuts">键盘快捷键</a></li>
+    <li><a href="#preferences">首选项</a></li>
+    <li><a href="#platform-notes">平台备注</a></li>
+    <li><a href="#startup-state">启动状态</a></li>
+    <li><a href="#pinned-entries">固定条目</a></li>
+    <li><a href="#entry-names-and-text">条目名称与文本</a></li>
+    <li><a href="#links-history">链接历史</a></li>
+    <li><a href="#rich-text-history">富文本历史</a></li>
+    <li><a href="#groups">分组</a></li>
+    <li><a href="#sorting-and-manual-order">排序与手动顺序</a></li>
+    <li><a href="#cut-copy-and-paste-inside-clipman">Paxclip 内部的剪切、复制与粘贴</a></li>
+    <li><a href="#clipmerge">ClipMerge</a></li>
+    <li><a href="#history-limits">历史上限</a></li>
+    <li><a href="#actions">操作</a></li>
+    <li><a href="#menus">菜单</a></li>
+    <li><a href="#sensitive-data">敏感数据排除</a></li>
+    <li><a href="#clipboard-privacy-signals">剪贴板隐私信号</a></li>
+    <li><a href="#ignored-applications">被忽略应用</a></li>
+    <li><a href="#database-and-sync">数据库与同步</a></li>
+    <li><a href="#iphone-ipad-setup">iPhone 与 iPad 设置</a></li>
+    <li><a href="#sync-rules-and-channels">同步规则与频道</a></li>
+    <li><a href="#secrets">机密</a></li>
+    <li><a href="#clipman-server">Paxclip Server</a></li>
+    <li><a href="#send-to">发送到</a></li>
+    <li><a href="#file-history">文件历史</a></li>
+    <li><a href="#import-and-export">导入与导出</a></li>
+    <li><a href="#updates">更新</a></li>
+    <li><a href="#sounds">声音</a></li>
+    <li><a href="#application-files">应用文件</a></li>
+    <li><a href="#non-text-clipboard-events">非文本剪贴板事件</a></li>
+    <li><a href="#command-line">命令行</a></li>
+    <li><a href="#license">许可证</a></li>
+    <li><a href="#credits">致谢</a></li>
+  </ul>
+
+  <h2 id="changelog">更新日志</h2>
+  <p>本手册对应的原项目在 Windows、macOS、Linux、Android、iPhone、iPad 与 Paxclip Server 各平台上持续发布版本，修复屏幕阅读器导航、剪贴板捕获、同步合并、隐私排除、服务器更新与跨平台一致性等问题。完整逐条版本记录（含各版本号、平台与改动说明）保留在原项目源码包的 <code>Manual.html</code> 中；本中文手册聚焦当前功能与操作参考。</p>
+  <p>近期服务器版本要点：</p>
+  <ul>
+    <li>2.7.2：修复 Mac 服务器更新意外要求构建机器较新 macOS 版本的问题；Mac 服务器面向 macOS 13 及以上（含 macOS 26），替换已安装应用前检查声明的最低 macOS 版本。服务器设置与历史不变。</li>
+    <li>2.7.1：修复停滞的 TLS 连接导致整台服务器无响应的问题；握手改为独立运行并带超时，空闲 HTTP 连接过期。仅服务器更新，剪贴板客户端与已存历史不变。</li>
+    <li>2.7.0：为已有加密历史增加可选 HTTPS 浏览器界面；浏览器访问默认关闭，需要服务器令牌与已有历史密码，不保存登录态。</li>
+  </ul>
+
+  <h2 id="notes">说明</h2>
+  <p>Paxclip 以便携 Windows 应用、Mac 菜单栏应用或每用户 Linux 桌面应用运行。它把设备专属设置与共享剪贴板历史分开保存，使多台电脑可共享历史，而不共享热键、启动选择或仅本机偏好。</p>
+
+  <h2 id="basic-use">基本使用</h2>
+  <ul>
+    <li>正常复制。监视开启时，Paxclip 保存文本剪藏与独立的文件历史事件。</li>
+    <li>打开历史，选择一项，按 <code>Enter</code> 把它放回剪贴板。可选首选项还可把它粘贴到 Paxclip 打开前处于活动状态的应用。按 <code>Esc</code> 或关闭窗口即可隐藏历史而不退出。</li>
+    <li>随历史增长，使用搜索、分组、固定条目、排序方式与条目属性。详细命令见键盘快捷键表。</li>
+    <li>对只在复制或粘贴那一刻解析日期、时间、系统或用户名变量的可复用文本，使用模板条目。</li>
+    <li>复制不应进入历史的文本时暂时关闭监视；把敏感应用加入被忽略应用列表，或对已知文本模式开启敏感数据排除。</li>
+    <li>Mac 上，Paxclip 窗口打开时，原生菜单栏提供文件、编辑、操作、分组、快速粘贴、显示、窗口与帮助菜单。</li>
+  </ul>
+
+  <h2 id="keyboard-shortcuts">键盘快捷键</h2>
+  <p>多数命令在 Windows 与 Mac 之间通用，但修饰键遵循各平台惯例。Windows 用 <code>Ctrl</code>、<code>Alt</code>、<code>Shift</code>，有时用 <code>Win</code>；Mac 用 <code>Command</code>、<code>Option</code>、<code>Control</code>。受支持时可在首选项更改全局热键。Linux 下载包附带专门手册，含其 GTK 与 X11 快捷键。</p>
+  <table>
+    <thead>
+      <tr>
+        <th>功能</th>
+        <th>Windows 快捷键</th>
+        <th>Mac 快捷键</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>显示或隐藏剪贴板历史</td><td><code>Ctrl+Alt+\</code></td><td><code>Option+Shift+`</code></td></tr>
+      <tr><td>开关监视</td><td><code>Ctrl+Alt+`</code></td><td><code>Option+Shift+\</code></td></tr>
+      <tr><td>即使监视关闭也把当前剪贴板保存到历史</td><td>首选项中自行指定；默认未设置</td><td>首选项中自行指定；默认未设置</td></tr>
+      <tr><td>从任意应用打开快速剪藏</td><td>首选项中自行指定；默认未设置</td><td>首选项中自行指定；默认未设置</td></tr>
+      <tr><td>粘贴分配给快速粘贴的条目</td><td>条目属性中自行指定</td><td>条目属性中自行指定</td></tr>
+      <tr><td>粘贴已保存的机密</td><td>机密中自行指定</td><td>机密中自行指定</td></tr>
+      <tr><td>打开机密</td><td><code>Ctrl+Shift+E</code></td><td><code>Command+Shift+E</code></td></tr>
+      <tr><td>转到文本历史</td><td><code>Ctrl+Tab</code>、<code>Ctrl+Shift+Tab</code> 或 <code>Alt+T</code></td><td>显示菜单中显示的 <code>Command+编号</code></td></tr>
+      <tr><td>转到链接历史</td><td>链接历史开启时：<code>Ctrl+Tab</code>、<code>Ctrl+Shift+Tab</code> 或 <code>Alt+L</code></td><td>显示菜单中显示的 <code>Command+编号</code></td></tr>
+      <tr><td>转到富文本历史</td><td>富文本历史开启时：<code>Ctrl+Tab</code>、<code>Ctrl+Shift+Tab</code> 或 <code>Alt+R</code></td><td>显示菜单中显示的 <code>Command+编号</code></td></tr>
+      <tr><td>转到文件历史</td><td><code>Ctrl+Tab</code>、<code>Ctrl+Shift+Tab</code> 或 <code>Alt+I</code></td><td>显示菜单中显示的 <code>Command+编号</code></td></tr>
+      <tr><td>左右移动当前历史标签</td><td><code>Alt+Left</code> 或 <code>Alt+Right</code></td><td><code>Option+Left</code> 或 <code>Option+Right</code></td></tr>
+      <tr><td>打开首选项</td><td><code>Ctrl+,</code></td><td><code>Command+,</code></td></tr>
+      <tr><td>打开搜索</td><td><code>Ctrl+F</code></td><td><code>Command+F</code></td></tr>
+      <tr><td>查找下一处搜索结果</td><td><code>F3</code></td><td><code>F3</code></td></tr>
+      <tr><td>查找上一处搜索结果</td><td><code>Shift+F3</code></td><td><code>Shift+F3</code></td></tr>
+      <tr><td>移到第一条可见历史行</td><td><code>Home</code></td><td><code>Home</code></td></tr>
+      <tr><td>移到最后一条可见历史行</td><td><code>End</code></td><td><code>End</code></td></tr>
+      <tr><td>向上翻一页</td><td><code>Page Up</code></td><td><code>Page Up</code></td></tr>
+      <tr><td>向下翻一页</td><td><code>Page Down</code></td><td><code>Page Down</code></td></tr>
+      <tr><td>跳到固定条目下方第一条普通条目</td><td><code>Backspace</code></td><td><code>Backspace</code></td></tr>
+      <tr><td>聚焦控件的帮助</td><td><code>F1</code></td><td><code>F1</code></td></tr>
+      <tr><td>检查更新</td><td><code>Shift+F1</code></td><td><code>Shift+F1</code></td></tr>
+      <tr><td>打开项目页面</td><td><code>Ctrl+F1</code></td><td><code>Control+F1</code></td></tr>
+      <tr><td>打开诊断信息</td><td><code>Alt+F1</code></td><td><code>Option+F1</code></td></tr>
+      <tr><td>关闭或隐藏历史窗口</td><td><code>Esc</code></td><td><code>Escape</code></td></tr>
+      <tr><td>切换首选项标签页</td><td><code>Ctrl+1</code> 到 <code>Ctrl+6</code></td><td>标签控件导航</td></tr>
+      <tr><td>复制选中文本条目并关闭历史；可选粘贴到上一个应用</td><td><code>Enter</code></td><td><code>Enter</code></td></tr>
+      <tr><td>复制选中文本条目而不关闭历史</td><td><code>Ctrl+C</code></td><td><code>Command+C</code></td></tr>
+      <tr><td>复制每条选中条目的名称与解析后内容，然后关闭历史</td><td><code>Ctrl+Enter</code></td><td><code>Command+Enter</code></td></tr>
+      <tr><td>剪切选中的未固定文本条目</td><td><code>Ctrl+X</code></td><td><code>Command+X</code></td></tr>
+      <tr><td>把剪贴板文本粘贴到历史</td><td><code>Ctrl+V</code></td><td><code>Command+V</code></td></tr>
+      <tr><td>用快速剪藏新建条目</td><td><code>Ctrl+N</code></td><td><code>Command+N</code></td></tr>
+      <tr><td>保存条目属性或快速剪藏</td><td><code>Ctrl+Enter</code> 或 <code>Alt+S</code></td><td><code>Command+Enter</code> 或 <code>Command+S</code></td></tr>
+      <tr><td>保存首选项或同步规则</td><td>使用命名的保存按钮</td><td><code>Command+S</code></td></tr>
+      <tr><td>打开所选图片或独立网址链接；揭示文件历史项；成功后关闭历史</td><td><code>Alt+Enter</code></td><td><code>Option+Enter</code></td></tr>
+      <tr><td>把选中文本条目推送到其他已同步设备</td><td><code>Ctrl+P</code></td><td><code>Command+P</code></td></tr>
+      <tr><td>固定或取消固定选中条目</td><td><code>Shift+Enter</code></td><td><code>Shift+Enter</code></td></tr>
+      <tr><td>打开条目属性</td><td><code>F2</code></td><td><code>F2</code></td></tr>
+      <tr><td>在只读窗口查看选中文本</td><td><code>F4</code></td><td><code>F4</code></td></tr>
+      <tr><td>在文本审阅或条目属性文本中按词或边界移动</td><td><code>Ctrl+Left</code> 或 <code>Ctrl+Right</code></td><td><code>Option+Left</code> 或 <code>Option+Right</code></td></tr>
+      <tr><td>把选中条目分配到分组</td><td><code>Ctrl+G</code></td><td><code>Command+G</code></td></tr>
+      <tr><td>把焦点移到分组筛选</td><td><code>Alt+G</code></td><td><code>Option+G</code></td></tr>
+      <tr><td>跳到前十个分组筛选之一</td><td><code>Alt+1</code> 到 <code>Alt+0</code></td><td><code>Option+1</code> 到 <code>Option+0</code></td></tr>
+      <tr><td>复制前十个固定文本条目之一</td><td><code>Ctrl+1</code> 到 <code>Ctrl+0</code></td><td><code>Control+1</code> 到 <code>Control+0</code></td></tr>
+      <tr><td>在手动顺序中移动选中条目</td><td><code>Alt+Up</code> 或 <code>Alt+Down</code></td><td><code>Option+Up</code> 或 <code>Option+Down</code></td></tr>
+      <tr><td>删除选中的未固定文本条目</td><td><code>Del</code></td><td><code>Command+Backspace</code></td></tr>
+      <tr><td>导入剪贴板条目</td><td><code>Ctrl+I</code></td><td><code>Command+I</code></td></tr>
+      <tr><td>导入并替换剪贴板条目</td><td><code>Ctrl+Shift+I</code></td><td>不可用</td></tr>
+      <tr><td>打开设置文件夹</td><td><code>Ctrl+Shift+O</code></td><td>使用 Paxclip 状态菜单</td></tr>
+      <tr><td>导出剪贴板条目</td><td><code>Ctrl+E</code></td><td><code>Command+E</code></td></tr>
+      <tr><td>从选中文本清理 URL 跟踪参数</td><td><code>Ctrl+Shift+R</code></td><td><code>Command+Shift+R</code></td></tr>
+      <tr><td>清理用于分享的链接</td><td><code>Ctrl+Shift+S</code></td><td><code>Command+Shift+S</code></td></tr>
+      <tr><td>把所选文件历史事件还原到剪贴板</td><td><code>Enter</code></td><td><code>Enter</code></td></tr>
+      <tr><td>固定或取消固定所选文件历史事件</td><td><code>Shift+Enter</code></td><td><code>Shift+Enter</code></td></tr>
+      <tr><td>转到所选文件或文件夹</td><td><code>Ctrl+Enter</code></td><td><code>Command+Enter</code></td></tr>
+      <tr><td>移除所选未固定文件历史事件</td><td><code>Del</code></td><td><code>Command+Backspace</code></td></tr>
+      <tr><td>清空普通文件历史</td><td><code>Ctrl+Del</code></td><td><code>Control+Backspace</code></td></tr>
+      <tr><td>移除不可用的未固定文件历史事件</td><td><code>Alt+Del</code></td><td><code>Option+Backspace</code></td></tr>
+      <tr><td>还原前十个固定文件事件之一</td><td><code>Ctrl+1</code> 到 <code>Ctrl+0</code></td><td><code>Control+1</code> 到 <code>Control+0</code></td></tr>
+      <tr><td>复制前十个固定文件事件之一的路径</td><td><code>Ctrl+Shift+1</code> 到 <code>Ctrl+Shift+0</code></td><td>选中事件后 <code>Command+C</code></td></tr>
+    </tbody>
+  </table>
+  <h2 id="preferences">首选项</h2>
+  <p>在 Windows 上从<strong>选项、首选项</strong>打开，在 Mac 上从 Paxclip 状态菜单打开，或用 Windows 的 <code>Ctrl+,</code> / Mac 的 <code>Command+,</code> 打开。首选项控制监视、声音、热键、存储、历史密码、被忽略应用、可选链接与富文本历史、启动、更新检查以及共享数据库行为。在热键字段中按一个有效快捷键即可指定；按 <code>Delete</code> 或 <code>Backspace</code> 可清除。</p>
+
+  <p><strong>按 Enter 后粘贴到上一个应用</strong>默认关闭。开启后，在文本、链接或富文本历史条目上按 <code>Enter</code> 会复制它、关闭 Paxclip、回到历史打开前处于活动状态的应用，并发送普通粘贴命令。Mac 上，Paxclip 发送该命令前会请求 macOS 授权；被提示时允许 Paxclip 控制电脑，若首次粘贴被阻止，退出并重新打开 Paxclip。仅当目标处有可编辑文本控件处于焦点时，Paxclip 才发送粘贴命令。所选条目仍保留在剪贴板上。这不影响双击、复制、固定编号快捷键或文件历史。</p>
+
+  <p><strong>打开历史时定位到最近的剪贴板类型</strong>同样默认关闭。开启后，新接收的剪贴板事件会在下一次打开历史时选中文本、链接、富文本或文件。该自动选择只使用一次；此后手动选择的分区保持选中，直到又有新的剪贴板事件到达。被忽略、被排除或捕获失败的事件不改变目标。若某可选历史视图被禁用，其条目通过纯文本回退出现在文本历史中。</p>
+
+  <p><strong>快速粘贴：</strong>从条目属性或所选条目的菜单分配快速粘贴。每次分配都保存在本机设置中，因此多个条目可各有自己的全局热键；即使多台电脑共享同一剪贴板数据库，每台电脑也可使用不同的快速粘贴分配。快速粘贴在剪贴板监视关闭时仍然有效，因为它是显式用户命令，而非自动捕获。</p>
+
+  <p><strong>把当前剪贴板保存到历史</strong>是另一个在监视关闭时仍生效的显式命令。从 Paxclip 菜单使用它，或在首选项中为其指定可选全局热键。它读取一次剪贴板，把受支持的文本、链接、富文本或文件按正常去重、存储与同步流程送出，而不开启监视。被忽略应用与敏感模式规则作用于自动捕获，因此不会阻止这次显式保存；协作式私有剪贴板标记与隐藏粘贴板数据仍受保护。</p>
+
+  <p><strong>快速剪藏</strong>在不更改或读取系统剪贴板的前提下新建已保存条目。Windows 或 Linux 按 <code>Ctrl+N</code>，Mac 按 <code>Command+N</code>，然后输入文本及可选的名称、分组、固定或模板设置。Enter 在剪贴板文本字段中新增一行；完成后按 Tab 转到保存，Windows 或 Linux 按 <code>Ctrl+Enter</code>，Mac 按 <code>Command+Enter</code>。Windows 也接受 <code>Alt+S</code>，Mac 接受 <code>Command+S</code>。桌面首选项可指定可选的全局快速剪藏热键，以便从其他应用打开编辑器。移动端在粘贴旁使用快速剪藏按钮，或长按 Paxclip 启动图标。iOS 还可通过 Siri、快捷指令与操作按钮提供快速剪藏。Android 与 iOS 在切走或系统挂起 Paxclip 时保留未完成的快速剪藏草稿；iOS 还保留对已有条目的未完成编辑。保存应用草稿，取消则有意丢弃。</p>
+  <p>Windows 与 Mac 上，全局快速剪藏热键切换同一个未完成编辑器：按一次隐藏草稿，再按一次恢复。重复的快速剪藏命令不会产生重叠草稿。重新打开历史也会恢复被隐藏的快速剪藏。桌面未完成草稿在 Paxclip 运行期间留在内存；保存提交到历史，取消、Escape 或退出 Paxclip 则丢弃。</p>
+
+  <p><strong>打开图片或链接</strong>：Windows 或 Linux 按 <code>Alt+Enter</code>、Mac 按 <code>Option+Enter</code>，用默认浏览器打开恰好一条所选的独立 HTTP 或 HTTPS 条目。链接历史禁用、独立链接出现在文本历史中时也可工作。富文本中，所选内嵌图片用其默认应用打开；文件历史中，该命令揭示所选文件或文件夹而不运行它。成功打开后关闭历史，打开失败则历史保持可用。普通含链接的文字或私有 <code>clipman://</code> 配置链接不会通过此命令启动。</p>
+
+  <p>每个快速粘贴目标都有模式。<strong>粘贴并还原上一个剪贴板</strong>把条目临时放到系统剪贴板，向活动应用发送普通粘贴命令，然后在可能时还原先前剪贴板内容。<strong>粘贴并把目标留在剪贴板</strong>粘贴条目并把该条目留在剪贴板上。<strong>仅复制到剪贴板</strong>把条目放到剪贴板，不发送粘贴命令。</p>
+
+  <p>在 Windows 或 Mac 上使用<strong>快速粘贴</strong>菜单，可查看当前所有带有快速粘贴热键的条目。选择其中一项会把焦点移到对应条目，以便按 <code>F2</code> 编辑或移除其快速粘贴分配。带快速粘贴目标的条目在行文本中显示所分配的热键与模式；无快速粘贴目标的条目不带这些额外文字。</p>
+
+  <p><strong>模板条目：</strong>在条目属性中，若希望变量在复制或粘贴时解析，可把文本条目标记为模板。数据库、导出、搜索与条目属性中保存的文本保持不变。Paxclip 仅在条目被复制、快速粘贴或作为新的远程条目自动复制时解析模板。</p>
+
+  <p>模板变量包括 <code>{{year_full}}</code>、<code>{{year_short}}</code>、<code>{{month_name}}</code>、<code>{{month_name_full}}</code>、<code>{{month_name_short}}</code>、<code>{{month_num}}</code>、<code>{{month_num_padded}}</code>、<code>{{day_of_month}}</code>、<code>{{day_of_month_padded}}</code>、<code>{{day_name_full}}</code>、<code>{{day_name_short}}</code>、<code>{{hour_24}}</code>、<code>{{hour_24_padded}}</code>、<code>{{hour_12}}</code>、<code>{{hour_12_padded}}</code>、<code>{{minute}}</code>、<code>{{minute_padded}}</code>、<code>{{second}}</code>、<code>{{second_padded}}</code>、<code>{{utc_offset}}</code>、<code>{{time_zone}}</code>、<code>{{time_zone_short}}</code>、<code>{{os_name}}</code>、<code>{{os_version}}</code> 与 <code>{{username}}</code>。未知变量保持原样。</p>
+
+  <p>模板示例：<code>{{year_full}}-{{month_num_padded}}-{{day_of_month_padded}}</code>、<code>Today is {{day_name_full}}, {{month_name_full}} {{day_of_month}}, {{year_full}}</code>，或 <code>{{os_name}} version {{os_version}}</code>。条目属性包含按钮：插入示例模板、在当前光标插入单个字段、预览解析后的模板、查看变量列表。内置示例包括 <code>{{year_full}}/{{month_num_padded}}/{{day_of_month_padded}}</code>、<code>{{day_of_month_padded}} {{month_name_short}} {{year_full}}</code> 与 <code>{{month_name_short}} {{day_of_month_padded}}, {{year_full}}</code>。</p>
+
+  <p><strong>按来源应用自动分组新剪藏</strong>在暴露该设置的新装设备上默认开启。它把新捕获的剪贴板文本放入以 Paxclip 判断提供文本的应用命名的分组，例如 Chrome、Thunderbird、Outlook、Safari、TextEdit 或 Logic。若希望所有新条目默认不分组，可关闭它。</p>
+
+  <p>Windows 先查询剪贴板所属应用；若 Windows 未提供有用属主，则回退到前台应用。Mac 在捕获剪贴板变化时使用 macOS 报告的前台应用。部分后台热键或自动化工具仍可能被归到前台应用，因为操作系统并不总能保留可靠的来源元数据。</p>
+
+  <p>全局热键字段接受带修饰键与一个实体按键的组合，例如 <code>Ctrl+Alt+\</code>、<code>Ctrl+Shift+H</code>、<code>Option+Shift+1</code> 或 <code>Control+Option+F1</code>。两个修饰键最稳妥。为兼容既有剪贴板管理器习惯，Paxclip 也允许一个修饰键搭配功能键，或反引号/重音符与反斜杠类标点键。单修饰键字母、数字、逗号、空格、Tab、Delete、Backspace、Escape 以及操作系统保留快捷键会被拒绝。保存单修饰键全局热键前 Paxclip 会警告，因为它可能与其他应用或键盘布局冲突。</p>
+
+  <p><strong>存储与密码：</strong>选择共享 Paxclip 数据文件夹、设置或更改历史密码、选择本机是否记住密码、移除密码加密，并管理被忽略应用。Paxclip 把共享文本历史存为所选文件夹内的 <code>clipman-history.clipdb</code>。</p>
+
+  <p>在本机记住历史密码复选框用于权衡便利性与暴露面。未勾选时，Paxclip 启动时询问历史密码，且密码仅在本次运行期间保留。勾选后，Windows 按当前用户与机器保存受 Windows 保护、可解锁的密码（含 Windows 7），Mac 则把它存入该用户对应所选数据库路径的钥匙串。这对自动启动很方便，但无法抵御已以同一登录用户身份运行的恶意软件。“使用无密码”按钮清除已保存的历史密码、清除任何仅会话密码，并在不使用密码加密的情况下重写当前数据库。它之所以存在，是因为空白密码字段表示“保持当前密码”；这个显式按钮可避免只想改其他设置时意外解密。</p>
+  <p>Windows 上，启动解锁还覆盖服务器模式使用的加密离线缓存，以及加密的本地文件历史或机密。若 Windows 无法恢复已记住的密码，Paxclip 会再次询问。在此提示中输入错误密码可重试；取消则停止启动，不更改加密历史或已保存的密码偏好。请输入已有历史密码，而不是生成替换密码，以便客户端继续使用同一服务器历史。</p>
+
+  <p><strong>敏感数据：</strong>敏感数据排除默认关闭，且为设备专属。当模式设为“从历史排除”时，Paxclip 对照你启用的预设检查自动捕获的剪贴板文本。匹配文本不存入 Paxclip 历史，系统剪贴板也不被更改，因此即时粘贴仍可用。此筛选不作用于已有历史、导入、发送到、快速粘贴、推送到其他设备，或从 Paxclip 手动复制的条目。</p>
+
+  <p>内置预设包括经 Luhn 校验的信用卡号、美国社会安全号、国际电话号码、长 API 密钥或令牌、软件许可证密钥，以及近似的美国驾照形态。国际电话号码含紧凑 E.164 风格号码，如 <code>+447890123456</code>，以及常见的空格、短横线、点号或括号变体。内置预设默认刻意不勾选，因为模式匹配可能有误报。</p>
+
+  <h2 id="platform-notes">平台备注</h2>
+  <p>同一手册随 Windows 与 Mac 构建一起发布。应用名、共享历史格式、声音文件夹行为、密码模型与数据库同步模型在各平台间保持一致。</p>
+
+  <p><strong>Windows：</strong>Paxclip 运行在通知区域，用配置的全局热键打开历史窗口。Windows 首选项包含发送到集成、Windows 启动注册、命令行导入/导出支持，以及在明确启用时受 Windows 保护的密码记忆。</p>
+
+  <p><strong>Mac：</strong>Paxclip 打包为经过签名与公证的 <code>Clipman.app</code>，作为菜单栏应用运行。解压后，把 <code>Clipman.app</code> 移动或拖到 <code>/Applications</code>，再正常打开。</p>
+
+  <p><strong>Linux：</strong>Paxclip 是 GTK 4 桌面应用，连接 Paxclip Server 并保留加密离线只读缓存。其归档包含每用户安装程序与专门的无障碍手册，覆盖桌面依赖、X11 与 Wayland 差异、快捷键、更新、文件历史、机密与已安装文件。</p>
+
+  <p>Mac 状态菜单包含：显示或隐藏历史、切换监视、机密、打开手册、检查更新、版本历史、项目页面、联系、捐赠、诊断、首选项、关于与退出。Paxclip 窗口打开时，其原生文件、编辑、操作、分组、快速粘贴、显示、窗口与帮助菜单提供历史命令。文件历史中，操作包含清空未固定文件历史与移除不可用文件事件。清空会请求确认，不从磁盘删除文件。Mac 首选项仅在明确启用密码记忆时使用钥匙串。</p>
+
+  <p><strong>Mac VoiceOver 备注：</strong>Paxclip 运行期间保留其菜单栏附加项。打开 Paxclip 窗口时，它出现在 Dock 与 Command-Tab 中并带原生菜单；最后一个窗口关闭后回到仅菜单栏附加项模式。使用显示历史全局热键把历史窗口带到前台。若 VoiceOver 报告系统出现新窗口但焦点落点不佳，按一次显示历史热键关闭 Paxclip，再按一次重新打开以重新尝试聚焦。历史窗口中，使用原生菜单栏执行命令，用 <code>Command+F</code> 搜索。显示菜单为每个可见历史区域显示当前 <code>Command+编号</code>；移动标签后这些编号立即更新。状态栏显示当前历史区域与可见条目数量。它不属于普通 Tab 导航，但 VoiceOver 可通过 VoiceOver 导航到达。在搜索框按 <code>Enter</code> 可把焦点返回历史列表。</p>
+
+  <p>Mac 全局热键按物理键码存储，因此在不同键盘布局上显示的快捷键仍可读。默认 Mac 全局热键避开常见 VoiceOver 冲突，但可在首选项更改。</p>
+
+  <h2 id="startup-state">启动状态</h2>
+  <p>Paxclip 记忆监视当时是开启还是关闭。启用声音后，启动时播放开启或关闭声音，让你知道应用正在运行以及恢复到了哪个状态。</p>
+
+  <p>在 Windows 上使用<strong>首选项、启动与更新、在 Windows 启动时运行 Paxclip</strong>，或在 Mac 上使用<strong>登录时运行 Paxclip</strong>，让登录时自动启动 Paxclip。Windows 为当前 <code>clipman.exe</code> 路径创建每用户启动项；Mac 为当前 <code>Clipman.app</code> 创建每用户 LaunchAgent。两者都不需要管理员权限。</p>
+
+  <p>若希望 Paxclip 启动时尝试保存系统剪贴板上已有的内容，使用<strong>启动时把当前剪贴板项加入 Paxclip</strong>。默认关闭。开启后，它仍遵循正常监视状态、被忽略应用规则、受支持处的剪贴板隐私信号、受支持处的隐藏粘贴板处理，以及敏感数据首选项。</p>
+
+  <h2 id="pinned-entries">固定条目</h2>
+  <p>固定条目分组在历史列表顶部，一条分隔线标记普通条目的开始。可通过快捷键复制的固定条目会编号，第一条固定条目为 1，第二条为 2，依此类推到第十条为 0。固定状态仍显示在固定列或元数据中，但不出现在条目文本之前。</p>
+
+  <p>固定条目受普通清理保护：删除会跳过它们，历史数量或年龄上限不会移除它们。用 <code>Shift+Enter</code> 或菜单命令更改固定状态。使用键盘快捷键表中的固定条目快捷键，复制前十个固定条目之一并关闭历史。</p>
+
+  <p>删除确认默认开启。Android 与 iOS 在设置中提供开关。Windows、Mac 与 Linux 还可从首次确认对话框关闭后续条目确认；该偏好之后可恢复。清空整个历史区域的命令保留其单独的更强确认。</p>
+
+  <h2 id="entry-names-and-text">条目名称与文本</h2>
+  <p>按 <code>F2</code> 打开所选条目的条目属性。可添加简短名称或提示、分配分组、配置快速粘贴热键，并编辑保存的剪贴板文本本身。Enter 在剪贴板文本字段中新增一行；完成后按 Tab 转到保存，Windows 或 Linux 按 <code>Ctrl+Enter</code>，Mac 按 <code>Command+Enter</code>。Windows 也接受 <code>Alt+S</code>，Mac 接受 <code>Command+S</code>。当剪藏含多余行或不需要的外围文字，而你不想用另一个编辑器清理时，这很有用。</p>
+
+  <p>在条目属性与 <code>F4</code> 文本审阅窗口中，<code>Ctrl+Left</code>、<code>Ctrl+Right</code> 使用标准 Windows 词语导航。Mac 上 <code>Option+Left</code>、<code>Option+Right</code> 在 URL 与类代码字符串的标点和符号边界处停下。任一平台加按 <code>Shift</code> 可扩展选区。</p>
+
+  <p><code>F4</code> 文本审阅窗口先显示剪贴板文本。若剪藏含网址，<code>Tab</code> 从文本移到独立的<strong>链接</strong>列表。用方向键选择网址，<code>Ctrl+C</code>（Mac 为 <code>Command+C</code>）复制，或 <code>Enter</code>（Mac 为 <code>Return</code>）在默认浏览器打开。Windows 上应用键或 <code>Shift+F10</code> 打开链接上下文菜单。</p>
+  <p>随后是详情列表。用方向键选择一项详情，按 <code>F1</code> 查看该字段说明。关闭帮助返回详情列表。</p>
+  <p>审阅文本有焦点时，高亮文本后按 <code>Ctrl+C</code>（Mac 为 <code>Command+C</code>）复制选区。复制或打开链接后审阅保持打开。<code>Alt+Enter</code>（Mac 为 <code>Option+Return</code>）也可打开预览文本光标处的网址，或链接列表中的所选地址。</p>
+
+  <p>例如，含 <code>1234</code> 的条目可显示为 <code>Test: 1234</code>。名称仅是元数据：复制、剪切、导出为文本与查看全文都使用不带名称的剪贴板文本。</p>
+
+  <p>打字跳转导航通常使用原始剪贴板文本。链接使用其分配名称或可读离线标签，图片条目使用其分配名称或文件名，因此这些筛选列表在不必先聆听 URL 或内容指纹的情况下仍可用。搜索会检查名称、原始文本、可读链接标签、目标地址与图片文件名。</p>
+
+  <p>要快速按名称查找，输入斜杠加条目名称前缀，例如 <code>/Test</code>。当匹配的命名条目在当前分组筛选中可见时，Paxclip 跳转到它。</p>
+
+  <h2 id="links-history">链接历史</h2>
+  <p>链接历史是可选视图，由首选项或设置中的<strong>显示链接历史标签</strong>控制。开启后，Paxclip 为整个剪贴板文本是单个绝对 <code>http</code>、<code>https</code> 或 <code>clipman</code> URL 的条目增加独立链接历史视图。仅含链接的散文、多行文本、<code>mailto:</code>、<code>file:</code> 及其他自定义协议仍留在文本历史。</p>
+
+  <p>链接不存入独立数据库，也不从共享文本历史移除。链接标签是同一批条目的筛选视图，因此复制、剪切、选中后粘贴、分组、固定、快速粘贴、模板、搜索、排序、清理操作与跨机器分享在适用处都与文本历史一致。若禁用链接标签，链接就像以前一样出现在文本历史中。</p>
+
+  <p>Paxclip 为未命名链接根据地址本身生成可读标签，例如 <strong>Issues 50; github.com/OnjLouis/Clipman/issues/50</strong>。这立即生效（含已有历史），且从不联系网站。F2 名称始终优先。</p>
+
+  <p>Android 与 iOS 上，移动设置中的<strong>默认复制链接名称</strong>控制普通激活如何复制命名链接。默认关闭，因此激活复制未改动的链接，条目菜单或屏幕阅读器操作提供<strong>复制名称与链接</strong>。开启后，激活把保存的名称放在第一行、链接放在下一行，而替代操作变为<strong>复制链接</strong>。这避免出现一个只是重复默认行为的第二项操作。</p>
+
+  <p>对于未命名的 HTTP 或 HTTPS 链接，当你明确希望 Paxclip 联系该站点一次时，从条目菜单使用<strong>使用网站标题作为名称</strong>。Paxclip 会说明网站可看到该请求，并在继续前询问。桌面确认含<strong>不再显示</strong>；可在首选项中用<strong>联系网站获取标题前询问</strong>恢复。Paxclip 发送所选链接请求时不带 Cookie、凭据或其他剪贴板内容。即使路径或查询含跟踪数据或看起来像令牌，显式请求也可能联系其他方面安全的公共链接；但 Paxclip 仍拒绝内嵌凭据、本地或私有目标、非标准端口、不安全重定向与超长地址。自动标题命名更保守，不联系看起来像能力链接的链接。返回的可用标题存入普通名称字段，在条目属性中可见且可编辑。若站点无法到达或未返回可用网页标题，Paxclip 改为保存该 URL 已显示的相同通用离线标签；这适用于直接下载与普通页面，无需依赖文件扩展名列表。确切 URL 永不被替换，在 F4、条目属性与复制操作中仍可用。由于这是普通名称而非独立预览文件，它随条目同步到其他客户端。</p>
+
+  <p>Windows、Mac 与 Linux 还提供<strong>自动从页面标题为复制的网站链接命名</strong>。这个设备专属选项默认关闭。开启后，它只处理新捕获、未命名、仅链接的公共 HTTP 或 HTTPS 条目，并在小型后台队列中逐个处理。它不扫描已有历史、导入、已同步条目、手动添加的例外，或手动命令会拒绝的任何地址。自动查询不会延迟剪贴板捕获、更改剪贴板、播放另一种声音或显示失败对话框。</p>
+  <p>Windows 上，常规自动标题失败计入诊断信息中当前会话，而不写入运行日志。摘要仅保留计数与简短原因（如 HTTP 状态），不含网站地址。重启 Paxclip 清除这些计数器。</p>
+
+  <p>启用链接历史后，其标签添加到保存的设备专属位置。Mac 上显示菜单显示其当前 <code>Command+编号</code> 快捷键。Windows 与 Linux 上，开启后 <code>Alt+L</code> 始终打开链接，<code>Alt+I</code> 始终打开文件历史，<code>Ctrl+Tab</code> 或 <code>Ctrl+Shift+Tab</code> 按当前顺序在可见历史区域间移动。</p>
+
+  <h2 id="rich-text-history">富文本历史</h2>
+  <p>富文本历史为可选，在 Windows、Mac、Linux、Android 与 iOS 上默认关闭。希望 Paxclip 保留浏览器、文字处理器、邮件客户端与富文本编辑器等应用提供的格式时，在首选项或移动设置中启用<strong>保留复制的格式并显示富文本历史</strong>。请在复制格式化内容之前启用；早先以纯文本捕获的条目无法重建原始格式。Paxclip 在共享文本历史数据库中，把有限的富数据与普通纯文本回退一起保存。独立的富文本分区是可访问的筛选列表，而非第二数据库。</p>
+
+  <p>例如，启用该偏好后，从浏览器复制格式化标题或链接，再在富文本历史中选中该新条目。按 <code>Enter</code> 或复制后粘贴到文字处理器或其他富文本目标。Paxclip 把可用的纯文本与富格式一起放到剪贴板，由目标选择其支持的最丰富格式。</p>
+
+  <p>按 <code>Enter</code>、复制、快速粘贴，或接收新建的远程富文本条目时，可把可用格式一起放到剪贴板。组合多条目的模板与复制仍为纯文本。F4 显示普通文本与条目详情；Windows 与 Mac 安全预览存储的 RTF，Linux 安全呈现常见的已存 HTML 格式。Paxclip 不把已存 HTML 载入活动浏览器，也不执行脚本、远程内容或内嵌对象。</p>
+
+  <p>格式属于确切的已存文本。在条目属性中编辑文本或应用文本转换会清除旧富载荷，避免陈旧格式附着到不同内容。若 HTML 超过 768 KiB、RTF 超过 1 MiB、合并载荷超过 1.75 MiB，或载荷无效，Paxclip 保留纯文本并丢弃富数据。诊断信息汇总报告富条目数量与字节总数，但绝不包含格式化载荷本身。</p>
+
+  <p>Android 捕获并还原 HTML，这是 Android 标准文本剪贴板支持的富文本格式。它保留从桌面或 iOS 客户端收到的 RTF，但当条目仅含 RTF 时使用纯文本回退。iPhone 与 iPad 通过 Apple 的显式粘贴控制同时捕获并还原 HTML 与 RTF。移动端，在该选项开启时，用分区切换按钮或屏幕阅读器翻页手势在文本、富文本与链接间移动。</p>
+
+  <p><strong>在富文本历史中包含复制的图片</strong>是富文本历史下方的独立选项，也默认关闭。开启后，Paxclip 可在现有历史数据库内保存独立 PNG 或 JPEG 剪贴板图片。Android 或 iPhone 上，从系统分享表选择 Paxclip 直接添加一张所选照片；Paxclip 等待正常设备解锁与历史加载后再保存。富文本行公布其文件名而非内容指纹，F4 或查看提供可访问的图片预览与尺寸，复制条目时在纯文本回退旁还原原生图片格式。移动端，图片行在 TalkBack 与 VoiceOver 的标准条目操作后还提供<strong>保存到照片</strong>与<strong>分享</strong>。这些仅图片操作把已存图片保存到设备相册，或打开系统分享表，而不更改历史条目。已存图片与其余历史走相同的本地、共享文件夹或 Paxclip Server 存储路径，无需旁挂图片文件夹或服务器更改。编辑图片条目属性时，其内嵌内容为只读；用名称更改条目显示方式，避免危及已存图片。</p>
+
+  <p>iPhone 与 Android 上，用查看打开图片条目查看预览，再激活图片以屏幕尺寸查看。关闭大预览返回条目。来源提供原始文件名时 Paxclip 保留；否则使用通用图片名，而不猜测是哪个应用提供的。</p>
+
+  <p>图片捕获上限为 16 MiB、16 百万像素，任一维度不超过 4096 像素。已在 512 KiB 与 2048 像素以内的图片保留原始 PNG 或 JPEG 字节与元数据。较大的已接受图片缩减到最多 2048 像素与 512 KiB，在平台支持时保留有限的元数据。元数据可含相机或位置信息，并遵循历史的加密与同步选择。当内嵌图片已占用当前数据库 8 MiB 时，Paxclip 拒绝另一张本机捕获的图片。多台同步设备并发添加可能使合并历史超过该阈值；Paxclip 保留已有条目并拒绝进一步图片捕获，而非静默删除数据。</p>
+
+  <p>Windows、Mac 与 Linux 上，复制一个内嵌图片条目还会提供临时文件表示，同时不移除其原生图片或富文本格式。正常粘贴到资源管理器、访达或 Linux 文件管理器，可创建按捕获日期与来源设备命名的图片文件。其文件日期也设为图片最初加入 Paxclip 的日期，便于稍后还原旧图片时保留有用的归档顺序。粘贴到文档或图片编辑器则使用该应用支持的最丰富格式。Paxclip 在可能处保留已存 PNG 或 JPEG 字节，并自动清理有限的临时文件缓存。这不会把文件历史变成任意跨设备文件传输。</p>
+
+  <p>在资源管理器、访达或 Linux 文件管理器中复制 PNG 或 JPEG 文件，通常像其他文件一样记录在本机文件历史。要通过富文本历史分享该图片，打开 Paxclip，切到富文本，选择它所属位置，Windows 或 Linux 按 <code>Ctrl+V</code>，Mac 按 <code>Command+V</code>。Paxclip 恰好接受一张可用 PNG 或 JPEG 文件，并应用上述相同图片限制与元数据规则。其他文件、文件夹与多文件选择仍仅进入文件历史。</p>
+
+  <p><strong>同时把复制的 PNG 与 JPEG 文件加入富文本历史</strong>是独立桌面偏好，默认关闭。开启后，复制恰好一个受支持图片文件时，既记录正常文件历史事件，也自动把图片加入共享富文本历史。富文本与图片历史选项也必须开启。若希望仅通过显式富文本粘贴分享复制的图片文件，请保持该偏好关闭。</p>
+  <h2 id="groups">分组</h2>
+  <p>Windows 按 <code>Ctrl+G</code>、Mac 按 <code>Command+G</code>，或在历史窗口使用分组命令，把选中条目分配到分组。输入新分组名，或从列表选择已有分组，按 <code>Enter</code> 或确定。选择“无分组”，或留空分组名，即可移除分组。筛选控件可显示全部条目、固定条目、命名条目、未分组条目、一个自定义分组，或归属于某台设备的条目。筛选项名称保持简短以便快速打字导航，设备选项与分组分开呈现。</p>
+
+  <p>分组名不区分大小写。例如 <strong>GitHub</strong>、<strong>Github</strong> 与 <strong>github</strong> 视为同一个分组，而非三个。当旧条目含多种大小写时，Paxclip 显示使用最频繁的拼写；并列时取最新拼写。为条目分配不同大小写时，复用该显示拼写。</p>
+
+  <p>Windows 上，<strong>分组</strong>菜单列出与分组字段相同的筛选。前十个筛选在菜单中显示 <code>Alt+1</code> 到 <code>Alt+0</code> 快捷键；其余分组按名称出现，无编号快捷键。顶层分组菜单刻意不使用 <code>Alt+G</code>，因为 <code>Alt+G</code> 把焦点直接移到分组字段。</p>
+
+  <p>Windows 用 <code>Alt+1</code> 到 <code>Alt+0</code>，Mac 用 <code>Option+1</code> 到 <code>Option+0</code>，跳到前十个分组筛选之一。它们与分组筛选字段顺序相同：全部、固定、命名、未分组，然后是自定义分组。</p>
+
+  <p>Windows 上，在分组字段按 <code>Enter</code> 或移开焦点时应用分组筛选。在分组列表中用方向键浏览不会立即把焦点弹回历史列表。Mac 上用 <code>Option+G</code> 或工具栏筛选按钮打开分组筛选，再从菜单选择。</p>
+
+  <p>每个 Paxclip 客户端都包含新剪贴板事件的设备名设置。更改它不会重写旧历史或移动设备专属数据；只更改该客户端未来条目记录的设备标签。</p>
+
+  <h2 id="sorting-and-manual-order">排序与手动顺序</h2>
+  <p>文本历史列表包含条目文本、名称、分组、设备、添加时间与最近使用时间。设备列记录添加或最近重新添加该条目的电脑、手机或平板，便于多设备共享同一数据库时辨别来源。</p>
+
+  <p>Windows 显示菜单含文本历史、链接历史、富文本历史与文件历史命令，在对应区域启用时分别为 <code>Alt+T</code>、<code>Alt+L</code>、<code>Alt+R</code> 与 <code>Alt+I</code>。Linux 提供相同四个历史命令与快捷键。聚焦标签后，Windows 与 Linux 用 <code>Alt+Left</code> 或 <code>Alt+Right</code>，Mac 用 <code>Option+Left</code> 或 <code>Option+Right</code> 移动标签。Mac 把键盘焦点留在被移动标签上，而不进入其历史列表。所选 Mac 标签属于普通 Tab 与 Shift+Tab 序列；聚焦时用左右方向键切换历史区域，再 Tab 进入历史列表。标签顺序按当前设备保存。被禁用的可选标签保留位置，启用时回到原处；移动标签不改变 Windows 或 Linux 上固定的命名快捷键，而 Mac 立即更新可见的 <code>Command+编号</code> 快捷键。Windows 与 Linux 的显示菜单、Mac 的显示菜单或排序控件，可按最近使用、添加日期、文本、分组、设备或手动顺序，对普通文本、链接或富文本历史条目排序。文件历史中，相同控件按捕获时间、文件数量、名称、操作、来源应用或手动顺序排序。</p>
+
+  <p>排序方向标签直白描述下一种结果，例如最旧在前、最新在前、A 在前、Z 在前、文件最少在前、文件最多在前。固定条目与固定文件事件保留在普通条目之上，并保持各自手动顺序。固定与普通条目分别移动。</p>
+
+  <p>Android 与 iOS 可按手动、最新在前、最旧在前或文本顺序显示普通条目。直接在移动设置中选择模式，从历史控件循环切换，或长按状态栏。VoiceOver 与 TalkBack 还为每个模式提供命名操作。选择保存在该手机或平板上，只更改显示列表；不重写共享历史，也不打乱固定条目顺序。</p>
+
+  <h2 id="cut-copy-and-paste-inside-clipman">Paxclip 内部的剪切、复制与粘贴</h2>
+  <p>Windows 的 <code>Ctrl+C</code>、<code>Ctrl+X</code>，或 Mac 的 <code>Command+C</code>、<code>Command+X</code>，把普通文本放到系统剪贴板，以便粘贴到其他应用。Windows、Mac 与 Linux 的通用首选项可用无分隔符、一个换行、一个空行、一个空格、逗号加空格或自定义分隔符，连接多条选中条目。自定义分隔符接受 <code>\n</code>、<code>\r\n</code>、<code>\r</code> 与 <code>\t</code>。Windows 还同时保存私有剪贴板格式，因此多条目复制或剪切后再用 <code>Ctrl+V</code> 粘贴回 Paxclip，无论可见分隔符如何，都会作为独立历史条目返回。</p>
+
+  <h2 id="clipmerge">ClipMerge</h2>
+  <p>ClipMerge 是 Windows、Mac 与 Linux 上的可选功能，用于在浏览文档或文件列表时组合出一个剪贴板值。默认关闭。在通用首选项启用，先正常复制第一段文本或文件选择，然后在配置的合并窗口内第二次复制下一段选择。Paxclip 用合并结果替换剪贴板并播放 <code>merge.wav</code>。默认窗口为 500 毫秒，可设为 200 到 2000 毫秒。</p>
+
+  <p>文本可用一个换行、一个空行、一个空格、逗号加空格或自定义分隔符分隔。自定义分隔符接受 <code>\n</code>、<code>\r\n</code>、<code>\r</code> 与 <code>\t</code>。分别复制的格式化选择合并后安全地产生纯文本；Paxclip 不拼接不相关的 HTML 或 RTF 文档。</p>
+
+  <p>文件合并去除重复路径。复制操作正常合并。剪切操作仅当两次选择中的每个来源路径都仍存在时才合并；若早先剪切已被粘贴或移动，Paxclip 保留较新的有效剪切，不与失效路径合并。Paxclip 还要求两次快速复制包含相同载荷且来自同一来源应用。由单个应用命令产生的快速重复剪贴板通知会被合并，不另写历史或播放声音。不同应用、剪贴板类型、操作、超时、被忽略应用、敏感数据排除、显式“保存当前剪贴板”命令，或由 Paxclip 写入的剪贴板值，都会重置待合并状态。这些规则优先于宁可错过不确定的合并，也不组合不相关或私有数据。</p>
+
+  <p>第一次复制正常保存，因此普通复制从不被延迟。第二次复制完成手势时，Paxclip 更新一条未固定历史条目并移除临时部分条目。固定基底从不被修改；合并结果改用未固定条目。文本结果使用共享文本数据库，文件结果保留在本机文件历史。</p>
+
+  <h2 id="history-limits">历史上限</h2>
+  <p>首选项可限制条目最大数量或条目最大年龄。用 <code>0</code> 表示不限。应用上限时，固定条目与命名条目仍保留。Windows 上，上限在保存剪藏时应用，而非对从共享历史加载的条目数量设硬上限。其他设备若仍持有条目，可把它们带回。</p>
+  <p>在 Windows 上要清空共享文本、链接与富文本历史，使用<strong>文件 &gt; 清空文本历史</strong>。这也会移除命名与固定剪藏，并把删除记录通知其他 Paxclip 设备。移除任何共享文件前，让每台设备先完成同步。在 iCloud Drive 中删除数据库并不是同步清空：其他设备可能从其本地历史重建该文件。</p>
+
+  <h2 id="actions">操作</h2>
+  <p>Windows 上，操作菜单含针对所选条目的简单文本清理工具：复制为纯文本、修剪空白、转为单行、移除空行、移除 URL 跟踪、清理用于分享的链接、行尾、大写、小写、HTML 编码、HTML 解码、HTML 转可读文本、URL 编码与 URL 解码。最常用操作也有快捷键：纯文本复制 <code>Ctrl+Shift+C</code>，修剪 <code>Ctrl+Shift+T</code>，单行 <code>Ctrl+Shift+L</code>，移除空行 <code>Ctrl+Shift+B</code>，移除 URL 跟踪 <code>Ctrl+Shift+R</code>，清理分享链接 <code>Ctrl+Shift+S</code>，HTML 转可读文本 <code>Ctrl+Shift+H</code>，URL 编码 <code>Ctrl+Shift+U</code>。转换操作更新已存条目，并把转换结果放到 Windows 剪贴板。Mac 在 Paxclip 菜单中提供 URL 清理与行尾操作；<code>Command+Shift+R</code> 移除 URL 跟踪，<code>Command+Shift+S</code> 清理分享链接。这些更新已存条目并把转换结果放到 Mac 剪贴板。</p>
+
+  <p>Windows 上，<strong>复制为纯文本</strong>仅用 Windows 纯文本剪贴板格式复制所选条目。它不从已存 HTML 源码剥离 HTML 标签。希望 Paxclip 移除 HTML 标签并保留可读文本时，使用<strong>HTML 转可读文本</strong>。</p>
+
+  <p>Windows、Mac 与 Linux 上，<strong>复制名称与内容</strong>把每条选中条目的非空名称放在一行，后跟其内容。模板内容在复制时解析。多条选中条目使用通用首选项中选择的分隔符。该命令关闭历史，并遵循已有的“按 Enter 后粘贴”偏好；文件历史中，同一快捷键仍为<strong>转到文件</strong>。</p>
+
+  <p>文本转换会更改已存纯文本，因此清除该条目先前的任何富文本格式。复制为纯文本不修改已存条目。</p>
+
+  <p><strong>移除 URL 跟踪</strong>从网页链接移除常见跟踪查询参数，包括 <code>utm_*</code>、<code>fbclid</code>、<code>gclid</code>、<code>msclkid</code> 及类似营销标识。它作用于纯链接与常见 HTML 链接属性，如 <code>href</code> 与 <code>src</code>。自动移除 URL 跟踪需在首选项中选择开启；开启后，新复制文本在 Paxclip 保存前被清理，清理后的文本放到 Windows 剪贴板。</p>
+
+  <p><strong>清理用于分享的链接</strong>移除跟踪参数，也移除可能改变分享链接打开方式的分享状态参数。对 YouTube 链接，这包括时间戳参数如 <code>t</code>、<code>start</code>、<code>time_continue</code>，以及常见分享元数据如 <code>pp</code>、<code>si</code>、<code>feature</code>。当你想分享干净的视频或页面 URL，而不是从视频中段打开的链接时使用它。</p>
+
+  <p><strong>行尾</strong>把选中文本条目规范为 Windows <code>CRLF</code>、Unix <code>LF</code> 或旧 Mac <code>CR</code>。当从 macOS、Linux、网页工具或脚本复制的文本在旧版 Windows 编辑器中显示为一整行时，使用 Windows <code>CRLF</code>。这是显式操作而非自动默认，因为代码、脚本、补丁与配置文件可能需要保留原始行尾。</p>
+
+  <p><strong>URL 编码</strong>用于需要在 URL 中安全使用的文本。例如 <code>Where's My Car?</code> 变为 <code>Where%27s%20My%20Car%3F</code>。<strong>HTML 编码</strong>用于需要在 HTML 源码中安全使用的文本，此时与号、引号等字符可能需要变为 HTML 实体。网页链接、查询串、播客单集链接及类似复制/粘贴任务使用 URL 编码。</p>
+  <h2 id="menus">菜单</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>菜单</th>
+        <th>包含内容</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>文件</td>
+        <td>导入、导入并替换、导出、清空文本历史、关闭历史窗口，或完全退出 Paxclip。</td>
+      </tr>
+      <tr>
+        <td>编辑</td>
+        <td>文本历史上的剪贴板条目命令：复制、剪切、选中后粘贴、编辑条目、分组条目、属性、推送到其他设备、查看全文、固定或取消固定、删除与搜索。文件历史上变为文件事件命令：把文件还原到剪贴板、复制文件路径、查看事件详情、删除所选事件、移除不可用事件与清空文件历史。当所选固定文本条目或文件事件位于前十个固定项时，菜单还显示相应固定快捷键。</td>
+      </tr>
+      <tr>
+        <td>操作</td>
+        <td>针对所选文本历史条目的文本清理与转换命令：纯文本复制、修剪、单行、移除空行、移除 URL 跟踪、清理分享链接、行尾规范化、大写、小写、HTML 编码、HTML 解码、HTML 转可读文本、URL 编码与 URL 解码。</td>
+      </tr>
+      <tr>
+        <td>显示</td>
+        <td>从排序子菜单对文本历史或文件历史条目排序，用“最旧在前”“A 在前”等直白标签切换排序方向，并在手动顺序中上移或下移所选条目。排序字段随当前标签变化。</td>
+      </tr>
+      <tr>
+        <td>选项</td>
+        <td>打开首选项，或开关剪贴板监视。</td>
+      </tr>
+      <tr>
+        <td>帮助</td>
+        <td>打开手册、检查更新、查看版本历史、打开项目页面、联系项目、捐赠、显示诊断信息或查看关于 Paxclip。</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="sensitive-data">敏感数据排除</h2>
+  <p>敏感数据排除位于首选项中，默认关闭。把模式设为<strong>从历史排除</strong>，然后勾选需要的预设。当自动剪贴板文本匹配所勾选预设时，Paxclip 不把该文本存入历史。系统剪贴板或 Mac 粘贴板不被更改，因此即时粘贴仍可用。</p>
+
+  <p>本功能刻意保守。它只作用于自动文本捕获，不筛选已有历史、导入、发送到、快速粘贴、推送到其他设备，或从 Paxclip 手动复制的条目。预设可能误报，因此只启用符合你工作需要的项。</p>
+
+  <table>
+    <thead>
+      <tr><th>预设</th><th>查找内容</th><th>备注</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>信用卡号</td><td>13 到 19 位数字，可带空格或短横线</td><td>使用 Luhn 校验，因此随机 16 位数字通常不匹配。</td></tr>
+      <tr><td>美国社会安全号</td><td>三位、两位、四位数字</td><td>可匹配短横线、空格或连写形式。</td></tr>
+      <tr><td>国际电话号码</td><td>加号后跟 8 到 15 位数字，允许常见分隔符</td><td>示例含紧凑 E.164 风格号码，如 <code>+447890123456</code>。</td></tr>
+      <tr><td>长 API 密钥或令牌</td><td>32 位及以上字母数字连续串</td><td>适用于许多原始令牌。完整 <code>http</code> 与 <code>https</code> URL 不被任何敏感数据预设排除，因此带长跟踪参数或日期式路径段的普通购物/搜索/归档链接仍可作为链接保存。</td></tr>
+      <tr><td>软件许可证密钥</td><td>五组各五个字母或数字，以短横线分隔</td><td>覆盖常见 Windows 风格产品密钥与类似软件序列号。Paxclip 只检查形态，不校验厂商专属密钥。</td></tr>
+      <tr><td>美国驾照（近似）</td><td>一个字母后跟 6 到 13 位数字</td><td>为近似匹配，因为美国驾照格式各州不同。</td></tr>
+    </tbody>
+  </table>
+
+  <p>可用以下无害测试值检查预设是否启用、排除声音是否播放。当对应预设勾选且声音开启时，从按钮复制其中一项应触发 <code>exclude.wav</code>。若浏览器或阅读器阻止剪贴板按钮，手动选中文本并复制。</p>
+
+  <div class="copy-test"><code>4111111111111111</code><button type="button" data-copy-test="4111111111111111">复制信用卡测试号</button></div>
+  <div class="copy-test"><code>+447890123456</code><button type="button" data-copy-test="+447890123456">复制国际电话测试号</button></div>
+  <div class="copy-test"><code>AAAAA-BBBBB-CCCCC-DDDDD-EEEEE</code><button type="button" data-copy-test="AAAAA-BBBBB-CCCCC-DDDDD-EEEEE">复制软件许可证密钥测试</button></div>
+  <div class="copy-test"><code>0123456789ABCDEF0123456789ABCDEF</code><button type="button" data-copy-test="0123456789ABCDEF0123456789ABCDEF">复制 API 令牌测试串</button></div>
+
+  <p>信用卡测试号是通过 Luhn 校验的常见非真实测试值。它之所以有用，正是因为 Paxclip 应排除它，同时忽略大多数随机 16 位字符串。</p>
+
+  <h2 id="clipboard-privacy-signals">剪贴板隐私信号</h2>
+  <p>Mac 上，<strong>把通用剪贴板项保存到历史</strong>默认开启。在首选项关闭并选择<strong>保存并关闭</strong>后，将跳过自动保存被 macOS 标记为通过通用剪贴板到达的项（包括 Paxclip 启动时）。你仍可把它们粘贴到应用，或使用<strong>把当前剪贴板保存到历史</strong>。此设置不禁用接力、不更改 Paxclip 同步，也不移除已保存条目。</p>
+  <p>Windows 上，Paxclip 还会尊重放置数据到剪贴板的应用添加的标准剪贴板隐私信号。若剪贴板更新含 <code>Clipboard Viewer Ignore</code>、<code>ExcludeClipboardContentFromMonitorProcessing</code>、置零的 <code>CanIncludeInClipboardHistory</code>，或置零的 <code>CanUploadToCloudClipboard</code>，Paxclip 把该更新视为私有：启用声音时播放 <code>exclude.wav</code>，且不在文本历史或文件历史中保存任何内容。</p>
+
+  <p>这有助于密码管理器与安全复制流程把自身剪贴板数据标记为不适合历史或同步。它仍是协作式的：若 Chrome、网页、密码管理器或其他应用只把普通文本放到剪贴板而无隐私格式，Paxclip 无法可靠判断该文本来自密码字段还是普通网页。来源应用本身不标记私有剪贴板更新时，使用被忽略应用与敏感数据排除来处理这些情况。</p>
+
+  <h2 id="ignored-applications">被忽略应用</h2>
+  <p>首选项可列出 Paxclip 应忽略的应用，每行一个。这对密码管理器、银行工具、私密笔记或任何不应记录剪贴板历史的应用很有用。</p>
+
+  <p>Windows 上，输入带或不带 <code>.exe</code> 的进程名，或使用<strong>添加正在运行的应用</strong>从当前运行进程中选择。Mac 上输入应用名、包标识符或可执行名，例如 <code>Safari</code>、<code>com.apple.TextEdit</code> 或 <code>KeePassXC</code>。被忽略应用为设备专属设置。当相关辅助名称使用相同名称或包/进程前缀时，Paxclip 也将其视为被忽略。Mac 上，Paxclip 还拒绝隐藏粘贴板数据，并可在 macOS 未把密码管理器报告为前台应用时，从密码管理器快捷面板使用粘贴板类型元数据。</p>
+
+  <p>被忽略应用与敏感数据排除解决不同问题。整个应用都不应被捕获时，被忽略应用最合适；普通应用有时复制到匹配已知敏感模式的文本时，敏感数据排除最合适。</p>
+
+  <h2 id="database-and-sync">数据库与同步</h2>
+  <p>Paxclip 支持三种存储方式。<strong>本地存储</strong>把历史保留在一台设备上。<strong>共享文件夹存储</strong>让 Windows 与 Mac 使用云同步服务、网络共享或文件系统挂载提供的文件夹，让 Android、iPhone 与 iPad 通过操作系统文件选择器选择文件夹。iOS“文件”可暴露 iCloud Drive、受支持的第三方提供者与已配置网络位置；Android 选择器可暴露设备上与受支持提供者的文件夹。Paxclip 只获得你所选文件夹的访问权限，不需要提供者账号。<strong>Paxclip Server</strong>让 Windows、Mac、Linux、Android 与 iOS 客户端通过单独托管的服务器同步，同时保留本地缓存。Paxclip 不含 WebDAV 客户端，不能直接连接 WebDAV URL；WebDAV 仅在操作系统或其他工具已把它作为普通文件夹暴露或挂载时可用。</p>
+  <p>Windows 上，Paxclip 默认在 <code>clipman.exe</code> 旁使用便携 <code>Settings</code> 文件夹。Mac 上，Paxclip 在 Application Support 下保存一个小指针，并把当前机器设置保留在所选 Paxclip 数据文件夹中。设置为设备专属，使用计算机名，如 <code>Settings\Desktop-settings.json</code>、<code>Settings\Laptop-settings.json</code> 或 <code>MacBook-settings.json</code>。这样多台电脑可共享一个数据文件夹，而不在热键、监视状态、启动选择或窗口位置上相互冲突。共享文本历史数据库为 <code>clipman-history.clipdb</code>。</p>
+  <p>若选择不同数据文件夹，Paxclip 在该文件夹内 <code>clipman-history.clipdb</code> 与设备专属文件历史数据库旁保存本机当前设置。一个小 <code>settings-location.json</code> 指针保留在应用本地 <code>Settings</code> 文件夹中，以便下次启动找到所选数据文件夹。该指针按计算机名保存位置，因此两台用不同本地路径访问同一云端或网络数据文件夹的机器不会互相覆盖位置。若云服务创建指针的冲突副本，Paxclip 把已知客户端合并回一个指针文件。若 Paxclip 启动时所选文件夹不可用，Paxclip 报告该位置并停止，而不静默切换到默认文件夹；重新连接驱动器、云服务、挂载文件系统或网络共享后再次启动 Paxclip。</p>
+  <p>若默认数据文件夹正在使用，Paxclip 视为便携，应用文件夹移动时随之迁移。若选择或输入不同数据文件夹，Paxclip 把共享历史存为该文件夹内的 <code>clipman-history.clipdb</code>。为兼容，已有显式 <code>.clipdb</code> 文件路径仍可读。若启动时显式数据位置缺失，Paxclip 询问是在新位置浏览数据文件夹、使用 Paxclip 旁的默认数据库，还是停止启动。</p>
+
+  <p>活动历史数据库使用 Paxclip 压缩的 <code>.clipdb</code> 格式。默认情况下，压缩使剪贴板文本不被 Windows 搜索、Spotlight、云同步索引器、归档工具或类似工具随意做纯文本搜索。要在机器间共享剪贴板历史，把每台机器的数据文件夹设为同一同步或网络共享文件夹。Paxclip 用该文件夹内的 <code>clipman-history.clipdb</code> 文件保存共享文本历史。</p>
+  <p>Windows 上，可粘贴从资源管理器用“复制为路径”复制的数据文件夹（含外围引号）。若先前保存的自定义文件夹可见，但本机设置文件尚未同步，Paxclip 停止而不用默认值替换它。让文件夹完成同步，或恢复设置文件后再重启。历史密码仅在勾选<strong>在本机记住历史密码</strong>时被记住。</p>
+
+  <p>多个运行中的 Paxclip 实例可使用同一历史数据库。一台设备写入新条目时，数据库被原子保存，其他设备在变更文件到达时重新加载。每个文本条目保存添加或最近重新添加它的设备名，历史列表含设备列与设备排序模式，便于共享配置辨别哪台电脑、手机或平板提供了条目。</p>
+
+  <p>首选项可选择把从另一设备收到的新建文本条目放到本机剪贴板。Windows 上，同一选项还会把成功的发送到与 <code>--add</code> 添加项放到来源电脑剪贴板。默认关闭。开启后，Paxclip 先对当前最新远程条目建立基线，因此开启选项不会意外复制较旧历史。在另一设备上用快速粘贴复用旧条目会更新该条目最近使用时间，但因它不是新建条目，不触发远程自动复制。要有意把已有选中条目发到其他设备，从条目菜单使用<strong>推送到其他设备</strong>，Windows 按 <code>Ctrl+P</code>、Mac 按 <code>Command+P</code>。这从所选文本创建新的共享历史事件，使其他选择加入的设备可将其作为最新远程文本接收。启用去重时，Paxclip 刷新所选条目而不留下额外重复项。此偏好为设备专属，不更改共享数据库格式。</p>
+
+  <p>若共享数据库文件缺失但文件夹可用，Paxclip 以空历史启动，下次保存时创建文件。若共享文件夹或驱动器暂时不可用，Paxclip 继续运行、报告存储问题并避免崩溃。存储缺失时，后台剪贴板捕获不显示阻塞性错误对话框。Mac 上，Paxclip 暂停监视并在状态菜单加入重试存储命令，直到数据文件夹恢复。Windows 上，通知区域菜单与工具提示报告存储不可用并提供重试存储。Android 与 iOS 上，加密本地缓存仍可用，更改在 Paxclip 打开时重试。位置再次可用后，Paxclip 在保存前合并已有数据库与可识别的提供者冲突副本，避免盲目覆盖共享历史。</p>
+
+  <p><strong>历史密码：</strong>首选项可用密码加密共享历史数据库。Windows 与 Mac 上，本地或共享文件夹存储可使用不带密码加密的压缩 <code>.clipdb</code> 存储。Android 与 iOS 的共享文件夹同步及 Paxclip Server 要求非空密码后才能应用该模式。输入并确认历史密码后，数据库用 AES 加密，加载前用消息认证码校验。密码不存储在共享 <code>.clipdb</code> 文件内。</p>
+
+  <p>新设置默认不记住历史密码。该模式下，Paxclip 启动时提示密码，密码仅在 Paxclip 运行期间保留，并清除任何已保存平台密码。勾选“在本机记住历史密码”后，Windows 用 Windows 用户保护为该账号与机器保存密码（含 Windows 7），Mac 把它存入该用户对应所选数据库路径的钥匙串。Mac 上，首选项报告数据库加密是否开启、密码是否存入钥匙串；出于安全，即使存在已记住密码，密码字段也留空。把设置文件复制到另一电脑不会复制可用密钥；该电脑必须通过自己的首选项窗口获得相同历史密码。已记住密码仍可被已以同一登录用户身份运行的软件恢复，因此若更倾向启动提示而非同用户可恢复性，保持“记住”未勾选。</p>
+
+  <p>可用时，生成密码按钮创建随机历史密码、填入两个密码字段并复制到剪贴板。Paxclip 刻意忽略这次生成密码的复制，因此它不进入剪贴板历史。你有责任把该密码保存在安全处，并在每台共享加密历史的电脑上输入。密码丢失时，Paxclip 无法恢复加密历史。</p>
+
+  <p>手动输入历史密码时，两个密码字段都要输入。显示历史密码复选框可临时显示两个字段，以便核对输入。两个密码字段都留空可保持当前加密数据库密码不变。要移除密码加密并不带历史密码重写当前数据库，使用“使用无密码”按钮。Windows 命令行导入、导出与发送到操作仅在本机设为记住密码时才能打开加密数据库；已运行的 Paxclip 窗口可使用仅会话密码。</p>
+
+  <p>若同步服务为 Paxclip 设置或历史数据库创建冲突副本，Paxclip 下次加载受影响文件时尝试自动整理。历史数据库冲突按条目合并，然后移除冲突副本。机器设置冲突对该机器使用最新副本，然后移除多余文件。这仅针对 Paxclip 自身设置与 <code>.clipdb</code> 文件。</p>
+
+  <p>Windows 使用 <code>clipman.exe</code> 旁的安装本地 <code>Settings</code> 文件夹时，Paxclip 在那里写一个小的共享更新状态文件。它记录当前公开版本、内部 UTC 构建戳、发布它的机器与预期可执行文件哈希。若来自同一共享安装的另一个运行实例看到更新的构建戳，且更新后的可执行文件已同步到该机器，它会自行重启以运行当前副本。别处的自定义数据文件夹仍可共享历史与设置，但不协调可执行文件替换；每个单独安装的 Paxclip 正常更新，不受另一机器构建标记阻止。</p>
+
+  <p>手动更新说明：退出使用同一安装文件夹的电脑上的 Paxclip，把更新包解压到现有 Paxclip 文件夹，启动 <code>clipman.exe</code>。保留已有 <code>Settings</code> 文件夹与任何独立数据文件夹。</p>
+  <p>今后的在线与自动 Windows 更新中，Paxclip 把 ZIP 及其发布者签名下载到临时位置，替换应用文件前两者都校验。若校验失败，保留已安装文件。共享安装更新时，Paxclip 请使用同一安装的其他实例短暂关闭；更新后的可执行文件在云服务或网络共享上可用后，它们可重启。仅共享自定义数据文件夹的单独安装客户端继续使用自己的更新程序。</p>
+  <h2 id="iphone-ipad-setup">iPhone 与 iPad 设置</h2>
+
+  <h3>允许访问剪贴板而不重复提示</h3>
+  <p>Apple 控制对其他应用所复制内容的访问。要让 Paxclip 无需每次询问即可读取，打开 iOS <strong>设置</strong>应用，选择<strong>应用</strong>、<strong>Paxclip</strong>、<strong>从其他 App 粘贴</strong>，然后选择<strong>允许</strong>。若希望每次由 iOS 确认，选择<strong>询问</strong>；选择<strong>拒绝</strong>则阻止访问。Paxclip 遵循此系统选择，不额外增加第二个粘贴确认对话框。</p>
+
+  <h3>通过 iCloud Drive 或“文件”共享历史</h3>
+  <ol>
+    <li>在 iCloud Drive 或“文件”应用以持久读写访问暴露的其他位置，创建专用文件夹，如 <strong>Paxclip Shared</strong>。若“文件”中没有 iCloud Drive，先在 Apple 账号的 iCloud Drive 设置下启用<strong>同步此 iPhone</strong> 或<strong>同步此 iPad</strong>。</li>
+    <li>在 Paxclip 中打开<strong>设置</strong>。在<strong>历史存储</strong>下，把<strong>存储模式</strong>设为<strong>共享文件夹</strong>。</li>
+    <li>输入非空的<strong>共享历史密码</strong>，选择<strong>共享文件夹</strong>，然后选择该专用文件夹本身。</li>
+    <li>选择<strong>保存</strong>。为每台参与设备配置相同文件夹与完全相同的历史密码。</li>
+    <li>让 Paxclip 保持在前台，直到其状态确认同步。iOS 控制文档提供者何时传输文件，因此首次同步可能比 Paxclip Server 或本地网络共享更久。</li>
+  </ol>
+
+  <p><strong>共享文件夹</strong>是实时双向同步。<strong>加密历史备份</strong>是独立的单向恢复文件，不保持设备同步。加入已有历史前先导出备份，把历史密码保存在共享文件夹之外的密码管理器中，不要手动编辑、重命名或删除 Paxclip 的 <code>.clipdb</code>、revision、channel 或冲突文件。密码丢失时，Paxclip 无法恢复加密历史。</p>
+
+  <p>在 iPhone、iPad、Mac 与 Windows 之间，iCloud Drive 是最简单的选择。其他提供者与已配置网络位置在出现在“文件”并授予持久文件夹访问时也可工作，但其可用性与传输时机由提供者控制。需要更可预测的跨平台同步，或不想依赖文档提供者时，使用 Paxclip Server。</p>
+
+  <h3>在 Windows 上使用同一 iCloud 文件夹</h3>
+  <ol>
+    <li>参照 Apple 的 iCloud Drive 设置指南，从 Microsoft Store 安装 Windows 版 iCloud，登录同一 Apple 账号并启用 iCloud Drive。（原 Apple 支持链接已移除占位。）</li>
+    <li>在资源管理器中打开 iCloud Drive，找到在 iPhone 或 iPad 上选择的同一专用文件夹。对该文件夹使用 iCloud 的<strong>始终保留在此设备上</strong>命令，使 Paxclip 数据库保持本地可用。</li>
+    <li>在 Windows 版 Paxclip 中打开<strong>首选项</strong>。把<strong>存储类型</strong>设为<strong>本地或共享文件夹</strong>，然后把<strong>数据文件夹</strong>设为该文件夹。选择文件夹，而不是单个 <code>.clipdb</code> 文件。</li>
+    <li>输入并确认相同历史密码，保存首选项，在期待其他客户端显示更改前，允许 iCloud Drive 完成更改传输。</li>
+  </ol>
+
+  <h3>服务器在桌面可用但在 iPhone 不可用时</h3>
+  <p>公共 Paxclip Server 必须使用 HTTPS，并具备完整、当前有效的证书链。输入证书覆盖的主机名；把主机名替换为数字 IP 地址会导致证书名校验失败。Let's Encrypt 等普通公共证书无需在 Paxclip 中自定义机构。对私有证书机构，导入当前 <code>.clpconf</code> 连接文件，使 Paxclip 仅对其配置的服务器主机信任该机构。先确认保存的地址使用 <code>https://</code>、证书覆盖该确切主机，且任何反向代理都提供了中间证书，再去排查历史密码或令牌。</p>
+
+  <h2 id="sync-rules-and-channels">同步规则与频道</h2>
+  <p>同步规则是把共享历史拆分为命名<strong>同步频道</strong>的可选方式，使设备只下载和上传想要的频道，而非整个数据库。同步规则默认关闭。关闭时，以及对任何未被频道认领的条目，历史的工作方式与<a href="#database-and-sync">数据库与同步</a>所述完全一致：所有内容共存于 <strong>core</strong> 频道，即现有共享历史数据库。开启同步规则本身不会移动任何内容；条目只有在设置了认领它的路由规则后才会移动。</p>
+
+  <p>每个频道有一条由一个或多个条件组成的路由规则：分组、一个或多个来源设备，或含内嵌图片的富文本条目。规则组合多种条件时，条目必须全部匹配才路由到该频道。频道按列出顺序检查，条目进入匹配其规则的第一个频道。不匹配任何频道规则的条目留在 core。</p>
+
+  <p>每个已命名设备还有自己的订阅频道列表；core 始终包含，不能从设备订阅中移除。更新设备在同步规则最初未提及时订阅全部，并在成功同步后加入设备列表。旧版 Paxclip 不识别频道分区，继续只同步 core。订阅只控制这一台更新设备下载与显示的内容，不影响其他设备看到什么。</p>
+
+  <p>同步频道是组织与传输量功能，而非访问控制边界。配置了相同服务器令牌与历史密码的每个客户端都可更改订阅并解密这些频道中的任何一个。当设备或人员不应互相访问对方历史时，使用单独的服务器令牌与历史密码。</p>
+
+  <p>从 Windows 首选项的同步规则对话框、Mac 首选项窗口或 Linux 设置对话框编辑同步规则。Paxclip CLI 通过 <code>clipman-cli rules show</code>、<code>rules enable</code>、<code>rules disable</code>、<code>rules channel add</code>、<code>rules channel remove</code> 与 <code>rules device set</code> 提供相同编辑能力。Android 与 iOS 设置可查看当前频道与规则，并更改本机订阅哪些频道；添加、移除或更改频道规则仍是桌面或 CLI 任务。</p>
+
+  <p>若设备捕获到路由到其未订阅频道的条目，Paxclip 仍把该条目投递到该频道，以便其他设备接收。该条目不出现在本机自身历史中，Paxclip 公告一次投递，措辞为 <code>Added to &lt;channel name&gt; for your other devices.</code>。若设备当时离线，投递在本地暂存，并在下次成功同步后自动重试。</p>
+
+  <p>仅在每台设备都运行支持同步规则的版本后再启用；旧设备只继续同步主历史，不会丢失内容，其新条目稍后由更新设备归入频道。</p>
+
+  <p>删除频道不会删除任何条目。其条目落到下一条规则匹配的频道，若都不匹配则落到 core。为该频道留在服务端数据库分区的空桶不会自动删除；服务器管理员可用现有数据库维护工具清理。</p>
+
+  <p>启用同步规则后，手动顺序在每个频道内分别保留。合并历史列表保留各频道顺序，同时把新条目合并到旧历史之后，因此新频道条目不会意外跳到顶部。在一个频道中重排条目不会重排位于另一频道的条目。</p>
+
+  <p><strong>已知限制：</strong></p>
+  <ul>
+    <li>快速粘贴热键指向本机已不再订阅频道中的条目时，表现与指向已删除条目的热键相同。</li>
+    <li>捕获时的去重检测只参考设备订阅的频道，因此在订阅互不相交的两台设备上捕获的相同文本，可能在各自频道中各存一份。</li>
+    <li>历史上限按设备订阅的条目评估，而非完整共享历史。固定条目与命名条目仍像现在一样豁免于历史上限。</li>
+    <li>一台设备删除条目，而另一台设备并发把它移到不同频道，可能导致条目被带回而非删除。这种情况少见，下次编辑或删除该条目时会解决。</li>
+  </ul>
+
+  <p>同步规则主要用于减少传输量与处理成本。每次轮询与保存只涉及设备订阅的频道加 core，而非整个数据库。排除图片频道或大分组频道的设备，每次同步传输的数据明显少于订阅全部的设备。</p>
+
+  <h2 id="secrets">机密</h2>
+  <p>Paxclip 2.0 含一个小型可选机密区，用于保存你刻意输入的简短私密片段，例如有时需要在浏览器之外快速粘贴的系统密码或验证码。机密不从剪贴板自动捕获，不出现在普通文本历史中，也不包含在普通历史导入或导出内。Windows 上从<strong>选项、机密</strong>打开，或 Mac 上从状态菜单或 Paxclip 应用菜单选择<strong>机密</strong>。也可直接用 Windows <code>Ctrl+Shift+E</code>、Mac <code>Command+Shift+E</code> 打开。</p>
+
+  <p>机密需要历史密码。它们存储在活动设置/历史文件旁、独立的每机器 <code>&lt;computer-name&gt;-secrets.clipdb</code> 文件中，使用与主数据库相同的历史密码。它们不通过共享文本历史数据库同步。打开机密管理器时要求输入当前历史密码，使名称与所分配热键不会在已解锁桌面上被随意看到。机密列表只显示名称与所分配热键；机密值在列表中隐藏，并在密码字段中编辑。若移除历史密码，Paxclip 不会把机密重写为未加密文件。</p>
+
+  <p>机密管理器中，按 <code>Insert</code> 添加机密，<code>F2</code> 编辑所选机密，<code>Delete</code> 移除，<code>Enter</code> 立即快速粘贴，<code>Esc</code> 关闭窗口。机密编辑器含名称、机密值、确认与可选快速粘贴热键字段。Windows <code>Ctrl+A</code>、Mac <code>Command+A</code> 在密码与机密文本字段中可用，以便选中并替换输错的值，无需按住 Backspace。</p>
+
+  <p>每个机密可有自己的快速粘贴热键。按该热键把机密值临时放到系统剪贴板，向活动应用发送普通粘贴命令，然后在平台允许时还原先前剪贴板。这是为便利设计，而非完整密码管理器：任何能监控按键、在错误时刻检查剪贴板，或以同一登录用户身份运行的应用，仍可能看到你粘贴的内容。</p>
+
+  <h2 id="clipman-server">Paxclip Server</h2>
+  <p>Paxclip 2.0 为希望从一台机器、树莓派或 VPS 托管共享历史数据库，而不只依赖云服务、同步文件夹或网络共享的用户，增加了可选 Paxclip Server 路径。这是额外存储路径，不是对现有本地与共享文件夹工作流的替代。</p>
+
+  <p>普通 Paxclip 应用包仅为客户端。Paxclip Server 作为独立跨平台服务器包分发。（原项目服务器下载页与完整发布历史链接已移除占位；请通过 Paxclip 官方渠道获取服务器包。）该包在 Linux、macOS 与 Windows 上运行相同 Python 服务器，安全模型保持一致：首次运行使用随机高端口与随机持有者令牌、按密码划分数据库分区、轻量修订轮询、滚动备份、受支持处的私有文件权限、轮换日志、数据库 ID 日志脱敏、轻量运行时计数器，以及可选直连 TLS。</p>
+
+  <p>服务器存储并提供原始 <code>.clipdb</code> 文件。它不知道、不请求也不存储历史密码。加密数据库在服务器上保持加密；Paxclip 客户端在本地解锁、合并并保存历史，再带修订检查上传更新后的数据库。若另一客户端已上传更新副本，服务器拒绝过期上传，使客户端可下载、合并并重试，而不覆盖更新历史。</p>
+
+  <p>每个服务器令牌加每个历史密码映射到独立的服务端数据库分区。这意味着使用同一服务器令牌与同一历史密码的两个客户端看到同一历史，而错误密码或有意不同的密码不会覆盖已有数据库。Paxclip Server 要求非空、最好唯一的历史密码；无密码历史仅可用于本地或共享文件夹存储。</p>
+
+  <p>备份写入每个数据库分区下。默认备份计划为每小时，保留约 24 小时备份，最多 48 个备份文件。</p>
+
+  <p>私有局域网、localhost 或仅 VPN 使用时，客户端可用 <code>clipman://host:port</code>。Paxclip 显示该形式以避免服务器看起来像普通网页，内部使用本地服务器传输。不要把明文 <code>clipman://</code> 或明文 HTTP 暴露到公网。VPS 或面向互联网使用时，把服务器置于 HTTPS 之后，或用 <code>--cert-file</code> 与 <code>--key-file</code> 启动服务器，使客户端用 <code>https://</code> 地址连接。</p>
+
+  <p>Paxclip Server 2.4 可把其公共私有证书机构嵌入生成的 <code>.clpconf</code> 连接文件。当前客户端校验该机构，且仅在 Paxclip 内部、仅对导入时显示的 HTTPS 主机信任它，同时仍要求有效服务器证书与匹配主机名。它不安装为设备级根证书，公共 HTTPS 连接继续使用操作系统信任库。通过你信任的渠道传输连接文件，因为它也含私有服务器令牌。旧的操作系统证书安装与 <code>share-ca</code> 流程仍对旧客户端与恢复可用；当前客户端用嵌入机构连接后，可从操作系统信任库移除旧 Paxclip 机构。</p>
+
+  <p>Linux 上，<code>Linux/install-clipman-server.sh</code> 安装服务器及其启动辅助。首次设置时，Paxclip Server 在其设置文件旁创建 <code>clipman-server-connection.clpconf</code>。在 Paxclip 首选项中，Windows 选择<strong>导入服务器文件</strong>，Mac 选择<strong>导入服务器文件</strong>，核对服务器地址，若尚未配置则输入唯一历史密码，然后应用设置。Android 或 iOS 上，在系统文件浏览器中点按 <code>.clpconf</code> 文件以在 Paxclip 中打开，或在 Paxclip 设置中使用<strong>导入服务器连接文件</strong>。Windows、Mac、Android 与 iOS 上，Paxclip 可从同一首选项或设置区域导出当前配置的连接。移动端导出同时提供保存到文件与原生分享表，因此连接可通过信息、WhatsApp、AirDrop、附近分享或所选其他应用发送。导出前 Paxclip 会警告，因为文件含私有服务器令牌；请安全存储与分享，切勿把它放在导出的剪贴板历史旁边。导入细节在开始同步前仍需核对并保存。服务器还写一个可读的 <code>clipman-server-connection.txt</code> 文件供手动设置与旧客户端使用。两个文件都含私有服务器令牌；每台客户端配置完成后，删除它们或把细节移到密码管理器。</p>
+
+  <h3>Linux 服务管理</h3>
+  <p>Linux 服务器安装程序支持 systemd 与 runit。它自动检测活动服务管理器，或管理员可用 <code>CLIPMAN_SERVER_INIT_SYSTEM</code> 选择 <code>systemd</code> 或 <code>runit</code>。每用户 runit 监督在 <code>~/.config/service</code> 下使用 turnstile 与服务目录。系统级 runit 服务使用 <code>/etc/sv</code> 与 <code>/var/service</code>，不需要 turnstile。</p>
+
+  <p>生成的 <code>clipmanserver</code> 辅助程序使用所选服务管理器启动、停止、重启与检查服务器，以及启用或禁用自动更新。若存在 runit 但无 turnstile，安装普通用户本地程序与辅助程序，不声称提供持久每用户服务。</p>
+
+  <p>要从已有历史启动服务器，先从已有所需历史与历史密码的 Paxclip 客户端连接。不要手动把 <code>.clipdb</code> 复制到服务器数据库文件夹；客户端从服务器令牌与历史密码推导正确服务器分区，服务器刻意不知道历史密码。</p>
+
+  <p>要从 Windows 或 Mac 客户端使用服务器，打开<strong>首选项</strong>，把<strong>存储类型</strong>设为<strong>Paxclip Server</strong>，输入服务器主机与令牌，数据文件夹保持为本地缓存/设置文件夹。主机可输入为 <code>home-server:49152</code>，Paxclip 推断本地服务器协议。服务器令牌字段在屏幕上隐藏，按每用户保护保存：Windows 使用当前用户 DPAPI 保护，Mac 使用用户钥匙串。客户端仍监视并保存本地缓存，但文本历史通过服务器同步。</p>
+
+  <p>客户端通常通过检查数据库修订廉价地轮询服务器。若服务器、网络或 VPN 暂时不可用，Paxclip 保留本地缓存，对重复轮询失败退避，并自动重试。诊断信息含上次服务器轮询、上次成功同步、上次上传、当前服务器修订与失败计数，便于无需猜测地诊断同步问题。</p>
+
+  <p>Android 与 iOS 客户端可在设置中选择<strong>本地</strong>、<strong>共享文件夹</strong>或<strong>服务器</strong>。本地模式把 <code>clipman-history.clipdb</code> 保留在移动操作系统的私有应用存储中。服务器模式把该私有文件用作离线缓存。共享文件夹模式同步与桌面 Paxclip 相同的加密 <code>clipman-history.clipdb</code>、channel 与同步规则文件。每台参与设备选择相同文件夹并输入相同非空历史密码。系统选择器可能提供 iCloud Drive、设备上存储、第三方提供者如 Dropbox、Google Drive 或 OneDrive，或已配置网络位置；只有授予 Paxclip 持久读写访问的位置可用。Paxclip 不了解提供者账号，也不绕过提供者自身访问规则。两个移动客户端都在 Paxclip 前台时同步，离线保留私有缓存，写入前重读共享修订，重试中断的更改，并合并条目、编辑、固定、分组、删除、频道与可识别提供者冲突副本，而非用一台设备历史替换另一台。选择其他模式时，存储细节仍保留；切换模式会把本地工作与所选同步历史合并。</p>
+
+  <p>Android 与 iOS 设置可选择在系统文件选择器所选文件夹中创建独立的单向加密历史备份。需要非空历史密码。此备份写入 <code>Clipman History.clipdb</code>，不会成为实时同步存储；使用<strong>还原并合并历史备份</strong>把其条目与删除记录并入当前历史。服务器细节、令牌、设置与密码绝不包含。需要双向同步时，改为选择<strong>共享文件夹</strong>作为存储模式。若升级的移动安装已有备份文件夹，Paxclip 把该文件夹作为初始共享文件夹选择，不再请求两次访问。实时同步仍使用自己的 <code>clipman-history.clipdb</code>；之后选择不同共享文件夹不会移动或替换备份位置。</p>
+
+  <p>移动客户端以同步模式启动时，先显示其加密设备上缓存，再在后台从共享文件夹或服务器刷新。因此普通启动不会仅因远程存储尚未响应而显示空历史。若同时启用启动剪贴板导入与自动复制新远程条目，Paxclip 在首次刷新期间保留受支持手机剪贴板内容的快照，仅当历史中尚不存在时才加入。跨所有客户端，启动捕获从不只因客户端重启而重新分配已有条目的设备、分组或时间戳。</p>
+
+  <p>Android 或 iOS 的普通添加、编辑、固定、改名或删除后，Paxclip 写入加密本地缓存，并对照收到的上次同步修订提交该数据库。除非另一客户端先更改了同步存储，否则不会再次下载并处理完整历史。冲突情况下，Paxclip 通过正常冲突解决器下载、解密、合并并重试。移动状态报告同步进行中，在共享文件夹或服务器接受更改前，不会声称更改已同步。</p>
+
+  <p>Paxclip iOS 通过 Apple 快捷指令应用与 Siri 提供<strong>快速剪藏</strong>、<strong>把剪贴板加入 Paxclip</strong> 与<strong>复制最新剪藏</strong>操作。任一操作可分配给 iPhone 操作按钮。快速剪藏打开空白条目编辑器；加入剪贴板保存当前 iOS 剪贴板文本与可用格式；复制最新在把最新 Paxclip 历史条目放到 iOS 剪贴板前，先刷新所选同步存储。若无法访问当前同步历史，复制最新报告失败，而非静默复制陈旧缓存条目。这些操作遵循 Paxclip 的生物识别或设备认证设置。长按 Paxclip 主屏幕图标可使用相同三个命令而不创建快捷指令。建议 Siri 短语包括<strong>在 Paxclip 创建快速剪藏</strong>、<strong>把剪贴板加入 Paxclip</strong> 与<strong>从 Paxclip 复制最新</strong>。剪贴板访问遵循 iOS 设置中的<strong>从其他 App 粘贴</strong>选择；Paxclip 不增加第二个确认屏幕。</p>
+
+  <p>Android 与 iOS 还在粘贴旁及启动图标长按菜单中提供<strong>快速剪藏</strong>。它打开带标签的新条目编辑器，含可选名称与分组、固定与模板字段，然后通过与编辑条目相同的本地缓存与服务器冲突路径保存。</p>
+
+  <p>Android 与 iOS 设置还提供<strong>要求生物识别或设备认证</strong>。默认关闭。开启后，应用回到前台显示历史前，Paxclip 请求 Face ID、Touch ID、生物识别或设备凭据。</p>
+
+  <p>移动设置含支持 Paxclip 的可选方式。Android 打开 Paxclip 捐赠页；iOS 在折叠的<strong>支持 Paxclip</strong> 披露项内保留一次性 Apple 应用内购买。打赏选项仅在打开该披露项时加载。打赏不解锁功能、内容或服务。</p>
+
+  <p>Android 与 iOS 设置在独立帮助分区含<strong>打开手册</strong>。它在默认浏览器打开渲染后的 Paxclip 手册，不保存或丢弃设置更改。</p>
+
+  <p>Paxclip Android 可在应用打开时自动检查更新，每天最多一次。在设置中使用<strong>立即检查</strong>立即检查。打开安装程序前，Paxclip 校验下载包名、版本、摘要与应用签名密钥。Android 始终请用户批准安装；Paxclip 不静默替换自身。TestFlight 为 iPhone 与 iPad 提供更新投递。</p>
+
+  <p>服务器包的 <code>Manual.html</code> 含安装、安全、服务路径、TLS、日志、备份与 API 细节。</p>
+
+  <h2 id="send-to">发送到</h2>
+  <p>发送到是 Windows 功能。Windows 首选项可把 Paxclip 加入 Windows“发送到”菜单。把受支持的文本类文件发送到 Paxclip，会把文件文本内容加入剪贴板历史。支持示例包括纯文本、日志、Markdown、CSV、JSON、XML、HTML、CSS、JavaScript、PowerShell、批处理、INI/配置、AutoHotkey 脚本、注册表文件、常见源码文件，以及无扩展名文档 README、LICENSE、LICENCE、NOTICE、CHANGELOG、COPYING 或 AUTHORS。导入文本遵循当前去重与历史上限偏好。</p>
+
+  <p>发送到快捷方式命名为 <strong>Clipman - add text to history</strong>，菜单加速键为 <code>C</code>。</p>
+
+  <p>发送到条目用所选文件路径调用 Paxclip。文件导入活动的本地、共享文件夹或服务器缓存历史数据库。首选项可选择成功的发送到导入是否也把历史窗口带到前台。若 Paxclip 尚未运行，它使用 <code>clipman.exe</code> 旁 <code>Settings</code> 文件夹中的设置导入文件。启用自动分组时，发送到导入项放入名为 <strong>Send To</strong> 的分组。Mac 目前不附带发送到等价功能。</p>
+
+  <h2 id="file-history">文件历史</h2>
+  <p>文件历史标签显示 Paxclip 捕获的文件、文件夹与非文本剪贴板事件。文件历史与文本历史分开存储，位于设备专属数据库，如 <code>Settings\Desktop-file-history.clipdb</code>、自定义数据文件夹内的 <code>Desktop-file-history.clipdb</code>，或所选 Mac 数据文件夹内的 <code>MacBook-file-history.clipdb</code>。若设置历史密码，文件历史使用同一密码；没有第二个密码要记。文件历史只存路径与剪贴板格式细节，不复制或保留实际文件内容。</p>
+
+  <p>再次复制同一组文件会把已有事件移到顶部，而非添加另一个重复项。文件历史行以文件或文件夹名开头，然后显示操作与文件数量。按 <code>Enter</code> 把所选文件事件中所有存在的文件与文件夹还原到剪贴板并关闭历史窗口，行为与文本历史一致。Windows 按 <code>Ctrl+C</code>、Mac 按 <code>Command+C</code> 复制所有所选文件路径为文本，不关闭。Windows 显示菜单或 Mac 排序控件与 Paxclip 菜单，可按捕获时间、文件数量、名称、操作、来源应用或手动顺序排序普通文件事件。按 <code>Home</code>、<code>End</code>、<code>Page Up</code>、<code>Page Down</code> 做大范围跳转。按 <code>Backspace</code> 跳到固定文件事件下方第一条普通文件事件。按 <code>Shift+Enter</code> 固定或取消固定所选文件事件。Windows 按 <code>Ctrl+Enter</code>、Mac 按 <code>Command+Enter</code> 在资源管理器或访达中转到单个所选文件或文件夹。Windows 按 <code>Alt+Up</code>/<code>Alt+Down</code>，Mac 按 <code>Option+Up</code>/<code>Option+Down</code>，在固定或普通分区内移动所选文件事件。移动文件事件会把文件历史切回手动顺序。Windows 按 <code>Del</code>、Mac 按 <code>Command+Backspace</code> 从列表移除所选未固定文件历史事件。</p>
+  <p>Mac 上，从网络共享还原文件可能需要 macOS 访问网络卷的权限。若要还原这些文件，允许原生权限请求。若访问被拒，Paxclip 保持历史打开并报告问题，不替换你的剪贴板。可在系统设置、隐私与安全性、文件与文件夹、Clipman 下查看早先的拒绝。此功能不需要完全磁盘访问权限。原始共享也必须已连接并挂载；文件历史不会重新连接不可用共享，也不保留其文件备份。</p>
+
+  <p>固定文件事件分组在文件历史顶部，使用与文本历史相同的普通条目分隔线。可通过快捷键还原时编号，固定状态显示在固定列或元数据中，而非事件名之前。它们受删除、清空普通清理、自动不可用事件清理与文件历史数量裁剪保护。Windows 按 <code>Ctrl+1</code> 到 <code>Ctrl+0</code>，Mac 按 <code>Control+1</code> 到 <code>Control+0</code>，在文件历史标签还原前十个固定文件事件之一并关闭历史。Windows 还支持 <code>Ctrl+Shift+1</code> 到 <code>Ctrl+Shift+0</code>，把前十个固定文件事件之一的路径复制为文本并关闭历史。</p>
+
+  <p>文件历史可清空普通文件历史事件，或移除不可用未固定事件。不可用事件包括无法还原为文件的非文件剪贴板事件，以及引用文件与文件夹现已全部缺失的文件事件。这些操作在键盘上也可用：Windows <code>Ctrl+Del</code>、<code>Alt+Del</code>，Mac <code>Control+Backspace</code>、<code>Option+Backspace</code>。Windows 首选项还可在捕获新文件历史事件时自动移除不可用未固定事件。</p>
+
+  <h2 id="import-and-export">导入与导出</h2>
+  <ul>
+    <li><strong>导入</strong>在两平台都从 <code>.clipdb</code>、JSON 或文本文件添加条目。Windows 还可导入旧 Clipman <code>clipman.db</code> 或 Ditto SQLite 数据库。</li>
+    <li><strong>导入并替换</strong>在 Windows 上用所选文件替换当前剪贴板数据库。Mac 目前导入到已有历史。</li>
+    <li><strong>导出</strong>在两平台把当前剪贴板历史保存为压缩 <code>.clipdb</code>、JSON 或文本。</li>
+  </ul>
+  <p>导入加密 <code>.clipdb</code> 时，若导入文件密码与当前数据库密码不同，Paxclip 询问该导入文件密码。从应用导出 <code>.clipdb</code> 时，Paxclip 询问使用当前历史密码、新的仅导出密码还是无密码。若当前历史数据库受密码保护，Paxclip 在创建任何 <code>.clipdb</code> 导出前请重新输入当前历史密码，包括使用无密码的导出。JSON 与文本导出刻意为可读交换格式，因此要导出应保持加密的私有历史时使用 <code>.clipdb</code>。</p>
+
+  <p>旧 Clipman 与 Ditto 导入仅 Windows 可用，且只读文本条目。它们不导入图片或每种自定义剪贴板格式。导入条目分组为 <strong>Imported from old Clipman</strong> 或 <strong>Imported from Ditto</strong>，便于导入后复查。</p>
+
+  <h2 id="updates">更新</h2>
+  <p>Windows、Mac 与 Linux 上，在控件上按 <code>F1</code> 可阅读其用途与相关选项的简短说明。首选项、条目编辑、模板与其他控件的说明在该处提供，而非由屏幕阅读器自动重复。控件名称、当前值与安全警告仍正常可用。Tab 与 Shift+Tab 在帮助文本、打开手册与关闭之间移动；Escape 关闭帮助并返回上一个控件。仅按 F1 在热键字段也有效，不会替换快捷键。完整手册仍可从<strong>帮助、手册</strong>与帮助对话框中的<strong>打开手册</strong>获取。</p>
+  <p>在 Windows 用<strong>帮助、检查更新</strong>，Mac 用 Paxclip 应用菜单或菜单栏附加项，或任一平台按 <code>Shift+F1</code> 检查更新。若新版本含适用于你平台的 Paxclip ZIP 包，Paxclip 可下载并更新应用。Mac 下载按 Apple Silicon 与 Intel 分开；手动安装选择匹配 ZIP，应用内更新程序自动选择。</p>
+
+  <p>用<strong>首选项、启动与更新</strong>选择 Paxclip 从不、启动时、每小时还是每天检查更新。若启用<strong>尽可能静默安装更新</strong>，自动检查可在受支持处不提示安装更新的 ZIP 版本。手动更新检查仍显示普通更新对话框。</p>
+
+  <p>Windows 用<strong>帮助、版本历史</strong>、Mac 用<strong>版本历史</strong>查看最新发行说明。Windows 用<strong>帮助、项目页面</strong>、<code>Ctrl+F1</code>，Mac 用<strong>项目页面</strong>、<code>Control+F1</code> 打开项目页面。反馈可经 Windows <strong>帮助、联系</strong>或 Mac <strong>联系</strong>提交；<strong>帮助、捐赠</strong>（Windows）或 <strong>捐赠</strong>（Mac）用于支持 Paxclip。Windows <strong>帮助、诊断</strong>或 <code>Alt+F1</code>，Mac <strong>诊断</strong>或 <code>Option+F1</code> 打开诊断信息。（原项目联系与捐赠外链已移除占位。）</p>
+  <p>对于阻止菜单栏附加项或诊断窗口出现的 macOS 启动问题，先退出或强制退出所有现有 Paxclip 进程。然后在终端运行 <code>CLIPMAN_DEBUG_LOG=1 /Applications/Clipman.app/Contents/MacOS/Clipman 2&gt;&amp;1 | tee ~/Desktop/clipman-debug.log</code>。复现一次启动；若 Paxclip 仍卡住，用 <code>Control+C</code> 停止命令，并分享 <code>clipman-debug.log</code>。该可选跟踪记录启动阶段、结果状态、计时与错误类型，但不记录密码、服务器令牌、剪贴板内容或历史数据。</p>
+
+  <h2 id="sounds">声音</h2>
+  <p>复制文本、合并选择、从另一已同步机器复制远程文本、开启监视、关闭监视、因监视关闭而忽略剪贴板项，或敏感数据排除阻止自动捕获时，Paxclip 可播放短声音。声音可在首选项中启用或禁用。</p>
+
+  <p>默认声音为普通 WAV 文件。Windows 上位于 <code>clipman.exe</code> 旁的 <code>sounds</code> 文件夹；Mac 上打包在 <code>Clipman.app</code> 内。为在更新后保留自定义声音，在 Paxclip 活动设置/数据文件夹内创建 <code>sounds</code> 文件夹，把替换 WAV 文件放在那里。默认 Windows 便携安装通常是 <code>clipman.exe</code> 旁的 <code>Settings\sounds</code>；若选择不同数据文件夹，则用该数据文件夹内的 <code>sounds</code> 文件夹。Paxclip 先检查自定义声音，缺失文件再回退到打包/默认声音。保持相同文件名：<code>copy.wav</code>、<code>merge.wav</code>、<code>remote.wav</code>、<code>on.wav</code>、<code>off.wav</code>、<code>skip.wav</code> 与 <code>exclude.wav</code>。若 <code>merge.wav</code> 缺失，回退到 <code>copy.wav</code>；若 <code>exclude.wav</code> 缺失，回退到 <code>skip.wav</code>。</p>
+
+  <h2 id="application-files">应用文件</h2>
+  <p>普通 Windows 便携 Paxclip 文件夹仅含运行应用所需文件。Mac 包含 <code>Clipman.app</code>，把可执行文件、手册、声音与支持资源打包在应用包内。</p>
+  <table>
+    <thead>
+      <tr>
+        <th>文件或文件夹</th>
+        <th>用途</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>clipman.exe</code></td>
+        <td>Windows 版 Paxclip 应用。</td>
+      </tr>
+      <tr>
+        <td><code>Clipman.app</code></td>
+        <td>Mac 版 Paxclip 应用包。正常使用时把它移动或拖到 <code>/Applications</code>。VoiceOver 用户如偏好，可在访达中复制粘贴该应用而非拖动。</td>
+      </tr>
+      <tr>
+        <td><code>Manual.html</code></td>
+        <td>本用户手册，可从帮助、手册或聚焦控件帮助中的打开手册按钮访问。Mac 上手册打包在 <code>Clipman.app</code> 内。</td>
+      </tr>
+      <tr>
+        <td><code>LICENSE.txt</code></td>
+        <td>Paxclip 的 MIT 许可证文本。</td>
+      </tr>
+      <tr>
+        <td><code>sqlite3.dll</code></td>
+        <td>仅在导入旧 Clipman 或 Ditto SQLite 数据库时使用的 Windows SQLite 运行时。</td>
+      </tr>
+      <tr>
+        <td><code>sounds</code></td>
+        <td>复制、远程同步复制、开启、关闭与跳过复制反馈的默认 WAV 文件。</td>
+      </tr>
+      <tr>
+        <td><code>Settings</code></td>
+        <td>Windows 首次运行时创建。默认保存设备专属设置、共享文本历史数据库、设备专属文件历史数据库、可选自定义声音、日志与共享更新状态。若选择自定义数据文件夹，此文件夹保留小的 <code>settings-location.json</code> 指针，活动数据移到所选文件夹。指针按计算机名保存一个位置，使本地云路径不同的机器可共享同一应用文件夹而不冲突。Mac 上，活动设置与数据库位于所选数据文件夹，并有小的 Application Support 指回该文件夹。</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>源码包还含 <code>README.md</code>、源文件与构建工程文件。这些仅源码文件不要求放在便携运行文件夹中。</p>
+
+  <h2 id="non-text-clipboard-events">非文本剪贴板事件</h2>
+  <p>Paxclip 把文本历史存于主历史数据库，把文件或非文本剪贴板事件存于独立的设备专属文件历史数据库。用文件历史标签查看这些事件。它可显示在 Windows 资源管理器或 macOS 访达中复制/剪切的文件、其他程序的类文件剪贴板操作，以及音频编辑器剪贴板数据等专业格式。Paxclip 无法取回它运行之前的事件；文件事件仅在引用文件仍位于相同路径时有用。</p>
+
+  <p>在文件事件上按 <code>Enter</code> 把其文件放回剪贴板，准备粘贴到资源管理器、访达或其他支持文件的应用。Windows 按 <code>Ctrl+C</code>、Mac 按 <code>Command+C</code> 把文件路径复制为文本；<code>Shift+Enter</code> 固定或取消固定所选事件；Windows 按 <code>Del</code>、Mac 按 <code>Command+Backspace</code> 从文件历史移除所选未固定事件；<code>F4</code> 查看事件详情；Windows <code>Ctrl+Enter</code>、Mac <code>Command+Enter</code> 转到一个所选文件或文件夹。非文件事件仅供参考；可查看、固定、移动或删除，但不能还原为文件。打开诊断信息可获得这些事件的文本报告。</p>
+
+  <h2 id="command-line">命令行</h2>
+  <p>命令行接口目前以 Windows 为重点。Mac 应用旨在通过 <code>Clipman.app</code>、菜单栏项、全局热键与历史窗口使用。</p>
+  <table>
+    <thead>
+      <tr>
+        <th>命令</th>
+        <th>作用</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>clipman.exe --show</code></td>
+        <td>显示正在运行的 Paxclip 实例的历史窗口。</td>
+      </tr>
+      <tr>
+        <td><code>clipman.exe --close</code></td>
+        <td>关闭正在运行的 Paxclip 实例。</td>
+      </tr>
+      <tr>
+        <td><code>clipman.exe --pause</code></td>
+        <td>在运行实例中关闭剪贴板监视。</td>
+      </tr>
+      <tr>
+        <td><code>clipman.exe --resume</code></td>
+        <td>在运行实例中开启剪贴板监视。</td>
+      </tr>
+      <tr>
+        <td><code>clipman.exe --toggle</code></td>
+        <td>切换运行实例的剪贴板监视。</td>
+      </tr>
+      <tr>
+        <td><code>clipman.exe --add "Some text"</code></td>
+        <td>把提供的文本直接加入 Paxclip 历史。</td>
+      </tr>
+      <tr>
+        <td><code>clipman.exe --export "C:\Path\backup.clipdb"</code></td>
+        <td>把当前 Paxclip 数据库导出为压缩 <code>.clipdb</code> 文件。不覆盖已有文件。</td>
+      </tr>
+      <tr>
+        <td><code>clipman.exe --import "C:\Path\backup.clipdb"</code></td>
+        <td>从 <code>.clipdb</code>、JSON 或文本文件导入条目到当前数据库，不替换已有条目。</td>
+      </tr>
+      <tr>
+        <td><code>clipman.exe --import-replace "C:\Path\backup.clipdb"</code></td>
+        <td>请求确认，为当前数据库创建带时间戳的备份，然后用所选 <code>.clipdb</code>、JSON 或文本文件的条目替换当前数据库。</td>
+      </tr>
+      <tr>
+        <td><code>clipman.exe --import-replace "C:\Path\backup.clipdb" --yes</code></td>
+        <td>为脚本静默执行相同替换。仍先创建带时间戳的备份。</td>
+      </tr>
+      <tr>
+        <td><code>clipman.exe "C:\Path\Example.txt"</code></td>
+        <td>把受支持文本类文件内容加入 Paxclip 历史。示例含 <code>.txt</code>、<code>.log</code>、<code>.md</code>、<code>.csv</code>、<code>.json</code>、<code>.xml</code>、<code>.html</code>、<code>.ps1</code>、<code>.cmd</code>、<code>.bat</code>、<code>.ini</code>、<code>.ahk</code>、<code>.reg</code> 与常见源码文件。</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="license">许可证</h2>
+  <p>Paxclip 以 MIT 许可证发布。便携包与源码包在 <code>LICENSE.txt</code> 中包含完整许可证文本（本地许可文件见仓库根目录 <code>LICENSE.txt</code>）。</p>
+
+  <h2 id="credits">致谢</h2>
+  <p>Paxclip 基于 Tyler Spivey 最初的工作。原始 Clipman 作为本次重建版本的实践基础。</p>
+  <p>SQLite 导入支持使用 SQLite 项目的公有领域 SQLite 运行时。</p>
+
+  <p>问题与反馈可通过应用内<strong>帮助、联系</strong>提交（原项目联系外链已移除占位）。</p>
+
+  <p>Paxclip 是自由软件。若希望支持原作者工作，可使用应用内<strong>帮助、捐赠</strong>（原项目捐赠外链已移除占位）。</p>
+
+  <script>
+    (function () {
+      var buttons = document.querySelectorAll("button[data-copy-test]");
+      for (var i = 0; i < buttons.length; i++) {
+        buttons[i].addEventListener("click", function () {
+          var text = this.getAttribute("data-copy-test") || "";
+          var button = this;
+          function done(message) {
+            button.setAttribute("aria-label", message);
+            button.textContent = message;
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () {
+              done("已复制测试值");
+            }, function () {
+              fallbackCopy(text, done);
+            });
+          } else {
+            fallbackCopy(text, done);
+          }
+        });
+      }
+      function fallbackCopy(text, done) {
+        var area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "readonly");
+        area.style.position = "fixed";
+        area.style.left = "-9999px";
+        document.body.appendChild(area);
+        area.focus();
+        area.select();
+        try {
+          done(document.execCommand("copy") ? "已复制测试值" : "无法自动复制");
+        } catch (e) {
+          done("无法自动复制");
+        }
+        document.body.removeChild(area);
+      }
+    }());
+  </script>
+
+
+
+</body>
+</html>

@@ -1,0 +1,1120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paxclip 入门指南</title>
+  <style>
+    body {
+      font-family: "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+      line-height: 1.55;
+      margin: 1.5rem auto;
+      padding: 0 1rem;
+      box-sizing: border-box;
+      max-width: 56rem;
+      color: #111;
+      background: #fff;
+      overflow-wrap: anywhere;
+    }
+    h1, h2, h3, h4 {
+      line-height: 1.25;
+    }
+    h2 {
+      margin-top: 2.5rem;
+      border-top: 1px solid #ccc;
+      padding-top: 1rem;
+    }
+    h3 {
+      margin-top: 1.75rem;
+    }
+    table {
+      border-collapse: collapse;
+      table-layout: fixed;
+      width: 100%;
+      margin: 1rem 0;
+    }
+    caption {
+      text-align: left;
+      font-weight: bold;
+      padding-bottom: 0.4rem;
+    }
+    th, td {
+      border: 1px solid #888;
+      padding: 0.45rem 0.6rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f0f0f0;
+    }
+    code, kbd {
+      font-family: Consolas, "Courier New", monospace;
+    }
+    kbd {
+      border: 1px solid #999;
+      border-radius: 0.2rem;
+      padding: 0 0.25rem;
+      background: #f7f7f7;
+    }
+    dt {
+      font-weight: bold;
+      margin-top: 0.8rem;
+    }
+    dd {
+      margin-left: 1.5rem;
+    }
+    .skip-link {
+      position: absolute;
+      left: -999px;
+    }
+    .skip-link:focus {
+      position: static;
+    }
+    a {
+      color: #0645ad;
+    }
+    li {
+      margin-bottom: 0.3rem;
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到指南正文</a>
+
+  <header>
+    <h1>Paxclip 入门指南</h1>
+    <p>这是一份面向屏幕阅读器用户的分步友好指南，与完整的 <a href="manual.html">Paxclip 手册</a>配套使用。</p>
+    <p>译者注：本文由原 Clipman 文档译制，品牌名称在可见文案中已改为 Paxclip。</p>
+    <p>可直接跳转到 <a href="#part-2">桌面端入门步骤</a>、<a href="#part-6">iPhone、iPad 与 Android</a>，或 <a href="#part-5">在多台设备之间共享历史</a>。</p>
+  </header>
+
+  <nav aria-labelledby="contents-heading">
+    <h2 id="contents-heading">目录</h2>
+    <ul>
+      <li><a href="#about-this-guide">关于本指南</a></li>
+      <li><a href="#why-clipman">为什么使用 Paxclip？</a></li>
+      <li><a href="#what-clipman-does">Paxclip 能做什么</a></li>
+      <li><a href="#words-you-will-meet">你会遇到的术语</a></li>
+      <li><a href="#part-1">第 1 部分：安装 Paxclip</a>
+        <ul>
+          <li><a href="#install-windows">Windows</a></li>
+          <li><a href="#install-mac">Mac</a></li>
+          <li><a href="#install-iphone">iPhone 与 iPad</a></li>
+          <li><a href="#install-android">Android</a></li>
+          <li><a href="#install-linux">Linux</a></li>
+          <li><a href="#sounds">Paxclip 的提示音</a></li>
+        </ul>
+      </li>
+      <li><a href="#part-2">第 2 部分：你的第一步（Windows、Mac 与 Linux）</a>
+        <ul>
+          <li><a href="#tutorial-paste-earlier">教程 1：粘贴之前复制过的内容</a></li>
+          <li><a href="#tutorial-multiple">教程 2：同时选中并粘贴多条条目</a></li>
+          <li><a href="#tutorial-find">教程 3：快速找到条目</a></li>
+          <li><a href="#tutorial-pin">教程 4：把常用条目固定在顶部</a></li>
+          <li><a href="#tutorial-name">教程 5：给条目起一个名称</a></li>
+          <li><a href="#tutorial-groups">教程 6：把条目归入分组</a></li>
+          <li><a href="#tutorial-tidy">教程 7：查看、编辑与删除条目</a></li>
+          <li><a href="#tutorial-quick-clip">教程 8：无需复制即可保存文本</a></li>
+        </ul>
+      </li>
+      <li><a href="#part-3">第 3 部分：用 Paxclip 做更多事</a>
+        <ul>
+          <li><a href="#tutorial-quick-paste">教程 9：用快速粘贴从任意位置粘贴已保存条目</a></li>
+          <li><a href="#tutorial-templates">教程 10：用模板插入当天日期</a></li>
+          <li><a href="#tutorial-cleanup">教程 11：清理杂乱文本</a></li>
+          <li><a href="#links-history">处理链接</a></li>
+          <li><a href="#rich-text-history">保留格式与图片</a></li>
+          <li><a href="#file-history">文件历史</a></li>
+          <li><a href="#more-features">其他实用功能</a></li>
+        </ul>
+      </li>
+      <li><a href="#part-4">第 4 部分：隐私与安全</a>
+        <ul>
+          <li><a href="#pausing">暂时暂停 Paxclip</a></li>
+          <li><a href="#tutorial-ignore-app">教程 12：阻止 Paxclip 记录密码管理器</a></li>
+          <li><a href="#sensitive-data">敏感数据排除</a></li>
+          <li><a href="#history-password">用密码保护历史</a></li>
+          <li><a href="#tutorial-secrets">教程 13：在机密中保存私密片段</a></li>
+        </ul>
+      </li>
+      <li><a href="#part-5">第 5 部分：在多台设备上使用 Paxclip</a>
+        <ul>
+          <li><a href="#choosing-storage">选择共享历史的方式</a></li>
+          <li><a href="#before-you-sync">开始之前</a></li>
+          <li><a href="#tutorial-dropbox">教程 14：用 Dropbox 在 Windows PC 与 iPhone 之间共享历史</a></li>
+          <li><a href="#other-shared-folders">其他共享文件夹：OneDrive、iCloud Drive、Google Drive 与网络共享</a></li>
+          <li><a href="#clipman-server">Paxclip Server 简述</a></li>
+          <li><a href="#sync-rules">同步规则与频道简述</a></li>
+          <li><a href="#remote-clipboard">把文本从一台设备送到另一台设备的剪贴板</a></li>
+        </ul>
+      </li>
+      <li><a href="#part-6">第 6 部分：iPhone、iPad 与 Android 上的 Paxclip</a>
+        <ul>
+          <li><a href="#mobile-differences">移动端应用的差异</a></li>
+          <li><a href="#iphone-walkthrough">iPhone 与 iPad 上的操作方式</a></li>
+          <li><a href="#tutorial-action-button">教程 15：用操作按钮复制最新剪贴内容</a></li>
+          <li><a href="#android-walkthrough">Android 上的操作方式</a></li>
+        </ul>
+      </li>
+      <li><a href="#troubleshooting">故障排查</a></li>
+      <li><a href="#quick-reference">速查表：最常用的按键</a></li>
+      <li><a href="#getting-help">获取更多帮助</a></li>
+    </ul>
+  </nav>
+
+  <main id="main" tabindex="-1">
+
+  <section aria-labelledby="about-this-guide">
+    <h2 id="about-this-guide">关于本指南</h2>
+    <p>本指南面向所有刚接触 Paxclip 的用户，尤其适合使用屏幕阅读器的人，例如 Windows 上的 JAWS、NVDA 或讲述人，Mac、iPhone 与 iPad 上的 VoiceOver，以及 Android 上的 TalkBack。它不能替代完整的 Paxclip 手册；相反，它一次只带过一个任务，用可跟随的示例，按你自己的节奏走完大多数人需要的部分。</p>
+    <p>开始之前需要了解几点：</p>
+    <ul>
+      <li><strong>不必一次读完。</strong>第 1、2 部分覆盖日常使用，投入时间收益最高。其余内容都是可选的，准备好时再回来看即可。</li>
+      <li><strong>每个教程都可独立完成。</strong>如果某个教程依赖前面教程的内容，它会链接回对应部分，你可以直接跳到需要的那一节。</li>
+      <li><strong>标题是你的好帮手。</strong>每个部分是二级标题，每个教程是三级标题，你可以用屏幕阅读器的标题导航在指南中移动。</li>
+      <li><strong>按键按平台分别给出。</strong>多数桌面命令在 Windows 和 Linux 上用 <kbd>Ctrl</kbd>，在 Mac 上用 <kbd>Command</kbd>。按键不同处会同时给出，Windows 在前。除非特别说明，Linux 使用与 Windows 相同的按键。</li>
+      <li><strong>符号按键以文字拼写。</strong>为让屏幕阅读器始终能读出，反斜杠这类按键写成文字，例如 <kbd>Ctrl+Alt+Backslash</kbd>。<kbd>Grave</kbd> 指重音符键，多数键盘上位于 <kbd>Escape</kbd> 下方、<kbd>1</kbd> 键左侧。</li>
+      <li><strong>不含屏幕阅读器自身命令。</strong>某一步若依赖你的屏幕阅读器（例如朗读状态栏），指南会说明，并把按键留给你，因为不同阅读器按键不一。</li>
+      <li><strong>按钮与选项名称加引号。</strong>当指南提到屏幕上能找到的内容，例如「Run Clipman at Windows startup」选项，其名称用引号标出，与屏幕阅读器读出的名称一致。</li>
+      <li><strong>不确定时按 F1。</strong>在 Windows、Mac 与 Linux 上，在任意 Paxclip 控件上按 <kbd>F1</kbd> 即可查看该控件的说明。Paxclip 把这些说明藏在一旁，屏幕阅读器在你移动时只朗读控件名称与取值；需要更长说明时按 <kbd>F1</kbd>，再按 <kbd>Escape</kbd> 返回。</li>
+    </ul>
+    <p>本指南最初对应 Windows 3.1.11、Mac 3.1.12、Linux 3.1.9、iPhone 与 iPad 3.1.7、Android 3.1.4 的 Clipman 版本，并与手册一同维护。iOS 3.1.8 中快速剪藏的改进在下文中注明；可用性以应用商店为准。你配置的快捷键、筛选条件与排序方式可能与示例不同。</p>
+  </section>
+
+  <section aria-labelledby="why-clipman">
+    <h2 id="why-clipman">为什么使用 Paxclip？</h2>
+    <p>想一想一天里你要复制粘贴多少次：把邮箱地址从一条消息转去另一条；把信函里的参考编号填进网页表单；把报告中的一段粘进邮件。电脑剪贴板一次只放一样东西，所以当你需要三条信息时，就要重复三趟：切到来源、找到位置、复制、切回、再找位置、粘贴。用屏幕阅读器时，每一次切换都意味着要重新一路听回原来的位置。每一趟虽小，一个工作日下来却累积出大量时间与繁琐。</p>
+    <p>Paxclip 改变了你处理信息的方式。因为它会记住你复制的内容，你可以把一份文档过一遍、沿途复制所需的一切，再到需要的地方逐条粘贴，或一次性全部粘贴。反复要打的内容，比如地址、标准回复或参考编号，从任意应用出发都只需两三次按键。你的剪贴板不再是一个不断被覆盖的单槽位，而成了一个可搜索、可命名、可整理、可随时回看的集合。</p>
+    <p>使用多台设备时收益更大。没有 Paxclip 时，把链接或一段文字从手机弄到电脑，通常要给自己发邮件或消息，在另一台设备上打开那条消息，再重新复制出来。有了共享历史，你在一台设备上加进 Paxclip，它就在另一台设备上等你。</p>
+    <p>Paxclip 是围绕键盘与屏幕阅读器设计的，而不是事后才做适配。它的列表浏览快捷，控件标注规范，短促的提示音在不打断朗读的情况下告诉你发生了什么。</p>
+    <p>像任何值得掌握的工具一样，它需要一点时间学习。你不必一次全部学会。走完 <a href="#part-2">第 2 部分</a>的教程 1 到 4，你每天就已经能省下时间。想继续深入时，本指南都在这里。</p>
+  </section>
+
+  <section aria-labelledby="what-clipman-does">
+    <h2 id="what-clipman-does">Paxclip 能做什么</h2>
+    <p>当你复制内容时，电脑或手机会把它放到<strong>剪贴板</strong>上。剪贴板一次只放一样东西，所以复制新内容时，旧条目就没了。</p>
+    <p>Paxclip 会安静地保存你复制内容的清单，这份清单称为<strong>历史</strong>。之后你可以打开历史，挑出一小时前或上周复制的某条内容，放回剪贴板，以便再次粘贴。</p>
+    <p>除此之外，Paxclip 还可以：</p>
+    <ul>
+      <li>把重要条目留在列表顶部，称为「固定」，让它们始终只差一两键；</li>
+      <li>给条目起短名称，浏览历史时听到的是「家庭住址」而不是整段地址；</li>
+      <li>用一个快捷键把已保存条目粘贴到任意应用，无需打开 Paxclip；</li>
+      <li>让电脑、手机与平板之间的历史保持同步；</li>
+      <li>在你复制密码等私密信息时不打扰、不记录。</li>
+    </ul>
+    <p>在 Windows、Mac 与受支持的 Linux 桌面会话中，Paxclip 在后台安静运行，自动记录你复制的内容。在 iPhone、iPad 与 Android 上，后台访问剪贴板受限，需要你自己把内容加入 Paxclip。<a href="#part-6">第 6 部分</a>会说明做法。</p>
+  </section>
+
+  <section aria-labelledby="words-you-will-meet">
+    <h2 id="words-you-will-meet">你会遇到的术语</h2>
+    <p>Paxclip 对某些词有特定用法。现在先了解这些，后面会更容易理解。教程中遇到不熟悉的词时可回到这里；每个教程在术语首次出现时也会解释。</p>
+
+    <h3 id="glossary-basics">基础概念</h3>
+    <dl>
+      <dt>剪贴板（Clipboard）</dt>
+      <dd>设备保存你最后一次复制或剪切内容的位置。粘贴会把它放进你正在处理的内容中。</dd>
+      <dt>历史（History）</dt>
+      <dd>Paxclip 保存的已复制内容清单。</dd>
+      <dt>条目（Entry）</dt>
+      <dd>历史中的一项。复制一句话，那句话就成为一个条目。完整手册有时也称条目为「剪藏（clip）」。</dd>
+      <dt>监视（Monitoring）</dt>
+      <dd>Paxclip 当前是否在记录你复制的内容。监视开启时，新复制会加入历史；关闭时 Paxclip 忽略它们。可用快捷键开关监视。</dd>
+      <dt>分区（Sections）</dt>
+      <dd>历史窗口分为若干标签页，称为分区。文本分区始终存在；链接与富文本分区仅在开启后出现。文件历史分区在 Windows、Mac 与 Linux 上始终存在。可选的链接与富文本分区只是同一历史的筛选视图，不是独立清单。</dd>
+      <dt>状态栏（Status bar）</dt>
+      <dd>历史窗口底部一行，说明当前分区有多少条目、Paxclip 是否就绪，例如「262 条剪贴条目。就绪。」用屏幕阅读器朗读状态栏的命令来听取。</dd>
+      <dt>全局热键（Global hotkey）</dt>
+      <dd>在任意应用中都生效的快捷键，不只在 Paxclip 内部。打开历史窗口是最常用的一个：Windows 与 Linux 上为 <kbd>Ctrl+Alt+Backslash</kbd>，Mac 上为 <kbd>Option+Shift+Grave</kbd>。</dd>
+    </dl>
+
+    <h3 id="glossary-organizing">整理条目</h3>
+    <dl>
+      <dt>固定条目（Pinned entry）</dt>
+      <dd>固定在列表顶部的条目。固定条目不会被自动清理移除；Paxclip 窗口打开时，前十个固定条目可用 <kbd>Ctrl+1</kbd> 到 <kbd>Ctrl+0</kbd> 复制回剪贴板。</dd>
+      <dt>普通条目（Normal entries）</dt>
+      <dd>所有未固定的条目。一行「普通条目」把固定条目与普通条目分隔开。</dd>
+      <dt>名称（Name）</dt>
+      <dd>条目的可选短标签，例如「工作电话」，便于识别。常规桌面复制使用条目内容而非名称；复制名称与内容则两者都包含。在移动端，可通过单独的链接复制设置默认带上链接名称。</dd>
+      <dt>分组（Group）</dt>
+      <dd>可给若干条目的类文件夹标签，例如「邮件回复」，随后可只显示该分组。</dd>
+      <dt>筛选（Filter）</dt>
+      <dd>历史窗口顶部的控件，用于选择显示哪些条目：全部条目、仅固定条目、某个分组或某台设备的条目。Windows 与 Mac 还提供「命名」；Linux 提供「普通」，用于未固定条目。按 <kbd>Alt+G</kbd>（Mac：<kbd>Option+G</kbd>）到达。</dd>
+      <dt>设备（Device）</dt>
+      <dd>添加条目的电脑、手机或平板。在多台设备之间共享历史后，这一概念才变得重要。</dd>
+      <dt>手动排序（Manual order）</dt>
+      <dd>自己通过上下移动条目安排的顺序，而不是按日期或文本排序。</dd>
+    </dl>
+
+    <h3 id="glossary-features">功能</h3>
+    <dl>
+      <dt>快速剪藏（Quick Clip）</dt>
+      <dd>一个小型编辑器，可直接向 Paxclip 输入新条目，不必先从别处复制。</dd>
+      <dt>快速粘贴（Quick Paste）</dt>
+      <dd>用专属快捷键把某条已保存条目粘贴到任意应用的方式，无需打开 Paxclip。</dd>
+      <dt>快速粘贴目标（Quick Paste target）</dt>
+      <dd>已按快速粘贴方式设置好的条目。在条目属性中，即勾选了「Use as quick-paste target」选项的条目；勾选后可为其指定专属快速粘贴热键。</dd>
+      <dt>快速粘贴模式（Quick Paste mode）</dt>
+      <dd>使用快速粘贴热键时剪贴板如何处理。<a href="#quick-paste-modes">教程 9</a> 解释三种选择。</dd>
+      <dt>模板（Template）</dt>
+      <dd>含占位符（如 <code>{{year_full}}</code>）的条目，Paxclip 在粘贴那一刻填入当前取值，适合日期戳记。</dd>
+      <dt>条目属性（Entry Properties）</dt>
+      <dd>按 <kbd>F2</kbd> 打开的窗口，用于修改条目的名称、分组、文本、固定状态、模板设置与快速粘贴热键。</dd>
+      <dt>ClipMerge</dt>
+      <dd>一个可选功能，把多次分别复制合并成一个剪贴板条目。正常复制后，把每段额外内容快速复制两次即可追加。</dd>
+      <dt>推送到其他设备（Push to other devices）</dt>
+      <dd>把已有条目发送到其他设备，如同刚复制一样，以便它们放入各自剪贴板。</dd>
+      <dt>机密（Secrets）</dt>
+      <dd>受密码保护的独立清单，用于保存短私密内容，如 PIN 或系统密码。机密从不出现在普通历史中，也从不与其他设备共享。</dd>
+      <dt>文件历史事件（File History event）</dt>
+      <dd>在资源管理器或访达中复制或剪切文件、文件夹的记录。Paxclip 保存文件位置而非文件本身。这些记录称为事件而非条目，且留在产生它的设备上。</dd>
+    </dl>
+
+    <h3 id="glossary-privacy">隐私</h3>
+    <dl>
+      <dt>被忽略应用（Ignored application）</dt>
+      <dd>Paxclip 从不记录其复制内容的应用，例如密码管理器。</dd>
+      <dt>敏感数据排除（Sensitive data exclusion）</dt>
+      <dd>可选筛选，阻止 Paxclip 记录看起来像卡号、长安全令牌等内容的文本。</dd>
+      <dt>隐私信号（Privacy signal）</dt>
+      <dd>部分应用（主要是密码管理器）附加到所复制内容上的隐藏标记，表示「不要记录」。Windows 上的 Paxclip 会自动遵循这些信号。</dd>
+      <dt>历史密码（History password）</dt>
+      <dd>可选密码，用于加密历史文件，使无密码者无法读取。某些共享方式必须设置。</dd>
+    </dl>
+
+    <h3 id="glossary-sharing">在设备之间共享历史</h3>
+    <dl>
+      <dt>存储类型 / 存储模式（Storage type / mode）</dt>
+      <dd>历史存放的位置。Windows 称存储类型，移动应用称存储模式。共有三种选择，见下文。</dd>
+      <dt>本地（Local）</dt>
+      <dd>历史只保留在一台设备上。在 Windows 与 Mac 上，即选用默认文件夹的「本地或共享文件夹」方式。</dd>
+      <dt>共享文件夹（Shared folder）</dt>
+      <dd>历史存放在某个文件夹中，由 Dropbox、OneDrive 或 iCloud Drive 等服务在设备之间保持同步。</dd>
+      <dt>Paxclip Server</dt>
+      <dd>你自己在家用电脑、树莓派或租用服务器上运行的独立程序，用于在设备之间保持历史同步。</dd>
+      <dt>数据文件夹（Data folder）</dt>
+      <dd>电脑上保存历史文件（名为 <code>clipman-history.clipdb</code>）及该电脑设置的文件夹。</dd>
+      <dt>同步（Sync, synchronize）</dt>
+      <dd>在多台设备上保持同一份历史，使一台设备新增的条目出现在其他设备上。</dd>
+      <dt>连接文件（Connection file）</dt>
+      <dd>后缀为 <code>.clpconf</code> 的文件，保存 Paxclip Server 的地址与访问令牌，便于无需手输凭据即可设置设备。应像密码一样对待。</dd>
+      <dt>同步规则、频道与核心（Sync rules, channels and core）</dt>
+      <dd>一种高级方式，把共享历史拆成称为频道的独立部分，使每台设备只下载所需部分。始终共享的主要部分称为核心。多数人用不到。</dd>
+    </dl>
+  </section>
+
+  <section aria-labelledby="part-1">
+    <h2 id="part-1">第 1 部分：安装 Paxclip</h2>
+    <p>在下方找到你的平台。完成后，使用 Windows、Mac 或 Linux 者继续 <a href="#part-2">第 2 部分</a>；使用 iPhone、iPad 或 Android 设备者继续 <a href="#part-6">第 6 部分</a>。
+
+    <h3 id="install-windows">Windows</h3>
+    <p><strong>唯一需要记住的快捷键：</strong>Paxclip 运行后，在任意应用中按 <kbd>Ctrl+Alt+Backslash</kbd> 打开历史；再按一次或按 <kbd>Escape</kbd> 隐藏。本指南几乎所有操作都从这个快捷键开始。</p>
+    <p>Paxclip 的 Windows 版为便携版，没有安装程序：解压到文件夹后从那里运行。Paxclip 把设置与历史保存在程序旁边名为 <code>Settings</code> 的文件夹中，因此请选择一个你拥有权限的文件夹。</p>
+    <ol>
+      <li>从 <a href="downloads.html">Paxclip Windows 下载页</a>获取 Windows ZIP 包。</li>
+      <li>在用户目录下为 Paxclip 建一个文件夹，例如 <code>C:\Users\YourName\Clipman</code>。避免 <code>C:\Program Files</code>，因为 Paxclip 需要在程序旁写入设置，而 Windows 会保护该文件夹。</li>
+      <li>把 ZIP 解压到新文件夹。在资源管理器中聚焦该 ZIP，按 <kbd>Applications</kbd> 键或 <kbd>Shift+F10</kbd>，选择「全部提取」，填入你的文件夹后按 <kbd>Enter</kbd>。</li>
+      <li>打开文件夹并运行 <code>paxclip.exe</code>。你会听到一声短音，即「监视开启」提示音，表示 Paxclip 正在运行并记录你复制的内容。</li>
+      <li>现在试一下：按 <kbd>Ctrl+Alt+Backslash</kbd>，历史窗口打开，目前几乎是空的；按 <kbd>Escape</kbd> 再次隐藏。</li>
+    </ol>
+    <p>Paxclip 不需要一直开着窗口。它驻留在通知区域（有时称为系统托盘）。到达方式：按 <kbd>Windows+B</kbd>，用方向键找到 Paxclip（可能需要先在显示隐藏图标的按钮上按 <kbd>Enter</kbd> 展开），再按 <kbd>Applications</kbd> 键打开菜单。菜单可用于显示历史、开关监视、打开机密、打开首选项以及退出 Paxclip。</p>
+    <p><strong>登录时自动启动 Paxclip：</strong></p>
+    <ol>
+      <li>打开首选项。从通知区域菜单选择「Preferences」，或在历史窗口打开时按 <kbd>Ctrl+Comma</kbd>。</li>
+      <li>按 <kbd>Ctrl+5</kbd> 转到「启动与更新」标签页。</li>
+      <li>Tab 到「Run Clipman at Windows startup」选项并按 <kbd>Space</kbd> 勾选。</li>
+      <li>按 <kbd>Escape</kbd> 或激活「关闭」按钮。</li>
+    </ol>
+    <p><strong>需要了解：</strong>Windows 首选项没有保存按钮，关闭窗口时改动即保存。六个标签页可直接用 <kbd>Ctrl+1</kbd> 到 <kbd>Ctrl+6</kbd> 到达：常规、文件历史、热键、存储与密码、启动与更新、敏感数据。</p>
+
+    <h3 id="install-mac">Mac</h3>
+    <p><strong>唯一需要记住的快捷键：</strong>Paxclip 运行后，在任意应用中按 <kbd>Option+Shift+Grave</kbd> 打开历史；再按一次或按 <kbd>Escape</kbd> 隐藏。</p>
+    <ol>
+      <li>从 <a href="downloads.html">Paxclip macOS 下载页</a>获取与你的 Mac 匹配的 ZIP。Apple Silicon（M1 及后续）与 Intel 各有一个版本。不确定型号时，打开苹果菜单，选择「关于本机」，查看芯片或处理器一行。</li>
+      <li>打开下载的 ZIP 解压，得到 <code>Clipman.app</code>。</li>
+      <li>把 <code>Clipman.app</code> 移入应用程序文件夹。在访达中选中它，按 <kbd>Command+C</kbd>，用 <kbd>Command+Shift+A</kbd> 打开应用程序，再按 <kbd>Command+V</kbd>。</li>
+      <li>从应用程序打开 Paxclip，你会听到「监视开启」提示音。</li>
+      <li>现在试一下：按 <kbd>Option+Shift+Grave</kbd>，历史窗口打开；按 <kbd>Escape</kbd> 再次隐藏。</li>
+    </ol>
+    <p>在 Mac 上，Paxclip 作为菜单附加项驻留在菜单栏，类似 Wi-Fi 或音量菜单。用 VoiceOver 到达菜单附加项的方法找到它。Paxclip 窗口打开时，它也有常规菜单栏，含文件、编辑、操作、分组、快速粘贴、显示、窗口与帮助菜单。</p>
+    <p>要在登录时启动 Paxclip，用 <kbd>Command+Comma</kbd> 打开首选项，勾选「Run Clipman at login」选项，激活「Save and Close」按钮（或按 <kbd>Command+S</kbd>）。较新的 macOS 在 Paxclip 主菜单中把首选项称为「设置」；快捷键打开的是同一窗口。</p>
+    <p>第一次尝试为你粘贴时，macOS 可能要求你在隐私与安全性设置中允许 Paxclip 控制电脑。允许后退出并重新打开 Paxclip。</p>
+
+    <h3 id="install-iphone">iPhone 与 iPad</h3>
+    <p>iPhone 与 iPad 上没有需要记住的快捷键。像打开其他应用一样打开 Paxclip，它会直接进入历史。</p>
+    <ol>
+      <li>从 App Store 安装 Paxclip（上架链接待发布后补充）。</li>
+      <li>为让 Paxclip 不必每次都请求即可读取你复制的内容，打开 iOS 设置应用，进入「应用」，再进入「Clipman」，然后「从其他 App 粘贴」，选择「允许」。若希望每次都询问，选择「询问」。</li>
+      <li>打开 Paxclip。要查看或修改历史存放位置，激活右上角「更多」按钮，选择「设置」，查看「存储模式」。目前只在这台设备使用 Paxclip 时选择「本地」，之后可再更改。</li>
+      <li>激活设置顶部的「保存」按钮。</li>
+    </ol>
+    <p>随后阅读 <a href="#part-6">第 6 部分</a>，了解 iPhone 与 iPad 上如何添加和复制条目。</p>
+
+    <h3 id="install-android">Android</h3>
+    <p>和 iPhone 一样，没有需要记住的快捷键。从应用列表打开 Paxclip，它会直接进入历史。</p>
+    <p>Android 版 Paxclip 以 APK 文件形式提供，而非通过 Play 商店；需要 Android 8 或更新版本。</p>
+    <ol>
+      <li>从 <a href="downloads.html">Paxclip Android 下载页</a>获取 APK。</li>
+      <li>在下载或文件应用中打开 APK。若 Android 询问是否允许从该来源安装，本次安装予以允许。</li>
+      <li>安装并打开 Paxclip。设置会在首次打开时出现。历史存储暂选「本地」，然后激活顶部「保存」按钮。</li>
+    </ol>
+
+    <h3 id="install-linux">Linux</h3>
+    <p>在 Linux 上，打开历史的默认快捷键与 Windows 相同：<kbd>Ctrl+Alt+Backslash</kbd>。</p>
+    <p><a href="downloads.html">获取预编译的 Linux 桌面应用</a>。解压压缩包后，在解压目录中运行 <code>./install.sh</code>。</p>
+    <p>Linux 版 Paxclip 可与 Paxclip Server 配合，因此需要先设置好服务器（见 <a href="#clipman-server">Paxclip Server 简述</a>）。Linux 下载包含安装程序与自带手册，覆盖屏幕阅读器设置、X11 与 Wayland 的差异以及 Linux 快捷键。安装后，本指南中适用于 Windows 的按键在 Linux 上同样适用，除非 Linux 手册另有说明。</p>
+
+    <h3 id="sounds">Paxclip 的提示音</h3>
+    <p>Paxclip 用短促提示音在不打断屏幕阅读器的情况下告诉你发生了什么。各平台提示音一致，熟悉之后你很少需要确认 Paxclip 做了什么。可在首选项中关闭（Windows：「常规」标签页上的「Play sounds」选项）。</p>
+    <ul>
+      <li><strong>监视开启</strong>与<strong>监视关闭</strong>：Paxclip 启动以及切换监视状态时播放。</li>
+      <li><strong>复制</strong>：内容保存到历史，或从 Paxclip 复制条目时播放。</li>
+      <li><strong>跳过</strong>：监视关闭时复制内容会播放，提示未保存；操作失败时也会播放。</li>
+      <li><strong>排除</strong>：Paxclip 因内容看起来私密而刻意拒绝保存时播放。</li>
+      <li><strong>远程</strong>：来自你其他设备的文本被放到本机剪贴板时播放。</li>
+      <li><strong>合并</strong>：ClipMerge 合并两次复制时播放。</li>
+    </ul>
+    <p>若想要不同的提示音，完整手册的声音一节说明了如何用自己的 WAV 文件替换。</p>
+  </section>
+  <section aria-labelledby="part-2">
+    <h2 id="part-2">第 2 部分：你的第一步（Windows、Mac 与 Linux）</h2>
+    <p>这八个教程覆盖大多数人日常使用的全部内容。第一次请按顺序做，每个只需几分钟，每个都能养成省时的习惯。</p>
+    <p><strong>以下示例：</strong>筛选设为「全部」，显示文本历史。描述的是未固定的新条目，最新的在顶部。Windows 与 Mac 通常按最近使用排序；Linux 上若需要该布局，可在「显示 → 排序」中选择「最新在前」。若排序方式不同，按文本而非位置找到每条目。若启用了「回车后粘贴到上一个应用」，按回车即已粘贴，请勿再粘第二次。</p>
+    <p>每个教程都会用到一个快捷键：打开历史窗口的那个。</p>
+    <ul>
+      <li>Windows 与 Linux：<kbd>Ctrl+Alt+Backslash</kbd></li>
+      <li>Mac：<kbd>Option+Shift+Grave</kbd></li>
+    </ul>
+    <p>再按一次或按 <kbd>Escape</kbd> 隐藏窗口。隐藏窗口不会退出 Paxclip，它继续在后台运行。若快捷键在键盘上无效，见「故障排查」中的<a href="#trouble-hotkey">历史快捷键无反应</a>。</p>
+
+    <h3 id="tutorial-paste-earlier">教程 1：粘贴之前复制过的内容</h3>
+    <p><strong>你将学到：</strong>Paxclip 如何记录你复制的内容，以及如何取回较早的条目。</p>
+    <p><strong>示例：</strong>复制三行短句，之后尽管又复制了两条内容，仍把第一行再次粘贴出来。</p>
+    <ol>
+      <li>打开一个纯文本编辑器，例如 Windows 记事本或 Mac TextEdit。</li>
+      <li>输入以下三行，每行后按 <kbd>Enter</kbd>：
+        <ul>
+          <li><code>Apples</code></li>
+          <li><code>Bananas</code></li>
+          <li><code>Cherries</code></li>
+        </ul>
+      </li>
+      <li>移到第一行开头，用 <kbd>Shift+End</kbd>（Mac：<kbd>Command+Shift+右箭头</kbd>）选中，用 <kbd>Ctrl+C</kbd>（Mac：<kbd>Command+C</kbd>）复制。你听到复制提示音。「Apples」现已进入历史。</li>
+      <li>对「Bananas」和「Cherries」同样操作。剪贴板现在只保留「Cherries」，但 Paxclip 保留了三条。</li>
+      <li>移到文档末尾，按 <kbd>Enter</kbd> 另起一行。</li>
+      <li>用 <kbd>Ctrl+Alt+Backslash</kbd>（Mac：<kbd>Option+Shift+Grave</kbd>）打开历史窗口。焦点落在文本历史列表，最新条目「Cherries」在顶部。</li>
+      <li>按 <kbd>下箭头</kbd> 两次到达「Apples」。</li>
+      <li>按 <kbd>Enter</kbd>。Paxclip 把「Apples」放上剪贴板并关闭历史窗口，返回编辑器。</li>
+      <li>按 <kbd>Ctrl+V</kbd>（Mac：<kbd>Command+V</kbd>），「Apples」即被粘贴。</li>
+    </ol>
+    <p><strong>刚才发生了什么：</strong>在条目上按 <kbd>Enter</kbd> 会复制它并关闭 Paxclip，随后像平常一样粘贴，除非已启用自动粘贴。在 Windows 与 Mac 默认的最近使用排序下，刚使用的条目移回顶部；其他排序模式可能把它留在别处。</p>
+    <p><strong>变体：</strong></p>
+    <ul>
+      <li>要复制条目并保持历史窗口打开，按 <kbd>Ctrl+C</kbd>（Mac：<kbd>Command+C</kbd>）而非 <kbd>Enter</kbd>。</li>
+      <li>想省去粘贴一步，可在首选项「常规」标签页开启「回车后粘贴到上一个应用」选项。之后在历史中按 <kbd>Enter</kbd> 即直接粘贴到来源应用。</li>
+    </ul>
+
+    <h3 id="tutorial-multiple">教程 2：同时选中并粘贴多条条目</h3>
+    <p><strong>你将学到：</strong>如何从历史中选择多条条目，一次粘贴全部。这是 Paxclip 中最省时间的功能之一。不必在两份文档之间来回切换，而是一趟复制所需一切，再一次性全部粘贴。</p>
+    <p><strong>新术语：</strong>选中（selecting）条目即标记为纳入。可选中列表中相邻的条目，也可从列表不同位置挑出条目。</p>
+    <p><strong>示例：</strong>同事需要一位客户的姓名、电话与邮箱，它们在你打开的一封信里。你从信中复制这三项，然后一次性粘进给同事的邮件。</p>
+    <ol>
+      <li>在信中复制客户姓名，再复制电话，再复制邮箱。每次都会听到复制提示音。中途不必切换到邮件。</li>
+      <li>切换到写给同事的新邮件，移到要填信息的位置。</li>
+      <li>打开历史窗口。邮箱在顶部，电话第二，姓名第三。</li>
+      <li>选中三条。三条相邻，按 <kbd>Shift+下箭头</kbd> 两次。屏幕阅读器会在每条加入选区时朗读。</li>
+      <li>按 <kbd>Enter</kbd>。Paxclip 把三条作为一个条目复制到剪贴板，并关闭历史窗口。</li>
+      <li>用 <kbd>Ctrl+V</kbd>（Mac：<kbd>Command+V</kbd>）粘贴。三项一起粘出，彼此之间空一行。</li>
+    </ol>
+    <h4>从列表不同位置挑选条目（Windows）</h4>
+    <p>想要的条目往往并不相邻，也许中途复制过别的内容。在 Windows 上可以逐条挑出：</p>
+    <ol>
+      <li>移到第一条想要的条目。到达时它即被选中。</li>
+      <li>按住 <kbd>Ctrl</kbd>，用方向键移到下一条想要的条目。按住 <kbd>Ctrl</kbd> 期间移动不会改变已选内容。</li>
+      <li>仍按住 <kbd>Ctrl</kbd>，按 <kbd>Space</kbd>，该条目加入选区。</li>
+      <li>对每条想要的条目重复。误加时在其上再按 <kbd>Ctrl+Space</kbd> 从选区移除。</li>
+      <li>松开 <kbd>Ctrl</kbd>，按 <kbd>Enter</kbd> 全部复制。</li>
+    </ol>
+    <p>注意：未按住 <kbd>Ctrl</kbd> 时不要按方向键，否则只会选中移到的条目并清除其余选区。</p>
+    <p>在 Mac 上，用 <kbd>Shift</kbd> 配合方向键选中相邻条目，或按 <kbd>Command+A</kbd> 选中显示的全部条目。在 Linux 上用 <kbd>Shift</kbd> 配合方向键，或按 <kbd>Ctrl+A</kbd> 选中显示的全部条目。选中显示的全部条目配合分组筛选尤其方便（见 <a href="#tutorial-groups">教程 6</a>）。</p>
+    <p><strong>需要了解：</strong></p>
+    <ul>
+      <li>条目始终按列表中从上到下的顺序粘贴，而非选择顺序。想要不同顺序时，先切换到手动排序，用 <kbd>Alt+上箭头</kbd> 与 <kbd>Alt+下箭头</kbd>（Mac：<kbd>Option+上箭头</kbd> 与 <kbd>Option+下箭头</kbd>）移动条目。</li>
+      <li>默认每条之间空一行。可在首选项「常规」标签页的「Selected-clips join」设置中选择单换行、空格、逗号加空格、无分隔符或自定义分隔符。</li>
+      <li>许多其他命令也作用于选区，包括固定、分组、删除以及 <a href="#tutorial-cleanup">教程 11</a> 的清理操作。</li>
+    </ul>
+
+    <h3 id="tutorial-find">教程 3：快速找到条目</h3>
+    <p><strong>你将学到：</strong>无需在长列表中逐键移动，找到条目的三种方式。</p>
+    <p>历史有几百条后，方向键浏览很慢。历史窗口打开时，试试以下方式。</p>
+    <h4>首字母导航</h4>
+    <p>输入条目首字母，Paxclip 跳到下一个以该字母开头的条目。可输入前几个字母更精确。沿用教程 1 的列表，输入 <kbd>B</kbd> <kbd>A</kbd> 跳到「Bananas」。字母要快速连续输入；停顿超过约一秒，Paxclip 会开始新搜索。停顿后再按同一字母，移到下一个以该字母开头的条目。</p>
+    <p>这只匹配条目开头。输入条目中间的词找不到它，需要用下方的搜索。</p>
+    <h4>条目任意位置搜索</h4>
+    <ol>
+      <li>按 <kbd>Ctrl+F</kbd>（Mac：<kbd>Command+F</kbd>）。</li>
+      <li>输入条目任意位置出现的词或词的一部分，例如「nan」，按 <kbd>Enter</kbd>，Paxclip 移到第一处匹配。</li>
+      <li>按 <kbd>F3</kbd> 下一处匹配，或 <kbd>Shift+F3</kbd> 上一处。</li>
+    </ol>
+    <p>搜索也会查找条目名称，名称见 <a href="#tutorial-name">教程 5</a>。</p>
+    <h4>大步移动</h4>
+    <ul>
+      <li><kbd>Home</kbd> 与 <kbd>End</kbd> 跳到第一与最后条目。</li>
+      <li><kbd>Page Up</kbd> 与 <kbd>Page Down</kbd> 一次移动一屏。</li>
+    </ul>
+
+    <h3 id="tutorial-pin">教程 4：把常用条目固定在顶部</h3>
+    <p><strong>你将学到：</strong>如何固定条目，以及如何用单个快捷键复制固定条目。</p>
+    <p><strong>新术语：</strong><strong>固定条目</strong>留在列表顶部、高于其他一切，且不会被自动清理移除。其余都是<strong>普通条目</strong>。</p>
+    <p><strong>示例：</strong>你常输邮箱地址，于是把它固定。</p>
+    <ol>
+      <li>在任意文本框输入邮箱地址，选中并复制。</li>
+      <li>打开历史窗口，邮箱地址是顶部条目。</li>
+      <li>按 <kbd>Shift+Enter</kbd>，条目即被固定。</li>
+      <li>按 <kbd>Home</kbd> 并听：条目现在以数字 1 开头，表示它是第一个固定条目。固定条目下方有一行「普通条目」，该行只是分隔，不能复制。</li>
+      <li>按 <kbd>Escape</kbd> 隐藏窗口。</li>
+    </ol>
+    <p>此后每当需要邮箱地址：</p>
+    <ol>
+      <li>用 <kbd>Ctrl+Alt+Backslash</kbd>（Mac：<kbd>Option+Shift+Grave</kbd>）打开历史窗口。</li>
+      <li>按 <kbd>Ctrl+1</kbd>，Paxclip 复制第一个固定条目并关闭。</li>
+      <li>粘贴即可。</li>
+    </ol>
+    <p>前十个固定条目编号为 1 到 9 再到 0，在 Windows 与 Mac 上都可按 Control 加对应数字复制。</p>
+    <p><strong>提示：</strong></p>
+    <ul>
+      <li>在列表中按 <kbd>Backspace</kbd> 可跳过固定条目到第一条普通条目。</li>
+      <li>要调整固定条目顺序，选中后按 <kbd>Alt+上箭头</kbd> 或 <kbd>Alt+下箭头</kbd>（Mac：<kbd>Option+上箭头</kbd> 或 <kbd>Option+下箭头</kbd>）。</li>
+      <li>要取消固定，选中条目后再按 <kbd>Shift+Enter</kbd>。</li>
+      <li>固定条目不会被误删。若确需删除，先取消固定。</li>
+    </ul>
+
+    <h3 id="tutorial-name">教程 5：给条目起一个名称</h3>
+    <p><strong>你将学到：</strong>如何为条目加标签，便于识别和查找。</p>
+    <p><strong>新术语：</strong><strong>名称</strong>是条目的短标签。Paxclip 先读名称，使地址或链接更容易识别。常规桌面复制使用条目内容；复制名称与内容则刻意也带上名称。</p>
+    <p><strong>示例：</strong>保存家庭住址并命名为「家庭住址」。</p>
+    <ol>
+      <li>在编辑器中分几行输入地址，全选并复制。</li>
+      <li>打开历史窗口，地址是顶部条目。</li>
+      <li>按 <kbd>F2</kbd>，条目属性窗口打开。</li>
+      <li>焦点在「名称」框，输入 <code>Home address</code>。</li>
+      <li>若还想固定，Tab 到「固定」复选框并按 <kbd>Space</kbd>。</li>
+      <li>保存更改。Windows 与 Linux：按 <kbd>Ctrl+Enter</kbd>，Windows 上 <kbd>Alt+S</kbd> 亦可。Mac：按 <kbd>Command+Enter</kbd> 或 <kbd>Command+S</kbd>。</li>
+    </ol>
+    <p>该条目现在先读作「家庭住址」，其后是文本。常规桌面复制只复制地址本身。</p>
+    <p><strong>查找命名条目：</strong>在历史列表中输入斜杠加名称开头，例如 <code>/Home</code>，Paxclip 即跳到它。</p>
+    <p><strong>需要了解：</strong>有时你确实想把名称和文本一起取得，例如「家庭住址」一行、地址在下一行。选中条目后在历史列表按 <kbd>Ctrl+Enter</kbd>（Mac：<kbd>Command+Enter</kbd>），这称为复制名称与内容。</p>
+
+    <h3 id="tutorial-groups">教程 6：把条目归入分组</h3>
+    <p><strong>你将学到：</strong>如何把相关条目放入分组，以及如何只显示该分组。</p>
+    <p><strong>新术语：</strong><strong>分组</strong>是若干条目共享的标签。历史窗口顶部的<strong>筛选控件</strong>选择显示哪些条目。</p>
+    <p>Paxclip 已按复制来源应用自动为新条目分组，因此你可能看到以浏览器、邮件程序或文字处理器命名的分组。若更想全部自行分组，可在首选项「常规」标签页关闭「Automatically group new clips by source application」选项。</p>
+    <p><strong>示例：</strong>把几条标准邮件回复收集到名为「Replies」的分组。</p>
+    <ol>
+      <li>打开历史窗口，选中要加入分组的条目。要选多条，使用 <a href="#tutorial-multiple">教程 2</a> 的方法。</li>
+      <li>按 <kbd>Ctrl+G</kbd>（Mac：<kbd>Command+G</kbd>）。</li>
+      <li>输入 <code>Replies</code> 并按 <kbd>Enter</kbd>。若分组已存在，可从列表中选择。</li>
+      <li>要只显示该分组，按 <kbd>Alt+G</kbd>（Mac：<kbd>Option+G</kbd>）移到筛选。
+        <ul>
+          <li>Windows：用方向键选择「Replies」，按 <kbd>Enter</kbd>。焦点返回列表，现仅显示该分组。</li>
+          <li>Mac：从筛选菜单选择「Replies」。</li>
+        </ul>
+      </li>
+      <li>要再次查看全部，回到筛选并选择「全部」。</li>
+    </ol>
+    <h4>选择显示内容的两种方式</h4>
+    <p>有两处可选择分组，作用完全相同，随你习惯。</p>
+    <ul>
+      <li><strong>历史筛选</strong>位于历史窗口顶部，按 <kbd>Alt+G</kbd>（Mac：<kbd>Option+G</kbd>）到达。Windows 暴露组合框；Mac 打开筛选菜单。熟悉后这是最快方式。</li>
+      <li><strong>分组菜单</strong>位于菜单栏。Windows 按 <kbd>Alt</kbd> 再按 <kbd>P</kbd>；Mac 为菜单栏中的分组菜单。它把同样的选项列为菜单项，并含用于显示某台设备条目的「设备」子菜单。Windows 上每个选项会连同快捷键朗读，便于听遍选项并记住快捷键。</li>
+    </ul>
+    <p><strong>快捷键：</strong>前十个选项可直接用 <kbd>Alt+1</kbd> 到 <kbd>Alt+0</kbd>（Mac：<kbd>Option+1</kbd> 到 <kbd>Option+0</kbd>）选择，无需进入筛选或菜单。Windows 与 Mac 上依次为全部、固定、命名与未分组，其后是你自己的分组；Linux 用「普通」代替「命名」。因此 <kbd>Alt+1</kbd> 显示全部，<kbd>Alt+2</kbd> 显示固定条目；其余选项见分组菜单。</p>
+    <p><strong>需要了解：</strong>分组名不区分大小写，「Replies」与「replies」是同一分组。要把条目移出分组，按 <kbd>Ctrl+G</kbd> 选择「无分组」，或留空名称。</p>
+
+    <h3 id="tutorial-tidy">教程 7：查看、编辑与删除条目</h3>
+    <p><strong>你将学到：</strong>如何舒适地阅读长条目、修正文本，以及移除不再需要的条目。</p>
+    <h4>完整阅读条目</h4>
+    <p>选中条目并按 <kbd>F4</kbd>，打开只读窗口显示条目全文，可用方向键逐行阅读。按 <kbd>Tab</kbd> 到达详细信息列表，显示条目添加时间、上次使用时间、来源设备与长度。按 <kbd>Escape</kbd> 关闭。</p>
+    <h4>修正条目文本</h4>
+    <p><strong>示例：</strong>复制了一个周围带多余文字的电话号码「Call me on 01234 567890 thanks」，只想要号码。</p>
+    <ol>
+      <li>选中条目并按 <kbd>F2</kbd>。</li>
+      <li>移到「剪贴板文本」框，它位于名称、分组与快速粘贴控件之后。按 <kbd>Tab</kbd> 直到到达，或 Windows 上按 <kbd>Alt+C</kbd>。这就是将被粘贴的文本。</li>
+      <li>像在任意文本框中一样编辑，只保留 <code>01234 567890</code>。在此框中 <kbd>Enter</kbd> 是换行而非保存。</li>
+      <li>用 <kbd>Ctrl+Enter</kbd>（Mac：<kbd>Command+Enter</kbd>）保存。</li>
+    </ol>
+    <p><strong>提示：</strong>在此框与 <kbd>F4</kbd> 窗口中，<kbd>Ctrl+左箭头</kbd> 与 <kbd>Ctrl+右箭头</kbd>（Mac：<kbd>Option+左箭头</kbd> 与 <kbd>Option+右箭头</kbd>）会在斜杠、点号等标点处停驻，便于在长链接与文件路径中移动。</p>
+    <h4>删除条目</h4>
+    <ol>
+      <li>选中一条或多条条目。</li>
+      <li>按 <kbd>Delete</kbd>（Mac：<kbd>Command+Backspace</kbd>）。</li>
+      <li>Paxclip 请求确认，选择「是」。对话框也可让你选择以后不再询问。</li>
+    </ol>
+    <p>删除时固定条目会被跳过。确需删除请先取消固定。</p>
+    <h4>让 Paxclip 为你整理</h4>
+    <p>在首选项「常规」标签页，「最大条目数」与「条目最大保留天数」设置可让 Paxclip 自动移除旧条目。填 0 表示不限。固定与命名条目始终保留，从而让重要信息随手可得，同时清掉不必要的杂乱。</p>
+
+    <h3 id="tutorial-quick-clip">教程 8：无需复制即可保存文本</h3>
+    <p><strong>你将学到：</strong>如何直接向 Paxclip 输入新条目。</p>
+    <p><strong>新术语：</strong><strong>快速剪藏</strong>是从零创建条目的小型编辑器。它不触碰剪贴板，因此你最后复制的内容仍留在原处。</p>
+    <p><strong>示例：</strong>想要一条现成的「我不在办公室」回复。</p>
+    <ol>
+      <li>打开历史窗口，按 <kbd>Ctrl+N</kbd>（Mac：<kbd>Command+N</kbd>）。快速剪藏窗口打开，焦点在「剪贴板文本」框。</li>
+      <li>输入：<code>Thanks for your message. I am away until Monday and will reply when I am back.</code></li>
+      <li>移到「名称」框，靠近窗口顶部。按 <kbd>Shift+Tab</kbd> 直到到达，或 Windows 上按 <kbd>Alt+N</kbd>，输入 <code>Out of office</code>。</li>
+      <li>Tab 到「分组」框，输入 <code>Replies</code>，或留空。</li>
+      <li>若想置于顶部，Tab 到「固定」复选框并按 <kbd>Space</kbd>。</li>
+      <li>用 <kbd>Ctrl+Enter</kbd>（Mac：<kbd>Command+Enter</kbd>）保存。</li>
+    </ol>
+    <p>快速剪藏与条目属性的字段顺序相同：名称、分组、固定与模板复选框、快速粘贴设置，然后是剪贴板文本，最后是按钮。Windows 上每个带标签字段都有 Alt 快捷键：<kbd>Alt+N</kbd> 名称、<kbd>Alt+G</kbd> 分组、<kbd>Alt+P</kbd> 固定、<kbd>Alt+C</kbd> 剪贴板文本。</p>
+    <p><strong>提示：</strong>可在任意应用中先打开快速剪藏，无需先打开历史。在首选项「热键」标签页（Windows <kbd>Ctrl+3</kbd>），聚焦「快速剪藏热键」框，按下想要的快捷键，例如 <kbd>Ctrl+Win+F8</kbd>。托盘菜单也有「新建快速剪藏」命令。</p>
+    <p><strong>若被打断：</strong>在 Windows 与 Mac 上，快速剪藏热键也会把未完成的快速剪藏暂存一旁。按一次隐藏编辑器并回到之前的事；再按一次或打开历史窗口，未完成的文本仍在。未完成的快速剪藏始终只有一份，再按热键不会打开第二个空编辑器。草稿保留到你保存、用 <kbd>Escape</kbd> 取消，或退出 Paxclip 为止。退出 Paxclip 会丢弃草稿，因此请先保存。</p>
+  </section>
+  <section aria-labelledby="part-3">
+    <h2 id="part-3">第 3 部分：用 Paxclip 做更多事</h2>
+    <p>本部分全部可选，挑你觉得有用的主题。示例使用 Windows、Mac 与 Linux；移动端应用见 <a href="#part-6">第 6 部分</a>。</p>
+
+    <h3 id="tutorial-quick-paste">教程 9：用快速粘贴从任意位置粘贴已保存条目</h3>
+    <p><strong>你将学到：</strong>如何给条目专属键盘快捷键，以便完全不打开 Paxclip 就把它粘贴到任意应用。</p>
+    <p><strong>新术语：</strong></p>
+    <ul>
+      <li><strong>快速粘贴</strong>指用专属全局热键粘贴已保存条目。</li>
+      <li><strong>快速粘贴目标</strong>就是按此方式设置好的条目。在条目属性中，即勾选了「Use as quick-paste target」选项的条目。</li>
+      <li><strong>快速粘贴热键</strong>是粘贴它的快捷键，每个目标各有一个。</li>
+      <li><strong>快速粘贴模式</strong>决定之后剪贴板如何处理。</li>
+    </ul>
+    <p><strong>示例：</strong>希望每次按 <kbd>Ctrl+Win+F9</kbd> 都粘贴邮件签名。</p>
+    <ol>
+      <li>创建条目。要么从邮件复制签名，要么打开历史用快速剪藏（<kbd>Ctrl+N</kbd>，见 <a href="#tutorial-quick-clip">教程 8</a>）。给它命名 <code>Signature</code>，便于日后识别。</li>
+      <li>历史窗口中选中 Signature 条目，按 <kbd>F2</kbd> 打开条目属性。</li>
+      <li>勾选「Use as quick-paste target」选项。Windows 上可按 <kbd>Alt+U</kbd>。</li>
+      <li>移到「快速粘贴热键」框（Windows：<kbd>Alt+H</kbd>）。此框记录你按下的下一个组合键，而非键入字母。按 <kbd>Ctrl+Win+F9</kbd>。屏幕阅读器应朗读新快捷键。要清空重来，按 <kbd>Delete</kbd> 或 <kbd>Backspace</kbd>。</li>
+      <li>「快速粘贴模式」暂时保留默认的「粘贴并还原先前剪贴板」。</li>
+      <li>用 <kbd>Ctrl+Enter</kbd>（Mac：<kbd>Command+Enter</kbd>）保存，然后关闭历史窗口。</li>
+      <li>打开新邮件，移到邮件末尾，按 <kbd>Ctrl+Win+F9</kbd>，签名即被粘贴。</li>
+    </ol>
+    <h4 id="quick-paste-modes">三种快速粘贴模式</h4>
+    <ul>
+      <li><strong>「粘贴并还原先前剪贴板」</strong>（默认）：粘贴条目后，放回此前剪贴板内容。剪贴板保持原样。多数情况下这是正确选择。</li>
+      <li><strong>「粘贴并把目标留在剪贴板」</strong>：粘贴条目并留在剪贴板，可用常规粘贴命令再次粘贴。</li>
+      <li><strong>「仅复制到剪贴板」</strong>：不粘贴任何内容，只把条目放上剪贴板，由你自己粘贴。适合自动粘贴效果不佳的应用。</li>
+    </ul>
+    <h4>选择好用的快捷键</h4>
+    <ul>
+      <li>使用两个修饰键，例如 <kbd>Ctrl+Win</kbd>、<kbd>Ctrl+Shift</kbd> 或 <kbd>Ctrl+Alt</kbd>，再加功能键或字母。功能键最不容易与其他程序或屏幕阅读器冲突。</li>
+      <li>注意：若使用 JAWS 插件 Leasey，许多 <kbd>Ctrl+Shift</kbd> 与功能键组合可能已被占用，且 Leasey 快捷键通常优先。这就是本指南建议 <kbd>Ctrl+Win</kbd> 加功能键的原因。避免 <kbd>Ctrl+Win+F4</kbd>，Windows 用它关闭虚拟桌面。</li>
+      <li>在 Mac 上避免 <kbd>Control+Option</kbd> 组合，因为 VoiceOver 使用这些键。</li>
+      <li>Paxclip 会拒绝会破坏正常输入的快捷键，例如 <kbd>Ctrl+C</kbd> 或单一修饰键加字母。若只选了一个修饰键（如 <kbd>Ctrl+F9</kbd>），Paxclip 会先警告。</li>
+      <li>在许多非美式键盘上，<kbd>Ctrl+Alt</kbd> 组合相当于键入带重音字母与符号的 <kbd>AltGr</kbd> 键。若 <kbd>Ctrl+Alt</kbd> 快捷键打出字符而非粘贴，请使用空格键左侧的 <kbd>Alt</kbd> 键，或另选组合。</li>
+    </ul>
+    <h4>查看快速粘贴目标</h4>
+    <p>打开历史窗口中的「快速粘贴」菜单（Windows：按 <kbd>Alt</kbd>，再移到「Quick Paste」）。它列出每个带快速粘贴热键的条目。选择一项即把焦点移到该条目，需要改或移除快捷键时按 <kbd>F2</kbd>。带快速粘贴热键的条目在行内也会朗读快捷键与模式，因此你始终知道哪些条目设有。</p>
+    <p><strong>需要了解：</strong>即使监视关闭，快速粘贴仍有效。快速粘贴热键属于每台电脑，因此与另一台电脑共享历史时，它保留自己那套快捷键。</p>
+
+    <h3 id="tutorial-templates">教程 10：用模板插入当天日期</h3>
+    <p><strong>你将学到：</strong>如何制作在粘贴那一刻填入日期、时间或其他信息的条目。</p>
+    <p><strong>新术语：</strong><strong>模板</strong>是含双花括号占位符（如 <code>{{year_full}}</code>）的条目。复制或快速粘贴模板时，Paxclip 用当前取值替换每个占位符。保存的条目本身不变，可随时再次使用。</p>
+    <p><strong>示例：</strong>信笺顶部的日期行，例如「2026 年 10 月 16 日」。</p>
+    <ol>
+      <li>打开历史窗口，按 <kbd>Ctrl+N</kbd>（Mac：<kbd>Command+N</kbd>）进入快速剪藏。</li>
+      <li>在「剪贴板文本」框中准确输入：<code>{{day_of_month}} {{month_name_full}} {{year_full}}</code></li>
+      <li>到「名称」框，输入 <code>Today's date</code>。</li>
+      <li>勾选「Template entry」选项（Windows：<kbd>Alt+T</kbd>）。</li>
+      <li>用「预览模板」按钮查看结果。Paxclip 显示按今天粘贴时的文本。</li>
+      <li>用 <kbd>Ctrl+Enter</kbd>（Mac：<kbd>Command+Enter</kbd>）保存。</li>
+    </ol>
+    <p>每次复制该条目，都得到当天日期。想更快可按 <a href="#tutorial-quick-paste">教程 9</a> 给它快速粘贴热键。</p>
+    <p><strong>一些常用占位符：</strong></p>
+    <ul>
+      <li><code>{{day_name_full}}</code>：星期几，例如 Friday。</li>
+      <li><code>{{day_of_month}}</code>：日期数字，例如 16；用 <code>{{day_of_month_padded}}</code> 得到 05 而非 5。</li>
+      <li><code>{{month_name_full}}</code>：月份名，例如 October；<code>{{month_num_padded}}</code> 给出 10。</li>
+      <li><code>{{year_full}}</code>：年份，例如 2026。</li>
+      <li><code>{{hour_24_padded}}:{{minute_padded}}</code>：时间，例如 14:05。</li>
+      <li><code>{{username}}</code> 与 <code>{{os_name}}</code>：登录名与操作系统。</li>
+    </ul>
+    <p>不必记住这些。在条目属性与快速剪藏中，「插入示例」按钮提供现成模板，「插入字段」按钮在光标处插入任意占位符。完整手册列出全部占位符。</p>
+
+    <h3 id="tutorial-cleanup">教程 11：清理杂乱文本</h3>
+    <p><strong>你将学到：</strong>如何不打开其他程序，修复复制文本中的常见问题。</p>
+    <p><strong>示例：</strong>从 PDF 复制的一段被拆成短行，想合成一行。</p>
+    <ol>
+      <li>像平常一样从 PDF 复制该段。</li>
+      <li>打开历史窗口，该段是顶部条目。</li>
+      <li>打开「操作」菜单（Windows：<kbd>Alt+A</kbd>），选择「Convert to single line」。Windows 快捷键为 <kbd>Ctrl+Shift+L</kbd>。</li>
+      <li>条目在历史中被修改，修正版放上剪贴板，可直接粘贴。</li>
+    </ol>
+    <p>其他可能有用的操作（快捷键为 Windows）：</p>
+    <ul>
+      <li>「Trim whitespace」（<kbd>Ctrl+Shift+T</kbd>）：去除首尾空格与空行。</li>
+      <li>「Remove blank lines」（<kbd>Ctrl+Shift+B</kbd>）：删除空行。</li>
+      <li>「Copy as plain text」（<kbd>Ctrl+Shift+C</kbd>）：不带任何格式复制，不改动条目。</li>
+      <li>「HTML to readable text」（<kbd>Ctrl+Shift+H</kbd>）：把网页源码转成页面上可读的文字。</li>
+      <li>「Remove URL tracking」（<kbd>Ctrl+Shift+R</kbd>，Mac：<kbd>Command+Shift+R</kbd>）与「Clean link for sharing」（<kbd>Ctrl+Shift+S</kbd>，Mac：<kbd>Command+Shift+S</kbd>）：见 <a href="#links-history">处理链接</a>。</li>
+      <li>大写、小写、URL 编解码、HTML 编解码以及行尾转换也在「操作」菜单中。</li>
+    </ul>
+    <p>这些操作也可同时作用于多条选中条目。Mac 上「操作」菜单提供链接清理与行尾操作。</p>
+
+    <h3 id="links-history">处理链接</h3>
+    <p>若复制大量网页链接，开启链接分区。它只显示单一网址的条目，避免与其他文本混杂。</p>
+    <ul>
+      <li><strong>开启：</strong>在首选项勾选「Show Links history tab」（Windows：「常规」标签页）。然后在历史窗口按 <kbd>Alt+L</kbd> 转到链接（Mac：使用 <kbd>Command</kbd> 加显示菜单中的编号）。<kbd>Alt+T</kbd> 返回文本，<kbd>Ctrl+Tab</kbd> 遍历所有分区。</li>
+      <li><strong>可读标签：</strong>Paxclip 不朗读长地址，而读由地址生成的短标签，例如「Issues 50; github.com/OnjLouis/Clipman/issues/50」。实际复制的仍是完整地址。</li>
+      <li><strong>在浏览器中打开链接：</strong>选中后按 <kbd>Alt+Enter</kbd>（Mac：<kbd>Option+Enter</kbd>）。</li>
+      <li><strong>用页面标题作为名称：</strong>从条目上下文菜单选择「Use website title as name」（Windows 按 <kbd>Applications</kbd> 键或 <kbd>Shift+F10</kbd>）。默认 Paxclip 先询问，因为这会联系网站一次。确认与可选自动命名设置见完整手册。</li>
+      <li><strong>去除跟踪：</strong>许多链接在问号后附带额外跟踪代码。「Remove URL tracking」剥离它们；「Clean link for sharing」还会移除 YouTube 起始时间等信息，让接收方从头开始观看。</li>
+    </ul>
+
+    <h3 id="rich-text-history">保留格式与图片</h3>
+    <p>通常 Paxclip 保存纯文本。若想保留从网页或 Word 文档复制的标题、加粗、链接等格式，开启富文本历史。</p>
+    <ol>
+      <li>在首选项勾选「Preserve copied formatting and show rich text history」（Windows：「常规」标签页）。</li>
+      <li>复制带格式的内容。它出现在富文本分区（Windows：<kbd>Alt+R</kbd>），在该独立分区开启时替代文本分区。同一条目仍有纯文本回退。</li>
+      <li>从富文本历史复制它，粘贴到文字处理器，格式随之保留。</li>
+    </ol>
+    <p>只有开启此功能后复制的内容才保留格式。在条目属性中编辑文本会去除格式，因为它不再与文本匹配。</p>
+    <p><strong>图片：</strong>另一选项「Include copied images in rich text history」让 Paxclip 保存 PNG 与 JPEG 图片。这主要便于通过共享历史在手机与电脑之间传递照片。在电脑上，复制图片条目并粘贴到资源管理器或访达会存为图片文件。在 iPhone 或 Android 上，从照片应用把照片分享到 Paxclip。在图片条目上按 <kbd>Alt+Enter</kbd>（Mac：<kbd>Option+Enter</kbd>）用默认图片查看器打开。</p>
+
+    <h3 id="file-history">文件历史</h3>
+    <p>在资源管理器或访达中复制或剪切文件、文件夹时，Paxclip 把它记入文件历史。它保存文件位置而非文件本身，这些记录留在产生它们的电脑上。</p>
+    <p><strong>示例：</strong>此前复制了一份文档要粘到另一文件夹，之后又复制了大量文本。想再次粘贴该文档。</p>
+    <ol>
+      <li>打开历史窗口，按 <kbd>Alt+I</kbd> 转到文件历史（Mac：使用 <kbd>Command</kbd> 加显示菜单中的编号）。每行先显示文件或文件夹名，再说明是复制还是剪切、含多少文件。</li>
+      <li>按 <kbd>Alt+Delete</kbd>（Mac：<kbd>Option+Backspace</kbd>）。这会清理文件已不存在的事件，例如之后被移动或删除。它不删除任何实际文件。这是个好习惯，因为意味着列表中剩余内容都仍可粘贴。</li>
+      <li>选中想要的事件，按 <kbd>Enter</kbd>，文件放回剪贴板，窗口关闭。</li>
+      <li>在资源管理器或访达中到目标文件夹粘贴。</li>
+    </ol>
+    <p>文件历史中还可进行以下操作：</p>
+    <ul>
+      <li><kbd>Ctrl+C</kbd>（Mac：<kbd>Command+C</kbd>）把文件路径复制为文本。</li>
+      <li><kbd>Ctrl+Enter</kbd>（Mac：<kbd>Command+Enter</kbd>）打开含该文件的文件夹并选中文件。</li>
+      <li><kbd>Ctrl+Delete</kbd>（Mac：<kbd>Control+Backspace</kbd>）清除所有未固定事件。同样不删除实际文件。</li>
+      <li>若希望 Paxclip 自动清理不可用事件，在首选项「文件历史」标签页勾选「Automatically remove unavailable file-history events」选项。</li>
+      <li>固定、移动以及 <kbd>Ctrl+1</kbd> 到 <kbd>Ctrl+0</kbd> 快捷键与文本历史中相同。</li>
+    </ul>
+
+    <h3 id="more-features">其他实用功能</h3>
+    <h4>ClipMerge：由多次复制合成一个条目</h4>
+    <p>ClipMerge 默认关闭。在首选项「常规」标签页用「Turn on ClipMerge」选项开启。</p>
+    <p><strong>示例：</strong>正在文件中浏览联系人清单，想把三个电话号码收集进一个剪贴板条目，进入 Paxclip 文本历史。</p>
+    <ol>
+      <li>选中第一个电话号码，正常复制一次。</li>
+      <li>选中第二个电话号码，在半秒内快速按复制快捷键两次。听到合并提示音。剪贴板现含两个号码，每行一个。</li>
+      <li>选中第三个号码，再次快速按复制两次。</li>
+      <li>粘贴。三个号码一起出现。合并条目也保存在文本历史中。</li>
+    </ol>
+    <p>两次按键之间的允许时间，以及合并片段之间放什么内容，可在同一标签页更改。新片段的两次按键必须来自同一应用；先前片段可来自不同应用，因此粘贴前请检查合并结果。文件选区仅在复制或剪切操作匹配、且源文件仍可用时才合并。</p>
+    <p>ClipMerge 与<a href="#tutorial-multiple">选中多条条目</a>以不同方式达到同一结果。ClipMerge 在复制时合成条目；选中多条条目则在之后从历史合并。随你工作习惯选用。</p>
+
+    <h4>把条目推送到其他设备</h4>
+    <p>若在设备之间共享历史（见 <a href="#part-5">第 5 部分</a>），选中条目后按 <kbd>Ctrl+P</kbd>（Mac：<kbd>Command+P</kbd>）发送到其他设备，如同刚复制。开启远程剪贴板选项的设备会把它放入剪贴板。无论通过共享文件夹还是 Paxclip Server 共享历史，此功能都有效，因此不需要服务器。见 <a href="#remote-clipboard">把文本从一台设备送到另一台设备的剪贴板</a>。</p>
+
+    <h4>监视关闭时保存一次剪贴板</h4>
+    <p>托盘菜单的「Save current clipboard to history」命令，或在「热键」标签页设置的快捷键，会保存当前剪贴板内容，即使监视关闭。若你希望更有选择地使用 Paxclip，可以保持监视关闭，只保存自己挑选的内容。</p>
+
+    <h4>在正确的分区打开历史</h4>
+    <p>「常规」标签页的「Open history to the most recent clipboard type」选项，使历史窗口在复制链接后打开链接分区、复制文件后打开文件历史，依此类推。</p>
+
+    <h4>重排分区</h4>
+    <p>聚焦分区标签，按 <kbd>Alt+左箭头</kbd> 或 <kbd>Alt+右箭头</kbd>（Mac：<kbd>Option+左箭头</kbd> 或 <kbd>Option+右箭头</kbd>）移动。在 Windows 与 Linux，无论标签在何处，<kbd>Alt+T</kbd>、<kbd>Alt+L</kbd>、<kbd>Alt+R</kbd> 与 <kbd>Alt+I</kbd> 始终有效。</p>
+
+    <h4>导入、导出与备份</h4>
+    <p>用 <kbd>Ctrl+E</kbd>（Mac：<kbd>Command+E</kbd>）把历史导出到文件，用 <kbd>Ctrl+I</kbd>（Mac：<kbd>Command+I</kbd>）导入一份。备份选择 <code>.clipdb</code> 格式，因为它可受密码保护。JSON 与文本导出任何打开文件者都可读。Windows 上 Paxclip 还可从旧版 Clipman 与 Ditto 导入历史。</p>
+
+    <h4>把文本文件发送到 Paxclip（Windows）</h4>
+    <p>在首选项「启动与更新」标签页勾选「Add Clipman to the Windows Send To menu for text files」选项。然后在资源管理器中对文本文件打开上下文菜单，选择「发送到」，再选择「Clipman - add text to history」。文件内容即成为新条目。</p>
+  </section>
+  <section aria-labelledby="part-4">
+    <h2 id="part-4">第 4 部分：隐私与安全</h2>
+    <p>Paxclip 记录你复制的内容，其中一些是私密的。本部分说明如何阻止 Paxclip 记录不该记录的内容，以及如何保护它记录的内容。这些功能按需使用，多少皆可。</p>
+    <p>排除限制自动捕获，并不能保证私密信息永不进入历史。刻意粘贴、导入或向 Paxclip 输入内容时请谨慎，并复核你共享的内容。加密保护的是已保存的历史，不包含你粘贴到其他应用的条目。</p>
+
+    <h3 id="pausing">暂时暂停 Paxclip</h3>
+    <p>最简单的保护是：复制私密内容前关闭监视，之后再开启。</p>
+    <ul>
+      <li>Windows 与 Linux：<kbd>Ctrl+Alt+Grave</kbd></li>
+      <li>Mac：<kbd>Option+Shift+Backslash</kbd></li>
+    </ul>
+    <p>你会听到「关闭」提示音；监视关闭期间，每次复制都会听到「跳过」提示音，提醒你未保存内容。再按快捷键重新开启监视。Paxclip 即使重启后也记得监视开关状态，不确定时留意跳过提示音。</p>
+
+    <h3 id="tutorial-ignore-app">教程 12：阻止 Paxclip 记录密码管理器</h3>
+    <p><strong>你将学到：</strong>如何让 Paxclip 忽略某一应用复制的全部内容。</p>
+    <p><strong>新术语：</strong><strong>被忽略应用</strong>是 Paxclip 从不保存其复制内容的应用。</p>
+    <p>许多密码管理器已把复制内容标记为私密，Windows 上的 Paxclip 会自动遵循。若你的管理器没有标记，或想确保如此，把它加入忽略列表。</p>
+    <p><strong>示例（Windows）：</strong></p>
+    <ol>
+      <li>确保密码管理器正在运行。</li>
+      <li>打开首选项，按 <kbd>Ctrl+4</kbd> 到「存储与密码」标签页。</li>
+      <li>激活「Add running app」按钮（<kbd>Alt+I</kbd>），打开运行程序列表。</li>
+      <li>在列表中找到密码管理器，例如 <code>KeePassXC</code> 或 <code>1Password</code>，选择它。它被加入「Ignored applications」框。</li>
+      <li>按 <kbd>Escape</kbd> 关闭首选项。</li>
+      <li>测试：从密码管理器复制内容。听不到复制提示音，历史中也不出现新内容。</li>
+    </ol>
+    <p><strong>在 Mac 上：</strong>把应用名称（如 <code>KeePassXC</code>）输入首选项的被忽略应用框，每行一个，然后激活「Save and Close」按钮。</p>
+
+    <h3 id="sensitive-data">敏感数据排除</h3>
+    <p>私密内容有时来自普通应用复制，例如网页上的卡号。敏感数据排除让 Paxclip 识别某些私密文本的形态并拒绝保存。剪贴板不受影响，你仍可粘贴一次。</p>
+    <p>以下步骤使用 Windows 首选项。其他平台设置排列不同，可用控件见完整手册。</p>
+    <ol>
+      <li>打开首选项，按 <kbd>Ctrl+6</kbd> 到「敏感数据」标签页。</li>
+      <li>把「敏感数据模式」设为「排除出历史」。</li>
+      <li>在「排除预设」列表中勾选想排除的文本类型：信用卡号、美国社会安全号码、国际电话号码、长 API 密钥或令牌、软件许可证密钥，以及近似的美国驾照模式。</li>
+      <li>关闭首选项。</li>
+    </ol>
+    <p>这些默认都不勾选，因为模式匹配可能误捕无害文本。例如「国际电话号码」在你复制自己号码时也会捕到。只勾选适合你的项。完整手册提供无害测试值，可逐条检查是否生效。捕到内容时你会听到排除提示音。</p>
+
+    <h3 id="history-password">用密码保护历史</h3>
+    <p>Paxclip 历史文件经过压缩，无法直接打开阅读，但拥有 Paxclip 的人都能载入它。<strong>历史密码</strong>加密文件，使无密码者无法读取。机密必须设置密码；通过共享文件夹与手机共享历史，或通过 Paxclip Server 共享历史时也需要密码。</p>
+    <p><strong>在 Windows 上设置历史密码：</strong></p>
+    <ol>
+      <li>打开首选项，按 <kbd>Ctrl+4</kbd> 到「存储与密码」标签页。</li>
+      <li>在「历史密码」框输入密码，在「确认密码」框再输一次。想听到输入内容可勾选「Show history password」。或激活「Generate password」按钮，让 Paxclip 生成强密码并复制到剪贴板。Paxclip 刻意不把该副本保存进历史。</li>
+      <li>决定是否勾选「Remember history password on this computer」选项，说明见下。</li>
+      <li>关闭首选项。</li>
+    </ol>
+    <p><strong>「在这台电脑上记住历史密码」选项：</strong></p>
+    <ul>
+      <li><strong>勾选：</strong>Paxclip 打开时不询问密码，尤其在 Paxclip 自动启动时很方便。密码由你的 Windows 账户或 Mac 钥匙串保护。</li>
+      <li><strong>不勾选：</strong>Paxclip 每次启动都询问密码，关闭后即忘记。若其他人员使用你的电脑账户，这样更安全。</li>
+    </ul>
+    <p><strong>重要：</strong>把密码保存在安全处，例如密码管理器。若丢失，任何人都无法恢复你的历史，包括开发者。</p>
+    <p>两个密码框都留空则保留当前密码。要完全移除密码，使用「Use no password」按钮。</p>
+
+    <h3 id="tutorial-secrets">教程 13：在机密中保存私密片段</h3>
+    <p><strong>你将学到：</strong>如何把短私密条目（如工作 PIN 或不支持密码管理器的程序密码）保存在只有你能粘贴的位置。</p>
+    <p><strong>新术语：</strong><strong>机密</strong>是受历史密码保护的独立清单。机密由你手动输入，从不从剪贴板捕获，从不显示在普通历史中，也从不与其他设备共享。</p>
+    <p><strong>开始之前：</strong>需要先设置历史密码，见 <a href="#history-password">用密码保护历史</a>。</p>
+    <p><strong>示例（Windows）：</strong>保存门禁密码并指定快捷键 <kbd>Ctrl+Win+F12</kbd>。</p>
+    <ol>
+      <li>历史窗口打开时按 <kbd>Ctrl+Shift+E</kbd>，或从托盘菜单选择「Secrets」。Mac：<kbd>Command+Shift+E</kbd>，或菜单附加项中的「Secrets」。</li>
+      <li>询问时输入历史密码。</li>
+      <li>按 <kbd>Insert</kbd> 添加机密。按 <kbd>Insert</kbd> 前可能需要用屏幕阅读器的绕过键，或直接 Tab 到「Add」按钮。添加机密窗口打开。</li>
+      <li>在「名称」框输入 <code>Door code</code>。</li>
+      <li>在「机密」框输入密码，在「确认」框再输一次。想听到可勾选「Show secret」。</li>
+      <li>在「快速粘贴热键」框按 <kbd>Ctrl+Win+F12</kbd>，可选。</li>
+      <li>激活「OK」按钮，然后按 <kbd>Escape</kbd> 关闭机密。</li>
+    </ol>
+    <p>此后在任意应用按 <kbd>Ctrl+Win+F12</kbd> 即粘贴门禁密码，随后还原此前剪贴板内容。</p>
+    <p>机密清单中，<kbd>Enter</kbd> 直接粘贴所选机密，<kbd>F2</kbd> 编辑，<kbd>Delete</kbd> 移除。每项也有可 Tab 到达的按钮。清单只显示名称与快捷键，从不显示机密本身。</p>
+    <p><strong>提醒：</strong>机密是便利手段，不能替代密码管理器。网站密码用正规密码管理器更安全。</p>
+  </section>
+
+  <section aria-labelledby="part-5">
+    <h2 id="part-5">第 5 部分：在多台设备上使用 Paxclip</h2>
+    <p>Paxclip 可让电脑、手机与平板保持同一份历史。在笔记本上复制地址，它就在 iPhone 的 Paxclip 中等你。这称为同步，正是 Paxclip 省去给自己发邮件的地方。</p>
+
+    <h3 id="choosing-storage">选择共享历史的方式</h3>
+    <p>历史存放有三种方式，选与你所用设备匹配的一种。</p>
+    <ul>
+      <li><strong>本地：</strong>历史只留在一台设备。这是 Paxclip 的初始方式，只用一台设备时所需全部。</li>
+      <li><strong>共享文件夹：</strong>历史存放在某个文件夹中，由你已在用的服务（Dropbox、OneDrive、iCloud Drive 或家庭网络共享）在设备间保持同步。当提供方支持所需文件夹访问时，可在 Windows、Mac、iPhone、iPad 与 Android 上工作。可能需要安装并登录提供方自己的应用。可用性与速度取决于该服务。</li>
+      <li><strong>Paxclip Server：</strong>在一台常开的电脑（家用 PC、树莓派或租用服务器）上运行一个小型独立程序。比共享文件夹更快、更可预期，也是 Linux 上唯一选项，但设置更复杂。</li>
+    </ul>
+    <p>不确定时，先用已有服务的共享文件夹，之后再迁到 Paxclip Server。在两台 Windows 电脑之间共享历史，这一方式已足够。</p>
+
+    <h3 id="before-you-sync">开始之前</h3>
+    <ul>
+      <li><strong>先备份。</strong>在每台已有在意历史的电脑上，用 <kbd>Ctrl+E</kbd>（Mac：<kbd>Command+E</kbd>）导出为 <code>.clipdb</code> 文件，把文件保存在共享文件夹之外。</li>
+      <li><strong>选定历史密码。</strong>手机与 Paxclip Server 都需要密码，每台设备必须使用完全相同的密码。保存在密码管理器中。见 <a href="#history-password">用密码保护历史</a>。</li>
+      <li><strong>更新每台设备。</strong>在计划连接的每台设备上安装最新 Paxclip。</li>
+      <li><strong>使用专用文件夹。</strong>为 Paxclip 新建一个空文件夹，例如云存储服务中的 <code>Clipman Shared</code>。不要编辑、重命名或删除 Paxclip 放在那里的文件。</li>
+    </ul>
+
+    <h3 id="tutorial-dropbox">教程 14：用 Dropbox 在 Windows PC 与 iPhone 之间共享历史</h3>
+    <p><strong>你将学到：</strong>以最常见的组合之一为例，从头到尾设置共享文件夹。相同步骤适用于 iPad，Windows 那一半也适用于第二台 Windows PC。</p>
+    <p><strong>你将需要：</strong></p>
+    <ul>
+      <li>PC 与 iPhone 上都安装并登录 Dropbox，使用同一 Dropbox 账户；</li>
+      <li>两端都装有 Paxclip；</li>
+      <li>已选定并保存在安全处的历史密码。</li>
+    </ul>
+
+    <h4>第 1 步：在 PC 上创建共享文件夹</h4>
+    <ol>
+      <li>打开资源管理器，进入 Dropbox 文件夹，通常为 <code>C:\Users\YourName\Dropbox</code>。</li>
+      <li>用 <kbd>Ctrl+Shift+N</kbd> 新建文件夹，命名 <code>Clipman Shared</code>，按 <kbd>Enter</kbd>。</li>
+      <li>确保 Dropbox 把该文件夹保留在 PC 本地而非仅在线。用 <kbd>Applications</kbd> 键打开文件夹上下文菜单，若提供则选择 Dropbox 的「Make available offline」选项。Windows 11 上可能需要先选择「显示更多选项」。</li>
+    </ol>
+
+    <h4>第 2 步：备份现有历史</h4>
+    <p>若这台 PC 上的 Paxclip 已有想保留的条目，打开历史窗口，按 <kbd>Ctrl+E</kbd>，选择 <code>.clipdb</code> 格式，把文件保存到文档文件夹，而非共享文件夹。</p>
+
+    <h4>第 3 步：让 PC 上的 Paxclip 指向共享文件夹</h4>
+    <ol>
+      <li>打开首选项，按 <kbd>Ctrl+4</kbd> 到「存储与密码」标签页。</li>
+      <li>确认「存储类型」设为「本地或共享文件夹」。</li>
+      <li>到「数据文件夹」框（<kbd>Alt+D</kbd>）。输入新文件夹完整路径，例如 <code>C:\Users\YourName\Dropbox\Clipman Shared</code>，或激活「Browse」按钮选择。选择文件夹本身，而非其中文件。</li>
+      <li>在「历史密码」框输入密码，在「确认密码」框再输一次。</li>
+      <li>若希望 Paxclip 启动时不询问，勾选「Remember history password on this computer」选项。</li>
+      <li>按 <kbd>Escape</kbd> 关闭首选项。窗口关闭时改动即保存。</li>
+    </ol>
+    <p>Paxclip 现在把这台 PC 的历史保存在 Dropbox 文件夹。那里会出现若干文件，包括 <code>clipman-history.clipdb</code> 和以电脑命名的设置文件，不要改动它们。</p>
+    <p>打开历史窗口。若先前条目缺失，按 <kbd>Ctrl+I</kbd> 导入第 2 步做的备份，它们会加入共享历史。</p>
+    <p>继续之前，给 Dropbox 一分钟上传新文件。</p>
+
+    <h4>第 4 步：确保 iPhone 能在文件应用中看到 Dropbox</h4>
+    <ol>
+      <li>在 iPhone 上打开文件应用，进入「浏览」标签页。</li>
+      <li>在位置下查看「Dropbox」。若有，打开它，确认能找到 <code>Clipman Shared</code> 文件夹。</li>
+      <li>若未列出 Dropbox，在浏览屏幕激活「更多」按钮，选择「编辑」，开启 Dropbox，选择「完成」。</li>
+    </ol>
+
+    <h4>第 5 步：连接 iPhone 上的 Paxclip</h4>
+    <ol>
+      <li>打开 Paxclip，激活右上角「更多」按钮，选择「设置」。</li>
+      <li>在「历史存储」下，把「存储模式」设为「共享文件夹」，出现共享文件夹同步分区。</li>
+      <li>在「共享历史密码」框，输入与 PC 上完全相同的密码。</li>
+      <li>激活「Choose shared folder」按钮，打开文件夹选择器。进入 Dropbox，再进入 <code>Clipman Shared</code>，选择「打开」选中该文件夹。选择文件夹本身，而非其中文件。</li>
+      <li>确认按钮上方一行现在显示「共享文件夹：Clipman Shared」。</li>
+      <li>激活设置顶部的「保存」按钮。</li>
+      <li>在 Paxclip 中停留片刻。底部状态行含条目计数，完成后显示「就绪。共享文件夹同步已连接。」首次同步可能需要一些时间。</li>
+    </ol>
+
+    <h4>第 6 步：测试</h4>
+    <ol>
+      <li>在 PC 上复制一句短句，例如 <code>Hello from my PC</code>，等几秒让 Dropbox 上传。</li>
+      <li>打开 iPhone 上的 Paxclip，等待已连接状态。若新条目尚未到达，可在文件应用中浏览到 Dropbox 下的 <code>Clipman Shared</code>，再返回 Paxclip。部分提供方需要额外刷新。</li>
+      <li>在历史中找到「Hello from my PC」，必要时使用搜索。位置取决于排序方式。</li>
+      <li>反向再试。在 iPhone 的 Paxclip 中激活「快速剪藏」按钮，在「剪贴板文本」中输入 <code>Hello from my iPhone</code>。iOS 应用 3.1.8 起，快速剪藏打开时文本聚焦、键盘就绪；更早版本需导航到字段并在需要时双击。然后激活顶部「保存」。</li>
+      <li>在 PC 上打开历史窗口，Dropbox 传过来后，iPhone 条目也会出现在那里。</li>
+    </ol>
+
+    <h4>关于 iPhone 上 Dropbox 的注意事项</h4>
+    <ul>
+      <li><strong>若 Dropbox 未刷新，试试文件应用。</strong>本指南测试中，PC 新条目只有先在文件应用中浏览到 <code>Clipman Shared</code> 后才出现。这是有用的提供方刷新变通办法，并非每次同步都必须执行的步骤。</li>
+      <li><strong>保持 Paxclip 打开以定期刷新。</strong>iOS 限制后台工作。分享操作或待保存内容可能单独完成，但这不是持续后台同步。想要最新条目时，打开 Paxclip 查看状态。</li>
+      <li><strong>每部手机保留本地副本。</strong>若 Dropbox 或连接中断，移动应用可用缓存，并在可再次同步时重试待处理更改。电脑上共享文件夹必须保持可读可写；若不可用，捕获可能暂停或失败。保留备份，并在确认另一设备已收到更改前，等待已连接状态。</li>
+      <li><strong>若 Dropbox 对你太慢，</strong>iCloud Drive 或 Paxclip Server 可能更合适，二者见下文。</li>
+    </ul>
+
+    <h3 id="other-shared-folders">其他共享文件夹：OneDrive、iCloud Drive、Google Drive 与网络共享</h3>
+    <p>步骤与教程 14 相同，只更换文件夹。</p>
+    <ul>
+      <li><strong>多台 Windows PC，或 Windows 与 Mac：</strong>在每台电脑按第 3 步操作，选择同一共享文件夹与同一密码。Mac 上存储设置在首选项中。</li>
+      <li><strong>电脑上的 OneDrive 或 Google Drive：</strong>确保文件夹设为保留在电脑本地，使用提供方「始终保留在此设备上」或「离线可用」选项。</li>
+      <li><strong>Windows 上的 iCloud Drive：</strong>从 Microsoft Store 安装 iCloud for Windows，登录，开启 iCloud Drive，并把 Paxclip 文件夹设为「始终保留在此设备上」。Apple 面向 Windows 的 iCloud Drive 设置指南有详细步骤。iCloud Drive 通常是 iPhone 与其他设备之间最可靠的选择。</li>
+      <li><strong>iPhone 与 iPad 上并非每个提供方都可用。</strong>Paxclip 需要通过文件应用对整个文件夹持久读写访问，而非仅访问单个文件。提供方出现在文件应用并不保证支持此方式。iCloud Drive 与 Dropbox 测试可用；若提供方不允许选择并保留文件夹访问，请改用其他受支持位置或 Paxclip Server。</li>
+      <li><strong>Android：</strong>在 Paxclip 设置中选择「共享文件夹」，用 Android 文件夹选择器挑选文件夹，输入同一密码，激活「保存」按钮。</li>
+      <li><strong>网络共享：</strong>在 Windows 与 Mac 上，另一台电脑或家用存储设备上的共享文件夹，只要呈现为普通文件夹或映射驱动器即可工作。</li>
+    </ul>
+
+    <h3 id="clipman-server">Paxclip Server 简述</h3>
+    <p>Paxclip Server 是独立程序，把共享历史保存在一台常开电脑上。它从看不到你的密码，因此历史在服务器上保持加密。若共享文件夹太慢、你使用 Linux，或不想依赖云服务，额外付出值得。对与 iPhone 共享历史，它也可能是好的替代方案。</p>
+    <p>服务器本身的设置见 <a href="server-manual.html">Paxclip Server 手册</a>。运行后它会生成后缀为 <code>.clpconf</code> 的<strong>连接文件</strong>，保存服务器地址与访问令牌。连接一台设备只需一分钟：</p>
+    <ul>
+      <li><strong>Windows：</strong>打开首选项，按 <kbd>Ctrl+4</kbd>，把「存储类型」设为「Paxclip Server」，激活「Import server file」按钮，选择 <code>.clpconf</code> 文件并确认，在两个密码框输入历史密码，关闭首选项。</li>
+      <li><strong>Mac：</strong>打开首选项，选择 Paxclip Server 存储，激活「Import Server File」按钮，输入历史密码，激活「Save and Close」按钮。</li>
+      <li><strong>iPhone、iPad 与 Android：</strong>从文件应用或文件管理器打开 <code>.clpconf</code> 文件，或使用 Paxclip 设置中的「Import server connection file」按钮。核对地址，输入历史密码，激活「保存」按钮。</li>
+    </ul>
+    <p>连接文件如同服务器的密钥。私下发送到各设备，然后删除不必要的导出副本，或保留一份受保护的备份。切勿公开张贴。服务器令牌让设备连接服务器；单独的历史密码选择并解密历史。一个服务器可用同一令牌、不同历史密码服务多个家庭或分组。使用完全相同历史密码的设备共享同一历史；其中的同步频道不是独立安全边界。</p>
+
+    <h3 id="sync-rules">同步规则与频道简述</h3>
+    <p>同步规则是面向大型共享历史的高级可选功能。它按分组、设备或条目是否含图片，把历史拆成称为频道的命名部分。每台设备随后选择下载哪些频道，节省数据与时间。未被频道认领的内容留在称为核心的主要部分，每台设备始终获得。</p>
+    <p>多数人用不到同步规则。目前它们仅配合 Paxclip Server，频道在 Windows、Mac、Linux 或命令行创建。手机与平板可选择下载哪些频道。频道用于整理历史，不隐藏任何内容，因为拥有相同密码的每台设备都能读取所有频道。想使用时见完整手册的「同步规则与频道」一节。</p>
+
+    <h3 id="remote-clipboard">把文本从一台设备送到另一台设备的剪贴板</h3>
+    <p>同步把新条目放入其他设备的历史，但不会自动放上它们的剪贴板。若也想要这一行为，有对应选项。共享文件夹与 Paxclip Server 都适用。</p>
+    <p><strong>示例：</strong>在 iPhone 上复制链接，想立即在 PC 上粘贴。</p>
+    <ol>
+      <li>在 PC 上打开首选项，在「常规」标签页勾选「Put new text received or sent to Clipman on the clipboard」选项，关闭首选项。</li>
+      <li>在 iPhone 上于 Safari 复制链接，打开 Paxclip，激活「粘贴」按钮加入。</li>
+      <li>同步后，PC 播放远程提示音。链接已在 PC 剪贴板，可用 <kbd>Ctrl+V</kbd> 粘贴。</li>
+    </ol>
+    <p>对应设置在 iPhone 与 iPad 上为「Copy latest remote item to iOS clipboard」，在 Android 上为「Copy remote additions to Android clipboard」。移动端仅在 Paxclip 打开时有效。要以此方式发送较早条目，选中后使用推送到其他设备（<kbd>Ctrl+P</kbd>，Mac：<kbd>Command+P</kbd>）。</p>
+  </section>
+  <section aria-labelledby="part-6">
+    <h2 id="part-6">第 6 部分：iPhone、iPad 与 Android 上的 Paxclip</h2>
+
+    <h3 id="mobile-differences">移动端应用的差异</h3>
+    <p>最大差异是手机与平板不允许应用在后台监视剪贴板。在电脑上，Paxclip 保存你复制的一切；在手机上，只有你把内容交给 Paxclip 时它才知道。可有几种方式：</p>
+    <ul>
+      <li>打开 Paxclip，使用「粘贴」按钮；</li>
+      <li>在设置中开启「Add current clipboard on launch」选项，使 Paxclip 在你打开时尝试加入受支持的剪贴板内容，受操作系统剪贴板权限约束；</li>
+      <li>在其他应用中使用分享按钮并选择 Paxclip；</li>
+      <li>用快速剪藏输入新内容；</li>
+      <li>在 iPhone 与 iPad 上使用 Siri、快捷指令或操作按钮。</li>
+    </ul>
+    <p>移动应用在打开期间定期刷新历史，而非在后台持续监视。分享操作或待保存内容可能单独完成。它们没有文件历史或机密。</p>
+
+    <h3 id="iphone-walkthrough">iPhone 与 iPad 上的操作方式</h3>
+    <h4>主屏幕</h4>
+    <ul>
+      <li>右上角有三个按钮：「粘贴」加入你最后复制的内容；「快速剪藏」打开新条目编辑器；「更多」容纳其他历史分区与设置。</li>
+      <li>屏幕还有搜索框、用于分组与设备的「筛选」按钮，以及条目列表。每个条目是单一项，一次滑动移到下一条。</li>
+      <li>底部是状态行，显示条目数量与同步是否正常。双击它移到列表底部。</li>
+    </ul>
+    <h4>加入复制的内容</h4>
+    <p><strong>示例：</strong>保存网页上的电话号码。</p>
+    <ol>
+      <li>在 Safari 中选中电话号码并复制。</li>
+      <li>打开 Paxclip，双击「粘贴」按钮。双指双击即 VoiceOver 魔法点按手势，在列表任意位置效果相同。</li>
+      <li>号码加入历史，你听到复制提示音。位置取决于排序方式。</li>
+    </ol>
+    <p>若 iOS 询问是否允许粘贴，选择「允许」。要停止询问，见 <a href="#install-iphone">iPhone 设置步骤</a>。</p>
+    <h4>用快速剪藏输入新条目</h4>
+    <ol>
+      <li>双击「快速剪藏」按钮，打开表单，顶部有「取消」与「保存」按钮。</li>
+      <li>表单先有「名称」「分组」字段与「固定」「模板」开关，底部是「剪贴板文本」字段。在「剪贴板文本」中输入的内容成为条目。</li>
+      <li>应用 3.1.8 及以后版本，焦点从「剪贴板文本」开始、键盘就绪；更早版本需导航到该字段并双击开始输入。愿意的话也填写名称与分组。</li>
+      <li>双击顶部「保存」按钮。在「剪贴板文本」有文本前，它保持变暗。</li>
+    </ol>
+    <p>若保存前离开 Paxclip，未完成的快速剪藏会保留，回来时等你继续。</p>
+    <h4>使用条目</h4>
+    <ul>
+      <li><strong>复制：</strong>双击条目，它进入 iOS 剪贴板，可在其他应用粘贴。</li>
+      <li><strong>其他操作：</strong>用 VoiceOver 操作转子选择「打开链接」（链接）、「查看条目」「编辑条目」「固定条目」或「取消固定条目」，以及「删除条目」。命名链接提供替代复制操作：「Copy link names by default」关闭时为「复制名称与链接」；开启时为「复制链接」。</li>
+      <li><strong>浏览列表：</strong>三指上下滑动一次翻一页。</li>
+      <li><strong>切换分区：</strong>三指左右滑动在文本、链接与富文本之间切换（若已开启）。「更多」按钮也列出它们。</li>
+    </ul>
+    <h4>设置</h4>
+    <p>从「更多」按钮打开设置。改动只有激活顶部「保存」按钮后才生效。「取消」按钮或 VoiceOver  scrub 手势会放弃改动。有用设置包括：</p>
+    <ul>
+      <li>「Add current clipboard on launch」：每次打开 Paxclip 尝试加入受支持的剪贴板内容，受 iOS 权限约束。</li>
+      <li>「Require biometric or device authentication」：每次回到 Paxclip 都要求 Face ID、Touch ID 或密码。</li>
+      <li>「Enable links history」与「Preserve copied formatting and show Rich Text history」：与电脑上相同的可选分区。</li>
+      <li>「Sort normal entries」：手动排序、最新在前、最早在前或文本。</li>
+      <li>「Confirm before deleting entries」「Play sounds」「Use haptics」。</li>
+      <li>帮助下的「Open Manual」在浏览器中打开完整手册。</li>
+    </ul>
+    <h4>主屏幕与 Siri 快捷操作</h4>
+    <p>在主屏幕聚焦 Paxclip 图标，双击并按住，可看到三个快捷操作：「快速剪藏」「将剪贴板加入 Paxclip」「复制最新剪藏」。同样三项可供 Siri 使用，例如「将剪贴板加入 Paxclip」或「从 Paxclip 复制最新剪藏」，也出现在快捷指令应用中。</p>
+
+    <h3 id="tutorial-action-button">教程 15：用操作按钮复制最新剪贴内容</h3>
+    <p><strong>你将学到：</strong>如何按一次按钮，把同步历史中最新条目放到 iPhone 剪贴板。这需要带操作按钮的 iPhone，并在按 <a href="#part-5">第 5 部分</a>设置好同步后效果最佳。</p>
+    <ol>
+      <li>打开 iOS 设置应用，选择「操作按钮」。</li>
+      <li>滑动选项直到「快捷指令」。</li>
+      <li>激活「选择快捷指令」，找到 Paxclip，选择「复制最新剪藏」。</li>
+      <li>离开设置。</li>
+    </ol>
+    <p><strong>试一下：</strong>在电脑上复制一些文本，等待同步。在 iPhone 上按住操作按钮，Paxclip 打开、检查共享历史，把最新条目放到 iPhone 剪贴板。需要时粘贴即可。若 Paxclip 无法到达共享历史，会如实告知，而非谎称刷新成功。文件夹提供方仍可能返回旧副本；用 Dropbox 时，必要时尝试 <a href="#tutorial-dropbox">教程 14</a> 的文件刷新变通办法。</p>
+    <p>也可改派「将剪贴板加入 Paxclip」，按一次保存你刚在 iPhone 上复制的内容。</p>
+
+    <h3 id="android-walkthrough">Android 上的操作方式</h3>
+    <p>Android 版 Paxclip 与 iPhone 版大致相同，配合 TalkBack 使用。</p>
+    <ul>
+      <li><strong>工具栏：</strong>「粘贴」加入最后复制的内容，「快速剪藏」创建新条目，「更多」容纳其他分区、设置与关闭。还有「筛选」与「顶部」按钮。</li>
+      <li><strong>复制条目：</strong>双击。</li>
+      <li><strong>其他操作：</strong>用 TalkBack 操作菜单执行上文 iPhone 所述的相同条目操作，包括「打开链接」「查看条目」「编辑条目」、固定与删除，以及复制命名链接时随上下文变化的替代操作。TalkBack 与 VoiceOver 的滑动方向可能不同。长按条目打开查看条目。</li>
+      <li><strong>状态：</strong>底部状态显示条目数量与同步状态。双击它移到列表末尾，长按它更改排序方式。</li>
+      <li><strong>分享到 Paxclip：</strong>从其他应用的分享菜单选择 Paxclip，加入文本、链接或照片。</li>
+      <li><strong>设置：</strong>从「更多」打开，激活顶部「保存」按钮保留改动。「取消」按钮或 Android 返回键放弃改动。</li>
+      <li><strong>更新：</strong>Paxclip 自行检查更新。设置中有「Check Now」按钮。Android 总会要求你批准安装更新。</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="troubleshooting">
+    <h2 id="troubleshooting">故障排查</h2>
+
+    <h3 id="trouble-hotkey">历史快捷键无反应</h3>
+    <ul>
+      <li><strong>确认 Paxclip 正在运行。</strong>在通知区域（Windows）或菜单栏（Mac）查找。若不在，重新启动。</li>
+      <li><strong>可能是键盘布局所致。</strong>默认快捷键使用反斜杠与重音符键，在非美式键盘上位置不同。在许多布局（含英式）中，<kbd>Ctrl+Alt</kbd> 也充当 <kbd>AltGr</kbd>。选择适合你键盘的快捷键：从托盘菜单打开首选项，按 <kbd>Ctrl+3</kbd> 到「热键」标签页，聚焦「显示历史热键」框，按下新组合，例如 <kbd>Ctrl+Win+F11</kbd>。「开关监视热键」框同样处理。</li>
+      <li><strong>可能被其他程序占用。</strong>屏幕阅读器、阅读器插件（如 Leasey）及其他工具保留了许多快捷键，尝试不同组合。</li>
+      <li>始终可从托盘菜单用「显示或隐藏历史」打开历史。</li>
+    </ul>
+
+    <h3 id="trouble-not-saving">复制的内容没有被保存</h3>
+    <ul>
+      <li><strong>监视可能关闭。</strong>复制时听到跳过提示音，按监视快捷键重新开启。历史窗口状态栏也会显示「监视关闭」。</li>
+      <li><strong>应用可能被忽略。</strong>检查「存储与密码」标签页的「Ignored applications」框。</li>
+      <li><strong>文本可能看起来私密。</strong>听到排除提示音，说明敏感数据预设或来源应用的隐私标记阻止了它。这是刻意为之。</li>
+      <li><strong>可能是文件。</strong>文件与文件夹进入文件历史（<kbd>Alt+I</kbd>），而非文本历史。</li>
+      <li><strong>手机上</strong>不会自动保存任何内容，见 <a href="#mobile-differences">移动端应用的差异</a>。</li>
+    </ul>
+
+    <h3 id="trouble-enter">在历史中按回车没有粘贴</h3>
+    <p>这是正常的。<kbd>Enter</kbd> 把条目放上剪贴板，由你自行粘贴。要让 Paxclip 代为粘贴，在「常规」标签页开启「After Enter, paste into the previous application」选项。Mac 上，macOS 询问时也需允许 Paxclip 控制电脑，然后重启 Paxclip。</p>
+
+    <h3 id="trouble-multiple">选了多条却只粘贴了一条</h3>
+    <p>未按住 <kbd>Ctrl</kbd> 用方向键移动时，只会选中落地条目并清除其余选区。回到 <a href="#tutorial-multiple">教程 2</a>，在想选的条目之间移动时保持按住 <kbd>Ctrl</kbd>。</p>
+
+    <h3 id="trouble-storage">Paxclip 提示存储不可用</h3>
+    <p>Paxclip 无法到达数据文件夹或服务器。云服务未运行、网络驱动器断开或电脑离线时可能发生。先修复连接并检查状态，再依赖新捕获或同步。服务器重连是自动的。若共享数据文件夹持续不可用，Windows 在托盘菜单提供「Retry storage」，Mac 在菜单附加项提供「Retry Storage」。不要把删除或替换历史数据库当作排查步骤。</p>
+
+    <h3 id="trouble-sync">手机上看不到电脑的条目</h3>
+    <ul>
+      <li>在手机上保持 Paxclip 打开几秒，让定期刷新运行。</li>
+      <li>检查状态行显示同步已连接。</li>
+      <li>共享文件夹模式下，确认每台设备使用同一文件夹与密码。密码错误无法解密已有文件，应产生错误；不要覆盖它。服务器模式下，核对相同服务器地址、令牌与历史密码。不同的服务器历史密码选择独立分桶，可能在无密码错误时显得为空。</li>
+      <li>在电脑上检查云服务是否已完成上传。</li>
+      <li>iPhone 上用 Dropbox 时，可先在文件应用打开共享文件夹，再返回 Paxclip。测试中这有帮助，但它是提供方变通办法，并非通用要求。</li>
+    </ul>
+
+    <h3 id="trouble-quick-clip-iphone">iPhone 上快速剪藏无法输入</h3>
+    <p>应用 3.1.8 修复了 iOS 27 VoiceOver 激活问题，并在「剪贴板文本」处、键盘就绪状态下启动快速剪藏。请在应用商店检查该更新。更早版本中，在名称、分组字段与开关之后找到「剪贴板文本」，再双击。若 iOS 27 VoiceOver 激活的是历史分页器而非快速剪藏按钮，可在等待更新时使用主屏幕快速剪藏操作。见 <a href="#iphone-walkthrough">用快速剪藏输入新条目</a>。</p>
+
+    <h3 id="trouble-password">Paxclip 每次启动都问密码</h3>
+    <p>检查「存储与密码」标签页的「Remember history password on this computer」选项，询问时输入密码，关闭首选项。</p>
+
+    <h3 id="trouble-forgot">忘记了历史密码</h3>
+    <p>加密历史无密码无法打开，也无人能替你恢复。若有可打开的旧备份，导入它；否则让 Paxclip 指向新的空数据文件夹，用新密码重新开始。</p>
+
+    <h3 id="trouble-files">Paxclip 的文件在哪里？</h3>
+    <p>Windows 上，在历史窗口按 <kbd>Ctrl+Shift+O</kbd>，或从托盘菜单选择「Open settings folder」。Mac 上使用菜单附加项中的「Open Settings Folder」。</p>
+
+    <h3 id="trouble-report">报告问题</h3>
+    <p>用 <kbd>Alt+F1</kbd>（Mac：<kbd>Option+F1</kbd>）打开诊断信息。它描述 Paxclip 的设置与最近操作。通过帮助菜单中的「Contact」命令反馈问题时，可一并附上诊断信息。</p>
+  </section>
+
+  <section aria-labelledby="quick-reference">
+    <h2 id="quick-reference">速查表：最常用的按键</h2>
+    <p>除表格另有说明外，这些在历史窗口中有效。Linux 使用 Windows 按键。完整手册列出全部快捷键。</p>
+    <table>
+      <caption>Windows、Linux 与 Mac 上的常用 Paxclip 键盘快捷键</caption>
+      <thead>
+        <tr>
+          <th scope="col">任务</th>
+          <th scope="col">Windows 与 Linux</th>
+          <th scope="col">Mac</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">从任意应用显示或隐藏历史</th><td><kbd>Ctrl+Alt+Backslash</kbd></td><td><kbd>Option+Shift+Grave</kbd></td></tr>
+        <tr><th scope="row">从任意应用开关监视</th><td><kbd>Ctrl+Alt+Grave</kbd></td><td><kbd>Option+Shift+Backslash</kbd></td></tr>
+        <tr><th scope="row">复制所选条目并关闭历史</th><td><kbd>Enter</kbd></td><td><kbd>Enter</kbd></td></tr>
+        <tr><th scope="row">复制所选条目并保持历史打开</th><td><kbd>Ctrl+C</kbd></td><td><kbd>Command+C</kbd></td></tr>
+        <tr><th scope="row">选中相邻条目</th><td><kbd>Shift+上箭头</kbd> 或 <kbd>Shift+下箭头</kbd></td><td><kbd>Shift+上箭头</kbd> 或 <kbd>Shift+下箭头</kbd></td></tr>
+        <tr><th scope="row">从不同位置挑出条目，或选中显示的全部</th><td>Windows：按住 <kbd>Ctrl</kbd>，方向键移动，在每条上按 <kbd>Space</kbd>。Linux：<kbd>Ctrl+A</kbd> 选中显示的全部条目。</td><td><kbd>Command+A</kbd> 选中显示的全部条目</td></tr>
+        <tr><th scope="row">同时复制条目名称与文本</th><td><kbd>Ctrl+Enter</kbd></td><td><kbd>Command+Enter</kbd></td></tr>
+        <tr><th scope="row">搜索</th><td><kbd>Ctrl+F</kbd>，再按 <kbd>F3</kbd> 下一处匹配</td><td><kbd>Command+F</kbd>，再按 <kbd>F3</kbd> 下一处匹配</td></tr>
+        <tr><th scope="row">固定或取消固定</th><td><kbd>Shift+Enter</kbd></td><td><kbd>Shift+Enter</kbd></td></tr>
+        <tr><th scope="row">复制前十个固定条目之一</th><td><kbd>Ctrl+1</kbd> 到 <kbd>Ctrl+0</kbd></td><td><kbd>Control+1</kbd> 到 <kbd>Control+0</kbd></td></tr>
+        <tr><th scope="row">跳过固定条目</th><td><kbd>Backspace</kbd></td><td><kbd>Backspace</kbd></td></tr>
+        <tr><th scope="row">条目属性：名称、分组、文本、快速粘贴</th><td><kbd>F2</kbd></td><td><kbd>F2</kbd></td></tr>
+        <tr><th scope="row">在条目属性或快速剪藏中保存</th><td><kbd>Ctrl+Enter</kbd></td><td><kbd>Command+Enter</kbd></td></tr>
+        <tr><th scope="row">阅读整条条目</th><td><kbd>F4</kbd></td><td><kbd>F4</kbd></td></tr>
+        <tr><th scope="row">用快速剪藏新建条目</th><td><kbd>Ctrl+N</kbd></td><td><kbd>Command+N</kbd></td></tr>
+        <tr><th scope="row">把条目归入分组</th><td><kbd>Ctrl+G</kbd></td><td><kbd>Command+G</kbd></td></tr>
+        <tr><th scope="row">转到历史筛选</th><td><kbd>Alt+G</kbd></td><td><kbd>Option+G</kbd></td></tr>
+        <tr><th scope="row">显示前十个筛选选项之一</th><td><kbd>Alt+1</kbd> 到 <kbd>Alt+0</kbd></td><td><kbd>Option+1</kbd> 到 <kbd>Option+0</kbd></td></tr>
+        <tr><th scope="row">上下移动条目</th><td><kbd>Alt+上箭头</kbd> 或 <kbd>Alt+下箭头</kbd></td><td><kbd>Option+上箭头</kbd> 或 <kbd>Option+下箭头</kbd></td></tr>
+        <tr><th scope="row">删除</th><td><kbd>Delete</kbd></td><td><kbd>Command+Backspace</kbd></td></tr>
+        <tr><th scope="row">下一或上一分区</th><td><kbd>Ctrl+Tab</kbd> 或 <kbd>Ctrl+Shift+Tab</kbd></td><td><kbd>Command</kbd> 加显示菜单中的编号</td></tr>
+        <tr><th scope="row">转到文本、链接、富文本或文件历史</th><td><kbd>Alt+T</kbd>、<kbd>Alt+L</kbd>、<kbd>Alt+R</kbd> 或 <kbd>Alt+I</kbd></td><td><kbd>Command</kbd> 加显示菜单中的编号</td></tr>
+        <tr><th scope="row">打开链接或图片</th><td><kbd>Alt+Enter</kbd></td><td><kbd>Option+Enter</kbd></td></tr>
+        <tr><th scope="row">把条目推送到其他设备</th><td><kbd>Ctrl+P</kbd></td><td><kbd>Command+P</kbd></td></tr>
+        <tr><th scope="row">首选项</th><td><kbd>Ctrl+Comma</kbd></td><td><kbd>Command+Comma</kbd></td></tr>
+        <tr><th scope="row">机密</th><td><kbd>Ctrl+Shift+E</kbd></td><td><kbd>Command+Shift+E</kbd></td></tr>
+        <tr><th scope="row">聚焦控件的帮助</th><td><kbd>F1</kbd></td><td><kbd>F1</kbd></td></tr>
+        <tr><th scope="row">隐藏历史</th><td><kbd>Escape</kbd></td><td><kbd>Escape</kbd></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section aria-labelledby="getting-help">
+    <h2 id="getting-help">获取更多帮助</h2>
+    <ul>
+      <li>在 Paxclip 任意控件上按 <kbd>F1</kbd>，查看其简短说明。</li>
+      <li><a href="manual.html">完整 Paxclip 手册</a>详细覆盖每个功能与设置，也可在帮助菜单的「Manual」下打开。</li>
+      <li><a href="server-manual.html">Paxclip Server 手册</a>介绍如何运行自己的服务器。</li>
+      <li>问题反馈与改进建议请通过项目仓库的问题跟踪提交（原项目问题链接已移除占位）。</li>
+    </ul>
+    <p>Paxclip 为免费软件。若它让你的日常更轻松，可通过项目仓库支持其开发。</p>
+  </section>
+
+  </main>
+</body>
+</html>
+</main>
+</body>
+</html>

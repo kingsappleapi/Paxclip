@@ -14,16 +14,13 @@ Paxclip is designed around fast keyboard and screen-reader use. History is a rea
 
 ## Get Paxclip
 
-- [Download Paxclip by platform](https://onjlouis.github.io/Clipman/downloads.html).
-- [Find the prebuilt Linux desktop app (x86-64)](https://onjlouis.github.io/Clipman/downloads.html#linux).
-- [Download the latest Paxclip Server package](https://onjlouis.github.io/Clipman/server/download.html).
-- [Download Paxclip for iPhone and iPad from the App Store](https://apps.apple.com/app/clipman/id6793250105).
-- [Follow the Getting Started guide, with step-by-step examples for screen-reader users](https://onjlouis.github.io/Clipman/getting-started.html).
-- [Read the complete Paxclip manual](https://onjlouis.github.io/Clipman/manual.html).
-- [Read the Paxclip Server manual](https://onjlouis.github.io/Clipman/server/manual.html).
-- [Browse all release notes and source archives](https://github.com/OnjLouis/Clipman/releases).
+- [Follow the Getting Started guide, with step-by-step examples for screen-reader users](docs/help/getting-started.html).
+- [Read the complete Paxclip manual](docs/help/manual.html).
+- [Read the Paxclip Server manual](docs/help/server-manual.html).
 
-**Using Windows 3.1.14 or earlier?** In Paxclip, use **Help → Check for Updates** to upgrade to 3.1.16. This one-time upgrade uses the older updater. Paxclip verifies publisher signatures on subsequent updates. You can also [download Paxclip 3.1.16 for Windows directly](https://github.com/OnjLouis/Clipman/releases/download/v3.1.16/Clipman-Windows-x64-3.1.16.zip).
+  
+
+**Using Windows 3.1.14 or earlier?** In Paxclip, use **Help → Check for Updates** to upgrade to 3.1.16. This one-time upgrade uses the older updater. Paxclip verifies publisher signatures on subsequent updates. The legacy installer download entry will be added once the official Paxclip distribution channel is published.
 
 Windows is portable, macOS has signed and notarized Apple Silicon and Intel builds, Linux includes a per-user installer, and the mobile apps use the normal platform installation flow. Paxclip Server is a separate, optional download; ordinary Paxclip does not require it.
 
@@ -46,32 +43,29 @@ Windows is portable, macOS has signed and notarized Apple Silicon and Intel buil
 3. Press Enter or activate an entry to return it to the clipboard. On desktop, the Edit menu also offers Copy Name and Content when you want an entry's short Name and full content together.
 4. Use Quick Clip when you want to type a new saved entry directly, or open Preferences or Settings when you want to enable optional views, encryption, synchronization, sounds, or other behavior.
 
-That is enough for ordinary local use. The [Getting Started guide](https://onjlouis.github.io/Clipman/getting-started.html) walks through everyday tasks and shared-folder setup with worked examples. The [full manual](https://onjlouis.github.io/Clipman/manual.html) covers every command, platform shortcut, accessibility behavior, import and export option, privacy control, and synchronization workflow.
+That is enough for ordinary local use. The [Getting Started guide](docs/help/getting-started.html) walks through everyday tasks and shared-folder setup with worked examples. The [full manual](docs/help/manual.html) covers every command, platform shortcut, accessibility behavior, import and export option, privacy control, and synchronization workflow.
 
 ## Choose How To Store History
 
 - **Local:** Keep history private to one device. This is the default on mobile and is always available.
 - **Shared folder:** On Windows and Mac, place the data folder in a cloud-synced folder or mounted network share.
-- **Paxclip Server:** Self-host a server on Linux, macOS, Windows, Raspberry Pi, a NAS, or a VPS. One token can serve multiple separate histories: clients with the same history password sync together, while different passwords select different database buckets. This is not per-user server access control. [See how sharing one server works](https://onjlouis.github.io/Clipman/server/manual.html#sharing-a-server). Internet-facing servers must use HTTPS.
+- **Paxclip Server:** Self-host a server on Linux, macOS, Windows, Raspberry Pi, a NAS, or a VPS. One token can serve multiple separate histories: clients with the same history password sync together, while different passwords select different database buckets. This is not per-user server access control. [See how sharing one server works](docs/help/server-manual.html#sharing-a-server). Internet-facing servers must use HTTPS.
 
 The server cannot decrypt clipboard history. A server connection file can carry its address, token, and an optional private certificate authority for app-scoped HTTPS trust, so new clients can be configured without manually transcribing credentials. Server 2.6 can also create a short-lived, revocable browser setup page that downloads this file to a new device; public pages require HTTPS and the history password is never included.
 
 ## More Ways To Use It
 
-An optional [HTTPS browser interface](https://onjlouis.github.io/Clipman/server/manual.html#browser-history) lets you search and copy existing encrypted Text, Links and supported Rich Text, or send a Quick Clip without installing a client. The server administrator must enable it; use only a trusted device and browser. Login is not saved, and an inactive session disconnects after five minutes.
+An optional [HTTPS browser interface](docs/help/server-manual.html#browser-history) lets you search and copy existing encrypted Text, Links and supported Rich Text, or send a Quick Clip without installing a client. The server administrator must enable it; use only a trusted device and browser. Login is not saved, and an inactive session disconnects after five minutes.
 
-The [Paxclip CLI](https://github.com/OnjLouis/Clipman/releases/tag/cli-v0.10.0) is the command-line companion for AI agents, shell scripts, terminal workflows, and headless systems on Windows, macOS, and Linux. It can initialize a connection, inspect status, list, retrieve, add, delete and synchronize server-backed text history, with interactive selection and machine-readable JSON output. Optional, bounded agent searches and the included history skill help an agent find relevant clips on request without exposing an automatic history stream. It follows the same encrypted format and synchronization rules as the graphical clients; its current release remains a pre-1.0 preview while its interface settles.
+The **Paxclip CLI** is the command-line companion for AI agents, shell scripts, terminal workflows, and headless systems on Windows, macOS, and Linux. It can initialize a connection, inspect status, list, retrieve, add, delete and synchronize server-backed text history, with interactive selection and machine-readable JSON output. Optional, bounded agent searches and the included history skill help an agent find relevant clips on request without exposing an automatic history stream. It follows the same encrypted format and synchronization rules as the graphical clients; its current release remains a pre-1.0 preview while its interface settles. The CLI release package entry will be added once the official Paxclip distribution channel is published.
 
 ## Project
 
-- [Release history and downloads](https://github.com/OnjLouis/Clipman/releases)
+- Release history and downloads entry will be added once the official Paxclip distribution channel is published.
 - [Code signing and privacy policy](CODE_SIGNING_POLICY.md)
 - [Security policy and private vulnerability reporting](SECURITY.md)
-- [Report a problem or suggest an improvement](https://github.com/OnjLouis/Clipman/issues)
-- [Contact Andre Louis](https://onj.me/contact)
-- [Support development](https://onj.me/donate)
 
-Paxclip is free and open source under the MIT License. See [LICENSE.txt](https://github.com/OnjLouis/Clipman/blob/main/LICENSE.txt).
+Paxclip is free and open source under the MIT License. See [LICENSE.txt](LICENSE.txt).
 
 ## Code Signing
 

@@ -2,7 +2,7 @@
 
 Paxclip for iOS is a foreground-only clipboard-history client. It can keep history privately on the iPhone or iPad, synchronize through an iCloud Drive or other shared folder, or read and write the same Paxclip Server history used by Windows, Mac, and Android clients.
 
-[Download Paxclip from the App Store](https://apps.apple.com/app/clipman/id6793250105). Testers can also [join the public TestFlight beta](https://testflight.apple.com/join/HYReZKAk) to try approved preview builds.
+The App Store listing and TestFlight beta entry will be added once the official Paxclip distribution channel is published.
 
 The iOS app is built with SwiftUI. It intentionally does not poll the clipboard in the background, because iOS does not allow the same always-on clipboard workflow as desktop operating systems.
 
