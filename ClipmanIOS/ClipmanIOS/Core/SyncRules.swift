@@ -5,7 +5,7 @@ import Foundation
 
 /// The sync-rules document of `sync-rules-spec.md` section 4: named channels,
 /// the routes that fill them, and per-device subscriptions. It lives in its own
-/// bucket, never inside the history database, because other Clipman clients drop
+/// bucket, never inside the history database, because other ClipVault clients drop
 /// unknown JSON fields when they save a `ClipDatabase`.
 struct SyncRulesDocument: Codable, Equatable, Sendable {
     var Clipman: String
@@ -198,7 +198,7 @@ struct PendingChannelWrite: Codable, Equatable, Sendable {
 
 /// Channel key derivation, document validation, per-entry routing, device
 /// subscriptions and whole-document last-writer-wins merge, exactly as
-/// `sync-rules-spec.md` sections 3 and 4 require. Every Clipman client must
+/// `sync-rules-spec.md` sections 3 and 4 require. Every Paxclip client must
 /// produce the same answers here, or the same entry would land in different
 /// channels on different devices.
 enum SyncRuleEngine {

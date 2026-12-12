@@ -60,8 +60,8 @@ struct ServerSyncFailureError: Error, LocalizedError {
 final class ClipStore: @unchecked Sendable {
     weak var delegate: ClipStoreDelegate?
 
-    private let queue = DispatchQueue(label: "Clipman.ClipStore")
-    private let serverRequestQueue = DispatchQueue(label: "Clipman.ClipStore.ServerRequests", qos: .utility)
+    private let queue = DispatchQueue(label: "Paxclip.ClipStore")
+    private let serverRequestQueue = DispatchQueue(label: "Paxclip.ClipStore.ServerRequests", qos: .utility)
     private var database = ClipDatabase()
     private var source: DispatchSourceFileSystemObject?
     private var reloadWorkItem: DispatchWorkItem?
@@ -1016,7 +1016,7 @@ final class ClipStore: @unchecked Sendable {
     /// document in effect now, not the candidate.
     private func syncRulesRefusalLocked(_ next: SyncRulesDocument) -> String? {
         if SyncRuleEngine.isReadOnly(rulesDocument) {
-            return "These sync rules were written by a newer version of Clipman, so this version can only display them."
+            return "These sync rules were written by a newer version of Paxclip, so this version can only display them."
         }
         guard let current = rulesDocument else { return nil }
         let currentKeys = SyncRuleEngine.allChannelKeys(current)
@@ -1045,7 +1045,7 @@ final class ClipStore: @unchecked Sendable {
         // the document forgets where they live.
         guard rerouteChannelsLeavingDocumentLocked(updated) else {
             let failure = ClipDatabaseError.unsupportedFormat(
-                "Clipman could not move the entries out of the sync channels being removed, so the new rules were not saved."
+                "Paxclip could not move the entries out of the sync channels being removed, so the new rules were not saved."
             )
             DispatchQueue.main.async { self.delegate?.clipStoreDidFail(error: failure) }
             return
@@ -1522,7 +1522,7 @@ final class ClipStore: @unchecked Sendable {
             } catch {
                 writeThroughFailed = true
                 RuntimeLogger.write(
-                    "Clipman could not deliver entries to an unsubscribed sync channel.",
+                    "Paxclip could not deliver entries to an unsubscribed sync channel.",
                     error: error,
                     details: "Channel: \(key)"
                 )
@@ -1781,7 +1781,7 @@ final class ClipStore: @unchecked Sendable {
         do {
             try ClipDatabaseFile.saveAtomicCodable(url, value: value, password: password, salt: coreSaltLocked())
         } catch {
-            RuntimeLogger.write("Clipman could not store pending sync channel writes.", error: error)
+            RuntimeLogger.write("Paxclip could not store pending sync channel writes.", error: error)
         }
     }
 
@@ -1976,7 +1976,7 @@ final class ClipStore: @unchecked Sendable {
             )
             rulesCacheHash = hash
         } catch {
-            RuntimeLogger.write("Clipman could not store the sync rules document.", error: error)
+            RuntimeLogger.write("Paxclip could not store the sync rules document.", error: error)
         }
     }
 
@@ -2032,7 +2032,7 @@ final class ClipStore: @unchecked Sendable {
             rulesExistsOnServer = true
             return metadata.revision
         } catch {
-            RuntimeLogger.write("Clipman could not upload the sync rules document.", error: error)
+            RuntimeLogger.write("Paxclip could not upload the sync rules document.", error: error)
             return nil
         }
     }

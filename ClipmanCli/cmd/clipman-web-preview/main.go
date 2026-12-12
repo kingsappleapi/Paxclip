@@ -25,7 +25,7 @@ import (
 var ui embed.FS
 
 func main() {
-	upstream := flag.String("upstream", "", "fixed Clipman Server address")
+	upstream := flag.String("upstream", "", "fixed Paxclip Server address")
 	connection := flag.String("connection-file", "", "optional private connection file (address/authority only)")
 	bootstrap := flag.Bool("bootstrap-stdin", false, "read a private connection file from stdin and prefill its token for this local session")
 	assets := flag.String("assets", "", "folder containing client.wasm, wasm_exec.js and icon.png")

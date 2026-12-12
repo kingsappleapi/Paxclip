@@ -113,8 +113,9 @@ namespace Clipman
             this.diagnosticsText = diagnosticsText;
             this.steadyStatusText = steadyStatusText;
 
-            Text = "Clipman";
+            Text = "Paxclip";
             StartPosition = FormStartPosition.CenterScreen;
+            Icon = ClipmanApplicationContext.GetApplicationIcon();
             Width = 900;
             Height = 600;
             KeyPreview = true;
@@ -126,7 +127,7 @@ namespace Clipman
             tabs = new TabControl
             {
                 Dock = DockStyle.Fill,
-                AccessibleName = "Clipman sections"
+                AccessibleName = "Paxclip sections"
             };
             textTab = new TabPage("Text history");
             linksTab = new TabPage("Links history");
@@ -322,7 +323,7 @@ namespace Clipman
                 {
                     rows.Add(new RenderedHistoryRow
                     {
-                        Cells = new[] { "----- Normal entries -----", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty },
+                        Cells = new[] { Localization.T("----- Normal entries -----"), string.Empty, string.Empty, string.Empty, string.Empty, string.Empty },
                         IsSeparator = true
                     });
                     insertedSeparator = true;
@@ -335,11 +336,11 @@ namespace Clipman
                     Cells = new[]
                     {
                         text,
-                        NormalizeDropEffectText(item.Operation),
+                        DropEffectDisplayText(NormalizeDropEffectText(item.Operation)),
                         item.FileCount > 0 ? item.FileCount.ToString() : string.Empty,
                         item.Source ?? string.Empty,
                         item.CapturedAt.ToString("yyyy-MM-dd HH:mm:ss"),
-                        item.Pinned ? "Pinned" : string.Empty
+                        item.Pinned ? Localization.T("Pinned") : string.Empty
                     },
                     Value = item
                 });
@@ -446,7 +447,7 @@ namespace Clipman
                 {
                     rows.Add(new RenderedHistoryRow
                     {
-                        Cells = new[] { "----- Normal entries -----", string.Empty, string.Empty, string.Empty, string.Empty },
+                        Cells = new[] { Localization.T("----- Normal entries -----"), string.Empty, string.Empty, string.Empty, string.Empty },
                         IsSeparator = true
                     });
                     insertedSeparator = true;
@@ -537,19 +538,32 @@ namespace Clipman
         {
             if (statusText == null) return;
             statusResetTimer.Stop();
-            var state = steadyStatusText == null ? "Ready." : (steadyStatusText() ?? string.Empty).Trim();
-            if (state.Length > 0 && !state.EndsWith(".", StringComparison.Ordinal)) state += ".";
+            var state = steadyStatusText == null ? Localization.T("Ready.") : (steadyStatusText() ?? string.Empty).Trim();
+            if (state.Length > 0 && !state.EndsWith(".", StringComparison.Ordinal) && !state.EndsWith("。", StringComparison.Ordinal)) state += ".";
             var count = IsFileClipboardTabActive()
                 ? fileEventsList.Items.Cast<ListViewItem>().Count(item => item.Tag is ClipboardEventSummary)
                 : entries.Count;
-            var countText = IsFileClipboardTabActive()
-                ? count + (count == 1 ? " file history event." : " file history events.")
-                : IsRichTextHistoryTabActive()
-                    ? count + (count == 1 ? " rich text entry." : " rich text entries.")
-                    : IsLinksHistoryTabActive()
-                        ? count + (count == 1 ? " link entry." : " link entries.")
-                        : count + (count == 1 ? " clipboard entry." : " clipboard entries.");
-            var newText = string.IsNullOrEmpty(state) ? countText : countText + " " + state;
+            var singular = count == 1;
+            string countText;
+            if (IsFileClipboardTabActive())
+            {
+                countText = count + (singular ? Localization.T(" file history event.") : Localization.T(" file history events."));
+            }
+            else if (IsRichTextHistoryTabActive())
+            {
+                countText = count + (singular ? Localization.T(" rich text entry.") : Localization.T(" rich text entries."));
+            }
+            else if (IsLinksHistoryTabActive())
+            {
+                countText = count + (singular ? Localization.T(" link entry.") : Localization.T(" link entries."));
+            }
+            else
+            {
+                countText = count + (singular ? Localization.T(" clipboard entry.") : Localization.T(" clipboard entries."));
+            }
+            // Chinese full-width sentences need no space between them.
+            var separator = countText.EndsWith("。", StringComparison.Ordinal) ? string.Empty : " ";
+            var newText = string.IsNullOrEmpty(state) ? countText : countText + separator + state;
             if (!string.Equals(statusText.Text, newText, StringComparison.Ordinal))
             {
                 settingSteadyStatus = true;
@@ -697,7 +711,7 @@ namespace Clipman
             help.DropDownItems.Add("Con&tact", null, (s, e) => UpdateService.OpenContactPage());
             help.DropDownItems.Add("&Donate", null, (s, e) => UpdateService.OpenDonatePage());
             help.DropDownItems.Add("Dia&gnostics\tAlt+F1", null, (s, e) => ShowDiagnostics());
-            help.DropDownItems.Add("&About Clipman", null, (s, e) => ShowAbout());
+            help.DropDownItems.Add("&About Paxclip", null, (s, e) => ShowAbout());
 
             menu.Items.Add(file);
             menu.Items.Add(edit);
@@ -720,7 +734,7 @@ namespace Clipman
             var targets = QuickPasteTargets().ToList();
             if (targets.Count == 0)
             {
-                var none = new ToolStripMenuItem("No Quick Paste targets assigned");
+                var none = new ToolStripMenuItem(Localization.T("No Quick Paste targets assigned"));
                 none.Enabled = false;
                 quickPasteMenuItem.DropDownItems.Add(none);
                 return;
@@ -772,7 +786,7 @@ namespace Clipman
             if (devices.Count > 0)
             {
                 groupMenuItem.DropDownItems.Add("-");
-                var devicesMenu = new ToolStripMenuItem("&Devices");
+                var devicesMenu = new ToolStripMenuItem(Localization.T("&Devices"));
                 foreach (var device in devices)
                 {
                     var item = new ToolStripMenuItem(device, null, (s, e) =>
@@ -797,7 +811,7 @@ namespace Clipman
             }
 
             var shortcutNumber = index == 9 ? "0" : (index + 1).ToString(CultureInfo.InvariantCulture);
-            return "&" + shortcutNumber + " " + (group ?? string.Empty) + "\tAlt+" + shortcutNumber;
+            return "&" + shortcutNumber + " " + GroupDisplayName(group) + "\tAlt+" + shortcutNumber;
         }
 
         private IEnumerable<QuickPasteTarget> QuickPasteTargets()
@@ -847,14 +861,14 @@ namespace Clipman
             }
             Reload(entry.Id, -1);
             FocusHistoryList();
-            statusText.Text = "Selected Quick Paste target. Press F2 to edit or remove the Quick Paste hotkey.";
+            statusText.Text = Localization.T("Selected Quick Paste target. Press F2 to edit or remove the Quick Paste hotkey.");
         }
 
         private string QuickPasteDisplayText(string entryId)
         {
             var binding = QuickCopyBindingForEntry(entryId);
             if (binding == null || string.IsNullOrWhiteSpace(binding.Hotkey)) return string.Empty;
-            return "Quick Paste " + binding.Hotkey.Trim() + ", " + QuickPasteModeDisplayText(binding.Mode);
+            return Localization.T("Quick Paste ") + binding.Hotkey.Trim() + ", " + QuickPasteModeDisplayText(binding.Mode);
         }
 
         private string EntryDisplayText(ClipEntry entry, ref int pinnedEntryPosition)
@@ -863,7 +877,7 @@ namespace Clipman
             var quickPaste = QuickPasteDisplayText(entry.Id);
             if (entry.IsTemplate)
             {
-                text = "Template; " + text;
+                text = Localization.T("Template; ") + text;
             }
             return string.IsNullOrWhiteSpace(quickPaste) ? text : quickPaste + "; " + text;
         }
@@ -928,6 +942,7 @@ namespace Clipman
                 edit.DropDownItems.Add("-");
                 edit.DropDownItems.Add("Remove &unavailable events\tAlt+Del", null, (s, e) => RemoveUnavailableFileClipboardEvents());
                 edit.DropDownItems.Add("C&lear file history...\tCtrl+Del", null, (s, e) => ClearFileClipboardHistory());
+                Localization.ApplyToToolStripItems(edit.DropDownItems);
                 return;
             }
 
@@ -951,6 +966,7 @@ namespace Clipman
             edit.DropDownItems.Add("&Find...\tCtrl+F", null, (s, e) => ShowSearchDialog(false));
             edit.DropDownItems.Add("Find &next\tF3", null, (s, e) => RepeatSearch(false));
             edit.DropDownItems.Add("Find previou&s\tShift+F3", null, (s, e) => RepeatSearch(true));
+            Localization.ApplyToToolStripItems(edit.DropDownItems);
         }
 
         private static void SetMenuItemsEnabled(ToolStripMenuItem menu, bool enabled)
@@ -1000,6 +1016,7 @@ namespace Clipman
             menu.Items.Add("&Find...\tCtrl+F", null, (sender, args) => ShowSearchDialog(false));
             menu.Items.Add("Find &next\tF3", null, (sender, args) => RepeatSearch(false));
             menu.Items.Add("Find previou&s\tShift+F3", null, (sender, args) => RepeatSearch(true));
+            Localization.ApplyToToolStripItems(menu.Items);
         }
 
         private void PopulateFileEventsContextMenu(ContextMenuStrip menu)
@@ -1040,6 +1057,7 @@ namespace Clipman
             menu.Items.Add("-");
             menu.Items.Add("Remove &unavailable events\tAlt+Del", null, (sender, args) => RemoveUnavailableFileClipboardEvents());
             menu.Items.Add("C&lear file history...\tCtrl+Del", null, (sender, args) => ClearFileClipboardHistory());
+            Localization.ApplyToToolStripItems(menu.Items);
         }
 
         private int SelectedPinnedEntryShortcutPosition()
@@ -1095,7 +1113,7 @@ namespace Clipman
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;
-                statusText.Text = "Use F2 for Entry Properties.";
+                statusText.Text = Localization.T("Use F2 for Entry Properties.");
             }
             else if (e.KeyCode == Keys.Enter)
             {
@@ -1529,7 +1547,7 @@ namespace Clipman
                     }
                     else
                     {
-                        statusText.Text = "Group filter is available on the Text history tab.";
+                        statusText.Text = Localization.T("Group filter is available on the Text history tab.");
                     }
                     return true;
                 }
@@ -1588,7 +1606,7 @@ namespace Clipman
         {
             if (list.SelectedItems.Count == 0) return false;
             return list.SelectedItems[0].Tag == null &&
-                string.Equals(list.SelectedItems[0].Text, "----- Normal entries -----", StringComparison.Ordinal);
+                string.Equals(list.SelectedItems[0].Text, Localization.T("----- Normal entries -----"), StringComparison.Ordinal);
         }
 
         private List<ClipEntry> SelectedEntries()
@@ -1713,12 +1731,12 @@ namespace Clipman
                 var entry = list.Items[i].Tag as ClipEntry;
                 if (entry == null || entry.Pinned) continue;
                 SelectIndex(i);
-                statusText.Text = "Normal entries.";
+                statusText.Text = Localization.T("Normal entries.");
                 list.Focus();
                 return;
             }
 
-            statusText.Text = "No normal entries.";
+            statusText.Text = Localization.T("No normal entries.");
         }
 
         private void JumpToNormalFileClipboardEvents()
@@ -1728,12 +1746,12 @@ namespace Clipman
                 var item = fileEventsList.Items[i].Tag as ClipboardEventSummary;
                 if (item == null || item.Pinned) continue;
                 SelectFileIndex(i);
-                statusText.Text = "Normal file-history events.";
+                statusText.Text = Localization.T("Normal file-history events.");
                 fileEventsList.Focus();
                 return;
             }
 
-            statusText.Text = "No normal file-history events.";
+            statusText.Text = Localization.T("No normal file-history events.");
         }
 
         private void SetSortMode(string sortMode)
@@ -1745,14 +1763,14 @@ namespace Clipman
                 saveSettings();
                 RefreshFileClipboardEvents();
                 RestoreFileEventSelection(selectedIds);
-                statusText.Text = "Sorted file history.";
+                statusText.Text = Localization.T("Sorted file history.");
             }
             else
             {
                 settings.SortMode = sortMode;
                 saveSettings();
                 Reload();
-                statusText.Text = "Sorted clipboard history.";
+                statusText.Text = Localization.T("Sorted clipboard history.");
             }
         }
 
@@ -1819,15 +1837,31 @@ namespace Clipman
             var choices = new List<HistoryFilterChoice>();
             foreach (var group in GroupFilterItems())
             {
-                choices.Add(new HistoryFilterChoice("Group", group, group));
+                choices.Add(new HistoryFilterChoice("Group", group, GroupDisplayName(group)));
             }
             var devices = store.GetDevices();
             if (devices.Count > 0)
             {
-                choices.Add(new HistoryFilterChoice("Divider", string.Empty, "Devices"));
+                choices.Add(new HistoryFilterChoice("Divider", string.Empty, Localization.T("Devices")));
                 choices.AddRange(devices.Select(device => new HistoryFilterChoice("Device", device, device)));
             }
             return choices;
+        }
+
+        /// <summary>
+        /// Names of the four built-in group filters are translated for display only; the stored
+        /// value stays English because code and settings compare against it.
+        /// </summary>
+        private static string GroupDisplayName(string group)
+        {
+            switch ((group ?? string.Empty).Trim().ToUpperInvariant())
+            {
+                case "ALL": return Localization.T("All");
+                case "PINNED": return Localization.T("Pinned");
+                case "NAMED": return Localization.T("Named");
+                case "UNGROUPED": return Localization.T("Ungrouped");
+                default: return group ?? string.Empty;
+            }
         }
 
         private void GroupFilterKeyPress(object sender, KeyPressEventArgs e)
@@ -2040,7 +2074,7 @@ namespace Clipman
                 : (recentClipboardEvents() ?? new List<ClipboardEventSummary>()).Where(e => e.Pinned).ToList();
             if (position < 0 || position >= pinnedEvents.Count)
             {
-                statusText.Text = "No pinned file-history event at position " + (position + 1) + ".";
+                statusText.Text = Localization.T("No pinned file-history event at position ") + (position + 1) + ".";
                 return;
             }
 
@@ -2054,7 +2088,7 @@ namespace Clipman
                 : (recentClipboardEvents() ?? new List<ClipboardEventSummary>()).Where(e => e.Pinned).ToList();
             if (position < 0 || position >= pinnedEvents.Count)
             {
-                statusText.Text = "No pinned file-history event at position " + (position + 1) + ".";
+                statusText.Text = Localization.T("No pinned file-history event at position ") + (position + 1) + ".";
                 return;
             }
 
@@ -2066,13 +2100,13 @@ namespace Clipman
             var existing = ExistingFileClipboardPaths(selected);
             if (selected == null || selected.Count == 0)
             {
-                statusText.Text = "No file clipboard event is selected.";
+                statusText.Text = Localization.T("No file clipboard event is selected.");
                 return;
             }
 
             if (existing.Length == 0)
             {
-                statusText.Text = "No existing files or folders remain for the selected file-history event or events.";
+                statusText.Text = Localization.T("No existing files or folders remain for the selected file-history event or events.");
                 return;
             }
 
@@ -2094,7 +2128,7 @@ namespace Clipman
             }
             catch (Exception ex)
             {
-                statusText.Text = "Could not restore file clipboard event: " + ex.Message;
+                statusText.Text = Localization.T("Could not restore file clipboard event: ") + ex.Message;
             }
         }
 
@@ -2103,14 +2137,14 @@ namespace Clipman
             var item = SelectedFileClipboardEvent();
             if (item == null || item.Files == null || item.Files.Count != 1)
             {
-                statusText.Text = "Go to file needs one selected file-history event containing exactly one file or folder.";
+                statusText.Text = Localization.T("Go to file needs one selected file-history event containing exactly one file or folder.");
                 return;
             }
 
             var path = item.Files[0];
             if (string.IsNullOrWhiteSpace(path))
             {
-                statusText.Text = "Selected file-history event does not contain a usable path.";
+                statusText.Text = Localization.T("Selected file-history event does not contain a usable path.");
                 return;
             }
 
@@ -2119,23 +2153,23 @@ namespace Clipman
                 if (File.Exists(path))
                 {
                     Process.Start("explorer.exe", "/select,\"" + path + "\"");
-                    statusText.Text = "Opened file location.";
+                    statusText.Text = Localization.T("Opened file location.");
                     if (closeAfterOpen) CloseHistoryWindow();
                 }
                 else if (Directory.Exists(path))
                 {
                     Process.Start("explorer.exe", "\"" + path + "\"");
-                    statusText.Text = "Opened folder.";
+                    statusText.Text = Localization.T("Opened folder.");
                     if (closeAfterOpen) CloseHistoryWindow();
                 }
                 else
                 {
-                    statusText.Text = "That file or folder no longer exists.";
+                    statusText.Text = Localization.T("That file or folder no longer exists.");
                 }
             }
             catch (Exception ex)
             {
-                statusText.Text = "Could not open file location: " + ex.Message;
+                statusText.Text = Localization.T("Could not open file location: ") + ex.Message;
             }
         }
 
@@ -2149,13 +2183,13 @@ namespace Clipman
             var paths = AllFileClipboardPaths(selected);
             if (selected.Count == 0)
             {
-                statusText.Text = "No file clipboard event is selected.";
+                statusText.Text = Localization.T("No file clipboard event is selected.");
                 return;
             }
 
             if (paths.Length == 0)
             {
-                statusText.Text = "Selected file-history event or events do not contain file paths.";
+                statusText.Text = Localization.T("Selected file-history event or events do not contain file paths.");
                 return;
             }
 
@@ -2174,7 +2208,7 @@ namespace Clipman
             var item = SelectedFileClipboardEvent();
             if (item == null)
             {
-                statusText.Text = "No file clipboard event is selected.";
+                statusText.Text = Localization.T("No file clipboard event is selected.");
                 return;
             }
 
@@ -2201,19 +2235,19 @@ namespace Clipman
                 .ToList();
             if (ids.Count == 0 && requested.Count > 0)
             {
-                statusText.Text = "Pinned file-history events are protected. Unpin before deleting.";
+                statusText.Text = Localization.T("Pinned file-history events are protected. Unpin before deleting.");
                 return;
             }
             if (!ConfirmDeletion(ids.Count == 1 ? "Delete the selected file-history event?" : "Delete " + ids.Count + " selected file-history events?"))
             {
-                statusText.Text = "Deletion cancelled.";
+                statusText.Text = Localization.T("Deletion cancelled.");
                 return;
             }
             var removed = deleteRecentClipboardEvents == null ? 0 : deleteRecentClipboardEvents(ids);
             RefreshFileClipboardEvents(preferredIndex);
             if (removed == 0 && requested.Count > 0)
             {
-                statusText.Text = "Pinned file-history events are protected. Unpin before deleting.";
+                statusText.Text = Localization.T("Pinned file-history events are protected. Unpin before deleting.");
             }
             else
             {
@@ -2259,7 +2293,7 @@ namespace Clipman
             if (selected.Count == 0) return;
             if (selected.Any(e => e.Pinned != selected[0].Pinned))
             {
-                statusText.Text = "Move pinned and normal file-history events separately.";
+                statusText.Text = Localization.T("Move pinned and normal file-history events separately.");
                 return;
             }
 
@@ -2280,8 +2314,8 @@ namespace Clipman
         {
             if (MessageBox.Show(
                 this,
-                "Clear file history?\r\n\r\nThis removes remembered file and non-text clipboard events from this computer. It does not delete any files from disk.",
-                "Clear file history",
+                Localization.T("Clear file history?\r\n\r\nThis removes remembered file and non-text clipboard events from this computer. It does not delete any files from disk."),
+                Localization.T("Clear file history"),
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning,
                 MessageBoxDefaultButton.Button2) != DialogResult.Yes)
@@ -2306,7 +2340,7 @@ namespace Clipman
             if (clearTextHistory == null) return;
             if (!clearTextHistory()) return;
             Reload(null, 0);
-            statusText.Text = "Cleared text clipboard history.";
+            statusText.Text = Localization.T("Cleared text clipboard history.");
         }
 
         private ClipboardEventSummary SelectedFileClipboardEvent()
@@ -2351,18 +2385,18 @@ namespace Clipman
         {
             NormalizeFileClipboardEvent(item);
             var lines = new List<string>();
-            lines.Add("Captured: " + item.CapturedAt.ToString("yyyy-MM-dd HH:mm:ss"));
-            lines.Add("Source: " + (item.Source ?? string.Empty));
-            lines.Add("Operation: " + NormalizeDropEffectText(item.Operation));
-            lines.Add("File count: " + item.FileCount);
+            lines.Add(Localization.T("Captured: ") + item.CapturedAt.ToString("yyyy-MM-dd HH:mm:ss"));
+            lines.Add(Localization.T("Source: ") + (item.Source ?? string.Empty));
+            lines.Add(Localization.T("Operation: ") + DropEffectDisplayText(NormalizeDropEffectText(item.Operation)));
+            lines.Add(Localization.T("File count: ") + item.FileCount);
             if (item.Formats != null && item.Formats.Count > 0)
             {
-                lines.Add("Formats: " + string.Join(", ", item.Formats));
+                lines.Add(Localization.T("Formats: ") + string.Join(", ", item.Formats));
             }
             if (item.Files != null && item.Files.Count > 0)
             {
                 lines.Add(string.Empty);
-                lines.Add("Files:");
+                lines.Add(Localization.T("Files:"));
                 lines.AddRange(item.Files);
             }
             return string.Join(Environment.NewLine, lines);
@@ -2375,15 +2409,15 @@ namespace Clipman
             if (item.Files != null && item.Files.Count > 0)
             {
                 var first = FileEventPrimaryName(item);
-                return string.IsNullOrWhiteSpace(first) ? "File clipboard event" : first;
+                return string.IsNullOrWhiteSpace(first) ? Localization.T("File clipboard event") : first;
             }
 
             if (item.Formats != null && item.Formats.Count > 0)
             {
-                return "Non-text clipboard event, " + string.Join(", ", item.Formats.Take(3));
+                return Localization.T("Non-text clipboard event") + ", " + string.Join(", ", item.Formats.Take(3));
             }
 
-            return "Non-text clipboard event";
+            return Localization.T("Non-text clipboard event");
         }
 
         private static string FileEventPrimaryName(ClipboardEventSummary item)
@@ -2411,6 +2445,21 @@ namespace Clipman
             {
                 item.Formats[i] = NormalizeDropEffectText(item.Formats[i]);
             }
+        }
+
+        /// <summary>
+        /// Translates a drop effect such as "Copy" or "Copy, Move" for display. The stored value
+        /// keeps the English words because code compares against them.
+        /// </summary>
+        private static string DropEffectDisplayText(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+            var parts = text.Split(new[] { ", " }, StringSplitOptions.None);
+            for (var i = 0; i < parts.Length; i++)
+            {
+                parts[i] = Localization.T(parts[i]);
+            }
+            return string.Join(", ", parts);
         }
 
         private static string NormalizeDropEffectText(string text)
@@ -2453,7 +2502,7 @@ namespace Clipman
             saveSettings();
             RefreshGroupFilterItems();
             Reload(null, 0);
-            statusText.Text = "Showing group filter " + selected + ".";
+            statusText.Text = Localization.T("Showing group filter ") + selected + ".";
         }
 
         private void SetDeviceFilter(string selected)
@@ -2465,7 +2514,7 @@ namespace Clipman
             saveSettings();
             RefreshGroupFilterItems();
             Reload(null, 0);
-            statusText.Text = "Showing entries from device " + selected + ".";
+            statusText.Text = Localization.T("Showing entries from device ") + selected + ".";
         }
 
         private sealed class HistoryFilterChoice
@@ -2571,7 +2620,7 @@ namespace Clipman
             if (listPositionSaveFailureLogged) return;
             listPositionSaveFailureLogged = true;
             Program.WriteRuntimeLog(
-                "Clipman could not save the current list position because the settings file was temporarily unavailable. The requested history action continued.",
+                "Paxclip could not save the current list position because the settings file was temporarily unavailable. The requested history action continued.",
                 ex);
         }
 
@@ -2584,10 +2633,10 @@ namespace Clipman
                 : string.Join(MultipleEntrySeparator.Resolve(settings.MultipleEntrySeparatorMode, settings.MultipleEntryCustomSeparator), selected.Select(ResolvedEntryText));
             if (!copyPlainText(text, selected))
             {
-                statusText.Text = "Could not copy the selected entry or entries as plain text.";
+                statusText.Text = Localization.T("Could not copy the selected entry or entries as plain text.");
                 return;
             }
-            statusText.Text = "Copied selected entry or entries as plain text.";
+            statusText.Text = Localization.T("Copied selected entry or entries as plain text.");
             if (closeAfterCopy)
             {
                 Hide();
@@ -2604,7 +2653,7 @@ namespace Clipman
             SaveCurrentListPositionIfEnabled();
             if (!copyPlainText(text, selected))
             {
-                statusText.Text = "Could not copy the selected name and content.";
+                statusText.Text = Localization.T("Could not copy the selected name and content.");
                 return;
             }
             statusText.Text = selected.Count == 1
@@ -2639,7 +2688,7 @@ namespace Clipman
             var selected = SelectedEntries();
             if (selected.Count == 0)
             {
-                statusText.Text = "No clipboard entry selected to push.";
+                statusText.Text = Localization.T("No clipboard entry selected to push.");
                 return;
             }
 
@@ -2648,7 +2697,7 @@ namespace Clipman
             var pushed = store.PushEntriesToOtherMachines(selected.Select(e => e.Id), keepDuplicateEntries);
             if (pushed == 0)
             {
-                statusText.Text = "No text entries were pushed.";
+                statusText.Text = Localization.T("No text entries were pushed.");
                 return;
             }
 
@@ -2673,11 +2722,11 @@ namespace Clipman
             var pinnedEntries = TextEntriesForActiveTab(store.GetEntries(settings.SortMode, "Pinned", settings.SortDescending));
             if (position < 0 || position >= pinnedEntries.Count)
             {
-                statusText.Text = "No pinned clipboard entry at position " + (position + 1) + ".";
+                statusText.Text = Localization.T("No pinned clipboard entry at position ") + (position + 1) + ".";
                 return;
             }
             copyEntry(pinnedEntries[position]);
-            statusText.Text = "Copied pinned entry " + (position + 1) + " to the clipboard.";
+            statusText.Text = Localization.T("Copied pinned entry ") + (position + 1) + " to the clipboard.";
             Hide();
         }
 
@@ -2686,7 +2735,7 @@ namespace Clipman
             var groups = GroupFilterItems();
             if (position < 0 || position >= groups.Count)
             {
-                statusText.Text = "No group filter at position " + (position + 1) + ".";
+                statusText.Text = Localization.T("No group filter at position ") + (position + 1) + ".";
                 return;
             }
 
@@ -2711,18 +2760,18 @@ namespace Clipman
                 .ToList();
             if (ids.Count == 0 && selectedEntries.Count > 0)
             {
-                statusText.Text = "Pinned entries are protected. Unpin before deleting.";
+                statusText.Text = Localization.T("Pinned entries are protected. Unpin before deleting.");
                 return;
             }
             if (!ConfirmDeletion(ids.Count == 1 ? "Delete the selected clipboard entry?" : "Delete " + ids.Count + " selected clipboard entries?"))
             {
-                statusText.Text = "Deletion cancelled.";
+                statusText.Text = Localization.T("Deletion cancelled.");
                 return;
             }
             SaveListPositionIndex(preferredIndex);
             store.DeleteMany(ids);
             Reload(null, preferredIndex);
-            statusText.Text = "Deleted " + ids.Count + " clipboard entry or entries.";
+            statusText.Text = Localization.T("Deleted ") + ids.Count + " clipboard entry or entries.";
         }
 
         private void CutSelected()
@@ -2741,13 +2790,13 @@ namespace Clipman
                 .ToList();
             if (ids.Count > 0 && !ConfirmDeletion(ids.Count == 1 ? "Cut and remove the selected clipboard entry from history?" : "Cut and remove " + ids.Count + " selected clipboard entries from history?"))
             {
-                statusText.Text = "Cut cancelled.";
+                statusText.Text = Localization.T("Cut cancelled.");
                 return;
             }
             SaveListPositionIndex(preferredIndex);
             store.DeleteMany(ids);
             Reload(null, preferredIndex);
-            statusText.Text = "Cut " + ids.Count + " unpinned clipboard entry or entries.";
+            statusText.Text = Localization.T("Cut ") + ids.Count + " unpinned clipboard entry or entries.";
         }
 
         private bool ConfirmDeletion(string message)
@@ -2770,7 +2819,7 @@ namespace Clipman
             var clipmanEntries = GetClipmanEntriesFromClipboard();
             if (clipmanEntries.Count == 0 && !Clipboard.ContainsText(TextDataFormat.UnicodeText))
             {
-                statusText.Text = "Clipboard does not contain text to paste.";
+                statusText.Text = Localization.T("Clipboard does not contain text to paste.");
                 return;
             }
 
@@ -2783,13 +2832,13 @@ namespace Clipman
                 }
                 catch
                 {
-                    statusText.Text = "Could not read text from the clipboard.";
+                    statusText.Text = Localization.T("Could not read text from the clipboard.");
                     return;
                 }
 
                 if (string.IsNullOrEmpty(text))
                 {
-                    statusText.Text = "Clipboard text is empty.";
+                    statusText.Text = Localization.T("Clipboard text is empty.");
                     return;
                 }
 
@@ -2823,7 +2872,7 @@ namespace Clipman
 
             if (!settings.RichTextHistoryEnabled || !settings.IncludeImagesInRichText)
             {
-                statusText.Text = "Enable copied images in Rich Text preferences before pasting an image file here.";
+                statusText.Text = Localization.T("Enable copied images in Rich Text preferences before pasting an image file here.");
                 return true;
             }
 
@@ -2843,7 +2892,7 @@ namespace Clipman
             store.SetManualOrder(entries.Select(e => e.Id).ToList());
             settings.SortMode = "Manual";
             saveSettings();
-            statusText.Text = "Adding copied image file to Rich Text history...";
+            statusText.Text = Localization.T("Adding copied image file to Rich Text history...");
 
             System.Threading.ThreadPool.QueueUserWorkItem(_ =>
             {
@@ -2862,12 +2911,12 @@ namespace Clipman
         {
             if (capture == null)
             {
-                statusText.Text = "The copied file could not be read as a supported PNG or JPEG image.";
+                statusText.Text = Localization.T("The copied file could not be read as a supported PNG or JPEG image.");
                 return;
             }
             if (store.EmbeddedImageByteCount() + capture.ImageBytes > RichImageData.MaximumDatabaseImageBytes)
             {
-                statusText.Text = "The Rich Text image limit is full. Remove an image entry before adding another.";
+                statusText.Text = Localization.T("The Rich Text image limit is full. Remove an image entry before adding another.");
                 return;
             }
 
@@ -2959,7 +3008,7 @@ namespace Clipman
             if (selected.Count == 0) return;
             if (selected.Count > 1)
             {
-                statusText.Text = "Select one entry to show properties.";
+                statusText.Text = Localization.T("Select one entry to show properties.");
                 return;
             }
 
@@ -2982,16 +3031,16 @@ namespace Clipman
                     {
                         if (!ConfirmDeletion("Delete the selected clipboard entry?"))
                         {
-                            statusText.Text = "Delete cancelled.";
+                            statusText.Text = Localization.T("Delete cancelled.");
                             return;
                         }
                         store.Delete(entry.Id);
                         Reload(null, preferredIndex);
-                        statusText.Text = "Deleted selected clipboard entry.";
+                        statusText.Text = Localization.T("Deleted selected clipboard entry.");
                     }
                     else
                     {
-                        statusText.Text = "Pinned entries are protected. Unpin before deleting.";
+                        statusText.Text = Localization.T("Pinned entries are protected. Unpin before deleting.");
                     }
                     return;
                 }
@@ -3021,7 +3070,7 @@ namespace Clipman
                 }
                 RefreshGroupFilterItems();
                 Reload(entry.Id, -1);
-                statusText.Text = "Updated clipboard entry properties.";
+                statusText.Text = Localization.T("Updated clipboard entry properties.");
             }
         }
 
@@ -3042,7 +3091,7 @@ namespace Clipman
             HotkeyDefinition parsed;
             if (!HotkeyDefinition.TryParse(quickCopyHotkey, out parsed))
             {
-                MessageBox.Show(this, "Choose a valid Quick Paste hotkey before saving this Quick Paste assignment.", "Clipman Quick Paste", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Localization.T("Choose a valid Quick Paste hotkey before saving this Quick Paste assignment."), Localization.T("Paxclip Quick Paste"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
 
@@ -3051,7 +3100,7 @@ namespace Clipman
                 (!string.IsNullOrWhiteSpace(settings.SaveCurrentClipboardHotkey) && string.Equals((quickCopyHotkey ?? string.Empty).Trim(), settings.SaveCurrentClipboardHotkey.Trim(), StringComparison.OrdinalIgnoreCase)) ||
                 (!string.IsNullOrWhiteSpace(settings.QuickClipHotkey) && string.Equals((quickCopyHotkey ?? string.Empty).Trim(), settings.QuickClipHotkey.Trim(), StringComparison.OrdinalIgnoreCase)))
             {
-                MessageBox.Show(this, "The Quick Paste hotkey must be different from the Show History, Toggle Monitoring, Save Current Clipboard, and Quick Clip hotkeys.", "Clipman Quick Paste", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Localization.T("The Quick Paste hotkey must be different from the Show History, Toggle Monitoring, Save Current Clipboard, and Quick Clip hotkeys."), Localization.T("Paxclip Quick Paste"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
 
@@ -3059,8 +3108,8 @@ namespace Clipman
             {
                 var result = MessageBox.Show(
                     this,
-                    "This Quick Paste hotkey uses only one modifier. Clipman allows this for compatibility, but it is more likely to conflict with other apps or keyboard layouts. Keep this hotkey anyway?",
-                    "Clipman Quick Paste",
+                    Localization.T("This Quick Paste hotkey uses only one modifier. Paxclip allows this for compatibility, but it is more likely to conflict with other apps or keyboard layouts. Keep this hotkey anyway?"),
+                    Localization.T("Paxclip Quick Paste"),
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Warning);
                 if (result != DialogResult.Yes)
@@ -3076,7 +3125,7 @@ namespace Clipman
                 !string.Equals(b.EntryId, currentEntryId, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals((b.Hotkey ?? string.Empty).Trim(), (quickCopyHotkey ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase)))
             {
-                MessageBox.Show(this, "Another Quick Paste entry already uses this hotkey.", "Clipman Quick Paste", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Localization.T("Another Quick Paste entry already uses this hotkey."), Localization.T("Paxclip Quick Paste"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
 
@@ -3105,9 +3154,9 @@ namespace Clipman
         private static string QuickPasteModeDisplayText(string mode)
         {
             mode = QuickPasteModes.Normalize(mode);
-            if (mode == QuickPasteModes.PasteKeep) return "paste and keep target on clipboard";
-            if (mode == QuickPasteModes.CopyOnly) return "copy to clipboard only";
-            return "paste and restore clipboard";
+            if (mode == QuickPasteModes.PasteKeep) return Localization.T("paste and keep target on clipboard");
+            if (mode == QuickPasteModes.CopyOnly) return Localization.T("copy to clipboard only");
+            return Localization.T("paste and restore clipboard");
         }
 
         private void SetQuickCopyHotkeyForEntry(string entryId, string hotkey, string mode)
@@ -3165,7 +3214,7 @@ namespace Clipman
             if (selectedIds.Count == 0) return;
             if (selectedEntries.Any(e => e.Pinned != selectedEntries[0].Pinned))
             {
-                statusText.Text = "Move pinned and normal entries separately.";
+                statusText.Text = Localization.T("Move pinned and normal entries separately.");
                 return;
             }
 
@@ -3219,7 +3268,7 @@ namespace Clipman
                     new KeyValuePair<string, string>("Combined links", CountLinks(text).ToString(CultureInfo.InvariantCulture))
                 };
             using (var viewer = new TextViewerForm(
-                "Clipman Entry Text",
+                "Paxclip Entry Text",
                 text,
                 "Clipboard entry text",
                 "Use Control+C to copy highlighted text. Tab moves to Links when the clip contains web links.",
@@ -3264,7 +3313,7 @@ namespace Clipman
                 if (SelectedFileClipboardEvents().Count != 1)
                 {
                     playSkipSound();
-                    statusText.Text = "Select one file-history item first.";
+                    statusText.Text = Localization.T("Select one file-history item first.");
                     return;
                 }
                 GoToSelectedFileClipboardEvent(true);
@@ -3279,7 +3328,7 @@ namespace Clipman
                     if (path != null)
                     {
                         Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
-                        statusText.Text = "Opened image in the default application.";
+                        statusText.Text = Localization.T("Opened image in the default application.");
                         CloseHistoryWindow();
                         return;
                     }
@@ -3287,7 +3336,7 @@ namespace Clipman
                 catch (Exception ex)
                 {
                     playSkipSound();
-                    statusText.Text = "Could not open the selected image: " + ex.Message;
+                    statusText.Text = Localization.T("Could not open the selected image: ") + ex.Message;
                     return;
                 }
             }
@@ -3295,20 +3344,20 @@ namespace Clipman
             if (selected.Count != 1 || !LinkPresentation.TryGetWebUri(selected[0], out uri))
             {
                 playSkipSound();
-                statusText.Text = "Select one image or HTTP or HTTPS link first.";
+                statusText.Text = Localization.T("Select one image or HTTP or HTTPS link first.");
                 return;
             }
 
             try
             {
                 OpenWebLink(uri);
-                statusText.Text = "Opened link in the default browser.";
+                statusText.Text = Localization.T("Opened link in the default browser.");
                 CloseHistoryWindow();
             }
             catch (Exception ex)
             {
                 playSkipSound();
-                statusText.Text = "Could not open the selected link: " + ex.Message;
+                statusText.Text = Localization.T("Could not open the selected link: ") + ex.Message;
             }
         }
 
@@ -3322,19 +3371,19 @@ namespace Clipman
             var selected = SelectedEntries();
             if (selected.Count != 1)
             {
-                statusText.Text = "Select one unnamed website link first.";
+                statusText.Text = Localization.T("Select one unnamed website link first.");
                 return;
             }
             var entry = selected[0];
             if (!string.IsNullOrWhiteSpace(entry.Name))
             {
-                statusText.Text = "This link already has a name. Clipman will not replace it automatically.";
+                statusText.Text = Localization.T("This link already has a name. Paxclip will not replace it automatically.");
                 return;
             }
             Uri uri;
             if (!LinkPresentation.TryGetUri(entry, out uri))
             {
-                statusText.Text = "The selected entry is not an HTTP or HTTPS website link.";
+                statusText.Text = Localization.T("The selected entry is not an HTTP or HTTPS website link.");
                 return;
             }
             string reason;
@@ -3348,10 +3397,10 @@ namespace Clipman
                 bool suppressFuturePrompts;
                 if (!WebsiteTitleConfirmationForm.Ask(
                     this,
-                    "Clipman will contact " + uri.Host + " once to read the page title. The website can see that it was contacted. Clipman sends the selected link request, but no cookies, credentials or other clipboard content.",
+                    "Paxclip will contact " + uri.Host + " once to read the page title. The website can see that it was contacted. Paxclip sends the selected link request, but no cookies, credentials or other clipboard content.",
                     out suppressFuturePrompts))
                 {
-                    statusText.Text = "Website title request cancelled.";
+                    statusText.Text = Localization.T("Website title request cancelled.");
                     return;
                 }
                 if (suppressFuturePrompts)
@@ -3362,7 +3411,7 @@ namespace Clipman
             }
 
             linkTitleFetches.Add(entry.Id);
-            statusText.Text = "Reading the website title from " + uri.Host + ".";
+            statusText.Text = Localization.T("Reading the website title from ") + uri.Host + ".";
             var entryId = entry.Id;
             var originalText = entry.Text ?? string.Empty;
             System.Threading.ThreadPool.QueueUserWorkItem(_ =>
@@ -3376,19 +3425,19 @@ namespace Clipman
                     if (current == null)
                     {
                         playSkipSound();
-                        statusText.Text = "The link was removed before its website title arrived.";
+                        statusText.Text = Localization.T("The link was removed before its website title arrived.");
                         return;
                     }
                     if (!string.IsNullOrWhiteSpace(current.Name))
                     {
                         playSkipSound();
-                        statusText.Text = "The link was named while its website title was being retrieved, so Clipman kept that name.";
+                        statusText.Text = Localization.T("The link was named while its website title was being retrieved, so Paxclip kept that name.");
                         return;
                     }
                     if (!string.Equals(current.Text ?? string.Empty, originalText, StringComparison.Ordinal))
                     {
                         playSkipSound();
-                        statusText.Text = "The link changed while its website title was being retrieved, so Clipman did not apply the old title.";
+                        statusText.Text = Localization.T("The link changed while its website title was being retrieved, so Paxclip did not apply the old title.");
                         return;
                     }
                     if (!result.Success)
@@ -3399,11 +3448,11 @@ namespace Clipman
                     if (!store.TrySetNameIfUnchanged(entryId, originalText, result.Title))
                     {
                         playSkipSound();
-                        statusText.Text = "The link changed while its website title was being retrieved, so Clipman did not apply the old title.";
+                        statusText.Text = Localization.T("The link changed while its website title was being retrieved, so Paxclip did not apply the old title.");
                         return;
                     }
                     Reload(entryId, -1);
-                    statusText.Text = "Used the website title as the link name.";
+                    statusText.Text = Localization.T("Used the website title as the link name.");
                 }));
             });
         }
@@ -3420,11 +3469,11 @@ namespace Clipman
             if (!store.TrySetNameIfUnchanged(entryId, expectedText, fallbackName))
             {
                 playSkipSound();
-                statusText.Text = "The link changed before its address label could be saved as the name.";
+                statusText.Text = Localization.T("The link changed before its address label could be saved as the name.");
                 return;
             }
             Reload(entryId, -1);
-            statusText.Text = "Website title unavailable; used " + fallbackName + " as the link name.";
+            statusText.Text = Localization.T("Website title unavailable; used ") + fallbackName + " as the link name.";
         }
 
         private static List<KeyValuePair<string, string>> ClipboardEntryDetails(ClipEntry entry)
@@ -3433,8 +3482,8 @@ namespace Clipman
             AddDetail(details, "Name", entry.Name);
             AddDetail(details, "Group", entry.Group);
             AddDetail(details, "Device", entry.SourceMachine);
-            details.Add(new KeyValuePair<string, string>("Pinned", entry.Pinned ? "Yes" : "No"));
-            details.Add(new KeyValuePair<string, string>("Template", entry.IsTemplate ? "Yes" : "No"));
+            details.Add(new KeyValuePair<string, string>("Pinned", entry.Pinned ? Localization.T("Yes") : Localization.T("No")));
+            details.Add(new KeyValuePair<string, string>("Template", entry.IsTemplate ? Localization.T("Yes") : Localization.T("No")));
             if (entry.CreatedUnixMs > 0)
             {
                 details.Add(new KeyValuePair<string, string>("Added", TimeUtil.FromUnixMs(entry.CreatedUnixMs).ToString("yyyy-MM-dd HH:mm:ss")));
@@ -3463,7 +3512,7 @@ namespace Clipman
             RichImageInfo image;
             if (RichImageData.TryDecode(payload, out image))
             {
-                using (image) return "Image, " + image.MimeType + ", " + image.Width + " by " + image.Height + " pixels, " + image.Data.Length + " bytes";
+                using (image) return Localization.T("Image, ") + image.MimeType + ", " + image.Width + Localization.T(" by ") + image.Height + Localization.T(" pixels, ") + image.Data.Length + Localization.T(" bytes");
             }
             if (!string.IsNullOrEmpty(payload.HtmlFragment)) formats.Add("HTML");
             if (!string.IsNullOrEmpty(payload.RtfBase64)) formats.Add("RTF");
@@ -3529,12 +3578,12 @@ namespace Clipman
                 if (entry != null && EntryMatchesSearch(entry, lastSearch))
                 {
                     SelectIndex(index);
-                    statusText.Text = "Found " + (index + 1) + " of " + list.Items.Count + ". Search matches names and clipboard text.";
+                    statusText.Text = Localization.T("Found ") + (index + 1) + Localization.T(" of ") + list.Items.Count + Localization.T(". Search matches names and clipboard text.");
                     return;
                 }
             }
 
-            statusText.Text = "No clipboard entry name or text matches " + lastSearch + ".";
+            statusText.Text = Localization.T("No clipboard entry name or text matches ") + lastSearch + ".";
         }
 
         private void Import(bool replace)
@@ -3560,11 +3609,11 @@ namespace Clipman
             catch (DatabasePasswordRequiredException)
             {
                 var password = PasswordPromptForm.Ask(
-                    "Clipman import password",
-                    "The selected Clipman import file is encrypted. Enter its history password.");
+                    "Paxclip import password",
+                    "The selected Paxclip import file is encrypted. Enter its history password.");
                 if (string.IsNullOrEmpty(password))
                 {
-                    statusText.Text = "Import cancelled. The selected file needs a history password.";
+                    statusText.Text = Localization.T("Import cancelled. The selected file needs a history password.");
                     return false;
                 }
 
@@ -3577,15 +3626,15 @@ namespace Clipman
                 }
                 catch (DatabasePasswordRequiredException ex)
                 {
-                    MessageBox.Show(this, ex.Message, "Clipman import", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    statusText.Text = "Import failed. The history password did not unlock the selected file.";
+                    MessageBox.Show(this, ex.Message, Localization.T("Paxclip import"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    statusText.Text = Localization.T("Import failed. The history password did not unlock the selected file.");
                     return false;
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "Clipman could not import the selected file.\r\n\r\n" + ex.Message, "Clipman import", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                statusText.Text = "Import failed.";
+                MessageBox.Show(this, Localization.T("Paxclip could not import the selected file.\r\n\r\n") + ex.Message, Localization.T("Paxclip import"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                statusText.Text = Localization.T("Import failed.");
                 return false;
             }
         }
@@ -3595,8 +3644,8 @@ namespace Clipman
             using (var dialog = new SaveFileDialog())
             {
                 dialog.Title = "Export clipboard database";
-                dialog.Filter = "Clipman compressed database|*.clipdb|Clipman JSON database|*.json|Text file|*.txt";
-                dialog.FileName = "clipman-export.clipdb";
+                dialog.Filter = "Paxclip compressed database|*.clipdb|Paxclip JSON database|*.json|Text file|*.txt";
+                dialog.FileName = "clipvault-export.clipdb";
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
                 if (Path.GetExtension(dialog.FileName).Equals(".txt", StringComparison.OrdinalIgnoreCase))
@@ -3609,7 +3658,7 @@ namespace Clipman
                     string exportPassword;
                     if (!ExportPasswordForm.Ask(this, store.HasCurrentPassword(), store.CurrentPasswordMatches, out useCurrentPassword, out exportPassword))
                     {
-                        statusText.Text = "Export cancelled.";
+                        statusText.Text = Localization.T("Export cancelled.");
                         return;
                     }
                     store.ExportToFile(dialog.FileName, useCurrentPassword ? null : exportPassword);
@@ -3619,7 +3668,7 @@ namespace Clipman
                     store.ExportToFile(dialog.FileName, string.Empty);
                 }
 
-                statusText.Text = "Exported clipboard entries.";
+                statusText.Text = Localization.T("Exported clipboard entries.");
             }
         }
 
@@ -3628,47 +3677,47 @@ namespace Clipman
             var fileTabActive = IsFileClipboardTabActive();
             if (preferencesMenuItem != null)
             {
-                preferencesMenuItem.Text = "&Preferences...\tCtrl+,";
+                preferencesMenuItem.Text = Localization.T("&Preferences...\tCtrl+,");
             }
             if (toggleMenuItem != null)
             {
-                toggleMenuItem.Text = "&Toggle on/off\t" + settings.ToggleActiveHotkey;
+                toggleMenuItem.Text = Localization.T("&Toggle on/off\t") + settings.ToggleActiveHotkey;
             }
             if (sortLastUsedMenuItem != null)
             {
-                sortLastUsedMenuItem.Text = fileTabActive ? "&Time captured" : "&Last used";
+                sortLastUsedMenuItem.Text = fileTabActive ? Localization.T("&Time captured") : Localization.T("&Last used");
                 sortLastUsedMenuItem.Checked = fileTabActive ? IsFileSortMode("Time") : IsSortMode("LastUsed");
             }
             if (sortAddedMenuItem != null)
             {
-                sortAddedMenuItem.Text = fileTabActive ? "&File count" : "&Added";
+                sortAddedMenuItem.Text = fileTabActive ? Localization.T("&File count") : Localization.T("&Added");
                 sortAddedMenuItem.Checked = fileTabActive ? IsFileSortMode("Files") : IsSortMode("Added");
             }
             if (sortTextMenuItem != null)
             {
-                sortTextMenuItem.Text = fileTabActive ? "&Name" : "&Text";
+                sortTextMenuItem.Text = fileTabActive ? Localization.T("&Name") : Localization.T("&Text");
                 sortTextMenuItem.Checked = fileTabActive ? IsFileSortMode("Name") : IsSortMode("Text");
             }
             if (sortGroupMenuItem != null)
             {
-                sortGroupMenuItem.Text = fileTabActive ? "&Operation" : "&Group";
+                sortGroupMenuItem.Text = fileTabActive ? Localization.T("&Operation") : Localization.T("&Group");
                 sortGroupMenuItem.Checked = fileTabActive ? IsFileSortMode("Operation") : IsSortMode("Group");
             }
             if (sortMachineMenuItem != null)
             {
-                sortMachineMenuItem.Text = fileTabActive ? "&Source application" : "&Device";
+                sortMachineMenuItem.Text = fileTabActive ? Localization.T("&Source application") : Localization.T("&Device");
                 sortMachineMenuItem.Checked = fileTabActive ? IsFileSortMode("Source") : IsSortMode("Machine");
             }
             if (sortManualMenuItem != null) sortManualMenuItem.Checked = fileTabActive ? IsFileSortMode("Manual") : IsSortMode("Manual");
             if (sortDirectionMenuItem != null)
             {
                 var descending = fileTabActive ? settings.FileHistorySortDescending : settings.SortDescending;
-                sortDirectionMenuItem.Text = SortDirectionMenuText(fileTabActive, descending);
+                sortDirectionMenuItem.Text = Localization.T(SortDirectionMenuText(fileTabActive, descending));
                 sortDirectionMenuItem.Checked = descending;
             }
             if (sortMenuItem != null)
             {
-                sortMenuItem.Text = fileTabActive ? "S&ort file history by" : "S&ort text history by";
+                sortMenuItem.Text = fileTabActive ? Localization.T("S&ort file history by") : Localization.T("S&ort text history by");
             }
         }
 
@@ -3752,7 +3801,7 @@ namespace Clipman
             var manualPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Manual.html");
             if (!File.Exists(manualPath))
             {
-                MessageBox.Show(this, "Manual.html was not found in the Clipman folder.", "Clipman Manual", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Localization.T("Manual.html was not found in the Paxclip folder."), Localization.T("Paxclip Manual"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -3762,7 +3811,7 @@ namespace Clipman
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "Could not open the manual.\r\n\r\n" + ex.Message, "Clipman Manual", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, Localization.T("Could not open the manual.\r\n\r\n") + ex.Message, Localization.T("Paxclip Manual"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -3776,10 +3825,10 @@ namespace Clipman
         {
             var text = diagnosticsText == null ? "Diagnostics are not available." : diagnosticsText();
             using (var viewer = new TextViewerForm(
-                "Clipman Diagnostics",
+                "Paxclip Diagnostics",
                 text,
-                "Clipman diagnostics",
-                "Read-only Clipman diagnostics.",
+                "Paxclip diagnostics",
+                "Read-only Paxclip diagnostics.",
                 true))
             {
                 viewer.ShowDialog(this);
@@ -3790,15 +3839,15 @@ namespace Clipman
         {
             MessageBox.Show(
                 this,
-                "Clipman " + AppVersion() + "\r\n" +
-                "Accessible clipboard management tool for Windows.\r\n\r\n" +
-                "Build: " + BuildTimestampText() + "\r\n" +
-                "Build stamp: " + BuildInfo.BuildStampUtcMs + "\r\n\r\n" +
-                "Built for fast keyboard and screen-reader use.\r\n\r\n" +
-                "Created by Andre Louis with Codex.\r\n" +
-                "Based on earlier Clipman work by Tyler Spivey.\r\n" +
-                "SQLite support uses the public-domain SQLite runtime.",
-                "About Clipman",
+                Localization.T("Paxclip ") + AppVersion() + "\r\n" +
+                Localization.T("Accessible clipboard management tool for Windows.") + "\r\n\r\n" +
+                Localization.T("Build: ") + BuildTimestampText() + "\r\n" +
+                Localization.T("Build stamp: ") + BuildInfo.BuildStampUtcMs + "\r\n\r\n" +
+                Localization.T("Built for fast keyboard and screen-reader use.") + "\r\n\r\n" +
+                Localization.T("Published by ZhuRiver (based on Clipman by Andre Louis).") + "\r\n" +
+                Localization.T("Based on earlier Clipman work by Tyler Spivey.") + "\r\n" +
+                Localization.T("SQLite support uses the public-domain SQLite runtime."),
+                Localization.T("About Paxclip"),
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
         }
@@ -3841,7 +3890,7 @@ namespace Clipman
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Clipman could not open the settings folder.\r\n\r\n" + ex.Message, "Clipman", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(Localization.T("Paxclip could not open the settings folder.\r\n\r\n") + ex.Message, Localization.T("Paxclip"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -3921,7 +3970,7 @@ namespace Clipman
             List<string> moved;
             if (!HistoryTabs.TryMoveVisible(settings.HistoryTabOrder, selected, direction, settings.LinksHistoryEnabled, settings.RichTextHistoryEnabled, out moved))
             {
-                statusText.Text = "The " + TabPageForHistoryTab(selected).Text + " tab cannot move any farther " + (direction < 0 ? "left." : "right.");
+                statusText.Text = Localization.T("The {0} tab cannot move any farther {1}.", TabPageForHistoryTab(selected).Text, direction < 0 ? Localization.T("left") : Localization.T("right"));
                 return;
             }
             var keepTabControlFocus = tabs.Focused;
@@ -3940,7 +3989,7 @@ namespace Clipman
             {
                 FocusHistoryListNow();
             }
-            statusText.Text = "Moved " + TabPageForHistoryTab(selected).Text + " tab " + (direction < 0 ? "left." : "right.");
+            statusText.Text = Localization.T("Moved ") + TabPageForHistoryTab(selected).Text + " tab " + (direction < 0 ? "left." : "right.");
         }
 
         private void AttachTextControlsToActiveTextTab()
@@ -4006,20 +4055,20 @@ namespace Clipman
                         settings.MaxHistoryDays);
                     if (entry == null)
                     {
-                        statusText.Text = "Quick Clip was not saved because it contains no text.";
+                        statusText.Text = Localization.T("Quick Clip was not saved because it contains no text.");
                         playSkipSound();
                         return;
                     }
                     RefreshGroupFilterItems();
                     Reload(entry.Id, -1);
-                    statusText.Text = "Quick Clip saved.";
+                    statusText.Text = Localization.T("Quick Clip saved.");
                 }
                 catch (Exception ex)
                 {
                     args.Cancel = true;
                     dialog.DialogResult = DialogResult.None;
-                    MessageBox.Show(dialog, "Clipman could not save this Quick Clip. Your draft is still open.\r\n\r\n" + ex.Message,
-                        "Clipman Quick Clip", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(dialog, Localization.T("Paxclip could not save this Quick Clip. Your draft is still open.\r\n\r\n") + ex.Message,
+                        Localization.T("Paxclip Quick Clip"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             };
             dialog.FormClosed += (sender, args) =>
@@ -4101,7 +4150,7 @@ namespace Clipman
         {
             if (!settings.LinksHistoryEnabled)
             {
-                statusText.Text = "Links history tab is disabled in Preferences.";
+                statusText.Text = Localization.T("Links history tab is disabled in Preferences.");
                 return;
             }
             SelectHistoryTab(HistoryTabs.Links, false);
@@ -4121,7 +4170,7 @@ namespace Clipman
         {
             if (!settings.RichTextHistoryEnabled)
             {
-                statusText.Text = "Rich text history is disabled in Preferences.";
+                statusText.Text = Localization.T("Rich text history is disabled in Preferences.");
                 return;
             }
             SelectHistoryTab(HistoryTabs.RichText, false);
@@ -4194,7 +4243,7 @@ namespace Clipman
             ActiveControl = groupFilter;
             groupFilter.Select();
             groupFilter.Focus();
-            statusText.Text = "Group filter.";
+            statusText.Text = Localization.T("Group filter.");
         }
 
         private void SelectIndex(int index)
@@ -4279,17 +4328,17 @@ namespace Clipman
             {
                 if (FindNamedEntry(typeSearchBuffer.Substring(1)))
                 {
-                    statusText.Text = "Jumped to named clipboard entry " + typeSearchBuffer + ".";
+                    statusText.Text = Localization.T("Jumped to named clipboard entry ") + typeSearchBuffer + ".";
                     return;
                 }
             }
             if (FindClipboardTextStartingWith(typeSearchBuffer, typeSearchBuffer.Length == 1))
             {
-                statusText.Text = "Jumped to clipboard text starting with " + typeSearchBuffer + ".";
+                statusText.Text = Localization.T("Jumped to clipboard text starting with ") + typeSearchBuffer + ".";
                 return;
             }
 
-            statusText.Text = "No clipboard text starts with " + typeSearchBuffer + ".";
+            statusText.Text = Localization.T("No clipboard text starts with ") + typeSearchBuffer + ".";
         }
 
         private void TypeSearchFileHistory(char character)
@@ -4304,11 +4353,11 @@ namespace Clipman
             fileTypeSearchBuffer += character;
             if (FindFileHistoryStartingWith(fileTypeSearchBuffer, fileTypeSearchBuffer.Length == 1))
             {
-                statusText.Text = "Jumped to file-history item starting with " + fileTypeSearchBuffer + ".";
+                statusText.Text = Localization.T("Jumped to file-history item starting with ") + fileTypeSearchBuffer + ".";
                 return;
             }
 
-            statusText.Text = "No file-history item starts with " + fileTypeSearchBuffer + ".";
+            statusText.Text = Localization.T("No file-history item starts with ") + fileTypeSearchBuffer + ".";
         }
 
         private bool FindNamedEntry(string namePrefix)

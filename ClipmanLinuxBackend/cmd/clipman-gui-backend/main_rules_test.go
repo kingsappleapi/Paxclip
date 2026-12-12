@@ -41,7 +41,7 @@ type rulesBucket struct {
 	revision string
 }
 
-// rulesFakeServer is a multi-bucket stand-in for Clipman Server: it serves
+// rulesFakeServer is a multi-bucket stand-in for Paxclip Server: it serves
 // HEAD/GET/PUT /api/v1/database/{id} for any number of database ids plus
 // /api/v1/health, enforces If-Match/If-None-Match, and records every request
 // so tests can assert which buckets were HEAD-ed, GET-ed, or PUT.

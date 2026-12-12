@@ -90,7 +90,7 @@ func (t encryptedTransport) RoundTrip(request *http.Request) (*http.Response, er
 	header := make([]byte, len(encryptedContainerHeader))
 	if _, err := io.ReadFull(response.Body, header); err != nil || string(header) != encryptedContainerHeader {
 		_ = response.Body.Close()
-		return nil, errors.New("browser history requires an encrypted Clipman database")
+		return nil, errors.New("browser history requires an encrypted Paxclip database")
 	}
 	response.Body = struct {
 		io.Reader

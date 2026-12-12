@@ -19,8 +19,9 @@ namespace Clipman
             this.registerHotkeys = registerHotkeys;
             this.quickPaste = quickPaste;
 
-            Text = "Clipman Secrets";
+            Text = "Paxclip Secrets";
             StartPosition = FormStartPosition.CenterParent;
+            Icon = ClipmanApplicationContext.GetApplicationIcon();
             Width = 680;
             Height = 520;
             KeyPreview = true;
@@ -164,7 +165,7 @@ namespace Clipman
         {
             var entry = SelectedEntry();
             if (entry == null) return;
-            var result = MessageBox.Show(this, "Delete the selected secret?", "Clipman Secrets", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            var result = MessageBox.Show(this, Localization.T("Delete the selected secret?"), Localization.T("Paxclip Secrets"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             if (result != DialogResult.Yes) return;
             try
             {
@@ -195,7 +196,7 @@ namespace Clipman
 
         private void ShowStoreError(string message, Exception ex)
         {
-            MessageBox.Show(this, message + "\r\n\r\n" + ex.Message, "Clipman Secrets", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, message + "\r\n\r\n" + ex.Message, Localization.T("Paxclip Secrets"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         private void PasteSelected()

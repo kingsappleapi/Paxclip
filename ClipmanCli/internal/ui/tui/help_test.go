@@ -68,7 +68,7 @@ func TestHelpScrollsWithTheCaretOnTheLine(t *testing.T) {
 func TestHelpHeadingSaysItIsHelp(t *testing.T) {
 	browser, screen := openHelpAt(t, 80, 24)
 	heading := screenRows(t, screen)[headingRow]
-	if !strings.Contains(heading, "Clipman keys") {
+	if !strings.Contains(heading, "Paxclip keys") {
 		t.Fatalf("heading = %q, want it to name the key list", heading)
 	}
 	if strings.Contains(heading, "Viewing entry") {

@@ -271,7 +271,7 @@ do {
     expect(unknownReloaded.Entries[0].unknownFields["FutureEntryField"] == .object(["Nested": .bool(true)]), "entry unknown field should be preserved")
 
     let linkCases: [(String, String)] = [
-        ("https://github.com/OnjLouis/Clipman/issues/50", "Issues 50; github.com/OnjLouis/Clipman/issues/50"),
+        ("https://github.com/OnjLouis/Clipman/issues/50", "Issues 50; github.com/OnjLouis/Paxclip/issues/50"),
         ("https://example.com/2024/03/how-to-fix-the-thing", "How to fix the thing; example.com/2024/03/how-to-fix-the-thing"),
         ("https://example.com/", "example.com"),
         ("https://www.example.com/a/b/8f3ac91e-2b1d-4c5a-9f11-6d2e7c0a5b3f", "B; example.com/a/b/8f3ac91e-2b1d-4c5a-9f11-6d2e7c0a5b3f"),
@@ -351,7 +351,7 @@ do {
             && serverStorageSource.contains("connection.forceCancel()")
             && !serverStorageSource.contains("Stream.getStreamsToHost")
             && !serverStorageSource.contains("rawHTTPRequestWithTimeout"),
-        "private HTTP server requests must use cancellable Network framework connections so network changes can recover without restarting Clipman"
+        "private HTTP server requests must use cancellable Network framework connections so network changes can recover without restarting Paxclip"
     )
     let updateServiceSource = try String(
         contentsOf: sourcesDirectory.appendingPathComponent("Clipman/UpdateService.swift"),
@@ -486,14 +486,14 @@ do {
         mimeType: "image/png",
         timeZone: TimeZone(secondsFromGMT: 0)!
     )
-    expect(finderPNGName == "Clipman image 2024-01-02 03-04-05 - Andre Mac test.png", "Finder PNG filenames should contain a safe date and device")
+    expect(finderPNGName == "Paxclip image 2024-01-02 03-04-05 - Andre Mac test.png", "Finder PNG filenames should contain a safe date and device")
     let finderJPEGName = EmbeddedImageFileNaming.suggestedFilename(
         capturedUnixMs: 1_704_164_645_000,
         device: "",
         mimeType: "image/jpeg",
         timeZone: TimeZone(secondsFromGMT: 0)!
     )
-    expect(finderJPEGName == "Clipman image 2024-01-02 03-04-05.jpg", "Finder JPEG filenames should use the stored image format")
+    expect(finderJPEGName == "Paxclip image 2024-01-02 03-04-05.jpg", "Finder JPEG filenames should use the stored image format")
     expect(embedded.info.data == onePixelPNG, "in-bounds PNG bytes and metadata should be preserved exactly")
     expect(embedded.text == "Image: sample.png (\(String(embedded.info.contentIdentifier.prefix(12))))", "plain image fallback should use the stable filename and final-byte hash")
     expect(embedded.info.altText == "Image: sample.png", "canonical image alt text should expose only the filename")
@@ -588,7 +588,7 @@ do {
         expect(error as? EmbeddedImageError == .dimensionsTooLarge, "pixel limit should report dimensionsTooLarge")
     }
 
-    print("Clipman codec smoke tests passed.")
+    print("Paxclip codec smoke tests passed.")
 } catch {
     fputs("FAIL: \(error.localizedDescription)\n", stderr)
     exit(1)

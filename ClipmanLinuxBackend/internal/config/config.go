@@ -157,7 +157,7 @@ func Validate(value Config) error {
 	switch strings.ToLower(strings.TrimSpace(value.PasswordMode)) {
 	case "prompt", "config":
 	case "passwordless":
-		return errors.New("passwordless Clipman Server profiles are no longer supported; configure a nonblank history password")
+		return errors.New("passwordless Paxclip Server profiles are no longer supported; configure a nonblank history password")
 	default:
 		return errors.New("password_mode must be prompt or config")
 	}

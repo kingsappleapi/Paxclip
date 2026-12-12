@@ -17,13 +17,13 @@ enum PendingSharedTextError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .appGroupUnavailable:
-            return "Clipman's shared text storage is unavailable."
+            return "Paxclip's shared text storage is unavailable."
         case .emptyText:
             return "The shared item does not contain readable text or a link."
         case .textTooLarge:
-            return "The shared text exceeds Clipman's 1 MiB input limit."
+            return "The shared text exceeds Paxclip's 1 MiB input limit."
         case .queueFull:
-            return "Clipman already has 16 text items waiting to be added. Open Clipman before sharing another."
+            return "Paxclip already has 16 text items waiting to be added. Open Paxclip before sharing another."
         case .invalidQueueItem:
             return "A pending shared text item is incomplete."
         }

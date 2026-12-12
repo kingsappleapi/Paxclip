@@ -597,7 +597,7 @@ func selfRegisterDevice(ctx *appContext, view *syncengine.ViewState) {
 
 func runRules(ctx *appContext, args []string) error {
 	if len(args) == 0 {
-		return fail(2, "usage: clipman-cli rules <show|enable|disable|channel|device> ...")
+		return fail(2, "usage: clipvault-cli rules <show|enable|disable|channel|device> ...")
 	}
 	switch args[0] {
 	case "show":
@@ -608,7 +608,7 @@ func runRules(ctx *appContext, args []string) error {
 		return runRulesDisable(ctx, args[1:])
 	case "channel":
 		if len(args) < 2 {
-			return fail(2, "usage: clipman-cli rules channel <add|remove> ...")
+			return fail(2, "usage: clipvault-cli rules channel <add|remove> ...")
 		}
 		switch args[1] {
 		case "add":
@@ -620,7 +620,7 @@ func runRules(ctx *appContext, args []string) error {
 		}
 	case "device":
 		if len(args) < 2 {
-			return fail(2, "usage: clipman-cli rules device set <device> --channels <k1,k2|*>")
+			return fail(2, "usage: clipvault-cli rules device set <device> --channels <k1,k2|*>")
 		}
 		switch args[1] {
 		case "set":
@@ -785,7 +785,7 @@ func runRulesChannelAdd(ctx *appContext, args []string) error {
 	}
 	positional := fs.Args()
 	if len(positional) != 1 {
-		return fail(2, "usage: clipman-cli rules channel add <name> [--group GROUP]... [--source-device DEVICE]... [--kind richtextimages]")
+		return fail(2, "usage: clipvault-cli rules channel add <name> [--group GROUP]... [--source-device DEVICE]... [--kind richtextimages]")
 	}
 	name := positional[0]
 
@@ -805,7 +805,7 @@ func runRulesChannelAdd(ctx *appContext, args []string) error {
 		return mapRuntimeError("rules channel add failed", err)
 	}
 	if !exists || !doc.Enabled {
-		return fail(2, "sync rules are not enabled; run `clipman-cli rules enable` first")
+		return fail(2, "sync rules are not enabled; run `clipvault-cli rules enable` first")
 	}
 	if err := refuseIfReadOnly(doc); err != nil {
 		return err
@@ -862,7 +862,7 @@ func runRulesChannelRemove(ctx *appContext, args []string) error {
 	}
 	positional := fs.Args()
 	if len(positional) != 1 {
-		return fail(2, "usage: clipman-cli rules channel remove <name>")
+		return fail(2, "usage: clipvault-cli rules channel remove <name>")
 	}
 	name := positional[0]
 	key := rules.ChannelKey(name)
@@ -979,7 +979,7 @@ func runRulesDeviceSet(ctx *appContext, args []string) error {
 	}
 	positional := fs.Args()
 	if len(positional) != 1 {
-		return fail(2, "usage: clipman-cli rules device set <device> --channels <k1,k2|*>")
+		return fail(2, "usage: clipvault-cli rules device set <device> --channels <k1,k2|*>")
 	}
 	deviceName := positional[0]
 	if strings.TrimSpace(*channelsValue) == "" {
@@ -991,7 +991,7 @@ func runRulesDeviceSet(ctx *appContext, args []string) error {
 		return mapRuntimeError("rules device set failed", err)
 	}
 	if !exists || !doc.Enabled {
-		return fail(2, "sync rules are not enabled; run `clipman-cli rules enable` first")
+		return fail(2, "sync rules are not enabled; run `clipvault-cli rules enable` first")
 	}
 	if err := refuseIfReadOnly(doc); err != nil {
 		return err

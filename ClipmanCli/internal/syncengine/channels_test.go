@@ -43,7 +43,7 @@ type channelBucket struct {
 	revision string
 }
 
-// channelServer is a multi-bucket stand-in for Clipman Server: it serves
+// channelServer is a multi-bucket stand-in for Paxclip Server: it serves
 // GET/PUT /api/v1/database/{id} for any number of database ids, enforces the
 // If-Match/If-None-Match preconditions the engine relies on, records every
 // request so tests can assert which buckets were touched, and can inject a

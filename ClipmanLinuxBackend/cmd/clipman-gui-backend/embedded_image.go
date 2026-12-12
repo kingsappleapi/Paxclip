@@ -54,7 +54,7 @@ type preparedImageJSON struct {
 func prepareEmbeddedImage(mimeType, filename, encoded string) (*preparedImageJSON, error) {
 	mimeType = strings.ToLower(strings.TrimSpace(strings.Split(mimeType, ";")[0]))
 	if mimeType != "image/png" && mimeType != "image/jpeg" {
-		return nil, errors.New("Clipman can add only standalone PNG or JPEG images")
+		return nil, errors.New("Paxclip can add only standalone PNG or JPEG images")
 	}
 	if base64.StdEncoding.DecodedLen(len(encoded)) > maxImageInputBytes+2 {
 		return nil, errors.New("the clipboard image is larger than the 16 MiB input limit")
@@ -75,7 +75,7 @@ func prepareEmbeddedImage(mimeType, filename, encoded string) (*preparedImageJSO
 	digest := sha256.Sum256(optimized)
 	wrapper := buildEmbeddedImageWrapper(filename, alt, outputMIME, optimized)
 	if len([]byte(wrapper)) > maxRichHTMLBytes {
-		return nil, errors.New("the optimized image cannot fit within Clipman's Rich Text limit")
+		return nil, errors.New("the optimized image cannot fit within Paxclip's Rich Text limit")
 	}
 	return &preparedImageJSON{
 		Text:     fmt.Sprintf("Image: %s (%x)", filename, digest[:6]),
@@ -151,32 +151,32 @@ func buildEmbeddedImageWrapper(filename, alt, mimeType string, raw []byte) strin
 
 func parseEmbeddedImageWrapper(fragment string) (*embeddedImage, error) {
 	if fragment == "" || len([]byte(fragment)) > maxRichHTMLBytes {
-		return nil, errors.New("not a Clipman image wrapper")
+		return nil, errors.New("not a Paxclip image wrapper")
 	}
 	tokenizer := xhtml.NewTokenizer(strings.NewReader(fragment))
 	tokenType := tokenizer.Next()
 	if tokenType != xhtml.StartTagToken && tokenType != xhtml.SelfClosingTagToken {
-		return nil, errors.New("not a Clipman image wrapper")
+		return nil, errors.New("not a Paxclip image wrapper")
 	}
 	token := tokenizer.Token()
 	if token.Data != "img" || len(token.Attr) != 4 {
-		return nil, errors.New("not a Clipman image wrapper")
+		return nil, errors.New("not a Paxclip image wrapper")
 	}
 	attributes := map[string]string{}
 	for _, attribute := range token.Attr {
 		if attribute.Namespace != "" || attributes[attribute.Key] != "" {
-			return nil, errors.New("not a Clipman image wrapper")
+			return nil, errors.New("not a Paxclip image wrapper")
 		}
 		attributes[attribute.Key] = attribute.Val
 	}
 	if attributes["data-clipman-image"] != "1" || attributes["data-clipman-filename"] == "" || attributes["alt"] == "" {
-		return nil, errors.New("not a Clipman image wrapper")
+		return nil, errors.New("not a Paxclip image wrapper")
 	}
 	if attributes["alt"] != "Image: "+attributes["data-clipman-filename"] {
-		return nil, errors.New("not a canonical Clipman image wrapper")
+		return nil, errors.New("not a canonical Paxclip image wrapper")
 	}
 	if next := tokenizer.Next(); next != xhtml.ErrorToken {
-		return nil, errors.New("not a Clipman image wrapper")
+		return nil, errors.New("not a Paxclip image wrapper")
 	}
 	source := attributes["src"]
 	mimeType := ""
@@ -189,32 +189,32 @@ func parseEmbeddedImageWrapper(fragment string) (*embeddedImage, error) {
 		}
 	}
 	if mimeType == "" || base64.StdEncoding.DecodedLen(len(source)) > maxStoredImageBytes+2 {
-		return nil, errors.New("not a Clipman image wrapper")
+		return nil, errors.New("not a Paxclip image wrapper")
 	}
 	raw, err := base64.StdEncoding.DecodeString(source)
 	if err != nil || len(raw) == 0 || len(raw) > maxStoredImageBytes {
-		return nil, errors.New("not a Clipman image wrapper")
+		return nil, errors.New("not a Paxclip image wrapper")
 	}
 	filename := attributes["data-clipman-filename"]
 	if safeImageFilename(filename, mimeType) != filename {
-		return nil, errors.New("not a canonical Clipman image filename")
+		return nil, errors.New("not a canonical Paxclip image filename")
 	}
 	if mimeType == "image/png" && pngContainsChunk(raw, "acTL") {
 		return nil, errors.New("animated PNG images are not supported")
 	}
 	config, format, err := image.DecodeConfig(bytes.NewReader(raw))
 	if err != nil || !imageFormatMatchesMIME(format, mimeType) {
-		return nil, errors.New("not a Clipman image wrapper")
+		return nil, errors.New("not a Paxclip image wrapper")
 	}
 	if config.Width <= 0 || config.Height <= 0 || config.Width > maxImageStoredDimension || config.Height > maxImageStoredDimension || int64(config.Width)*int64(config.Height) > int64(maxImageStoredDimension*maxImageStoredDimension) {
-		return nil, errors.New("not a bounded Clipman image wrapper")
+		return nil, errors.New("not a bounded Paxclip image wrapper")
 	}
 	parsed := &embeddedImage{
 		Filename: filename, Alt: attributes["alt"], MIME: mimeType,
 		Data: raw, Width: config.Width, Height: config.Height,
 	}
 	if buildEmbeddedImageWrapper(parsed.Filename, parsed.Alt, parsed.MIME, parsed.Data) != fragment {
-		return nil, errors.New("not a canonical Clipman image wrapper")
+		return nil, errors.New("not a canonical Paxclip image wrapper")
 	}
 	return parsed, nil
 }

@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TEMP_ROOT="${CLIPMAN_TEMP_ROOT:-$HOME/Projects/Codex/Temp/clipman}"
 SCRATCH="${CLIPMAN_MAC_RELEASE_BUILD_DIR:-$TEMP_ROOT/mac-release-build}"
 DIST="${CLIPMAN_MAC_DIST_DIR:-$TEMP_ROOT/mac-release-dist}"
-APP="$DIST/Clipman.app"
+APP="$DIST/ClipVault.app"
 VERSION="$(zsh "$ROOT/Scripts/shared-version.sh" version)"
 BUILD_VERSION="$(zsh "$ROOT/Scripts/shared-version.sh" build)"
 BUILD_STAMP="$(zsh "$ROOT/Scripts/shared-version.sh" stamp)"
@@ -21,10 +21,10 @@ if [[ "$CROSS_COMPILE_ONLY" == "1" && ( "$ARCH" != "x86_64" || "$(uname -m)" != 
 fi
 case "$ARCH" in
   arm64)
-    ZIP="$DIST/Clipman-macOS-$VERSION.zip"
+    ZIP="$DIST/ClipVault-macOS-$VERSION.zip"
     ;;
   x86_64)
-    ZIP="$DIST/Clipman-macOS-Intel-$VERSION.zip"
+    ZIP="$DIST/ClipVault-macOS-Intel-$VERSION.zip"
     ;;
   *)
     echo "Unsupported Mac release architecture: $ARCH" >&2
@@ -34,7 +34,7 @@ esac
 TARGET_TRIPLE="$ARCH-apple-macosx13.0"
 SIGNING_IDENTITY="${CLIPMAN_MAC_SIGNING_IDENTITY:-Developer ID Application: Andre Louis (83NN3HS237)}"
 EXPECTED_TEAM_ID="83NN3HS237"
-NOTARY_PROFILE="${CLIPMAN_MAC_NOTARY_PROFILE:-ClipmanNotary}"
+NOTARY_PROFILE="${CLIPMAN_MAC_NOTARY_PROFILE:-ClipVaultNotary}"
 NOTARY_KEYCHAIN="${CLIPMAN_MAC_NOTARY_KEYCHAIN:-$HOME/Library/Keychains/login.keychain-db}"
 NOTARIZE="${CLIPMAN_MAC_NOTARIZE:-1}"
 NOTARY_TIMEOUT_SECONDS="${CLIPMAN_MAC_NOTARY_TIMEOUT_SECONDS:-1800}"
@@ -45,7 +45,7 @@ completed=false
 remove_owned_tree() {
   local tree="$1"
   if [[ -z "$tree" || "$tree" == "/" || "$tree" == "$HOME" || "$tree" == "$ROOT" ]]; then
-    echo "Refusing to clean unsafe Clipman build path: $tree" >&2
+    echo "Refusing to clean unsafe ClipVault build path: $tree" >&2
     return 1
   fi
   /bin/rm -rf "$tree"
@@ -90,11 +90,17 @@ zsh "$ROOT/Scripts/test-debug-logger.sh" "$SCRATCH/debug-logger-smoke"
 BIN_DIR="$(swift build --package-path "$ROOT" --scratch-path "$SCRATCH" --configuration release --triple "$TARGET_TRIPLE" --show-bin-path)"
 
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_DIR/Clipman" "$APP/Contents/MacOS/Clipman"
-lipo -verify_arch "$ARCH" "$APP/Contents/MacOS/Clipman"
+cp "$BIN_DIR/ClipVault" "$APP/Contents/MacOS/ClipVault"
+lipo -verify_arch "$ARCH" "$APP/Contents/MacOS/ClipVault"
 cp -R "$ROOT/Sources/Clipman/Resources/sounds" "$APP/Contents/Resources/sounds"
 cp "$ROOT/../Manual.html" "$APP/Contents/Resources/Manual.html"
 cp "$ROOT/../LICENSE.txt" "$APP/Contents/Resources/LICENSE.txt"
+ICON="$ROOT/Sources/Clipman/Resources/ClipVault.icns"
+if [[ ! -f "$ICON" ]]; then
+  echo "ClipVault app icon is missing at $ICON." >&2
+  exit 1
+fi
+cp "$ICON" "$APP/Contents/Resources/ClipVault.icns"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -102,13 +108,15 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleExecutable</key>
-  <string>Clipman</string>
+  <string>ClipVault</string>
+  <key>CFBundleIconFile</key>
+  <string>ClipVault</string>
   <key>CFBundleIdentifier</key>
-  <string>com.andrelouis.clipman</string>
+  <string>app.clipvault.mac</string>
   <key>CFBundleName</key>
-  <string>Clipman</string>
+  <string>ClipVault</string>
   <key>CFBundleDisplayName</key>
-  <string>Clipman</string>
+  <string>ClipVault</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
@@ -120,7 +128,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key>
   <string>13.0</string>
   <key>NSNetworkVolumesUsageDescription</key>
-  <string>Clipman needs access to restore files you select from network shares and use your chosen history folder.</string>
+  <string>ClipVault needs access to restore files you select from network shares and use your chosen history folder.</string>
   <key>NSAppTransportSecurity</key>
   <dict>
     <key>NSAllowsArbitraryLoads</key>
@@ -152,7 +160,7 @@ fi
 
 (
   cd "$DIST"
-  COPYFILE_DISABLE=1 ditto -c -k --norsrc --keepParent "Clipman.app" "$ZIP"
+  COPYFILE_DISABLE=1 ditto -c -k --norsrc --keepParent "ClipVault.app" "$ZIP"
 )
 
 if [[ "$NOTARIZE" == "1" ]]; then
@@ -257,7 +265,7 @@ PY
   rm -f "$ZIP"
   (
     cd "$DIST"
-    COPYFILE_DISABLE=1 ditto -c -k --norsrc --keepParent "Clipman.app" "$ZIP"
+    COPYFILE_DISABLE=1 ditto -c -k --norsrc --keepParent "ClipVault.app" "$ZIP"
   )
   spctl --assess --type execute --verbose=4 "$APP"
 else

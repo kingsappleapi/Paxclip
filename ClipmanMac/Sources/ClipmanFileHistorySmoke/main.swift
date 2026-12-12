@@ -38,4 +38,4 @@ guard encrypted.Events.count == 1, encrypted.Events[0].Files == event.Files else
     throw NSError(domain: "ClipmanFileHistorySmoke", code: 3, userInfo: [NSLocalizedDescriptionKey: "Encrypted file-history round trip failed."])
 }
 
-print("Clipman file-history smoke tests passed.")
+print("Paxclip file-history smoke tests passed.")

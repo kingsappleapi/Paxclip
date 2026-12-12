@@ -14,7 +14,7 @@ if ([string]::IsNullOrWhiteSpace($ScratchDirectory)) {
     $ScratchDirectory = if (![string]::IsNullOrWhiteSpace($env:CLIPMAN_TEMP_ROOT)) {
         $env:CLIPMAN_TEMP_ROOT
     } else {
-        Join-Path ([IO.Path]::GetTempPath()) 'Clipman'
+        Join-Path ([IO.Path]::GetTempPath()) 'ClipVault'
     }
 }
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
@@ -45,7 +45,7 @@ if ($javaVersionResult.ExitCode -ne 0) {
 }
 $javaVersionMatch = [regex]::Match($javaVersionText, 'version\s+"(?<major>\d+)')
 if (!$javaVersionMatch.Success -or [int]$javaVersionMatch.Groups['major'].Value -ne 17) {
-    throw "Clipman Android requires JDK 17 exactly. JAVA_HOME is '$env:JAVA_HOME' and reported: $($javaVersionText.Trim())"
+    throw "ClipVault Android requires JDK 17 exactly. JAVA_HOME is '$env:JAVA_HOME' and reported: $($javaVersionText.Trim())"
 }
 $androidSdk = if (![string]::IsNullOrWhiteSpace($env:ANDROID_SDK_ROOT)) { $env:ANDROID_SDK_ROOT } else { $env:ANDROID_HOME }
 if ([string]::IsNullOrWhiteSpace($androidSdk)) {
@@ -110,7 +110,7 @@ try {
     }
 
     New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
-    $targetApk = Join-Path $OutputDirectory "Clipman-Android-$versionName.apk"
+    $targetApk = Join-Path $OutputDirectory "ClipVault-Android-$versionName.apk"
     Copy-Item -LiteralPath $sourceApk -Destination $targetApk -Force
 
     $aapt = Get-ChildItem -LiteralPath (Join-Path $androidSdk 'build-tools') -Filter aapt.exe -Recurse -ErrorAction SilentlyContinue |

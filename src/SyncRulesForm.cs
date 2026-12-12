@@ -38,6 +38,7 @@ namespace Clipman
 
             Text = "Sync Rules";
             StartPosition = FormStartPosition.CenterParent;
+            Icon = ClipmanApplicationContext.GetApplicationIcon();
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MinimizeBox = false;
             MaximizeBox = false;
@@ -58,7 +59,7 @@ namespace Clipman
 
             var warningLabel = new Label
             {
-                Text = "Enable sync rules only after every device runs a Clipman version that supports them. Older devices will continue to sync the main history only.",
+                Text = "Enable sync rules only after every device runs a Paxclip version that supports them. Older devices will continue to sync the main history only.",
                 Location = new Point(12, 38),
                 Size = new Size(592, 36),
                 AccessibleName = "Compatibility warning"
@@ -67,7 +68,7 @@ namespace Clipman
 
             var readOnlyLabel = new Label
             {
-                Text = "These rules were created by a newer Clipman version and can be viewed but not changed here.",
+                Text = "These rules were created by a newer Paxclip version and can be viewed but not changed here.",
                 Location = new Point(12, 78),
                 Size = new Size(592, 32),
                 Visible = readOnly,
@@ -269,7 +270,7 @@ namespace Clipman
             var error = store.SetSyncRules(document);
             if (error != null)
             {
-                MessageBox.Show(this, error, "Clipman Sync Rules", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, error, Localization.T("Paxclip Sync Rules"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -293,7 +294,7 @@ namespace Clipman
                 {
                     if (channel == null) continue;
                     var item = new ListViewItem(channel.Name ?? string.Empty);
-                    item.SubItems.Add(SyncRuleEngine.RouteSummary(channel.Route));
+                    item.SubItems.Add(RouteSummaryDisplayText(channel.Route));
                     item.Tag = channel;
                     channelsList.Items.Add(item);
                 }
@@ -313,8 +314,36 @@ namespace Clipman
             UpdateChannelButtonStates();
         }
 
-        private string SelectedChannelKey()
+        /// <summary>
+        /// Translates the fixed words in a route summary ("Groups:", "From:", "Images") for display.
+        /// The stored summary keeps its English wording because it is compared and tested elsewhere.
+        /// </summary>
+        private static string RouteSummaryDisplayText(SyncRoute route)
         {
+            var summary = SyncRuleEngine.RouteSummary(route);
+            if (string.IsNullOrEmpty(summary)) return summary;
+
+            var parts = summary.Split(new[] { "; " }, StringSplitOptions.None);
+            for (var i = 0; i < parts.Length; i++)
+            {
+                var part = parts[i];
+                if (part.StartsWith("Groups: ", StringComparison.Ordinal))
+                {
+                    parts[i] = Localization.T("Groups: ") + part.Substring("Groups: ".Length);
+                }
+                else if (part.StartsWith("From: ", StringComparison.Ordinal))
+                {
+                    parts[i] = Localization.T("From: ") + part.Substring("From: ".Length);
+                }
+                else if (string.Equals(part, "Images", StringComparison.Ordinal))
+                {
+                    parts[i] = Localization.T("Images");
+                }
+            }
+            return string.Join("; ", parts);
+        }
+
+        private string SelectedChannelKey()        {
             if (channelsList.SelectedItems.Count == 0) return string.Empty;
             var channel = channelsList.SelectedItems[0].Tag as SyncChannel;
             return channel == null ? string.Empty : SyncRuleEngine.ChannelKey(channel.Name);
@@ -405,15 +434,15 @@ namespace Clipman
             if (subscribed != null && !subscribed.Contains(key))
             {
                 MessageBox.Show(this,
-                    "This device is not subscribed to the " + channel.Name +
+                    Localization.T("This device is not subscribed to the ") + channel.Name +
                         " channel and cannot see its entries. Subscribe to it before removing it.",
-                    "Clipman Sync Rules", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    Localization.T("Paxclip Sync Rules"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             var confirm = MessageBox.Show(this,
-                "Entries in this channel will move to the next matching channel or to the main history. No entries are deleted.",
-                "Remove Channel", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                Localization.T("Entries in this channel will move to the next matching channel or to the main history. No entries are deleted."),
+                Localization.T("Remove Channel"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             if (confirm != DialogResult.Yes) return;
 
             document.Channels.Remove(channel);
@@ -565,6 +594,7 @@ namespace Clipman
 
             Text = existing == null ? "Add Sync Channel" : "Edit Sync Channel";
             StartPosition = FormStartPosition.CenterParent;
+            Icon = ClipmanApplicationContext.GetApplicationIcon();
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MinimizeBox = false;
             MaximizeBox = false;
@@ -716,7 +746,7 @@ namespace Clipman
             var error = SyncRuleEngine.Validate(trial);
             if (error != null)
             {
-                MessageBox.Show(this, error, "Clipman Sync Rules", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, error, Localization.T("Paxclip Sync Rules"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 nameBox.Focus();
                 return;
             }
@@ -781,6 +811,7 @@ namespace Clipman
 
             Text = "Edit Subscriptions - " + (deviceName ?? string.Empty);
             StartPosition = FormStartPosition.CenterParent;
+            Icon = ClipmanApplicationContext.GetApplicationIcon();
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MinimizeBox = false;
             MaximizeBox = false;

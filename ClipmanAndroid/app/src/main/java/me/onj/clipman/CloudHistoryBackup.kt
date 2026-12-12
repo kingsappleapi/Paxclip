@@ -10,7 +10,7 @@ data class CloudBackupOptions(
 )
 
 object CloudHistoryBackup {
-    const val fileName = "Clipman History.clipdb"
+    const val fileName = "ClipVault History.clipdb"
     private const val mimeType = "application/octet-stream"
 
     fun write(context: Context, bytes: ByteArray, options: CloudBackupOptions): String? {
@@ -22,7 +22,7 @@ object CloudHistoryBackup {
         return runCatching {
             val tree = DocumentFile.fromTreeUri(context, Uri.parse(options.treeUri))
                 ?: error("The selected backup folder is no longer available.")
-            check(tree.canWrite()) { "Clipman no longer has permission to write to the selected backup folder." }
+            check(tree.canWrite()) { "Paxclip no longer has permission to write to the selected backup folder." }
             val target = tree.findFile(fileName) ?: tree.createFile(mimeType, fileName)
                 ?: error("The backup file could not be created.")
             context.contentResolver.openOutputStream(target.uri, "wt")?.use { output ->

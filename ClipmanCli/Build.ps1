@@ -1,5 +1,5 @@
 param(
-    [string]$OutputDirectory = $(if ([string]::IsNullOrWhiteSpace($env:CLIPMAN_CLI_BUILD_DIR)) { Join-Path ([IO.Path]::GetTempPath()) 'clipman-cli-build' } else { $env:CLIPMAN_CLI_BUILD_DIR }),
+    [string]$OutputDirectory = $(if ([string]::IsNullOrWhiteSpace($env:CLIPMAN_CLI_BUILD_DIR)) { Join-Path ([IO.Path]::GetTempPath()) 'clipvault-cli-build' } else { $env:CLIPMAN_CLI_BUILD_DIR }),
     [string]$GoExecutable = $(if ([string]::IsNullOrWhiteSpace($env:CLIPMAN_CLI_GO)) { 'go' } else { $env:CLIPMAN_CLI_GO })
 )
 
@@ -10,7 +10,7 @@ if ($outputRoot -eq [IO.Path]::GetPathRoot($outputRoot).TrimEnd('\')) {
     throw 'OutputDirectory cannot be a filesystem root.'
 }
 if ($outputRoot -eq $sourceRoot -or $outputRoot.StartsWith($sourceRoot + '\', [StringComparison]::OrdinalIgnoreCase)) {
-    throw 'OutputDirectory must be outside the Clipman CLI source tree.'
+    throw 'OutputDirectory must be outside the ClipVault CLI source tree.'
 }
 
 $version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'VERSION') -Raw).Trim()
@@ -28,16 +28,16 @@ foreach ($file in $packageFiles) {
         throw "Required package file is missing: $($file.Source)"
     }
 }
-# Every binary is named clipman-cli and identified by its directory, so
+# Every binary is named clipvault-cli and identified by its directory, so
 # installing one is a move rather than a rename.
 $targets = @(
-    @{ os = 'windows'; arch = 'amd64'; arm = '';  directory = 'windows-amd64'; binary = 'clipman-cli.exe' },
-    @{ os = 'windows'; arch = 'arm64'; arm = '';  directory = 'windows-arm64'; binary = 'clipman-cli.exe' },
-    @{ os = 'linux';   arch = 'amd64'; arm = '';  directory = 'linux-amd64';   binary = 'clipman-cli' },
-    @{ os = 'linux';   arch = 'arm';   arm = '7'; directory = 'linux-armv7';   binary = 'clipman-cli' },
-    @{ os = 'linux';   arch = 'arm64'; arm = '';  directory = 'linux-arm64';   binary = 'clipman-cli' },
-    @{ os = 'darwin';  arch = 'amd64'; arm = '';  directory = 'macos-amd64';   binary = 'clipman-cli' },
-    @{ os = 'darwin';  arch = 'arm64'; arm = '';  directory = 'macos-arm64';   binary = 'clipman-cli' }
+    @{ os = 'windows'; arch = 'amd64'; arm = '';  directory = 'windows-amd64'; binary = 'clipvault-cli.exe' },
+    @{ os = 'windows'; arch = 'arm64'; arm = '';  directory = 'windows-arm64'; binary = 'clipvault-cli.exe' },
+    @{ os = 'linux';   arch = 'amd64'; arm = '';  directory = 'linux-amd64';   binary = 'clipvault-cli' },
+    @{ os = 'linux';   arch = 'arm';   arm = '7'; directory = 'linux-armv7';   binary = 'clipvault-cli' },
+    @{ os = 'linux';   arch = 'arm64'; arm = '';  directory = 'linux-arm64';   binary = 'clipvault-cli' },
+    @{ os = 'darwin';  arch = 'amd64'; arm = '';  directory = 'macos-amd64';   binary = 'clipvault-cli' },
+    @{ os = 'darwin';  arch = 'arm64'; arm = '';  directory = 'macos-arm64';   binary = 'clipvault-cli' }
 )
 
 $staging = Join-Path $outputRoot 'staging'
@@ -92,7 +92,7 @@ foreach ($file in $packageFiles) {
     Copy-Item -LiteralPath $file.Source -Destination $destination
 }
 
-$final = Join-Path $outputRoot "ClipmanCli-$version"
+$final = Join-Path $outputRoot "ClipVaultCli-$version"
 if (Test-Path -LiteralPath $final) { Remove-Item -LiteralPath $final -Recurse -Force }
 Move-Item -LiteralPath $staging -Destination $final
 Write-Output "Built $final"

@@ -33,17 +33,17 @@ enum ShareSyncConfigurationError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .appGroupUnavailable:
-            "Clipman's shared app storage is unavailable."
+            "Paxclip's shared app storage is unavailable."
         case .secureSettingsUnavailable:
-            "Clipman's protected sync settings are unavailable. Open Clipman once and try again."
+            "Paxclip's protected sync settings are unavailable. Open Paxclip once and try again."
         case .invalidConfiguration:
-            "Clipman's synchronized history is not configured for sharing."
+            "Paxclip's synchronized history is not configured for sharing."
         }
     }
 }
 
 enum ShareSyncConfigurationStore {
-    private static let appGroup = "group.me.onj.clipman.ios"
+    private static let appGroup = "group.app.clipvault.ios"
     private static let directoryName = "ShareSync"
     private static let configurationName = "configuration.json"
     private static let syncRulesName = "sync-rules.json"
@@ -200,8 +200,8 @@ private enum SharedShareKeychain {
         case historyPassword = "history-password"
     }
 
-    private static let service = "me.onj.clipman.ios.share-sync"
-    private static let accessGroup = "83NN3HS237.me.onj.clipman.shared"
+    private static let service = "app.clipvault.ios.share-sync"
+    private static let accessGroup = "83NN3HS237.app.clipvault.shared"
 
     static func string(account: Account) -> String? {
         var query = baseQuery(account: account)

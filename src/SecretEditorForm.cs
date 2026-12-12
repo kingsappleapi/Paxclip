@@ -19,6 +19,7 @@ namespace Clipman
             Secret = secret == null ? new SecretEntry() : secret;
             Text = isNewSecret ? "Add Secret" : "Secret Properties";
             StartPosition = FormStartPosition.CenterParent;
+            Icon = ClipmanApplicationContext.GetApplicationIcon();
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MinimizeBox = false;
             MaximizeBox = false;
@@ -123,14 +124,14 @@ namespace Clipman
             {
                 if (string.IsNullOrWhiteSpace(nameBox.Text))
                 {
-                    MessageBox.Show(this, "Type a name for this secret.", "Clipman Secrets", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, Localization.T("Type a name for this secret."), Localization.T("Paxclip Secrets"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     nameBox.Focus();
                     e.Cancel = true;
                     return;
                 }
                 if (!string.Equals(valueBox.Text, confirmBox.Text, StringComparison.Ordinal))
                 {
-                    MessageBox.Show(this, "The secret and confirmation do not match.", "Clipman Secrets", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, Localization.T("The secret and confirmation do not match."), Localization.T("Paxclip Secrets"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     confirmBox.Focus();
                     e.Cancel = true;
                     return;

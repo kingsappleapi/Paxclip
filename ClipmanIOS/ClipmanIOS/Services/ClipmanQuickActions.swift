@@ -1,9 +1,9 @@
 import UIKit
 
 enum ClipmanQuickAction: String {
-    case quickClip = "me.onj.clipman.ios.quick-clip"
-    case addClipboard = "me.onj.clipman.ios.add-clipboard"
-    case copyLatest = "me.onj.clipman.ios.copy-latest"
+    case quickClip = "app.clipvault.ios.quick-clip"
+    case addClipboard = "app.clipvault.ios.add-clipboard"
+    case copyLatest = "app.clipvault.ios.copy-latest"
 }
 
 @MainActor
@@ -23,7 +23,7 @@ final class ClipmanQuickActionCenter {
     }
 }
 
-final class ClipmanAppDelegate: NSObject, UIApplicationDelegate {
+final class ClipVaultAppDelegate: NSObject, UIApplicationDelegate {
     func application(
         _ application: UIApplication,
         configurationForConnecting connectingSceneSession: UISceneSession,
@@ -36,7 +36,7 @@ final class ClipmanAppDelegate: NSObject, UIApplicationDelegate {
             }
         }
         let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
-        configuration.delegateClass = ClipmanSceneDelegate.self
+        configuration.delegateClass = ClipVaultSceneDelegate.self
         return configuration
     }
 
@@ -56,7 +56,7 @@ final class ClipmanAppDelegate: NSObject, UIApplicationDelegate {
     }
 }
 
-final class ClipmanSceneDelegate: NSObject, UIWindowSceneDelegate {
+final class ClipVaultSceneDelegate: NSObject, UIWindowSceneDelegate {
     func windowScene(
         _ windowScene: UIWindowScene,
         performActionFor shortcutItem: UIApplicationShortcutItem,

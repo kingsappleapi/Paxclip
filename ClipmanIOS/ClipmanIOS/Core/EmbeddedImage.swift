@@ -17,21 +17,21 @@ enum EmbeddedImageError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .unsupportedFormat:
-            return "Clipman can add standalone PNG and JPEG images only."
+            return "Paxclip can add standalone PNG and JPEG images only."
         case .inputTooLarge:
-            return "The image is larger than Clipman's 16 MiB input limit."
+            return "The image is larger than Paxclip's 16 MiB input limit."
         case .dimensionsTooLarge:
-            return "The image exceeds Clipman's 16 megapixel or 4096-pixel dimension limit."
+            return "The image exceeds Paxclip's 16 megapixel or 4096-pixel dimension limit."
         case .animatedImage:
             return "Animated images cannot be added to Rich Text history."
         case .couldNotDecode:
             return "The image could not be read safely."
         case .couldNotOptimize:
-            return "The image could not be reduced to Clipman's storage limits."
+            return "The image could not be reduced to Paxclip's storage limits."
         case .storedImageTooLarge:
-            return "The optimized image is larger than Clipman's 512 KiB image limit."
+            return "The optimized image is larger than Paxclip's 512 KiB image limit."
         case .invalidWrapper:
-            return "The stored image entry is not in Clipman's safe image format."
+            return "The stored image entry is not in Paxclip's safe image format."
         }
     }
 }

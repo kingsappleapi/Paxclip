@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.clipvault.linux</id>
+  <name>ClipVault</name>
+  <summary>Accessible encrypted clipboard history</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="app.clipvault"><name>ZhuRiver</name></developer>
+  <description>
+    <p>ClipVault provides an accessible GTK interface to encrypted clipboard history stored by ClipVault Server.</p>
+  </description>
+  <launchable type="desktop-id">app.clipvault.linux.desktop</launchable>
+  <url type="homepage">https://github.com/OnjLouis/Clipman</url>
+  <provides><binary>clipvault-linux</binary></provides>
+  <content_rating type="oars-1.1"/>
+</component>

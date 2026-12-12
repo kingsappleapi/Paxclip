@@ -159,7 +159,7 @@ func decodeContainer(blob []byte, password string, limits Limits) (payload []byt
 	}
 	payload, err = gunzipLimited(compressed, limits.MaxJSONBytes)
 	if err != nil {
-		return nil, nil, fmt.Errorf("invalid Clipman database: %w", err)
+		return nil, nil, fmt.Errorf("invalid Paxclip database: %w", err)
 	}
 	return payload, salt, nil
 }

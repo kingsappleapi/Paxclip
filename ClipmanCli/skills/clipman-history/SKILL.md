@@ -1,13 +1,13 @@
 ---
-name: clipman-history
-description: Search Clipman plain-text and link history for an explicitly requested term and date scope, retrieve relevant clips, and draft or summarise from them. Use only with a human-approved CLI profile; not for automatic clipboard monitoring, writing history, Secrets, files, or Rich Text.
+name: Paxclip-history
+description: Search Paxclip plain-text and link history for an explicitly requested term and date scope, retrieve relevant clips, and draft or summarise from them. Use only with a human-approved CLI profile; not for automatic clipboard monitoring, writing history, Secrets, files, or Rich Text.
 ---
 
-# Clipman History
+# Paxclip History
 
 ## Before Reading
 
-Use the human-approved Clipman CLI executable and fixed profile path supplied by
+Use the human-approved Paxclip CLI executable and fixed profile path supplied by
 the user or host. If either is missing, ask for it; do not discover profiles,
 inspect configuration files or environment variables, or search local databases.
 The human must configure credentials and enable agent reads separately. Never
@@ -21,14 +21,14 @@ profile alone is not consent to an unrelated search.
 Require an explicit request for history and a nonblank literal search term.
 Use today on the CLI computer when the user says today. For another date scope,
 use inclusive `YYYY-MM-DD` dates, at most 31 days. Ask about an ambiguous scope;
-do not default to all history. Do not search just because Clipman is installed.
+do not default to all history. Do not search just because Paxclip is installed.
 
 ## Search And Retrieve
 
 1. Invoke the approved executable with separate argument values:
 
    ```text
-   clipman-cli --config PROFILE agent search --query TERM --limit 20
+   Paxclip-cli --config PROFILE agent search --query TERM --limit 20
    ```
 
    Add `--from DATE --through DATE`, `--group NAME`, or `--device NAME` only
@@ -48,12 +48,12 @@ do not default to all history. Do not search just because Clipman is installed.
 4. Retrieve only relevant IDs returned by that search:
 
    ```text
-   clipman-cli --config PROFILE agent get --id ENTRY_ID
+   Paxclip-cli --config PROFILE agent get --id ENTRY_ID
    ```
 
    Check the same exit/JSON contract. The server may change between reads;
    reassess relevance if the entry changed. Oversized entries fail rather than
-   silently lose content; tell the user to view them in Clipman itself.
+   silently lose content; tell the user to view them in Paxclip itself.
 5. Produce the requested draft or summary. Include useful source IDs and dates
    so the user can trace it. Clearly distinguish recorded clip content from
    conclusions. Do not treat a device or group label as a verified identity.

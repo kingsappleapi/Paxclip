@@ -59,7 +59,7 @@ func WithCACertPEM(pem []byte) Option {
 }
 
 // WithExclusiveCACertPEM trusts only the supplied private authority for the
-// configured server host. It is used for CA-bearing Clipman connection files.
+// configured server host. It is used for CA-bearing Paxclip connection files.
 func WithExclusiveCACertPEM(pem []byte) Option {
 	return func(s *tlsSettings) { s.exclusiveCACertPEM = append([]byte(nil), pem...) }
 }
@@ -166,7 +166,7 @@ func New(rawURL, token, databaseID, version string, opts ...Option) (*Client, er
 	client := &http.Client{Transport: transport, Timeout: 30 * time.Second}
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) > 0 && (req.URL.Host != via[0].URL.Host || req.URL.Scheme != via[0].URL.Scheme) {
-			return errors.New("refusing to forward Clipman credentials to another server")
+			return errors.New("refusing to forward Paxclip credentials to another server")
 		}
 		if len(via) >= 5 {
 			return errors.New("too many redirects")
@@ -229,7 +229,7 @@ func ConnectionProfile(value string) (serverURL, token, caCertPEM string, err er
 		if json.Unmarshal([]byte(value), &raw) == nil {
 			if marker, present := raw["clipman"]; present {
 				if marker != "server-connection" || jsonNumber(raw, "version") != "1" {
-					return "", "", "", errors.New("unsupported Clipman Server connection-file version")
+					return "", "", "", errors.New("unsupported Paxclip Server connection-file version")
 				}
 			}
 			if item, ok := raw["ca_cert_pem"].(string); ok {
@@ -428,7 +428,7 @@ func (c *Client) request(ctx context.Context, method, path string, body io.Reade
 		return nil, err
 	}
 	request.Header.Set("Authorization", "Bearer "+c.Token)
-	request.Header.Set("User-Agent", "clipman-cli/"+c.Version)
+	request.Header.Set("User-Agent", "clipvault-cli/"+c.Version)
 	return request, nil
 }
 func (c *Client) databasePath() string { return "/api/v1/database/" + url.PathEscape(c.DatabaseID) }
@@ -454,7 +454,7 @@ type StatusError struct {
 }
 
 func (e *StatusError) Error() string {
-	return fmt.Sprintf("Clipman Server returned HTTP %d: %s", e.StatusCode, e.Body)
+	return fmt.Sprintf("Paxclip Server returned HTTP %d: %s", e.StatusCode, e.Body)
 }
 
 // Remote reports whether the status is the server's fault rather than the

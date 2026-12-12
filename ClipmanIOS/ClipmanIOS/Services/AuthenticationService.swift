@@ -2,7 +2,7 @@ import Foundation
 import LocalAuthentication
 
 enum AuthenticationService {
-    static func unlock(reason: String = "Unlock Clipman clipboard history.") async -> Bool {
+    static func unlock(reason: String = "Unlock Paxclip clipboard history.") async -> Bool {
         #if targetEnvironment(simulator)
         return true
         #else

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Clipman Server Manual</title>
+  <title>Paxclip Server Manual</title>
   <style>
     body {
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -32,11 +32,11 @@
   </style>
 </head>
 <body>
-  <h1>Clipman Server Manual</h1>
+  <h1>Paxclip Server Manual</h1>
 
-  <p>Clipman Server is optional infrastructure for Clipman. It hosts encrypted or compressed <code>.clipdb</code> history databases so multiple Clipman clients can synchronize through one server instead of relying only on a cloud-synced folder or network share.</p>
+  <p>Paxclip Server is optional infrastructure for Paxclip. It hosts encrypted or compressed <code>.clipdb</code> history databases so multiple Paxclip clients can synchronize through one server instead of relying only on a cloud-synced folder or network share.</p>
 
-  <p>The server does not know the Clipman history password and does not decrypt clipboard history. Clipman clients unlock, merge, and save history locally, then upload the resulting database blob with a revision check.</p>
+  <p>The server does not know the Paxclip history password and does not decrypt clipboard history. Paxclip clients unlock, merge, and save history locally, then upload the resulting database blob with a revision check.</p>
 
   <h2>Contents</h2>
   <ul>
@@ -68,12 +68,12 @@
   </ul>
 
   <h2 id="downloads">Downloads and Client App</h2>
-  <p>The normal Clipman app download is the client. It does not include the server. Download Clipman Server separately when you want to host shared history yourself.</p>
+  <p>The normal Paxclip app download is the client. It does not include the server. Download Paxclip Server separately when you want to host shared history yourself.</p>
 
-  <p><a href="https://onjlouis.github.io/Clipman/server/download.html">Download the latest Clipman Server package</a>, or browse the <a href="https://github.com/OnjLouis/Clipman/releases">complete release history</a>. The main project page is <a href="https://github.com/OnjLouis/Clipman">https://github.com/OnjLouis/Clipman</a>.</p>
+  <p><a href="https://onjlouis.github.io/Clipman/server/download.html">Download the latest Paxclip Server package</a>, or browse the <a href="https://github.com/OnjLouis/Clipman/releases">complete release history</a>. The main project page is <a href="https://github.com/OnjLouis/Clipman">https://github.com/OnjLouis/Clipman</a>.</p>
 
   <h2 id="server-program">Server Program</h2>
-  <p>The Clipman Server package runs:</p>
+  <p>The Paxclip Server package runs:</p>
 
   <pre><code>clipman_server.py</code></pre>
 
@@ -81,7 +81,7 @@
   <p>Direct HTTPS connections complete their TLS handshake in a separate worker, with a 15-second handshake timeout, so a stalled client cannot block the listener. HTTP connections, including idle keep-alive connections, have a 60-second socket inactivity timeout. Active connections can continue making requests; these are not limits on how long the server runs.</p>
 
   <h2 id="security">Security Model</h2>
-  <p>The server stores raw <code>.clipdb</code> blobs. If you use a Clipman history password, clipboard text remains encrypted on the server. The server still has sensitive responsibilities:</p>
+  <p>The server stores raw <code>.clipdb</code> blobs. If you use a Paxclip history password, clipboard text remains encrypted on the server. The server still has sensitive responsibilities:</p>
 
   <ul>
     <li>It holds the server bearer token.</li>
@@ -90,7 +90,7 @@
     <li>If exposed insecurely, an attacker could try to replace or delete encrypted blobs even if they cannot read them.</li>
   </ul>
 
-  <p>Clients that use the Clipman sync rules feature create additional database buckets under the same server token: one bucket per sync channel, plus one small bucket for the rules document itself. The server sees each of these as an ordinary bucket, with its own size and connection timing, the same way it sees any other bucket; it cannot see the channel names, device names, or contents behind a bucket. Because these buckets share a token and tend to be polled together by the same client IP address, a server operator can still notice that a set of buckets likely belongs to one client, the same kind of connection metadata the server already sees today.</p>
+  <p>Clients that use the Paxclip sync rules feature create additional database buckets under the same server token: one bucket per sync channel, plus one small bucket for the rules document itself. The server sees each of these as an ordinary bucket, with its own size and connection timing, the same way it sees any other bucket; it cannot see the channel names, device names, or contents behind a bucket. Because these buckets share a token and tend to be polled together by the same client IP address, a server operator can still notice that a set of buckets likely belongs to one client, the same kind of connection metadata the server already sees today.</p>
 
   <p>Use one of these deployment patterns:</p>
 
@@ -100,7 +100,7 @@
     </thead>
     <tbody>
       <tr><td>Testing on one machine</td><td>Localhost only.</td></tr>
-      <tr><td>Home LAN, Tailscale, or private VPN</td><td><code>clipman://host:port</code> in Clipman clients.</td></tr>
+      <tr><td>Home LAN, Tailscale, or private VPN</td><td><code>clipman://host:port</code> in Paxclip clients.</td></tr>
       <tr><td>VPS or public internet</td><td>HTTPS, either direct TLS or a trusted reverse proxy.</td></tr>
     </tbody>
   </table>
@@ -108,7 +108,7 @@
   <p>Do not expose plain HTTP or plain <code>clipman://</code> directly to the public internet.</p>
 
   <h2 id="sharing-a-server">Sharing One Server</h2>
-  <p>One Clipman Server can hold separate histories for several people or groups. The server token is a shared credential for connecting to that server, not an account for one person and not the password that encrypts history. Each Clipman client combines the token with its own history password to choose a database bucket. The server never receives the history password.</p>
+  <p>One Paxclip Server can hold separate histories for several people or groups. The server token is a shared credential for connecting to that server, not an account for one person and not the password that encrypts history. Each Paxclip client combines the token with its own history password to choose a database bucket. The server never receives the history password.</p>
 
   <p>For example, two family members can import the same <code>.clpconf</code> connection file and choose different, strong history passwords. Their clients use different buckets and do not normally sync with one another. To share one history deliberately, configure those clients with the same server token <em>and</em> the same history password. A short analogy: the token opens the building; the history password chooses the room.</p>
 
@@ -117,28 +117,28 @@
   <h2 id="linux-install">Recommended Linux Install</h2>
   <p>On Linux, especially a Raspberry Pi or small always-on server, run the installer from the extracted server package:</p>
 
-  <pre><code>sh Linux/install-clipman-server.sh</code></pre>
+  <pre><code>sh Linux/install-Paxclip-server.sh</code></pre>
 
   <p>The installer copies the server into a user-local application folder, creates a launcher, writes first-run settings, and creates importable and plain text connection files:</p>
 
-  <pre><code>Program:            ~/.local/lib/clipman-server/clipman_server.py
-Launcher:           ~/.local/bin/clipman-server
-Settings:           ~/.config/clipman-server/clipman-server-settings.json
-Importable connection: ~/.config/clipman-server/clipman-server-connection.clpconf
-Readable connection:   ~/.config/clipman-server/clipman-server-connection.txt</code></pre>
+  <pre><code>Program:            ~/.local/lib/Paxclip-server/clipman_server.py
+Launcher:           ~/.local/bin/Paxclip-server
+Settings:           ~/.config/Paxclip-server/Paxclip-server-settings.json
+Importable connection: ~/.config/Paxclip-server/Paxclip-server-connection.clpconf
+Readable connection:   ~/.config/Paxclip-server/Paxclip-server-connection.txt</code></pre>
 
   <p>The installer supports systemd and runit. With user systemd, it writes a service and update timer under <code>~/.config/systemd/user</code> and enables user lingering so they continue running after the last login ends and start during boot without an interactive login. If system policy prevents the installer from enabling lingering, it prints the exact administrator command required. On a runit system such as Void Linux, a persistent per-user service requires turnstile; when turnstile is installed, the installer writes native runit service directories under <code>~/.config/service</code>. The installer detects the service manager automatically, or it can be selected explicitly with <code>CLIPMAN_SERVER_INIT_SYSTEM=systemd</code> or <code>CLIPMAN_SERVER_INIT_SYSTEM=runit</code>. This keeps the extracted download folder disposable and leaves the home directory tidy.</p>
 
-  <p>If runit is available without turnstile, the program and command-line helpers are still installed, but no persistent per-user service is created. On Void Linux, install turnstile with <code>sudo xbps-install -S turnstile</code>, enable its system service, and run the Clipman Server installer again.</p>
+  <p>If runit is available without turnstile, the program and command-line helpers are still installed, but no persistent per-user service is created. On Void Linux, install turnstile with <code>sudo xbps-install -S turnstile</code>, enable its system service, and run the Paxclip Server installer again.</p>
 
   <h3>Existing System Services</h3>
-  <p>Administrators who already run Clipman Server as a hardened system service can add the same management and update commands without replacing that service or moving its settings and data. From the extracted package, set the existing paths and service name explicitly:</p>
+  <p>Administrators who already run Paxclip Server as a hardened system service can add the same management and update commands without replacing that service or moving its settings and data. From the extracted package, set the existing paths and service name explicitly:</p>
 
   <pre><code>sudo env \
   CLIPMAN_SERVER_APP_DIR=/path/to/server/program \
   CLIPMAN_SERVER_CONFIG_FILE=/path/to/server-settings.json \
   CLIPMAN_SERVER_SERVICE=your-service.service \
-  sh Linux/install-clipman-server-system-helper.sh</code></pre>
+  sh Linux/install-Paxclip-server-system-helper.sh</code></pre>
 
   <p>For an existing native runit service, set <code>CLIPMAN_SERVER_INIT_SYSTEM=runit</code>, use its directory name without a <code>.service</code> suffix, and pass its service directory if it is not under <code>/etc/sv</code>:</p>
 
@@ -148,41 +148,41 @@ Readable connection:   ~/.config/clipman-server/clipman-server-connection.txt</c
   CLIPMAN_SERVER_CONFIG_FILE=/path/to/server-settings.json \
   CLIPMAN_SERVER_SERVICE=your-service \
   CLIPMAN_SERVER_SERVICE_FILE=/etc/sv/your-service \
-  sh Linux/install-clipman-server-system-helper.sh</code></pre>
+  sh Linux/install-Paxclip-server-system-helper.sh</code></pre>
 
-  <p>The installer validates every required existing file, adds a system <code>clipmanserver</code> helper and an optional disabled update service, and leaves the running service untouched. System-wide runit services use native service directories under <code>/etc/sv</code> and are enabled through <code>/var/service</code>; they do not require turnstile. Future updates replace only packaged program and documentation files. The existing service definition, token-bearing settings, database buckets, certificates, logs, backups, ownership, and listening configuration remain in their current locations.</p>
+  <p>The installer validates every required existing file, adds a system <code>Paxclipserver</code> helper and an optional disabled update service, and leaves the running service untouched. System-wide runit services use native service directories under <code>/etc/sv</code> and are enabled through <code>/var/service</code>; they do not require turnstile. Future updates replace only packaged program and documentation files. The existing service definition, token-bearing settings, database buckets, certificates, logs, backups, ownership, and listening configuration remain in their current locations.</p>
 
   <h2 id="docker">Docker and GHCR</h2>
-  <p>Clipman Server can also run as a container. This is useful for NAS, VPS, homelab, or reverse-proxy setups where services are managed as containers instead of directly installed programs.</p>
+  <p>Paxclip Server can also run as a container. This is useful for NAS, VPS, homelab, or reverse-proxy setups where services are managed as containers instead of directly installed programs.</p>
 
   <p>The published image supports 64-bit x86, 64-bit ARM and 32-bit ARMv7 hosts under the same tags:</p>
 
-  <pre><code>ghcr.io/onjlouis/clipman-server:latest</code></pre>
+  <pre><code>ghcr.io/onjlouis/Paxclip-server:latest</code></pre>
 
   <p>A typical reverse-proxy deployment looks like this:</p>
 
   <pre><code>docker run --detach \
-  --name clipman-server \
+  --name Paxclip-server \
   --restart unless-stopped \
   --network dockernet \
   -e CLIPMAN_IS_BEHIND_REVERSE_PROXY=true \
   -e CLIPMAN_PORT=8080 \
   -e CLIPMAN_ADVERTISE_URL=https://clipman.example \
   -v /data/docker/clipman:/data \
-  ghcr.io/onjlouis/clipman-server:latest</code></pre>
+  ghcr.io/onjlouis/Paxclip-server:latest</code></pre>
 
   <p>The container stores settings, connection details, databases, backups, and logs under the mounted <code>/data</code> volume. Keep that volume backed up. The container listens on <code>0.0.0.0:8080</code> by default inside the container so a reverse proxy or Docker network can reach it.</p>
 
-  <p>If you are using Caddy, nginx, Traefik, or another TLS reverse proxy, leave Clipman Server as plain HTTP inside the private Docker network and expose only the reverse proxy to the public internet. Set <code>CLIPMAN_IS_BEHIND_REVERSE_PROXY=true</code> so the server permits that private container listener. Set <code>CLIPMAN_ADVERTISE_URL</code> to the HTTPS address clients actually use, including its port if it is not 443. The generated connection file will then contain that public address rather than the container's private HTTP port.</p>
+  <p>If you are using Caddy, nginx, Traefik, or another TLS reverse proxy, leave Paxclip Server as plain HTTP inside the private Docker network and expose only the reverse proxy to the public internet. Set <code>CLIPMAN_IS_BEHIND_REVERSE_PROXY=true</code> so the server permits that private container listener. Set <code>CLIPMAN_ADVERTISE_URL</code> to the HTTPS address clients actually use, including its port if it is not 443. The generated connection file will then contain that public address rather than the container's private HTTP port.</p>
 
   <p>To copy the generated connection file out of the running container, use:</p>
 
-  <pre><code>docker cp clipman-server:/data/clipman-server-connection.clpconf ./clipman-server-connection.clpconf</code></pre>
+  <pre><code>docker cp Paxclip-server:/data/Paxclip-server-connection.clpconf ./Paxclip-server-connection.clpconf</code></pre>
 
-  <p>Import this file into Clipman, then store or remove your local copy securely. It contains the server bearer token. Do not paste it into a public issue or print it to container logs. To onboard another device without exposing the file permanently, create a temporary setup link:</p>
+  <p>Import this file into Paxclip, then store or remove your local copy securely. It contains the server bearer token. Do not paste it into a public issue or print it to container logs. To onboard another device without exposing the file permanently, create a temporary setup link:</p>
 
-  <pre><code>docker exec clipman-server python3 /app/clipman_server.py \
-  --config /data/clipman-server-settings.json \
+  <pre><code>docker exec Paxclip-server python3 /app/clipman_server.py \
+  --config /data/Paxclip-server-settings.json \
   --create-setup-link</code></pre>
 
   <p>The link expires and has a download limit; it can be revoked early with the same command using <code>--revoke-setup-link</code> instead. If the setup page should use a separate VPN-only hostname, pass <code>--setup-base-url https://setup.example</code> when creating the link and restrict that hostname at the reverse proxy. The connection file will still point clients to <code>CLIPMAN_ADVERTISE_URL</code>. A permanent setup link would grant long-lived access to the server token and is not supported.</p>
@@ -192,12 +192,12 @@ Readable connection:   ~/.config/clipman-server/clipman-server-connection.txt</c
   <p>For a server whose published port is reachable only through a trusted LAN or VPN, explicitly allow that private plain-HTTP transport:</p>
 
   <pre><code>docker run --detach \
-  --name clipman-server \
+  --name Paxclip-server \
   --restart unless-stopped \
   -p 8080:8080 \
   -e CLIPMAN_ALLOW_INSECURE_REMOTE=true \
-  -v /opt/clipman-server:/data \
-  ghcr.io/onjlouis/clipman-server:latest</code></pre>
+  -v /opt/Paxclip-server:/data \
+  ghcr.io/onjlouis/Paxclip-server:latest</code></pre>
 
   <p>Do not use <code>CLIPMAN_ALLOW_INSECURE_REMOTE=true</code> for a port exposed directly to the public internet. Without TLS, reverse-proxy mode, or this deliberate trusted-network override, the container explains the required choices and stops instead of opening an insecure listener.</p>
 
@@ -222,24 +222,24 @@ Readable connection:   ~/.config/clipman-server/clipman-server-connection.txt</c
   <p>The server ZIP also includes a <code>Docker</code> folder with a Dockerfile for users who prefer to build the image locally from the downloaded package.</p>
 
   <h2 id="first-run">First Run</h2>
-  <p>Windows and macOS users should normally start Clipman Server through the app wrapper, not a terminal window. The wrapper starts the shared Python server in the background, keeps it out of Alt-Tab, the Dock, and Command-Tab, redirects output to logs, and provides a tray or status-menu interface for common actions.</p>
+  <p>Windows and macOS users should normally start Paxclip Server through the app wrapper, not a terminal window. The wrapper starts the shared Python server in the background, keeps it out of Alt-Tab, the Dock, and Command-Tab, redirects output to logs, and provides a tray or status-menu interface for common actions.</p>
 
   <h3>Windows</h3>
   <p>Run:</p>
 
-  <pre><code>Windows\Clipman Server.exe</code></pre>
+  <pre><code>Windows\Paxclip Server.exe</code></pre>
 
-  <p>Clipman Server appears in the Windows notification area. It does not open a console window and does not appear as a normal Alt-Tab window. Right-click the Clipman Server notification-area icon to copy connection details, open settings, open logs, restart the server, enable or disable startup, or quit.</p>
+  <p>Paxclip Server appears in the Windows notification area. It does not open a console window and does not appear as a normal Alt-Tab window. Right-click the Paxclip Server notification-area icon to copy connection details, open settings, open logs, restart the server, enable or disable startup, or quit.</p>
 
-  <p>The Windows EXE contains the shared server script and extracts it into <code>%LOCALAPPDATA%\Clipman Server\Runtime</code> when it starts. Windows users do not need to keep the Linux or macOS folders after extracting the package. Keep <code>Manual.html</code> and <code>LICENSE.txt</code> somewhere accessible for reference. Python 3 must still be installed because the EXE is a background wrapper around the shared Python server, not a bundled Python runtime.</p>
+  <p>The Windows EXE contains the shared server script and extracts it into <code>%LOCALAPPDATA%\Paxclip Server\Runtime</code> when it starts. Windows users do not need to keep the Linux or macOS folders after extracting the package. Keep <code>Manual.html</code> and <code>LICENSE.txt</code> somewhere accessible for reference. Python 3 must still be installed because the EXE is a background wrapper around the shared Python server, not a bundled Python runtime.</p>
 
   <h3>macOS</h3>
-  <p>The Mac server app requires macOS 13 or later, including macOS 26. Updates check the declared minimum macOS version before replacing the installed app. If an incompatible update has already been installed, download the current server ZIP and replace only <code>Clipman Server.app</code>; settings and databases remain in Application Support.</p>
+  <p>The Mac server app requires macOS 13 or later, including macOS 26. Updates check the declared minimum macOS version before replacing the installed app. If an incompatible update has already been installed, download the current server ZIP and replace only <code>Paxclip Server.app</code>; settings and databases remain in Application Support.</p>
   <p>Run:</p>
 
-  <pre><code>macOS/Clipman Server.app</code></pre>
+  <pre><code>macOS/Paxclip Server.app</code></pre>
 
-  <p>Clipman Server appears in the macOS menu bar. It does not keep a Terminal window open and does not appear in the Dock or Command-Tab. Click the Clipman Server menu-bar item to copy connection details, open settings, open logs, restart the server, enable or disable login startup, or quit.</p>
+  <p>Paxclip Server appears in the macOS menu bar. It does not keep a Terminal window open and does not appear in the Dock or Command-Tab. Click the Paxclip Server menu-bar item to copy connection details, open settings, open logs, restart the server, enable or disable login startup, or quit.</p>
 
   <p>The macOS app bundles the shared server script in its Resources folder and runs it with Python 3. Python 3 must be installed. The wrapper looks for <code>/opt/homebrew/bin/python3</code>, <code>/usr/local/bin/python3</code>, and <code>/usr/bin/python3</code>. On a clean Mac, install Python 3 with Homebrew, or install Apple's Command Line Tools if that provides <code>/usr/bin/python3</code> on your system.</p>
 
@@ -258,19 +258,19 @@ py -3 clipman_server.py          # Windows with the Python launcher</code></pre>
 
   <p>On first run, the server creates a settings file with a random persistent listening port, a random bearer token, a private data directory, a managed log file, and importable and readable connection files beside the settings file. New ports are chosen outside the range Windows normally reserves for temporary connections, so a Windows restart is less likely to make the saved port unavailable.</p>
 
-  <p>Later starts read existing settings without replacing the settings file when nothing has changed. Settings introduced by a newer server are applied in memory when they are absent from an older file; the file is not expanded merely because those defaults were missing. First-run defaults and deliberate command-line changes are still saved. Clipman Server also prevents two server processes from using the same data folder at once. A second process exits with a clear message; after a normal stop or a crash, the operating-system lock is released automatically, so an old lock marker does not require manual cleanup.</p>
+  <p>Later starts read existing settings without replacing the settings file when nothing has changed. Settings introduced by a newer server are applied in memory when they are absent from an older file; the file is not expanded merely because those defaults were missing. First-run defaults and deliberate command-line changes are still saved. Paxclip Server also prevents two server processes from using the same data folder at once. A second process exits with a clear message; after a normal stop or a crash, the operating-system lock is released automatically, so an old lock marker does not require manual cleanup.</p>
 
   <p>Show the token later with:</p>
 
   <pre><code>python3 clipman_server.py --show-token</code></pre>
 
   <h2 id="startup">Run at System Start</h2>
-  <p>Clipman Server is intended to run quietly in the background. Use the platform startup method below instead of leaving a terminal open.</p>
+  <p>Paxclip Server is intended to run quietly in the background. Use the platform startup method below instead of leaving a terminal open.</p>
 
   <h3>Windows Startup</h3>
   <ol>
-    <li>Start <code>Windows\Clipman Server.exe</code>.</li>
-    <li>Open the Clipman Server notification-area menu.</li>
+    <li>Start <code>Windows\Paxclip Server.exe</code>.</li>
+    <li>Open the Paxclip Server notification-area menu.</li>
     <li>Choose <strong>Run at Windows startup</strong>.</li>
   </ol>
 
@@ -278,8 +278,8 @@ py -3 clipman_server.py          # Windows with the Python launcher</code></pre>
 
   <h3>macOS Login Startup</h3>
   <ol>
-    <li>Start <code>macOS/Clipman Server.app</code>.</li>
-    <li>Open the Clipman Server status menu.</li>
+    <li>Start <code>macOS/Paxclip Server.app</code>.</li>
+    <li>Open the Paxclip Server status menu.</li>
     <li>Choose <strong>Run at Login</strong>.</li>
   </ol>
 
@@ -288,35 +288,35 @@ py -3 clipman_server.py          # Windows with the Python launcher</code></pre>
   <h3>Linux Startup</h3>
   <p>The Linux installer writes a user service for systemd or, with turnstile, runit. The portable helper starts the selected service type:</p>
 
-  <pre><code>clipmanserver start</code></pre>
+  <pre><code>Paxclipserver start</code></pre>
 
-  <p>On systemd, <code>clipmanserver start</code> also checks user lingering and attempts to enable it. The equivalent direct setup is:</p>
+  <p>On systemd, <code>Paxclipserver start</code> also checks user lingering and attempts to enable it. The equivalent direct setup is:</p>
 
   <pre><code>sudo loginctl enable-linger "$USER"
-systemctl --user enable --now clipman-server.service</code></pre>
+systemctl --user enable --now Paxclip-server.service</code></pre>
 
-  <p><code>clipmanserver status</code> reports whether start-at-boot without login is enabled. The installer does not later disable lingering automatically because other per-user services may depend on it. To disable it deliberately after removing all such services, run <code>sudo loginctl disable-linger "$USER"</code>.</p>
+  <p><code>Paxclipserver status</code> reports whether start-at-boot without login is enabled. The installer does not later disable lingering automatically because other per-user services may depend on it. To disable it deliberately after removing all such services, run <code>sudo loginctl disable-linger "$USER"</code>.</p>
 
-  <p>On runit, the service is supervised from <code>~/.config/service/clipman-server</code>. Use <code>clipmanserver status</code>, <code>clipmanserver restart</code>, and <code>clipmanserver stop</code> for everyday service control with either service manager.</p>
+  <p>On runit, the service is supervised from <code>~/.config/service/Paxclip-server</code>. Use <code>Paxclipserver status</code>, <code>Paxclipserver restart</code>, and <code>Paxclipserver stop</code> for everyday service control with either service manager.</p>
 
   <h2 id="updates">Updates</h2>
   <p>Server 2.7.2 fixes Mac packages accidentally requiring the build machine's newer macOS version. The Mac server now explicitly targets macOS 13 and later, including macOS 26, and checks an update's declared minimum macOS version before replacing the installed app. If the incompatible app can no longer launch, replace only the app from the current server ZIP; existing settings and history do not need to be recreated.</p>
   <p>Server 2.7.1 fixes a connection-handling bug that could make the server stop responding to every client while a stalled TLS handshake kept its listener busy. TLS handshakes now run in worker threads with a 15-second timeout, and idle HTTP connections expire after 60 seconds. The shared fix covers Linux, Docker and the Windows and Mac server wrappers. No client update or database migration is required. Fixes <a href="https://github.com/OnjLouis/Clipman/issues/92">issue #92</a>. Thanks to Victor Tsaran for the detailed report and reproduction.</p>
   <p>Starting with 2.7.0, ZIP updates also require a pinned publisher signature. Missing or invalid signatures stop the update before files are replaced. Linux uses OpenSSL to verify it. Older servers cannot enforce this on their first upgrade; subsequent updates use the new verifier. See <a href="https://github.com/OnjLouis/Clipman/blob/main/ClipmanServer/ReleaseSignatures.md">server release signatures</a> for independent verification and the transition limits.</p>
   <p>Server 2.7.0 adds an optional HTTPS browser interface for existing encrypted history. Search Text and Links, view and copy supported Rich Text and images, and send a Quick Clip without installing an app. Browser access is disabled by default, requires your server token and existing history password, and does not save a login. Native clients and their database format are unchanged. This resolves <a href="https://github.com/OnjLouis/Clipman/issues/83">issue #83</a>.</p>
-  <p>Clipman Server updates are published as a separate <code>ClipmanServer-...</code> ZIP. The <a href="https://onjlouis.github.io/Clipman/server/download.html">stable latest-server download</a> always resolves to the newest published server package. The server package can update itself without changing Clipman client settings or server databases, because those live in per-user data folders rather than inside the extracted download folder.</p>
+  <p>Paxclip Server updates are published as a separate <code>PaxclipServer-...</code> ZIP. The <a href="https://onjlouis.github.io/Clipman/server/download.html">stable latest-server download</a> always resolves to the newest published server package. The server package can update itself without changing Paxclip client settings or server databases, because those live in per-user data folders rather than inside the extracted download folder.</p>
 
   <p>Server 2.6.7 fixes Docker onboarding behind an HTTPS reverse proxy. Generated connection files now use the configured public HTTPS address and port rather than the private container port; the Docker example and file-retrieval instructions have been updated. Visiting the server root shows a minimal running message without exposing credentials. Temporary setup links remain time-limited and revocable, including when served through a separate VPN-only hostname. This resolves <a href="https://github.com/OnjLouis/Clipman/issues/76">issue #76</a> and <a href="https://github.com/OnjLouis/Clipman/issues/78">issue #78</a>.</p>
 
   <p>Server 2.6.6 enforces backup retention across every database bucket at startup and hourly thereafter, including inactive sync-rule and channel buckets. Newly created backups now use their actual creation time, so the pre-upload recovery copy for a database that has been idle longer than the retention period is not immediately mistaken for an expired backup.</p>
 
-  <p>Server 2.6.5 publishes the official container as one multi-platform image for 64-bit x86, 64-bit ARM and 32-bit ARMv7 systems, including current and older Raspberry Pi installations. It also tightens database bucket path validation, requires TLS 1.2 or newer during Linux server updates, directs temporary iPhone and iPad setup pages to Clipman on the App Store, and restores distinct keyboard shortcuts to the Windows certificate dialog. This incorporates <a href="https://github.com/OnjLouis/Clipman/pull/72">pull request #72</a> from Kyle Borah.</p>
+  <p>Server 2.6.5 publishes the official container as one multi-platform image for 64-bit x86, 64-bit ARM and 32-bit ARMv7 systems, including current and older Raspberry Pi installations. It also tightens database bucket path validation, requires TLS 1.2 or newer during Linux server updates, directs temporary iPhone and iPad setup pages to Paxclip on the App Store, and restores distinct keyboard shortcuts to the Windows certificate dialog. This incorporates <a href="https://github.com/OnjLouis/Clipman/pull/72">pull request #72</a> from Kyle Borah.</p>
 
   <p>Server 2.6.4 improves private HTTPS certificate creation. Interactive Linux setup detects active non-loopback IPv4 and IPv6 addresses, lists them and asks whether to include them; Windows presents an accessible checked address list; and Mac offers Include All, Skip or Cancel. Each platform also accepts additional comma-separated hostnames. Existing explicit <code>--cert-host</code> and <code>--cert-ip</code> commands remain non-interactive for scripts and containers.</p>
 
-  <p>Server 2.6.3 makes user-systemd installations genuinely persistent on headless systems such as Raspberry Pi OS Lite. The installer and <code>clipmanserver start</code> detect and enable user lingering when permitted, <code>clipmanserver status</code> reports whether boot-without-login is enabled, and a blocked setup receives the exact administrator command required. This resolves <a href="https://github.com/OnjLouis/Clipman/issues/60">issue #60</a> without adding unnecessary keep-alive traffic.</p>
+  <p>Server 2.6.3 makes user-systemd installations genuinely persistent on headless systems such as Raspberry Pi OS Lite. The installer and <code>Paxclipserver start</code> detect and enable user lingering when permitted, <code>Paxclipserver status</code> reports whether boot-without-login is enabled, and a blocked setup receives the exact administrator command required. This resolves <a href="https://github.com/OnjLouis/Clipman/issues/60">issue #60</a> without adding unnecessary keep-alive traffic.</p>
 
-  <p>Server 2.6.2 fixes updates on runit systems such as Void Linux. Update backups preserve persistent service definitions without trying to copy the live <code>supervise</code> directory or its named pipes, and rollback retains active supervision state instead of deleting it. Users affected while running an older updater can install the current server package once with the normal Linux installer; later <code>clipmanserver update</code> commands use the corrected updater. This closes <a href="https://github.com/OnjLouis/Clipman/issues/54">issue #54</a>.</p>
+  <p>Server 2.6.2 fixes updates on runit systems such as Void Linux. Update backups preserve persistent service definitions without trying to copy the live <code>supervise</code> directory or its named pipes, and rollback retains active supervision state instead of deleting it. Users affected while running an older updater can install the current server package once with the normal Linux installer; later <code>Paxclipserver update</code> commands use the corrected updater. This closes <a href="https://github.com/OnjLouis/Clipman/issues/54">issue #54</a>.</p>
 
   <p>Server 2.6.1 preserves the configured service account as the owner when an administrator changes settings or creates a temporary setup link on a hardened system installation. This keeps the live service able to read its private <code>0600</code> settings and setup-state files.</p>
 
@@ -324,7 +324,7 @@ systemctl --user enable --now clipman-server.service</code></pre>
 
   <p>Server 2.5.0 adds native runit and turnstile support for Void Linux and other runit systems while retaining the existing systemd and manual-start choices. It also prevents two server processes from writing to the same data folder, and ordinary startup no longer rewrites an existing settings file merely to apply missing defaults in memory. Installed Linux maintenance commands briefly stop an active managed service, perform the protected operation, and restart it even when the operation is refused. This incorporates <a href="https://github.com/OnjLouis/Clipman/pull/51">pull request #51</a> and closes the maintainer review in <a href="https://github.com/OnjLouis/Clipman/issues/52">issue #52</a>.</p>
 
-  <p>Server 2.4.3 adds supported management and transactional updates for existing system-wide Linux services. Administrators can retain a dedicated service account and hardened service definition while using the normal <code>clipmanserver</code> commands. Program replacement preserves file ownership and permissions, verifies the restarted server locally, and restores the previous program if the health check fails.</p>
+  <p>Server 2.4.3 adds supported management and transactional updates for existing system-wide Linux services. Administrators can retain a dedicated service account and hardened service definition while using the normal <code>Paxclipserver</code> commands. Program replacement preserves file ownership and permissions, verifies the restarted server locally, and restores the previous program if the health check fails.</p>
 
   <p>Server 2.4.2 adds a safe Linux command for changing the listening host, prevents connection files from containing unusable wildcard addresses, and restores the previous working configuration if a new address cannot start. This resolves <a href="https://github.com/OnjLouis/Clipman/issues/48">issue #48</a>.</p>
 
@@ -332,7 +332,7 @@ systemctl --user enable --now clipman-server.service</code></pre>
 
   <p>Windows and macOS check daily for server updates and install them automatically by default. Use <strong>Install updates automatically</strong> in the notification-area or menu-bar menu to turn that behavior off or back on. <strong>Check for updates</strong> remains available for an immediate manual check. If a newer server ZIP is available, the wrapper downloads the ZIP, closes the wrapper, replaces the platform-specific server app, and starts the updated wrapper again.</p>
 
-  <p>Server 2.3.0 aligns the packaged server version with Clipman 2.3.0, makes automatic updates the default on Windows, macOS and new Linux installations, and ensures server updaters ignore ordinary Clipman client releases. Server and client releases remain independent after this point.</p>
+  <p>Server 2.3.0 aligns the packaged server version with Paxclip 2.3.0, makes automatic updates the default on Windows, macOS and new Linux installations, and ensures server updaters ignore ordinary Paxclip client releases. Server and client releases remain independent after this point.</p>
 
   <p>The Windows and macOS wrappers also support these command-line switches for scripts and diagnostics:</p>
 
@@ -342,79 +342,79 @@ systemctl --user enable --now clipman-server.service</code></pre>
     </thead>
     <tbody>
       <tr><td><code>--version</code></td><td>Show the server wrapper version.</td></tr>
-      <tr><td><code>--check-updates</code></td><td>Check GitHub releases for a newer Clipman Server package.</td></tr>
-      <tr><td><code>--install-update</code></td><td>Check for a newer Clipman Server package and install it if one is available.</td></tr>
+      <tr><td><code>--check-updates</code></td><td>Check GitHub releases for a newer Paxclip Server package.</td></tr>
+      <tr><td><code>--install-update</code></td><td>Check for a newer Paxclip Server package and install it if one is available.</td></tr>
       <tr><td><code>--install-update --silent</code></td><td>Install a newer server package without prompting when possible.</td></tr>
     </tbody>
   </table>
 
   <p>Installed Linux servers provide:</p>
 
-  <pre><code>clipmanserver check-update
-clipmanserver update</code></pre>
+  <pre><code>Paxclipserver check-update
+Paxclipserver update</code></pre>
 
   <p>Every server updater downloads the exact versioned server ZIP over HTTPS and requires its GitHub SHA-256 digest before replacing program files. Linux additionally rejects unsafe archive paths, checks the package manifest, and stages the replacement. A normal per-user update backs up its installed program, launcher, helper, and service files. A system-managed update snapshots only the program files it is permitted to replace. Neither mode includes settings, databases, logs, backups, certificates, or tokens. After installation it restarts the server and checks the health endpoint. If the updated service does not become healthy, the previous program files are restored and restarted automatically.</p>
 
   <p>New Linux installations support automatic daily updates with a systemd user timer or a supervised runit update service. Use these commands to inspect, enable or disable them:</p>
 
-  <pre><code>clipmanserver enable-auto-updates
-clipmanserver update-status
-clipmanserver disable-auto-updates</code></pre>
+  <pre><code>Paxclipserver enable-auto-updates
+Paxclipserver update-status
+Paxclipserver disable-auto-updates</code></pre>
 
   <p>The systemd timer waits at least 15 minutes after boot, runs at most once per day with a randomized delay, and remembers a missed run. The runit update service waits 15 minutes after it starts and then checks once per day while it remains supervised. Container installations should continue updating by pulling a newer container image rather than modifying a running container.</p>
 
   <h3>Unavailable Listening Port</h3>
-  <p>If another program or the operating system reserves the saved listening port, Clipman Server reports <strong>port unavailable</strong> and stops instead of repeatedly restarting. Settings, tokens, certificates, databases, and backups remain unchanged. This resolves <a href="https://github.com/OnjLouis/Clipman/issues/37">issue #37</a>.</p>
+  <p>If another program or the operating system reserves the saved listening port, Paxclip Server reports <strong>port unavailable</strong> and stops instead of repeatedly restarting. Settings, tokens, certificates, databases, and backups remain unchanged. This resolves <a href="https://github.com/OnjLouis/Clipman/issues/37">issue #37</a>.</p>
 
   <p>On Windows or macOS, open the server's notification-area or menu-bar menu and choose <strong>Change Listening Port</strong>. The server suggests an available persistent port, saves it, refreshes both connection files, and restarts. On an installed Linux server, run:</p>
 
-  <pre><code>clipmanserver port</code></pre>
+  <pre><code>Paxclipserver port</code></pre>
 
-  <p>You can also specify a checked port directly, for example <code>clipmanserver port 25766</code>. After changing the port, update the server address on every Clipman client or import the refreshed <code>clipman-server-connection.clpconf</code> file. Changing the port does not change the token or choose a different database bucket.</p>
+  <p>You can also specify a checked port directly, for example <code>Paxclipserver port 25766</code>. After changing the port, update the server address on every Paxclip client or import the refreshed <code>Paxclip-server-connection.clpconf</code> file. Changing the port does not change the token or choose a different database bucket.</p>
 
   <h2 id="temporary-setup">Temporary Browser Setup</h2>
-  <p>Temporary browser setup is an easier way to configure another Clipman client without leaving a permanent connection page online. On Windows or macOS, open the server menu and choose <strong>Create Temporary Setup Link</strong>. The server copies the URL, opens it in the default browser, and reports its expiry and download limit. Choose <strong>Revoke Temporary Setup Link</strong> as soon as onboarding is complete.</p>
+  <p>Temporary browser setup is an easier way to configure another Paxclip client without leaving a permanent connection page online. On Windows or macOS, open the server menu and choose <strong>Create Temporary Setup Link</strong>. The server copies the URL, opens it in the default browser, and reports its expiry and download limit. Choose <strong>Revoke Temporary Setup Link</strong> as soon as onboarding is complete.</p>
 
   <p>On an installed Linux server, use:</p>
 
-  <pre><code>clipmanserver setup-link
-clipmanserver revoke-setup-link</code></pre>
+  <pre><code>Paxclipserver setup-link
+Paxclipserver revoke-setup-link</code></pre>
 
   <p>The default link lasts 30 minutes and permits five connection-file downloads. Optional values set the lifetime in minutes and download count:</p>
 
-  <pre><code>clipmanserver setup-link 10 2</code></pre>
+  <pre><code>Paxclipserver setup-link 10 2</code></pre>
 
-  <p>Creating another link replaces the previous one. The server stores only a hash of the random setup code in <code>clipman-server-setup-link.json</code>; it does not store the usable setup URL. A successful connection-file download consumes one use before the file is sent, so an interrupted transfer can consume a use without exposing additional credentials. Browser previews and <code>HEAD</code> requests do not consume a use.</p>
+  <p>Creating another link replaces the previous one. The server stores only a hash of the random setup code in <code>Paxclip-server-setup-link.json</code>; it does not store the usable setup URL. A successful connection-file download consumes one use before the file is sent, so an interrupted transfer can consume a use without exposing additional credentials. Browser previews and <code>HEAD</code> requests do not consume a use.</p>
 
-  <p>The page contains one explicit connection-file download, concise platform instructions, links to current Clipman downloads, and no scripts, analytics, external images, or automatic download. Browser identification is used only to put the most relevant instruction first; instructions and download links for every platform remain available.</p>
+  <p>The page contains one explicit connection-file download, concise platform instructions, links to current Paxclip downloads, and no scripts, analytics, external images, or automatic download. Browser identification is used only to put the most relevant instruction first; instructions and download links for every platform remain available.</p>
 
-  <p>The downloaded file contains the permanent server token and, when configured, the public private-certificate authority. It never contains the Clipman history password. Treat it like the ordinary connection file: transfer it only to a device you control and delete it after import.</p>
+  <p>The downloaded file contains the permanent server token and, when configured, the public private-certificate authority. It never contains the Paxclip history password. Treat it like the ordinary connection file: transfer it only to a device you control and delete it after import.</p>
 
-  <p>For a private LAN, Tailscale, or another VPN, Clipman Server can infer the browser URL from <code>AdvertiseHost</code> and <code>Port</code>. For a public reverse proxy, add its HTTPS root to the live settings file, for example:</p>
+  <p>For a private LAN, Tailscale, or another VPN, Paxclip Server can infer the browser URL from <code>AdvertiseHost</code> and <code>Port</code>. For a public reverse proxy, add its HTTPS root to the live settings file, for example:</p>
 
   <pre><code>"SetupBaseUrl": "https://clipman.example"</code></pre>
 
-  <p>Public HTTP setup links are refused even if the main server listener was deliberately allowed to use insecure remote HTTP. Direct private-CA HTTPS can also be used, but the browser must already trust that private authority; the downloaded <code>.clpconf</code> continues to provide app-specific trust to Clipman itself.</p>
+  <p>Public HTTP setup links are refused even if the main server listener was deliberately allowed to use insecure remote HTTP. Direct private-CA HTTPS can also be used, but the browser must already trust that private authority; the downloaded <code>.clpconf</code> continues to provide app-specific trust to Paxclip itself.</p>
 
   <h2 id="browser-history">Optional Browser History</h2>
   <p>Browser history is separate from temporary onboarding. An administrator must explicitly enable it. It remains available at <code>https://your-server.example/web/</code> while enabled; it is not an expiring setup link. Use only a trusted device and browser, and follow your employer's installation and network policies.</p>
   <h3>Enable or disable access</h3>
   <p>Configure working HTTPS first. On Windows or Mac, choose <strong>Enable browser access</strong> in the server tray or menu extra, then <strong>Open browser history</strong>. Enabling validates the configuration before saving it and restarts the server. Choosing Enable browser access again disables it.</p>
   <p>For an installed Linux user service:</p>
-  <pre><code>clipman-server --enable-web-client
-clipmanserver restart
-clipman-server --show-web-url</code></pre>
-  <p>Disable with <code>clipman-server --disable-web-client</code>, then restart. <code>clipman-server</code> is the installed program launcher; <code>clipmanserver</code> manages its service. For a system service, pass its normal <code>--config</code> path to <code>clipman_server.py</code> and restart that service. These switches change settings and exit; they do not start another listener. The packaged server contains its browser assets even when an older updater replaces only the server program.</p>
+  <pre><code>Paxclip-server --enable-web-client
+Paxclipserver restart
+Paxclip-server --show-web-url</code></pre>
+  <p>Disable with <code>Paxclip-server --disable-web-client</code>, then restart. <code>Paxclip-server</code> is the installed program launcher; <code>Paxclipserver</code> manages its service. For a system service, pass its normal <code>--config</code> path to <code>clipman_server.py</code> and restart that service. These switches change settings and exit; they do not start another listener. The packaged server contains its browser assets even when an older updater replaces only the server program.</p>
   <h3>HTTPS and reverse proxies</h3>
-  <p>Direct HTTPS uses the existing certificate and advertised server address. A private authority must be trusted by the browser or operating system; importing it into a native Clipman profile does not establish browser trust. Do not bypass certificate warnings. A public certificate is usually simpler for browsers.</p>
-  <p>Behind an HTTPS reverse proxy, set <code>AdvertiseUrl</code> to the public HTTPS origin and <code>WebProxyAddresses</code> to the exact IP addresses of the proxies that connect to Clipman. The proxy must replace upstream <code>Host</code> with that public hostname and port, and replace <code>X-Forwarded-Proto</code> with <code>https</code>. Keep the upstream listener private. Forward the existing API and <code>/web/</code> unchanged; an additional URL prefix is not supported. Forwarded headers from other peers are not trusted.</p>
+  <p>Direct HTTPS uses the existing certificate and advertised server address. A private authority must be trusted by the browser or operating system; importing it into a native Paxclip profile does not establish browser trust. Do not bypass certificate warnings. A public certificate is usually simpler for browsers.</p>
+  <p>Behind an HTTPS reverse proxy, set <code>AdvertiseUrl</code> to the public HTTPS origin and <code>WebProxyAddresses</code> to the exact IP addresses of the proxies that connect to Paxclip. The proxy must replace upstream <code>Host</code> with that public hostname and port, and replace <code>X-Forwarded-Proto</code> with <code>https</code>. Keep the upstream listener private. Forward the existing API and <code>/web/</code> unchanged; an additional URL prefix is not supported. Forwarded headers from other peers are not trusted.</p>
   <pre><code>python3 clipman_server.py --config /path/to/settings.json \
   --advertise-url https://clip.example.com \
   --web-proxy-address 127.0.0.1 --enable-web-client</code></pre>
   <p>In Docker, use <code>CLIPMAN_WEB_CLIENT=true</code> with direct TLS, or with <code>CLIPMAN_IS_BEHIND_REVERSE_PROXY=true</code>, <code>CLIPMAN_ADVERTISE_URL</code>, and <code>CLIPMAN_WEB_PROXY_ADDRESSES</code>. The last variable is a space-separated list of literal proxy peer IPs, not client addresses, hostnames or networks. The example IP is appropriate only when it is actually the proxy peer. Setting <code>CLIPMAN_WEB_CLIENT=false</code> disables access at container startup; omitting it preserves the saved setting.</p>
   <h3>Use existing history</h3>
   <p>Open the browser address, enter the server token or import its connection file, then enter your existing nonblank history password. The browser refuses to create a missing history bucket, so an incorrect password cannot silently create an empty history. Its connection file must refer to this same HTTPS origin. Plain or compressed, unencrypted history is not supported.</p>
-  <p>Search Text, Links, Rich Text, or combined Text and Links. Numbered page controls appear above and below the list, with a Page navigation heading below. Links open separately without opener access to Clipman. Rich Text supports semantic HTML and bounded PNG/JPEG images; active content, external images and styling are removed. RTF-only entries can be viewed and copied as plain text. Stored history is not altered by these display limits.</p>
+  <p>Search Text, Links, Rich Text, or combined Text and Links. Numbered page controls appear above and below the list, with a Page navigation heading below. Links open separately without opener access to Paxclip. Rich Text supports semantic HTML and bounded PNG/JPEG images; active content, external images and styling are removed. RTF-only entries can be viewed and copied as plain text. Stored history is not altered by these display limits.</p>
   <p>Quick Clip adds plain text or a link. Enter inserts a new line; Control+Enter or Command+Enter sends it. Clipboard permissions vary by browser, so manual copy and ordinary text-field paste remain available. Choose Refresh for changes from other clients. Navigation and search use loaded history without extra requests; there is no background polling. The full encrypted history is downloaded before filtering, so large histories and slow networks can take time.</p>
   <p>Editing, deleting, file history, templates and machine-local Secrets are not available here. Use a native client for those operations. Channel subscriptions follow existing sync rules; they are not per-user access control.</p>
   <h3>Privacy limits</h3>
@@ -422,15 +422,15 @@ clipman-server --show-web-url</code></pre>
   <p>However, the browser executes code supplied by your server and proxy. A compromised host, extension or borrowed computer can read what you unlock; HTTPS does not make an untrusted device safe. No-cache headers and Disconnect cannot guarantee memory erasure, clear the OS clipboard or retract an upload already received by the server. Disabling the interface stops its normal requests but does not revoke a token or password someone knows. Use strong, distinct passwords and keep the server and browser updated.</p>
 
   <h2 id="connection-info">Connection Files</h2>
-  <p><code>clipman-server-connection.clpconf</code> exists so users do not have to open or edit JSON settings or copy individual values. Import it from the server section of Clipman Settings or Preferences. On Android and iOS, you can instead open the file directly from the system file browser. Clipman requires the normal device unlock, displays the server address for review, keeps the token hidden, requires a nonblank history password, and waits for <strong>Save</strong> before applying it.</p>
+  <p><code>Paxclip-server-connection.clpconf</code> exists so users do not have to open or edit JSON settings or copy individual values. Import it from the server section of Paxclip Settings or Preferences. On Android and iOS, you can instead open the file directly from the system file browser. Paxclip requires the normal device unlock, displays the server address for review, keeps the token hidden, requires a nonblank history password, and waits for <strong>Save</strong> before applying it.</p>
 
-  <p>The server also writes <code>clipman-server-connection.txt</code> for readable manual setup and older clients. It contains:</p>
+  <p>The server also writes <code>Paxclip-server-connection.txt</code> for readable manual setup and older clients. It contains:</p>
 
   <pre><code>Server address:
 Port:
 Token:</code></pre>
 
-  <p>Both files contain the private server token. After every Clipman client has been configured, delete them or move the details to a password manager. If both are deleted, the server will not recreate them on every launch. On Windows and macOS, use the wrapper menu's <strong>Copy connection details</strong> command when you need the address, port, and token again.</p>
+  <p>Both files contain the private server token. After every Paxclip client has been configured, delete them or move the details to a password manager. If both are deleted, the server will not recreate them on every launch. On Windows and macOS, use the wrapper menu's <strong>Copy connection details</strong> command when you need the address, port, and token again.</p>
 
   <p>Default connection-details locations are:</p>
 
@@ -439,16 +439,16 @@ Token:</code></pre>
       <tr><th>Platform</th><th>Importable connection file</th></tr>
     </thead>
     <tbody>
-      <tr><td>Windows wrapper</td><td><code>%LOCALAPPDATA%\Clipman Server\clipman-server-connection.clpconf</code></td></tr>
-      <tr><td>macOS wrapper</td><td><code>~/Library/Application Support/Clipman Server/clipman-server-connection.clpconf</code></td></tr>
-      <tr><td>Linux installer</td><td><code>~/.config/clipman-server/clipman-server-connection.clpconf</code></td></tr>
-      <tr><td>Direct package run</td><td><code>./Settings/clipman-server-connection.clpconf</code></td></tr>
+      <tr><td>Windows wrapper</td><td><code>%LOCALAPPDATA%\Paxclip Server\Paxclip-server-connection.clpconf</code></td></tr>
+      <tr><td>macOS wrapper</td><td><code>~/Library/Application Support/Paxclip Server/Paxclip-server-connection.clpconf</code></td></tr>
+      <tr><td>Linux installer</td><td><code>~/.config/Paxclip-server/Paxclip-server-connection.clpconf</code></td></tr>
+      <tr><td>Direct package run</td><td><code>./Settings/Paxclip-server-connection.clpconf</code></td></tr>
     </tbody>
   </table>
 
   <p>On Linux installs, recreate the file intentionally with:</p>
 
-  <pre><code>clipmanserver connection</code></pre>
+  <pre><code>Paxclipserver connection</code></pre>
 
   <p>Without the Linux installer, run the Python server directly:</p>
 
@@ -458,15 +458,15 @@ py -3 clipman_server.py --write-connection-info          # Windows with the Pyth
   <h2 id="settings-example">Commented Settings Example</h2>
   <p>The server package includes a commented settings example:</p>
 
-  <pre><code>clipman-server-settings.example.jsonc</code></pre>
+  <pre><code>Paxclip-server-settings.example.jsonc</code></pre>
 
   <p>This file lists every server setting, explains what it does, and shows common values for private networks, VPNs, direct HTTPS, logging, and backups. It is meant to be read beside the manual when the real settings file feels too terse.</p>
 
-  <p>The live settings file is ordinary JSON and does not support comments. Do not paste the whole commented example over the live settings file. Instead, copy the specific setting names and values you want into <code>clipman-server-settings.json</code>, then restart Clipman Server.</p>
+  <p>The live settings file is ordinary JSON and does not support comments. Do not paste the whole commented example over the live settings file. Instead, copy the specific setting names and values you want into <code>Paxclip-server-settings.json</code>, then restart Paxclip Server.</p>
 
-  <p>If you run Clipman Server through the Windows or macOS wrapper, use the wrapper menu to open the settings folder. On Linux installs, the settings file normally lives at:</p>
+  <p>If you run Paxclip Server through the Windows or macOS wrapper, use the wrapper menu to open the settings folder. On Linux installs, the settings file normally lives at:</p>
 
-  <pre><code>~/.config/clipman-server/clipman-server-settings.json</code></pre>
+  <pre><code>~/.config/Paxclip-server/Paxclip-server-settings.json</code></pre>
 
   <h2 id="linux-helper">Linux Helper Commands</h2>
   <p>The Linux installer creates two launchers in <code>~/.local/bin</code>:</p>
@@ -476,56 +476,56 @@ py -3 clipman_server.py --write-connection-info          # Windows with the Pyth
       <tr><th>Command</th><th>Purpose</th></tr>
     </thead>
     <tbody>
-      <tr><td><code>clipman-server</code></td><td>Runs the server program directly and accepts every advanced command-line switch.</td></tr>
-      <tr><td><code>clipmanserver</code></td><td>Linux-only friendly helper for common admin tasks.</td></tr>
+      <tr><td><code>Paxclip-server</code></td><td>Runs the server program directly and accepts every advanced command-line switch.</td></tr>
+      <tr><td><code>Paxclipserver</code></td><td>Linux-only friendly helper for common admin tasks.</td></tr>
     </tbody>
   </table>
 
   <p>Helper commands:</p>
 
-  <pre><code>clipmanserver start
-clipmanserver stop
-clipmanserver restart
-clipmanserver status
-clipmanserver list
-clipmanserver list-json
-clipmanserver prune [days]
-clipmanserver delete &lt;database-id&gt;
-clipmanserver force-delete &lt;database-id&gt;
-clipmanserver console
-clipmanserver token
-clipmanserver connection
-clipmanserver host [listening-address] [client-address]
-clipmanserver version
-clipmanserver check-update
-clipmanserver update
-clipmanserver enable-auto-updates
-clipmanserver disable-auto-updates
-clipmanserver update-status</code></pre>
+  <pre><code>Paxclipserver start
+Paxclipserver stop
+Paxclipserver restart
+Paxclipserver status
+Paxclipserver list
+Paxclipserver list-json
+Paxclipserver prune [days]
+Paxclipserver delete &lt;database-id&gt;
+Paxclipserver force-delete &lt;database-id&gt;
+Paxclipserver console
+Paxclipserver token
+Paxclipserver connection
+Paxclipserver host [listening-address] [client-address]
+Paxclipserver version
+Paxclipserver check-update
+Paxclipserver update
+Paxclipserver enable-auto-updates
+Paxclipserver disable-auto-updates
+Paxclipserver update-status</code></pre>
 
   <p><code>start</code>, <code>stop</code>, <code>restart</code>, and <code>status</code> use the installed user systemd or turnstile-managed runit service when available. <code>console</code> runs the server in the current terminal so you can see messages directly. Pressing Ctrl+C in console mode stops the server cleanly. <code>host</code> without an address reports the current listener; with an address it updates the setting, refreshes the connection files, restarts, and verifies the server. If it fails, the previous configuration is restored. <code>list</code> shows shortened IDs for easy reading; <code>list-json</code> shows full IDs for maintenance. <code>prune</code> moves buckets inactive for the configured number of days, or for the number you type after the command. <code>delete</code> refuses buckets touched in the last 24 hours; <code>force-delete</code> is the deliberate override for a bucket you have checked carefully. Because the server protects its data root with an exclusive process lock, the installed helper briefly stops a running managed service for confirmed prune or delete work and always attempts to restart it afterward. The update commands use the safe update and rollback process described above.</p>
 
   <h2 id="existing-history">Starting With Existing History</h2>
-  <p>Do not manually copy an existing <code>.clipdb</code> into the server's database folders. Server database buckets are derived by Clipman clients from the server token and the Clipman history password. The server deliberately does not know that history password, so it cannot safely decide which bucket an imported file belongs in.</p>
+  <p>Do not manually copy an existing <code>.clipdb</code> into the server's database folders. Server database buckets are derived by Paxclip clients from the server token and the Paxclip history password. The server deliberately does not know that history password, so it cannot safely decide which bucket an imported file belongs in.</p>
 
-  <p>To start a new server from an existing history, use the Clipman client that already has the history you want:</p>
+  <p>To start a new server from an existing history, use the Paxclip client that already has the history you want:</p>
 
   <ol>
-    <li>Install and start Clipman Server.</li>
-    <li>Import <code>clipman-server-connection.clpconf</code> in Clipman Preferences, or copy the address and token from the readable text file.</li>
-    <li>On the Clipman client that already has the desired history, open Preferences.</li>
-    <li>Set Storage type to <strong>Clipman Server</strong>, enter the server address and token, and keep the same Clipman history password.</li>
+    <li>Install and start Paxclip Server.</li>
+    <li>Import <code>Paxclip-server-connection.clpconf</code> in Paxclip Preferences, or copy the address and token from the readable text file.</li>
+    <li>On the Paxclip client that already has the desired history, open Preferences.</li>
+    <li>Set Storage type to <strong>Paxclip Server</strong>, enter the server address and token, and keep the same Paxclip history password.</li>
     <li>Let that client connect first. It will upload or merge the existing history into the correct password-scoped server bucket.</li>
     <li>Then connect the other clients using the same server token and history password.</li>
   </ol>
 
   <h2 id="client-settings">Client Settings</h2>
-  <p>In Clipman Preferences:</p>
+  <p>In Paxclip Preferences:</p>
 
   <ol>
-    <li>Choose <strong>Import server file</strong> and select <code>clipman-server-connection.clpconf</code>, or enter the server host and token manually.</li>
+    <li>Choose <strong>Import server file</strong> and select <code>Paxclip-server-connection.clpconf</code>, or enter the server host and token manually.</li>
     <li>Review the imported server address, then save Preferences.</li>
-    <li>Keep the Clipman data folder local to that machine. It is used for settings and cache.</li>
+    <li>Keep the Paxclip data folder local to that machine. It is used for settings and cache.</li>
   </ol>
 
   <p>The server path is an additional storage path, not a replacement for local cache and settings.</p>
@@ -533,57 +533,57 @@ clipmanserver update-status</code></pre>
   <h2 id="private-network">Private LAN or VPN</h2>
   <p>For an installed Tailscale-only server, bind directly to its Tailscale address:</p>
 
-  <pre><code>clipmanserver host 100.64.0.10</code></pre>
+  <pre><code>Paxclipserver host 100.64.0.10</code></pre>
 
   <p>Replace the example with the server's own Tailscale address. If a server has already been deliberately configured to allow an all-interface HTTP listener, give clients a real reachable address by providing both values:</p>
 
-  <pre><code>clipmanserver host 0.0.0.0 100.64.0.10</code></pre>
+  <pre><code>Paxclipserver host 0.0.0.0 100.64.0.10</code></pre>
 
   <p>The first value controls where the server listens. The optional second value is written to connection files for clients. Wildcard values such as <code>0.0.0.0</code> and <code>::</code> are never exported as client destinations. The <code>host</code> command does not weaken HTTP security checks or enable public insecure listening.</p>
 
-  <p>Then configure Clipman clients with:</p>
+  <p>Then configure Paxclip clients with:</p>
 
   <pre><code>clipman://server-name-or-tailscale-ip:port</code></pre>
 
   <p>Only use this when the port is reachable only from trusted private networks or VPN clients.</p>
 
   <h2 id="private-ca">Private-CA HTTPS</h2>
-  <p>Clipman Server can create its own private certificate authority and a server certificate for people who want HTTPS without buying a certificate or publishing a private server through public DNS. OpenSSL is required. The generated private keys stay in the server settings folder and must never be copied to client devices.</p>
+  <p>Paxclip Server can create its own private certificate authority and a server certificate for people who want HTTPS without buying a certificate or publishing a private server through public DNS. OpenSSL is required. The generated private keys stay in the server settings folder and must never be copied to client devices.</p>
 
-  <p>On Windows, choose <strong>Create or renew HTTPS certificate</strong> from the Clipman Server notification-area menu. On macOS, use the same command in the menu-bar menu. On an installed Linux server, run:</p>
+  <p>On Windows, choose <strong>Create or renew HTTPS certificate</strong> from the Paxclip Server notification-area menu. On macOS, use the same command in the menu-bar menu. On an installed Linux server, run:</p>
 
-  <pre><code>clipmanserver cert</code></pre>
+  <pre><code>Paxclipserver cert</code></pre>
 
   <p>Interactive certificate creation detects the computer's active non-loopback IP addresses, shows the complete list, and asks whether to include them. It then accepts optional additional hostnames as a comma-separated list. Localhost, the configured listening and advertised addresses, and the computer name remain included automatically. Review detected addresses before accepting them, especially on computers with temporary VPN or IPv6 addresses.</p>
 
-  <p>For scripts and unattended setup, repeat <code>--cert-host</code> and <code>--cert-ip</code> explicitly for every DNS name or address clients use, for example <code>clipmanserver cert --cert-host server-name --cert-ip 100.64.0.10</code>. Supplying either option keeps the command non-interactive. The server reuses its existing private authority during normal renewal, creates a new server certificate valid for 397 days, updates its HTTPS settings, and rewrites the connection files with an <code>https://</code> address. Creating a new authority with <code>--new-ca</code> is an explicit recovery operation because every connected client must import the replacement authority.</p>
+  <p>For scripts and unattended setup, repeat <code>--cert-host</code> and <code>--cert-ip</code> explicitly for every DNS name or address clients use, for example <code>Paxclipserver cert --cert-host server-name --cert-ip 100.64.0.10</code>. Supplying either option keeps the command non-interactive. The server reuses its existing private authority during normal renewal, creates a new server certificate valid for 397 days, updates its HTTPS settings, and rewrites the connection files with an <code>https://</code> address. Creating a new authority with <code>--new-ca</code> is an explicit recovery operation because every connected client must import the replacement authority.</p>
 
   <h3>Connect Current Clients</h3>
   <ol>
-    <li>Transfer <code>clipman-server-connection.clpconf</code> from the server settings folder through a channel you trust. The file contains the private server token as well as the public authority.</li>
-    <li>Open or import the file in Clipman. Review the displayed HTTPS host, authority subject, expiry date, and SHA-256 fingerprint.</li>
+    <li>Transfer <code>Paxclip-server-connection.clpconf</code> from the server settings folder through a channel you trust. The file contains the private server token as well as the public authority.</li>
+    <li>Open or import the file in Paxclip. Review the displayed HTTPS host, authority subject, expiry date, and SHA-256 fingerprint.</li>
     <li>Enter the history password separately, then choose Save or Apply. Importing alone does not change the active connection.</li>
     <li>Confirm that synchronization succeeds before removing any older operating-system trust entry.</li>
   </ol>
 
-  <p>Current clients validate the embedded authority and use it only inside Clipman, only for the reviewed HTTPS host. Hostname, validity, signing usage, and server-certificate purpose checks still apply. When an embedded authority is configured, Clipman does not fall back to a public system authority for that profile. Exporting the connection again preserves the authority when it still matches the saved host.</p>
+  <p>Current clients validate the embedded authority and use it only inside Paxclip, only for the reviewed HTTPS host. Hostname, validity, signing usage, and server-certificate purpose checks still apply. When an embedded authority is configured, Paxclip does not fall back to a public system authority for that profile. Exporting the connection again preserves the authority when it still matches the saved host.</p>
 
   <p>Windows and macOS server menus can copy the authority fingerprint. On an installed Linux server, run:</p>
 
-  <pre><code>clipmanserver fingerprint</code></pre>
+  <pre><code>Paxclipserver fingerprint</code></pre>
 
   <h3>Older Clients and Recovery</h3>
   <p>Older clients do not understand the embedded authority. For those clients, or for manual recovery, use <strong>Share certificate authority</strong> in the Windows or macOS server menu, or run:</p>
 
-  <pre><code>clipmanserver share-ca</code></pre>
+  <pre><code>Paxclipserver share-ca</code></pre>
 
-  <p>This temporarily serves the public <code>clipman-server-ca.crt</code> at a random high port and unguessable path. It stops after the first successful download or ten minutes. Use it only over a trusted LAN or VPN, and compare the SHA-256 fingerprint through a separate trusted channel. The sharing command never serves either private key.</p>
+  <p>This temporarily serves the public <code>Paxclip-server-ca.crt</code> at a random high port and unguessable path. It stops after the first successful download or ten minutes. Use it only over a trusted LAN or VPN, and compare the SHA-256 fingerprint through a separate trusted channel. The sharing command never serves either private key.</p>
 
-  <p>Legacy operating-system installation locations are Current User Trusted Root Certification Authorities on Windows, Keychain Access trust settings on macOS, user CA settings on Android, and configuration profiles plus Certificate Trust Settings on iPhone or iPad. After upgrading, import the refreshed <code>.clpconf</code>, verify synchronization, remove the old operating-system authority, restart Clipman, and verify synchronization again. Until the old authority is removed, it remains trusted outside Clipman.</p>
+  <p>Legacy operating-system installation locations are Current User Trusted Root Certification Authorities on Windows, Keychain Access trust settings on macOS, user CA settings on Android, and configuration profiles plus Certificate Trust Settings on iPhone or iPad. After upgrading, import the refreshed <code>.clpconf</code>, verify synchronization, remove the old operating-system authority, restart Paxclip, and verify synchronization again. Until the old authority is removed, it remains trusted outside Paxclip.</p>
 
-  <p>A different address will fail hostname validation even when the authority is correct. Changing the saved host clears app-specific authority trust and requires review or re-import. Removing the authority does not remove the server address, token, or history password, but a private-CA server will stop synchronizing unless the authority is imported again or remains trusted by the operating system. Clipman Server writes a warning to its log when the active certificate has fewer than 30 days remaining, and its health response includes the certificate expiry date. If either the certificate or key is missing, unreadable, or mismatched, the server refuses to open a listener and reports the exact configuration problem instead of falling back to HTTP.</p>
+  <p>A different address will fail hostname validation even when the authority is correct. Changing the saved host clears app-specific authority trust and requires review or re-import. Removing the authority does not remove the server address, token, or history password, but a private-CA server will stop synchronizing unless the authority is imported again or remains trusted by the operating system. Paxclip Server writes a warning to its log when the active certificate has fewer than 30 days remaining, and its health response includes the certificate expiry date. If either the certificate or key is missing, unreadable, or mismatched, the server refuses to open a listener and reports the exact configuration problem instead of falling back to HTTP.</p>
 
-  <p>The embedded-authority flow applies directly when Clipman Server terminates TLS itself. A reverse proxy with a publicly trusted certificate needs no embedded authority. A reverse proxy using a private authority requires that authority to be imported separately and bound to the public HTTPS host.</p>
+  <p>The embedded-authority flow applies directly when Paxclip Server terminates TLS itself. A reverse proxy with a publicly trusted certificate needs no embedded authority. A reverse proxy using a private authority requires that authority to be imported separately and bound to the public HTTPS host.</p>
 
   <h3>Docker</h3>
   <p>Set <code>CLIPMAN_SELF_SIGNED_CERT=true</code> to create and reuse a private authority in the mounted <code>/data</code> volume. Optional comma-separated <code>CLIPMAN_CERT_HOSTS</code> and <code>CLIPMAN_CERT_IPS</code> values add names and addresses to the server certificate. Keep the volume persistent: deleting it also deletes the private authority needed for renewal.</p>
@@ -606,103 +606,103 @@ clipmanserver update-status</code></pre>
   <h2 id="paths">Files and Paths</h2>
   <p>When run directly from the extracted server package, the settings and connection files stay beside that package:</p>
 
-  <pre><code>Settings file:      ./Settings/clipman-server-settings.json
-Importable connection: ./Settings/clipman-server-connection.clpconf
-Readable connection:   ./Settings/clipman-server-connection.txt</code></pre>
+  <pre><code>Settings file:      ./Settings/Paxclip-server-settings.json
+Importable connection: ./Settings/Paxclip-server-connection.clpconf
+Readable connection:   ./Settings/Paxclip-server-connection.txt</code></pre>
 
   <p>Default data and log locations depend on the operating system:</p>
 
   <h3>Linux</h3>
 
-  <pre><code>Settings:           ~/.config/clipman-server/clipman-server-settings.json
-Importable connection: ~/.config/clipman-server/clipman-server-connection.clpconf
-Readable connection:   ~/.config/clipman-server/clipman-server-connection.txt
-Databases:          ~/.local/share/clipman-server/Databases/&lt;database-id&gt;/clipman-history.clipdb
-Backups:            ~/.local/share/clipman-server/Databases/&lt;database-id&gt;/ServerBackups/
-Logs:               ~/.local/state/clipman-server/logs/clipman-server.log</code></pre>
+  <pre><code>Settings:           ~/.config/Paxclip-server/Paxclip-server-settings.json
+Importable connection: ~/.config/Paxclip-server/Paxclip-server-connection.clpconf
+Readable connection:   ~/.config/Paxclip-server/Paxclip-server-connection.txt
+Databases:          ~/.local/share/Paxclip-server/Databases/&lt;database-id&gt;/Paxclip-history.clipdb
+Backups:            ~/.local/share/Paxclip-server/Databases/&lt;database-id&gt;/ServerBackups/
+Logs:               ~/.local/state/Paxclip-server/logs/Paxclip-server.log</code></pre>
 
   <h3>Windows</h3>
 
-  <pre><code>Settings:           %LOCALAPPDATA%\Clipman Server\clipman-server-settings.json
-Importable connection: %LOCALAPPDATA%\Clipman Server\clipman-server-connection.clpconf
-Readable connection:   %LOCALAPPDATA%\Clipman Server\clipman-server-connection.txt
-Runtime script:     %LOCALAPPDATA%\Clipman Server\Runtime\clipman_server.py
-Databases:          %LOCALAPPDATA%\Clipman Server\Databases\&lt;database-id&gt;\clipman-history.clipdb
-Backups:            %LOCALAPPDATA%\Clipman Server\Databases\&lt;database-id&gt;\ServerBackups\
-Logs:               %LOCALAPPDATA%\Clipman Server\logs\clipman-server.log</code></pre>
+  <pre><code>Settings:           %LOCALAPPDATA%\Paxclip Server\Paxclip-server-settings.json
+Importable connection: %LOCALAPPDATA%\Paxclip Server\Paxclip-server-connection.clpconf
+Readable connection:   %LOCALAPPDATA%\Paxclip Server\Paxclip-server-connection.txt
+Runtime script:     %LOCALAPPDATA%\Paxclip Server\Runtime\clipman_server.py
+Databases:          %LOCALAPPDATA%\Paxclip Server\Databases\&lt;database-id&gt;\Paxclip-history.clipdb
+Backups:            %LOCALAPPDATA%\Paxclip Server\Databases\&lt;database-id&gt;\ServerBackups\
+Logs:               %LOCALAPPDATA%\Paxclip Server\logs\Paxclip-server.log</code></pre>
 
   <h3>macOS</h3>
 
-  <pre><code>Settings:           ~/Library/Application Support/Clipman Server/clipman-server-settings.json
-Importable connection: ~/Library/Application Support/Clipman Server/clipman-server-connection.clpconf
-Readable connection:   ~/Library/Application Support/Clipman Server/clipman-server-connection.txt
-Runtime script:     Clipman Server.app/Contents/Resources/clipman_server.py
-Databases:          ~/Library/Application Support/Clipman Server/Databases/&lt;database-id&gt;/clipman-history.clipdb
-Backups:            ~/Library/Application Support/Clipman Server/Databases/&lt;database-id&gt;/ServerBackups/
-Logs:               ~/Library/Logs/Clipman Server/logs/clipman-server.log</code></pre>
+  <pre><code>Settings:           ~/Library/Application Support/Paxclip Server/Paxclip-server-settings.json
+Importable connection: ~/Library/Application Support/Paxclip Server/Paxclip-server-connection.clpconf
+Readable connection:   ~/Library/Application Support/Paxclip Server/Paxclip-server-connection.txt
+Runtime script:     Paxclip Server.app/Contents/Resources/clipman_server.py
+Databases:          ~/Library/Application Support/Paxclip Server/Databases/&lt;database-id&gt;/Paxclip-history.clipdb
+Backups:            ~/Library/Application Support/Paxclip Server/Databases/&lt;database-id&gt;/ServerBackups/
+Logs:               ~/Library/Logs/Paxclip Server/logs/Paxclip-server.log</code></pre>
 
   <p>For a system service, use admin-owned paths such as:</p>
 
-  <pre><code>/etc/clipman-server/clipman-server-settings.json
-/var/lib/clipman-server
-/var/log/clipman-server/clipman-server.log</code></pre>
+  <pre><code>/etc/Paxclip-server/Paxclip-server-settings.json
+/var/lib/Paxclip-server
+/var/log/Paxclip-server/Paxclip-server.log</code></pre>
 
   <h2 id="multiple-databases">Multiple Databases</h2>
-  <p>As described in <a href="#sharing-a-server">Sharing One Server</a>, clients derive a server-side database ID from the server token and the Clipman history password. One server can therefore hold multiple separate Clipman histories without issuing a different token for each one.</p>
+  <p>As described in <a href="#sharing-a-server">Sharing One Server</a>, clients derive a server-side database ID from the server token and the Paxclip history password. One server can therefore hold multiple separate Paxclip histories without issuing a different token for each one.</p>
 
   <p>Clients using the same token and same history password use the same database bucket. Clients using a wrong or different history password use a different bucket and cannot overwrite the existing history.</p>
 
-  <p>Clients using Clipman's sync rules feature create further buckets under that same token and password: one additional bucket per sync channel, plus one small bucket holding the rules document. These behave like any other database bucket for maintenance purposes, including listing, backups, and stale-bucket pruning. Backups apply per bucket, so a channel bucket and the rules bucket each keep their own backup history alongside the core bucket. When a user deletes a channel from their sync rules, the client re-routes its entries elsewhere and then leaves that channel's bucket empty on the server; the server has no way to know the channel was deleted, so the emptied bucket is not removed automatically. An administrator can find and remove such orphaned buckets with the same <code>--delete-database</code> and stale-bucket tooling described below.</p>
+  <p>Clients using Paxclip's sync rules feature create further buckets under that same token and password: one additional bucket per sync channel, plus one small bucket holding the rules document. These behave like any other database bucket for maintenance purposes, including listing, backups, and stale-bucket pruning. Backups apply per bucket, so a channel bucket and the rules bucket each keep their own backup history alongside the core bucket. When a user deletes a channel from their sync rules, the client re-routes its entries elsewhere and then leaves that channel's bucket empty on the server; the server has no way to know the channel was deleted, so the emptied bucket is not removed automatically. An administrator can find and remove such orphaned buckets with the same <code>--delete-database</code> and stale-bucket tooling described below.</p>
 
   <h2 id="database-maintenance">Database Maintenance</h2>
   <p>The server records small metadata beside each database bucket, including when the bucket was first seen, last seen, and last written. This helps you spot old wrong-password buckets or test databases without opening the clipboard database itself. Last-seen metadata is throttled so routine polling does not write to disk every few seconds.</p>
 
   <p>List active database buckets:</p>
 
-  <pre><code>clipmanserver list</code></pre>
+  <pre><code>Paxclipserver list</code></pre>
 
   <p>To show full IDs for delete or scripts:</p>
 
-  <pre><code>clipmanserver list-json</code></pre>
+  <pre><code>Paxclipserver list-json</code></pre>
 
   <p>Or, without the Linux helper:</p>
 
   <pre><code>python3 clipman_server.py --list-databases
 python3 clipman_server.py --list-databases-json</code></pre>
 
-  <p>The server cannot reliably know that a database is permanently abandoned. A laptop might be turned off, a user might be travelling, or a client might only connect occasionally. For that reason, Clipman Server never silently erases database buckets. Stale cleanup moves old buckets into <code>DeletedDatabases</code> so you can restore or permanently remove them later.</p>
+  <p>The server cannot reliably know that a database is permanently abandoned. A laptop might be turned off, a user might be travelling, or a client might only connect occasionally. For that reason, Paxclip Server never silently erases database buckets. Stale cleanup moves old buckets into <code>DeletedDatabases</code> so you can restore or permanently remove them later.</p>
 
   <p>Automatic stale cleanup is disabled by default. To enable it, set <code>DatabasePruneDays</code> in the server settings file. For example, <code>DatabasePruneDays: 30</code> moves buckets that have not been seen or written for 30 days. The server checks once on startup and then every <code>DatabasePruneIntervalHours</code>, which defaults to 24 hours.</p>
 
   <p>To review stale buckets without changing anything:</p>
 
-  <pre><code>clipman-server --prune-databases-days 30              # Linux installed launcher
+  <pre><code>Paxclip-server --prune-databases-days 30              # Linux installed launcher
 python3 clipman_server.py --prune-databases-days 30   # direct package run</code></pre>
 
   <p>To move stale buckets out of the active database folder on Linux using the configured number of days:</p>
 
-  <pre><code>clipmanserver prune</code></pre>
+  <pre><code>Paxclipserver prune</code></pre>
 
   <p>To specify the number of days directly:</p>
 
-  <pre><code>clipmanserver prune 30</code></pre>
+  <pre><code>Paxclipserver prune 30</code></pre>
 
   <p>Without the Linux helper, use the direct server command:</p>
 
-  <pre><code>clipman-server --prune-databases-days 30 --confirm              # Linux installed launcher
+  <pre><code>Paxclip-server --prune-databases-days 30 --confirm              # Linux installed launcher
 python3 clipman_server.py --prune-databases-days 30 --confirm   # direct package run</code></pre>
 
   <p>To move one known bucket by ID on Linux:</p>
 
-  <pre><code>clipmanserver delete &lt;database-id&gt;</code></pre>
+  <pre><code>Paxclipserver delete &lt;database-id&gt;</code></pre>
 
   <p>This command refuses to move a bucket touched in the last 24 hours. That protects a real active database from being removed by mistake. If you have checked the full ID and are certain the recent bucket is disposable, use the deliberate override:</p>
 
-  <pre><code>clipmanserver force-delete &lt;database-id&gt;</code></pre>
+  <pre><code>Paxclipserver force-delete &lt;database-id&gt;</code></pre>
 
   <p>Without the Linux helper, use the direct server command:</p>
 
-  <pre><code>clipman-server --delete-database &lt;database-id&gt; --confirm              # Linux installed launcher
+  <pre><code>Paxclip-server --delete-database &lt;database-id&gt; --confirm              # Linux installed launcher
 python3 clipman_server.py --delete-database &lt;database-id&gt; --confirm   # direct package run</code></pre>
 
   <p>To bypass the 24-hour guard without the helper, add <code>--force-recent</code>.</p>
@@ -723,7 +723,7 @@ CreateBackupBeforeEveryUpload: true</code></pre>
 
   <p>When an upload is byte-for-byte identical to the database already on the server, the server returns the current revision without rewriting the file or creating another backup. This avoids unnecessary disk writes on small hosts such as Raspberry Pi systems.</p>
 
-  <p><code>MaxDatabaseBytes</code> limits the size of one uploaded database. The default is 67108864 bytes, or 64 MiB. Requests above that limit are rejected without changing the stored database. Increase it only if a legitimate Clipman history grows beyond that size.</p>
+  <p><code>MaxDatabaseBytes</code> limits the size of one uploaded database. The default is 67108864 bytes, or 64 MiB. Requests above that limit are rejected without changing the stored database. Increase it only if a legitimate Paxclip history grows beyond that size.</p>
 
   <h2 id="logs">Logs</h2>
   <p>The server writes rotating logs. Database IDs are redacted from request logs as:</p>
@@ -747,7 +747,7 @@ CreateBackupBeforeEveryUpload: true</code></pre>
 GET  /api/v1/database/&lt;database-id&gt;
 PUT  /api/v1/database/&lt;database-id&gt;</code></pre>
 
-  <p>Downloads return <code>X-Clipman-Revision</code> and <code>ETag</code>. Uploads may include <code>If-Match</code>. If another client wrote first, the server returns HTTP 409 so the client can download, merge, and retry instead of overwriting newer history.</p>
+  <p>Downloads return <code>X-Paxclip-Revision</code> and <code>ETag</code>. Uploads may include <code>If-Match</code>. If another client wrote first, the server returns HTTP 409 so the client can download, merge, and retry instead of overwriting newer history.</p>
   <p>Clients normally poll with <code>HEAD</code>. If polling fails repeatedly, clients back off and retry later while continuing to use their local cache.</p>
 </body>
 </html>

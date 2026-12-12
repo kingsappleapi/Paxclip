@@ -71,7 +71,7 @@ namespace Clipman
             {
                 ValidateServerTransferLength(response.ContentLength);
                 var stream = response.GetResponseStream();
-                if (stream == null) throw new InvalidDataException("Clipman Server returned an empty database response.");
+                if (stream == null) throw new InvalidDataException("Paxclip Server returned an empty database response.");
                 var buffer = new byte[64 * 1024];
                 int count;
                 while ((count = stream.Read(buffer, 0, buffer.Length)) > 0)
@@ -127,7 +127,7 @@ namespace Clipman
         {
             if (length > MaximumServerTransferBytes)
             {
-                throw new InvalidDataException("The Clipman Server database transfer exceeds the 272 MiB client safety limit.");
+                throw new InvalidDataException("The Paxclip Server database transfer exceeds the 272 MiB client safety limit.");
             }
         }
 
@@ -147,7 +147,7 @@ namespace Clipman
         {
             if (!IsConfigured)
             {
-                throw new InvalidOperationException("Clipman server host, token, and history password are required.");
+                throw new InvalidOperationException("Paxclip server host, token, and history password are required.");
             }
 
             NetworkSecurity.EnableModernTls();
@@ -157,7 +157,7 @@ namespace Clipman
             request.ReadWriteTimeout = 8000;
             request.AllowAutoRedirect = false;
             request.Headers["Authorization"] = "Bearer " + token.Trim();
-            request.UserAgent = "Clipman/" + VersionString();
+            request.UserAgent = "ClipVault/" + VersionString();
             if (privateAuthority != null)
             {
                 request.ServerCertificateValidationCallback = ValidatePrivateAuthority;
@@ -219,7 +219,7 @@ namespace Clipman
             if (!ServerSettingsSanitizer.TryParseCertificateAuthority(pem, serverUrl, out authority, out error) ||
                 authority == null)
             {
-                throw new InvalidDataException("Clipman could not use the configured private certificate authority: " + error);
+                throw new InvalidDataException("Paxclip could not use the configured private certificate authority: " + error);
             }
             if (!string.IsNullOrWhiteSpace(expectedHost) &&
                 !string.Equals(expectedHost.Trim(), authority.Host, StringComparison.OrdinalIgnoreCase))

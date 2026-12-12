@@ -2,7 +2,7 @@ import Foundation
 import MachO
 import XCTest
 import ClipmanCore
-@testable import Clipman
+@testable import ClipVault
 
 final class UpdateServiceTests: XCTestCase {
     @MainActor func testInstallerReplacesAppAndCleansStaging() throws {
@@ -20,10 +20,10 @@ final class UpdateServiceTests: XCTestCase {
     @MainActor private func exerciseInstaller(failure: String?) throws {
         let temporary = ProcessInfo.processInfo.environment["CLIPMAN_TEST_TEMP"].map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.temporaryDirectory
-        let root = temporary.appendingPathComponent("ClipmanUpdateTests-\(UUID().uuidString)").appendingPathComponent("Owner's update")
-        let target = root.appendingPathComponent("Applications/Clipman.app")
+        let root = temporary.appendingPathComponent("ClipVaultUpdateTests-\(UUID().uuidString)").appendingPathComponent("Owner's update")
+        let target = root.appendingPathComponent("Applications/ClipVault.app")
         let staging = root.appendingPathComponent("staging")
-        let source = staging.appendingPathComponent("extract/Clipman.app")
+        let source = staging.appendingPathComponent("extract/ClipVault.app")
         defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
         for folder in [target, source] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -50,7 +50,7 @@ final class UpdateServiceTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: target.appendingPathComponent("marker"), encoding: .utf8), failure == nil ? "new app" : "previous app")
         XCTAssertEqual(try String(contentsOf: settings, encoding: .utf8), "retained settings")
         let siblings = try FileManager.default.contentsOfDirectory(atPath: target.deletingLastPathComponent().path)
-        XCTAssertEqual(siblings, ["Clipman.app"], "Temporary replacement or rollback app was left behind.")
+        XCTAssertEqual(siblings, ["ClipVault.app"], "Temporary replacement or rollback app was left behind.")
         XCTAssertEqual(FileManager.default.fileExists(atPath: staging.path), failure != nil)
         if failure != nil { XCTAssertTrue(FileManager.default.fileExists(atPath: staging.appendingPathComponent("install.log").path)) }
     }
@@ -128,7 +128,7 @@ final class UpdateServiceTests: XCTestCase {
     @MainActor func testArchitectureValidationRejectsMissingOrMalformedExecutables() throws {
         let fixture = try makeApp(architectures: [.appleSilicon])
         defer { try? FileManager.default.removeItem(at: fixture.deletingLastPathComponent()) }
-        let executable = fixture.appendingPathComponent("Contents/MacOS/Clipman")
+        let executable = fixture.appendingPathComponent("Contents/MacOS/ClipVault")
         try Data("not a Mach-O executable".utf8).write(to: executable)
         XCTAssertThrowsError(try UpdateService().verifyArchitecture(of: fixture, architecture: .appleSilicon))
         try FileManager.default.removeItem(at: executable)
@@ -138,12 +138,12 @@ final class UpdateServiceTests: XCTestCase {
     private func makeApp(architectures: [MacReleaseAssetSelector.Architecture]) throws -> URL {
         let temporary = ProcessInfo.processInfo.environment["CLIPMAN_TEST_TEMP"].map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.temporaryDirectory
-        let root = temporary.appendingPathComponent("ClipmanUpdateTests-\(UUID().uuidString)")
-        let app = root.appendingPathComponent("Clipman.app")
+        let root = temporary.appendingPathComponent("ClipVaultUpdateTests-\(UUID().uuidString)")
+        let app = root.appendingPathComponent("ClipVault.app")
         let executables = app.appendingPathComponent("Contents/MacOS")
         try FileManager.default.createDirectory(at: executables, withIntermediateDirectories: true)
         let info: [String: Any] = [
-            "CFBundleExecutable": "Clipman", "CFBundlePackageType": "APPL",
+            "CFBundleExecutable": "ClipVault", "CFBundlePackageType": "APPL",
             "CFBundleIdentifier": "me.example.clipman.fixture.\(UUID().uuidString)"
         ]
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
@@ -180,7 +180,7 @@ final class UpdateServiceTests: XCTestCase {
                 binary.append(header(architecture))
             }
         }
-        try binary.write(to: executables.appendingPathComponent("Clipman"))
+        try binary.write(to: executables.appendingPathComponent("ClipVault"))
         return app
     }
 }

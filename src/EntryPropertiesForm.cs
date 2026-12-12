@@ -49,6 +49,7 @@ namespace Clipman
             var hasEmbeddedImage = entry != null && RichImageData.StoredByteCount(entry.RichText) > 0;
             Text = isNewEntry ? "Quick Clip" : "Clipboard Entry Properties";
             StartPosition = FormStartPosition.CenterParent;
+            Icon = ClipmanApplicationContext.GetApplicationIcon();
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MinimizeBox = false;
             MaximizeBox = false;
@@ -189,7 +190,7 @@ namespace Clipman
                 AccessibleName = hasEmbeddedImage ? "Image content" : "Clipboard text",
                 AccessibleDescription = hasEmbeddedImage
                     ? "This image content cannot be edited. Use the Name field to rename how the image appears."
-                    : "Clipboard text stored for this entry. Editing this field changes what Clipman copies for this entry."
+                    : "Clipboard text stored for this entry. Editing this field changes what Paxclip copies for this entry."
             };
             Controls.Add(textBox);
 
@@ -245,11 +246,11 @@ namespace Clipman
                 Location = new Point(255, 546),
                 Width = 135,
                 AccessibleName = "Template variables",
-                AccessibleDescription = "Shows the variables that Clipman can resolve in template entries."
+                AccessibleDescription = "Shows the variables that Paxclip can resolve in template entries."
             };
             variables.Click += (s, e) =>
             {
-                using (var viewer = new TextViewerForm("Template Variables", TemplateResolver.VariableReferenceText, "Template variables", "Available Clipman template variables.", true))
+                using (var viewer = new TextViewerForm("Template Variables", TemplateResolver.VariableReferenceText, "Template variables", "Available Paxclip template variables.", true))
                 {
                     viewer.ShowDialog(this);
                 }

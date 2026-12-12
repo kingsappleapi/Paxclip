@@ -1,6 +1,6 @@
 // Package handoff carries the user's place from one interface to the other.
 //
-// Clipman CLI ships two interchangeable browsers over the same history, and
+// Paxclip CLI ships two interchangeable browsers over the same history, and
 // neither can become the other in place: the full-screen interface owns the
 // terminal through tcell, so the running one has to stop and the caller has to
 // start the other.

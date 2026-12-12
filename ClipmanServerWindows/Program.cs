@@ -19,7 +19,7 @@ namespace ClipmanServerWrapper
 {
     internal static class Program
     {
-        private const string MutexName = "Local\\ClipmanPythonServerWrapper";
+        private const string MutexName = "Local\\ClipVaultPythonServerWrapper";
 
         [STAThread]
         private static int Main(string[] args)
@@ -34,7 +34,7 @@ namespace ClipmanServerWrapper
             {
                 if (!created)
                 {
-                    MessageBox.Show("Clipman Server is already running.", "Clipman Server", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show("Paxclip Server is already running.", "Paxclip Server", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return 0;
                 }
 
@@ -49,8 +49,8 @@ namespace ClipmanServerWrapper
 
     internal sealed class ServerTrayContext : ApplicationContext
     {
-        private const string StartupValueName = "Clipman Server";
-        private const string PreferencesRegistryPath = @"Software\Clipman Server";
+        private const string StartupValueName = "ClipVault Server";
+        private const string PreferencesRegistryPath = @"Software\ClipVault Server";
         private const string AutomaticUpdatesValueName = "AutomaticUpdates";
         private const int BindErrorExitCode = 20;
         private readonly string appDirectory;
@@ -76,10 +76,10 @@ namespace ClipmanServerWrapper
             this.appDirectory = appDirectory;
             settingsDirectory = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Clipman Server");
-            settingsPath = Path.Combine(settingsDirectory, "clipman-server-settings.json");
+                "Paxclip Server");
+            settingsPath = Path.Combine(settingsDirectory, "clipvault-server-settings.json");
             logDirectory = Path.Combine(settingsDirectory, "logs");
-            wrapperLogPath = Path.Combine(logDirectory, "clipman-server-wrapper.log");
+            wrapperLogPath = Path.Combine(logDirectory, "clipvault-server-wrapper.log");
             scriptPath = Path.Combine(settingsDirectory, "Runtime", "clipman_server.py");
 
             Directory.CreateDirectory(settingsDirectory);
@@ -89,8 +89,8 @@ namespace ClipmanServerWrapper
 
             tray = new NotifyIcon
             {
-                Icon = SystemIcons.Application,
-                Text = "Clipman Server: starting",
+                Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application,
+                Text = "Paxclip Server: starting",
                 Visible = true,
                 ContextMenuStrip = BuildMenu()
             };
@@ -105,11 +105,11 @@ namespace ClipmanServerWrapper
             menu.Opening += delegate
             {
                 menu.Items.Clear();
-                menu.Items.Add("Clipman Server: " + StatusText()).Enabled = false;
+                menu.Items.Add("Paxclip Server: " + StatusText()).Enabled = false;
                 menu.Items.Add("Copy connection details", null, delegate { CopyConnectionDetails(); });
                 menu.Items.Add("Create temporary setup link", null, delegate { CreateTemporarySetupLink(); });
                 var revokeSetup = new ToolStripMenuItem("Revoke temporary setup link", null, delegate { RevokeTemporarySetupLink(); });
-                revokeSetup.Enabled = File.Exists(Path.Combine(settingsDirectory, "clipman-server-setup-link.json"));
+                revokeSetup.Enabled = File.Exists(Path.Combine(settingsDirectory, "clipvault-server-setup-link.json"));
                 menu.Items.Add(revokeSetup);
                 var webSettings = LoadSettings();
                 var webEnabled = webSettings != null && webSettings.WebClientEnabled;
@@ -169,16 +169,16 @@ namespace ClipmanServerWrapper
             statusOverride = null;
             if (!File.Exists(scriptPath))
             {
-                tray.Text = "Clipman Server: missing script";
-                tray.ShowBalloonTip(5000, "Clipman Server", "The bundled server script could not be prepared. Open the logs folder for details.", ToolTipIcon.Error);
+                tray.Text = "Paxclip Server: missing script";
+                tray.ShowBalloonTip(5000, "Paxclip Server", "The bundled server script could not be prepared. Open the logs folder for details.", ToolTipIcon.Error);
                 return;
             }
 
             var python = FindPythonLauncher();
             if (python == null)
             {
-                tray.Text = "Clipman Server: Python missing";
-                tray.ShowBalloonTip(5000, "Clipman Server", "Python 3 was not found. Install Python 3, then restart Clipman Server.", ToolTipIcon.Error);
+                tray.Text = "Paxclip Server: Python missing";
+                tray.ShowBalloonTip(5000, "Paxclip Server", "Python 3 was not found. Install Python 3, then restart Paxclip Server.", ToolTipIcon.Error);
                 return;
             }
 
@@ -211,16 +211,16 @@ namespace ClipmanServerWrapper
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
                 serverStartedUtc = DateTime.UtcNow;
-                tray.Text = "Clipman Server: running";
-                tray.ShowBalloonTip(2500, "Clipman Server", "Server started in the background.", ToolTipIcon.Info);
+                tray.Text = "Paxclip Server: running";
+                tray.ShowBalloonTip(2500, "Paxclip Server", "Server started in the background.", ToolTipIcon.Info);
             }
             catch (Exception ex)
             {
                 LogLine(ex.ToString());
                 try { process.Dispose(); } catch { }
                 if (serverProcess == process) serverProcess = null;
-                tray.Text = "Clipman Server: error";
-                tray.ShowBalloonTip(5000, "Clipman Server", ex.Message, ToolTipIcon.Error);
+                tray.Text = "Paxclip Server: error";
+                tray.ShowBalloonTip(5000, "Paxclip Server", ex.Message, ToolTipIcon.Error);
             }
         }
 
@@ -273,15 +273,15 @@ namespace ClipmanServerWrapper
                 if (exitCode == BindErrorExitCode)
                 {
                     statusOverride = "port unavailable";
-                    tray.Text = "Clipman Server: port unavailable";
+                    tray.Text = "Paxclip Server: port unavailable";
                     tray.ShowBalloonTip(
                         8000,
-                        "Clipman Server",
+                        "Paxclip Server",
                         "The listening port is unavailable. Choose Change listening port from this menu; existing settings and databases are unchanged.",
                         ToolTipIcon.Error);
                     return;
                 }
-                tray.Text = "Clipman Server: stopped";
+                tray.Text = "Paxclip Server: stopped";
                 if (serverStartedUtc != default(DateTime) && DateTime.UtcNow - serverStartedUtc >= TimeSpan.FromMinutes(1))
                 {
                     unexpectedRestartCount = 0;
@@ -289,10 +289,10 @@ namespace ClipmanServerWrapper
                 unexpectedRestartCount++;
                 if (unexpectedRestartCount > 3)
                 {
-                    tray.ShowBalloonTip(5000, "Clipman Server", "The server stopped repeatedly. Open the logs folder for details.", ToolTipIcon.Error);
+                    tray.ShowBalloonTip(5000, "Paxclip Server", "The server stopped repeatedly. Open the logs folder for details.", ToolTipIcon.Error);
                     return;
                 }
-                tray.ShowBalloonTip(3000, "Clipman Server", "The server stopped unexpectedly. Restarting in 5 seconds.", ToolTipIcon.Warning);
+                tray.ShowBalloonTip(3000, "Paxclip Server", "The server stopped unexpectedly. Restarting in 5 seconds.", ToolTipIcon.Warning);
                 if (restartTimer != null)
                 {
                     restartTimer.Stop();
@@ -339,8 +339,8 @@ namespace ClipmanServerWrapper
                 unexpectedRestartCount = 0;
                 StartServer();
                 MessageBox.Show(
-                    "Clipman Server now uses port " + dialog.SelectedPort + "." + Environment.NewLine + Environment.NewLine +
-                    "Update the server address on each Clipman client, or import the refreshed connection file from the server settings folder.",
+                    "Paxclip Server now uses port " + dialog.SelectedPort + "." + Environment.NewLine + Environment.NewLine +
+                    "Update the server address on each Paxclip client, or import the refreshed connection file from the server settings folder.",
                     "Change Listening Port",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
@@ -349,7 +349,7 @@ namespace ClipmanServerWrapper
 
         private void CreateHttpsCertificate()
         {
-            tray.ShowBalloonTip(2500, "Clipman Server", "Checking network addresses for the HTTPS certificate.", ToolTipIcon.Info);
+            tray.ShowBalloonTip(2500, "Paxclip Server", "Checking network addresses for the HTTPS certificate.", ToolTipIcon.Info);
             ThreadPool.QueueUserWorkItem(delegate
             {
                 var detected = RunPythonUtility("--list-certificate-ips", 10000);
@@ -358,7 +358,7 @@ namespace ClipmanServerWrapper
                     if (!detected.Succeeded)
                     {
                         LogLine(detected.Output);
-                        MessageBox.Show(detected.Output, "Clipman Server HTTPS", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        MessageBox.Show(detected.Output, "Paxclip Server HTTPS", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         return;
                     }
                     var addresses = detected.Output
@@ -381,7 +381,7 @@ namespace ClipmanServerWrapper
             var arguments = new StringBuilder("--create-tls-certificate");
             foreach (var address in addresses) arguments.Append(" --cert-ip ").Append(Quote(address));
             foreach (var hostname in hostnames) arguments.Append(" --cert-host ").Append(Quote(hostname));
-            tray.ShowBalloonTip(2500, "Clipman Server", "Creating the HTTPS certificate.", ToolTipIcon.Info);
+            tray.ShowBalloonTip(2500, "Paxclip Server", "Creating the HTTPS certificate.", ToolTipIcon.Info);
             ThreadPool.QueueUserWorkItem(delegate
             {
                 var result = RunPythonUtility(arguments.ToString(), 120000);
@@ -390,14 +390,14 @@ namespace ClipmanServerWrapper
                     if (!result.Succeeded)
                     {
                         LogLine(result.Output);
-                        MessageBox.Show(result.Output, "Clipman Server HTTPS", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        MessageBox.Show(result.Output, "Paxclip Server HTTPS", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         return;
                     }
                     RestartServer();
                     MessageBox.Show(
                         result.Output + Environment.NewLine + Environment.NewLine +
-                        "Import the refreshed .clpconf file in current Clipman clients. It carries the public authority for app-specific trust. Older clients may still require Share certificate authority and operating-system trust.",
-                        "Clipman Server HTTPS",
+                        "Import the refreshed .clpconf file in current Paxclip clients. It carries the public authority for app-specific trust. Older clients may still require Share certificate authority and operating-system trust.",
+                        "Paxclip Server HTTPS",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Information);
                 }, null);
@@ -417,7 +417,7 @@ namespace ClipmanServerWrapper
                         return;
                     }
                     Clipboard.SetText(result.Output.Trim());
-                    tray.ShowBalloonTip(3000, "Clipman Server", "Authority SHA-256 fingerprint copied.", ToolTipIcon.Info);
+                    tray.ShowBalloonTip(3000, "Paxclip Server", "Authority SHA-256 fingerprint copied.", ToolTipIcon.Info);
                 }, null);
             });
         }
@@ -430,7 +430,7 @@ namespace ClipmanServerWrapper
                 {
                     if (!certificateShareProcess.HasExited)
                     {
-                        tray.ShowBalloonTip(3000, "Clipman Server", "The certificate authority is already being shared.", ToolTipIcon.Info);
+                        tray.ShowBalloonTip(3000, "Paxclip Server", "The certificate authority is already being shared.", ToolTipIcon.Info);
                         return;
                     }
                 }
@@ -441,7 +441,7 @@ namespace ClipmanServerWrapper
                 var python = FindPythonLauncher();
                 if (python == null)
                 {
-                    uiContext.Post(delegate { MessageBox.Show("Python 3 was not found.", "Clipman Server", MessageBoxButtons.OK, MessageBoxIcon.Error); }, null);
+                    uiContext.Post(delegate { MessageBox.Show("Python 3 was not found.", "Paxclip Server", MessageBoxButtons.OK, MessageBoxIcon.Error); }, null);
                     return;
                 }
                 var start = CreatePythonStartInfo(python, "--share-ca");
@@ -521,7 +521,7 @@ namespace ClipmanServerWrapper
                         .FirstOrDefault(line => line.StartsWith("Setup URL: ", StringComparison.Ordinal));
                     if (string.IsNullOrWhiteSpace(urlLine))
                     {
-                        MessageBox.Show("Clipman Server did not return a setup URL.", "Temporary Setup Link", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        MessageBox.Show("Paxclip Server did not return a setup URL.", "Temporary Setup Link", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         return;
                     }
                     var url = urlLine.Substring("Setup URL: ".Length).Trim();
@@ -556,7 +556,7 @@ namespace ClipmanServerWrapper
                         MessageBox.Show(result.Output, "Temporary Setup Link", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         return;
                     }
-                    tray.ShowBalloonTip(3000, "Clipman Server", result.Output.Trim(), ToolTipIcon.Info);
+                    tray.ShowBalloonTip(3000, "Paxclip Server", result.Output.Trim(), ToolTipIcon.Info);
                 }, null);
             });
         }
@@ -584,7 +584,7 @@ namespace ClipmanServerWrapper
             var settings = LoadSettings();
             var enabled = settings != null && settings.WebClientEnabled;
             if (!enabled && MessageBox.Show("Enable encrypted browser history over HTTPS? Only use trusted browsers and computers. Anyone with your server token and history password can access your history.",
-                "Clipman Server browser access", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                "Paxclip Server browser access", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             ThreadPool.QueueUserWorkItem(delegate
             {
                 var result = RunPythonUtility(enabled ? "--disable-web-client" : "--enable-web-client", 30000);
@@ -592,11 +592,11 @@ namespace ClipmanServerWrapper
                 {
                     if (!result.Succeeded)
                     {
-                        MessageBox.Show(result.Output, "Clipman Server browser access", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        MessageBox.Show(result.Output, "Paxclip Server browser access", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         return;
                     }
                     RestartServer();
-                    tray.ShowBalloonTip(3000, "Clipman Server", enabled ? "Browser access disabled." : "Browser access enabled.", ToolTipIcon.Info);
+                    tray.ShowBalloonTip(3000, "Paxclip Server", enabled ? "Browser access disabled." : "Browser access enabled.", ToolTipIcon.Info);
                 }, null);
             });
         }
@@ -611,36 +611,36 @@ namespace ClipmanServerWrapper
                 Uri address;
                 if (!result.Succeeded || line == null || !Uri.TryCreate(line.Substring(13), UriKind.Absolute, out address) || address.Scheme != "https")
                 {
-                    uiContext.Post(delegate { MessageBox.Show("Browser access is not ready. Check the HTTPS configuration.", "Clipman Server", MessageBoxButtons.OK, MessageBoxIcon.Error); }, null);
+                    uiContext.Post(delegate { MessageBox.Show("Browser access is not ready. Check the HTTPS configuration.", "Paxclip Server", MessageBoxButtons.OK, MessageBoxIcon.Error); }, null);
                     return;
                 }
                 uiContext.Post(delegate
                 {
                     try { Process.Start(new ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true }); }
-                    catch (Exception) { MessageBox.Show("Could not open your default browser.", "Clipman Server", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    catch (Exception) { MessageBox.Show("Could not open your default browser.", "Paxclip Server", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 }, null);
             });
         }
 
         private void CopyConnectionDetails()
         {
-            var connectionPath = Path.Combine(settingsDirectory, "clipman-server-connection.txt");
+            var connectionPath = Path.Combine(settingsDirectory, "clipvault-server-connection.txt");
             if (File.Exists(connectionPath))
             {
                 Clipboard.SetText(File.ReadAllText(connectionPath, Encoding.UTF8));
-                tray.ShowBalloonTip(2000, "Clipman Server", "Connection details copied.", ToolTipIcon.Info);
+                tray.ShowBalloonTip(2000, "Paxclip Server", "Connection details copied.", ToolTipIcon.Info);
                 return;
             }
 
             var settings = LoadSettings();
             if (settings == null)
             {
-                tray.ShowBalloonTip(3000, "Clipman Server", "Connection details are not ready yet.", ToolTipIcon.Warning);
+                tray.ShowBalloonTip(3000, "Paxclip Server", "Connection details are not ready yet.", ToolTipIcon.Warning);
                 return;
             }
 
             Clipboard.SetText("Server address:\r\n" + settings.Host + "\r\nPort:\r\n" + settings.Port + "\r\nToken:\r\n" + settings.AuthToken);
-            tray.ShowBalloonTip(2000, "Clipman Server", "Connection details copied.", ToolTipIcon.Info);
+            tray.ShowBalloonTip(2000, "Paxclip Server", "Connection details copied.", ToolTipIcon.Info);
         }
 
         private ServerSettings LoadSettings()
@@ -675,12 +675,12 @@ namespace ClipmanServerWrapper
                 if (enabled)
                 {
                     key.SetValue(StartupValueName, Quote(Application.ExecutablePath), RegistryValueKind.String);
-                    tray.ShowBalloonTip(2000, "Clipman Server", "Clipman Server will run at Windows startup.", ToolTipIcon.Info);
+                    tray.ShowBalloonTip(2000, "Paxclip Server", "Paxclip Server will run at Windows startup.", ToolTipIcon.Info);
                 }
                 else
                 {
                     key.DeleteValue(StartupValueName, false);
-                    tray.ShowBalloonTip(2000, "Clipman Server", "Clipman Server startup entry removed.", ToolTipIcon.Info);
+                    tray.ShowBalloonTip(2000, "Paxclip Server", "Paxclip Server startup entry removed.", ToolTipIcon.Info);
                 }
             }
         }
@@ -708,12 +708,12 @@ namespace ClipmanServerWrapper
             if (enabled)
             {
                 ScheduleAutomaticUpdateCheck(TimeSpan.FromMinutes(1));
-                tray.ShowBalloonTip(2000, "Clipman Server", "Automatic server updates enabled.", ToolTipIcon.Info);
+                tray.ShowBalloonTip(2000, "Paxclip Server", "Automatic server updates enabled.", ToolTipIcon.Info);
             }
             else
             {
                 StopAutomaticUpdateTimer();
-                tray.ShowBalloonTip(2000, "Clipman Server", "Automatic server updates disabled.", ToolTipIcon.Info);
+                tray.ShowBalloonTip(2000, "Paxclip Server", "Automatic server updates disabled.", ToolTipIcon.Info);
             }
         }
 
@@ -963,7 +963,7 @@ namespace ClipmanServerWrapper
                 AutoSize = false,
                 Location = new Point(12, 12),
                 Size = new Size(366, 45),
-                Text = "Choose an available port. Clipman will preserve server settings and databases."
+                Text = "Choose an available port. Paxclip will preserve server settings and databases."
             };
             var label = new Label { AutoSize = true, Location = new Point(12, 68), Text = "&Listening port:" };
             portField = new NumericUpDown
@@ -1103,7 +1103,7 @@ namespace ClipmanServerWrapper
     internal static class ServerUpdateService
     {
         private const string ProjectUrl = "https://github.com/OnjLouis/Clipman";
-        private const string UserAgent = "Clipman Server updater";
+        private const string UserAgent = "ClipVault Server updater";
 
         public static bool HandleCommandLine(string[] args)
         {
@@ -1115,12 +1115,12 @@ namespace ClipmanServerWrapper
             if (HasArg(args, "--help") || HasArg(args, "/?"))
             {
                 MessageBox.Show(
-                    "Clipman Server command line:" + Environment.NewLine +
+                    "Paxclip Server command line:" + Environment.NewLine +
                     "--version" + Environment.NewLine +
                     "--check-updates" + Environment.NewLine +
                     "--install-update [--silent]" + Environment.NewLine +
                     "--apply-update --update-url <url> --update-exe <path> --update-wait-pid <pid>",
-                    "Clipman Server",
+                    "Paxclip Server",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
                 return true;
@@ -1128,7 +1128,7 @@ namespace ClipmanServerWrapper
 
             if (HasArg(args, "--version"))
             {
-                MessageBox.Show(CurrentVersion(), "Clipman Server version", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(CurrentVersion(), "Paxclip Server version", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return true;
             }
 
@@ -1160,7 +1160,7 @@ namespace ClipmanServerWrapper
                 var release = LatestRelease();
                 if (release == null)
                 {
-                    if (!installSilently) MessageBox.Show(owner, "Could not find a stable Clipman Server release.", "Clipman Server updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    if (!installSilently) MessageBox.Show(owner, "Could not find a stable Paxclip Server release.", "Paxclip Server updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
                 var remoteText = VersionText(release.TagName);
@@ -1168,25 +1168,25 @@ namespace ClipmanServerWrapper
                 Version remote;
                 if (!Version.TryParse(CurrentVersion(), out current) || !Version.TryParse(remoteText, out remote))
                 {
-                    if (!installSilently) MessageBox.Show(owner, "Could not read the latest Clipman Server release version.", "Clipman Server updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    if (!installSilently) MessageBox.Show(owner, "Could not read the latest Paxclip Server release version.", "Paxclip Server updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
 
                 if (remote <= current)
                 {
-                    if (!installSilently) MessageBox.Show(owner, "Clipman Server is up to date. Current version: " + CurrentVersion() + ".", "Clipman Server updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    if (!installSilently) MessageBox.Show(owner, "Paxclip Server is up to date. Current version: " + CurrentVersion() + ".", "Paxclip Server updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
 
                 var asset = FindServerAsset(release, remoteText);
                 if (asset == null || string.IsNullOrWhiteSpace(asset.BrowserDownloadUrl))
                 {
-                    if (!installSilently) MessageBox.Show(owner, "Clipman Server " + remote + " is available, but no ClipmanServer ZIP asset was found.", "Clipman Server updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    if (!installSilently) MessageBox.Show(owner, "Paxclip Server " + remote + " is available, but no ClipVaultServer ZIP asset was found.", "Paxclip Server updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
                 if (!IsValidSha256Digest(asset.Digest))
                 {
-                    if (!installSilently) MessageBox.Show(owner, "Clipman Server " + remote + " is available, but its ZIP does not have a valid GitHub SHA-256 digest.", "Clipman Server updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    if (!installSilently) MessageBox.Show(owner, "Paxclip Server " + remote + " is available, but its ZIP does not have a valid GitHub SHA-256 digest.", "Paxclip Server updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
 
@@ -1194,10 +1194,10 @@ namespace ClipmanServerWrapper
                 {
                     var answer = MessageBox.Show(
                         owner,
-                        "Clipman Server " + remote + " is available." + Environment.NewLine + Environment.NewLine +
+                        "Paxclip Server " + remote + " is available." + Environment.NewLine + Environment.NewLine +
                         "The server will close, download the server ZIP, replace this Windows server wrapper, and restart. Server settings and databases are kept in your user profile." + Environment.NewLine + Environment.NewLine +
                         "Do you want to update now?",
-                        "Clipman Server updates",
+                        "Paxclip Server updates",
                         MessageBoxButtons.YesNo,
                         MessageBoxIcon.Question,
                         MessageBoxDefaultButton.Button2);
@@ -1213,7 +1213,7 @@ namespace ClipmanServerWrapper
             {
                 if (!installSilently)
                 {
-                    MessageBox.Show(owner, "Could not check for Clipman Server updates." + Environment.NewLine + Environment.NewLine + ex.Message, "Clipman Server updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(owner, "Could not check for Paxclip Server updates." + Environment.NewLine + Environment.NewLine + ex.Message, "Paxclip Server updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
         }
@@ -1221,9 +1221,9 @@ namespace ClipmanServerWrapper
         private static void StartUpdate(string zipUrl, string expectedDigest, Action exitApp)
         {
             var exePath = Application.ExecutablePath;
-            var tempRoot = Path.Combine(Path.GetTempPath(), "ClipmanServerUpdater-" + Guid.NewGuid().ToString("N"));
+            var tempRoot = Path.Combine(Path.GetTempPath(), "ClipVaultServerUpdater-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tempRoot);
-            var updaterExe = Path.Combine(tempRoot, "Clipman Server Updater.exe");
+            var updaterExe = Path.Combine(tempRoot, "ClipVault Server Updater.exe");
             File.Copy(exePath, updaterExe, true);
 
             Process.Start(new ProcessStartInfo
@@ -1274,7 +1274,7 @@ namespace ClipmanServerWrapper
                     WaitForProcessExit(pid);
                 }
 
-                var root = Path.Combine(Path.GetTempPath(), "ClipmanServerUpdate_" + Guid.NewGuid().ToString("N"));
+                var root = Path.Combine(Path.GetTempPath(), "ClipVaultServerUpdate_" + Guid.NewGuid().ToString("N"));
                 var zip = Path.Combine(root, "server.zip");
                 var stage = Path.Combine(root, "stage");
                 Directory.CreateDirectory(stage);
@@ -1285,12 +1285,12 @@ namespace ClipmanServerWrapper
                 var signature = File.ReadAllBytes(signaturePath);
                 VerifyPublisherSignature(expectedDigest.Substring(7).ToLowerInvariant(), signature);
                 ZipFile.ExtractToDirectory(zip, stage);
-                var sourceExe = Directory.GetFiles(stage, "Clipman Server.exe", SearchOption.AllDirectories)
+                var sourceExe = Directory.GetFiles(stage, "ClipVault Server.exe", SearchOption.AllDirectories)
                     .FirstOrDefault(path => path.IndexOf(Path.DirectorySeparatorChar + "Windows" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) >= 0)
-                    ?? Directory.GetFiles(stage, "Clipman Server.exe", SearchOption.AllDirectories).FirstOrDefault();
+                    ?? Directory.GetFiles(stage, "ClipVault Server.exe", SearchOption.AllDirectories).FirstOrDefault();
                 if (string.IsNullOrWhiteSpace(sourceExe))
                 {
-                    throw new InvalidOperationException("The server update ZIP did not contain Windows\\Clipman Server.exe.");
+                    throw new InvalidOperationException("The server update ZIP did not contain Windows\\ClipVault Server.exe.");
                 }
 
                 ReplaceServerExecutable(sourceExe, exePath);
@@ -1310,7 +1310,7 @@ namespace ClipmanServerWrapper
                         Process.Start(new ProcessStartInfo(exePath) { UseShellExecute = true });
                 }
                 catch { }
-                MessageBox.Show("Clipman Server update failed:" + Environment.NewLine + Environment.NewLine + ex.Message, "Clipman Server updater", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Paxclip Server update failed:" + Environment.NewLine + Environment.NewLine + ex.Message, "ClipVault Server updater", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -1360,7 +1360,7 @@ namespace ClipmanServerWrapper
 
         private static GitHubAsset FindServerAsset(GitHubRelease release, string version)
         {
-            var expectedName = "ClipmanServer-" + version + ".zip";
+            var expectedName = "ClipVaultServer-" + version + ".zip";
             return release == null || release.Assets == null
                 ? null
                 : release.Assets.FirstOrDefault(a =>
@@ -1424,7 +1424,7 @@ namespace ClipmanServerWrapper
             {
                 rsa.PersistKeyInCsp = false;
                 rsa.ImportParameters(new RSAParameters { Modulus = modulus, Exponent = new byte[] { 1, 0, 1 } });
-                var message = Encoding.ASCII.GetBytes("Clipman Server ZIP\n" + digest.ToLowerInvariant() + "\n");
+                var message = Encoding.ASCII.GetBytes("Paxclip Server ZIP\n" + digest.ToLowerInvariant() + "\n");
                 if (!rsa.VerifyData(message, CryptoConfig.MapNameToOID("SHA256"), signature))
                     throw new InvalidDataException("The server release publisher signature is invalid.");
             }

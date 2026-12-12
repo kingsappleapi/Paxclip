@@ -16,9 +16,9 @@ enum GzipError: Error, LocalizedError, Equatable {
         case .streamFailed(let code):
             "Gzip stream failed with code \(code)."
         case .compressedOutputTooLarge:
-            "The compressed data exceeds Clipman's configured safety limit."
+            "The compressed data exceeds Paxclip's configured safety limit."
         case .outputTooLarge:
-            "The decompressed data exceeds Clipman's 256 MiB safety limit."
+            "The decompressed data exceeds Paxclip's 256 MiB safety limit."
         }
     }
 }

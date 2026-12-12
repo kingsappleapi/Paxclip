@@ -20,7 +20,7 @@ namespace Clipman
             var file = FileVersionInfo.GetVersionInfo(executable);
             if (string.IsNullOrWhiteSpace(file.FileVersion))
             {
-                throw new InvalidDataException("Could not read the Windows Clipman executable version.");
+                throw new InvalidDataException("Could not read the Windows Paxclip executable version.");
             }
             return new Version(file.FileMajorPart, file.FileMinorPart, file.FileBuildPart);
         }
@@ -37,12 +37,12 @@ namespace Clipman
                 CheckUpdatePath(Path.Combine(target, relative), false);
             }
 
-            var lockPath = Path.Combine(target, ".clipman-update.lock");
+            var lockPath = Path.Combine(target, ".clipvault-update.lock");
             using (new FileStream(lockPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose))
             {
-                if (InstalledUpdateVersion(Path.Combine(target, "clipman.exe")) != previousVersion)
+                if (InstalledUpdateVersion(Path.Combine(target, "clipvault.exe")) != previousVersion)
                 {
-                    throw new InvalidDataException("Clipman changed while the update was being prepared.");
+                    throw new InvalidDataException("Paxclip changed while the update was being prepared.");
                 }
                 ReplaceWindowsUpdateFiles(stage, target, sounds, files);
             }
@@ -50,7 +50,7 @@ namespace Clipman
 
         private static List<string> WindowsUpdateFiles(string stage)
         {
-            var rootNames = WindowsUpdateRootFiles.Concat(new[] { "clipman.exe" });
+            var rootNames = WindowsUpdateRootFiles.Concat(new[] { "clipvault.exe" });
             foreach (var name in rootNames)
             {
                 if (!File.Exists(Path.Combine(stage, name))) throw new InvalidDataException("The Windows update is missing " + name + ".");
@@ -79,14 +79,14 @@ namespace Clipman
                 throw new InvalidDataException("The Windows update sounds path must be a folder.");
             }
             // Replace the executable last so a failed resource replacement leaves the old executable in place.
-            files.Add("clipman.exe");
+            files.Add("clipvault.exe");
             return files;
         }
 
         private static void ReplaceWindowsUpdateFiles(string stage, string target, string sounds, List<string> files)
         {
             // File.Replace needs the incoming file, destination and rollback file on the same volume.
-            var work = Path.Combine(target, ".clipman-update-" + Guid.NewGuid().ToString("N"));
+            var work = Path.Combine(target, ".clipvault-update-" + Guid.NewGuid().ToString("N"));
             var createdFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var createdSounds = false;
             var keepRollback = false;
@@ -187,7 +187,7 @@ namespace Clipman
         private sealed class UpdateRollbackException : IOException
         {
             internal UpdateRollbackException(string rollback, Exception error)
-                : base("Clipman could not restore every file. Recovery files are in " + rollback + ".", error)
+                : base("Paxclip could not restore every file. Recovery files are in " + rollback + ".", error)
             {
             }
         }

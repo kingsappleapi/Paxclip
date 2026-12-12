@@ -5,7 +5,7 @@ Starting with Server 2.7.0, program updates require both GitHub's SHA-256 asset 
 The signature is a raw 384-byte RSA-3072 PKCS#1 v1.5 SHA-256 signature of this ASCII message, with lowercase hexadecimal digest and LF newlines, including the final newline:
 
 ```text
-Clipman Server ZIP
+Paxclip Server ZIP
 <sha256 of the complete ZIP>
 ```
 

@@ -127,7 +127,7 @@ func New(rawURL, token, databaseID, version string, suppliedOptions ...Option) (
 	client := &http.Client{Transport: transport, Timeout: 30 * time.Second}
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) > 0 && (req.URL.Host != via[0].URL.Host || req.URL.Scheme != via[0].URL.Scheme) {
-			return errors.New("refusing to forward Clipman credentials to another server")
+			return errors.New("refusing to forward Paxclip credentials to another server")
 		}
 		if len(via) >= 5 {
 			return errors.New("too many redirects")
@@ -190,7 +190,7 @@ func ConnectionProfile(value string) (serverURL, token, caCertPEM string, err er
 		if json.Unmarshal([]byte(value), &raw) == nil {
 			if marker, present := raw["clipman"]; present {
 				if marker != "server-connection" || jsonNumber(raw, "version") != "1" {
-					return "", "", "", errors.New("unsupported Clipman Server connection-file version")
+					return "", "", "", errors.New("unsupported Paxclip Server connection-file version")
 				}
 			}
 			if item, ok := raw["ca_cert_pem"].(string); ok {
@@ -396,7 +396,7 @@ func (c *Client) request(ctx context.Context, method, path string, body io.Reade
 		return nil, err
 	}
 	request.Header.Set("Authorization", "Bearer "+c.Token)
-	request.Header.Set("User-Agent", "clipman-linux-gui/"+c.Version)
+	request.Header.Set("User-Agent", "clipvault-linux-gui/"+c.Version)
 	return request, nil
 }
 func (c *Client) databasePath() string { return "/api/v1/database/" + url.PathEscape(c.DatabaseID) }
@@ -421,5 +421,5 @@ func statusError(response *http.Response) error {
 		return ErrConflict
 	}
 	body, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
-	return fmt.Errorf("Clipman Server returned HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
+	return fmt.Errorf("Paxclip Server returned HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
 }

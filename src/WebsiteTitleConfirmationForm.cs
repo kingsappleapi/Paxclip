@@ -11,6 +11,7 @@ namespace Clipman
         {
             Text = "Use website title as name";
             StartPosition = FormStartPosition.CenterParent;
+            Icon = ClipmanApplicationContext.GetApplicationIcon();
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MinimizeBox = false;
             MaximizeBox = false;
@@ -60,6 +61,7 @@ namespace Clipman
             AcceptButton = cancel;
             CancelButton = cancel;
             ActiveControl = cancel;
+            Localization.ApplyToForm(this);
         }
 
         public static bool Ask(IWin32Window owner, string message, out bool suppressFuturePrompts)

@@ -42,17 +42,17 @@ enum ServerStorageError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notConfigured:
-            "Clipman Server is not configured."
+            "Paxclip Server is not configured."
         case .notFound:
-            "The Clipman Server database does not exist yet."
+            "The Paxclip Server database does not exist yet."
         case .conflict:
-            "Clipman Server reported a revision conflict."
+            "Paxclip Server reported a revision conflict."
         case .responseTooLarge:
-            "The Clipman database transfer exceeds Clipman's 272 MiB container safety limit."
+            "The Paxclip database transfer exceeds Paxclip's 272 MiB container safety limit."
         case .httpStatus(let status, let message):
-            "Clipman Server returned HTTP \(status): \(message)"
+            "Paxclip Server returned HTTP \(status): \(message)"
         case .requestFailed(let server, let message):
-            "Could not reach Clipman Server at \(server): \(message)"
+            "Could not reach Paxclip Server at \(server): \(message)"
         }
     }
 }
@@ -70,7 +70,7 @@ final class ServerStorageClient: @unchecked Sendable {
     private let maximumResponseBytes: Int
     private let session: URLSession
     private let sessionDelegate: ServerSessionDelegate
-    private let userAgent = "ClipmanIOS/" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown")
+    private let userAgent = "ClipVaultIOS/" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown")
 
     init(
         settings: some ServerStorageSettingsProviding,
@@ -269,7 +269,7 @@ final class ServerStorageClient: @unchecked Sendable {
 }
 
 extension ServerStorageClient: HistoryStorageClient {
-    var storageName: String { "Clipman Server" }
+    var storageName: String { "Paxclip Server" }
     var createOnlyWhenMissing: Bool { false }
 
     func historyChannel(_ channelKey: String, password: String) -> (any HistoryStorageClient)? {

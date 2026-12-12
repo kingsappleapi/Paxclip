@@ -10,6 +10,9 @@ import (
 const ConfigFileName = "config.toml"
 
 func ConfigDir() (string, error) {
+	if value := os.Getenv("CLIPVAULT_HOME"); value != "" {
+		return filepath.Abs(value)
+	}
 	if value := os.Getenv("CLIPMAN_HOME"); value != "" {
 		return filepath.Abs(value)
 	}
@@ -20,7 +23,7 @@ func ConfigDir() (string, error) {
 // running executable, whether or not it exists.
 //
 // This is the directory holding the binary, not the working directory. Two
-// copies of Clipman CLI can then keep separate profiles that travel with them,
+// copies of Paxclip CLI can then keep separate profiles that travel with them,
 // which is the point: the profile belongs to the build, not to wherever the
 // shell happens to be standing. Honoring the working directory instead would
 // let any unrelated config.toml take over a session, and this file names a
@@ -52,8 +55,18 @@ func ConfigPath(explicit string) (string, error) {
 	if explicit != "" {
 		return filepath.Abs(explicit)
 	}
+	if value := os.Getenv("CLIPVAULT_CONFIG"); value != "" {
+		return filepath.Abs(value)
+	}
 	if value := os.Getenv("CLIPMAN_CONFIG"); value != "" {
 		return filepath.Abs(value)
+	}
+	if value := os.Getenv("CLIPVAULT_HOME"); value != "" {
+		dir, err := filepath.Abs(value)
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(dir, ConfigFileName), nil
 	}
 	if value := os.Getenv("CLIPMAN_HOME"); value != "" {
 		dir, err := filepath.Abs(value)
@@ -85,7 +98,7 @@ func SavePrivate(path string, data []byte) error {
 	if err := validatePrivateDirectory(dir); err != nil {
 		return err
 	}
-	temp, err := os.CreateTemp(dir, ".clipman-*.tmp")
+	temp, err := os.CreateTemp(dir, ".clipvault-*.tmp")
 	if err != nil {
 		return err
 	}

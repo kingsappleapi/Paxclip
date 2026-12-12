@@ -1,10 +1,10 @@
 import XCTest
 import SwiftUI
-@testable import Clipman
+@testable import ClipVault
 
 final class HistoryReadingStateTests: XCTestCase {
     private func temporaryRoot() throws -> URL {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("ClipmanReadingTests-\(UUID().uuidString)")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("ClipVaultReadingTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }

@@ -69,7 +69,7 @@ namespace Clipman
         private readonly Action<Uri> openLink;
 
         public TextViewerForm(string text)
-            : this("Clipman Entry Text", text, "Clipboard entry text", "Read-only clipboard entry text.", false, null)
+            : this("Paxclip Entry Text", text, "Clipboard entry text", "Read-only clipboard entry text.", false, null)
         {
         }
 
@@ -89,6 +89,7 @@ namespace Clipman
             this.openLink = openLink;
             Text = title;
             StartPosition = FormStartPosition.CenterParent;
+            Icon = ClipmanApplicationContext.GetApplicationIcon();
             Width = 850;
             Height = 600;
             KeyPreview = true;
@@ -139,7 +140,7 @@ namespace Clipman
                 var imageName = string.IsNullOrWhiteSpace(embeddedImage.FileName) ? "clipboard image" : embeddedImage.FileName;
                 var picture = new FocusableImagePreview(
                     previewImage,
-                    "Image preview, " + imageName + ", " + embeddedImage.Width + " by " + embeddedImage.Height + " pixels",
+                    Localization.T("Image preview, ") + imageName + ", " + embeddedImage.Width + Localization.T(" by ") + embeddedImage.Height + Localization.T(" pixels"),
                     embeddedImage.MimeType + ".")
                 {
                     Dock = DockStyle.Fill
@@ -263,7 +264,9 @@ namespace Clipman
                 detailsList.Columns.Add("Value", 590);
                 foreach (var detail in details)
                 {
-                    var item = new ListViewItem(detail.Key);
+                    // The English label stays in Tag so F1 help can still match it after translation.
+                    var item = new ListViewItem(Localization.T(detail.Key));
+                    item.Tag = detail.Key;
                     item.SubItems.Add(detail.Value ?? string.Empty);
                     detailsList.Items.Add(item);
                 }

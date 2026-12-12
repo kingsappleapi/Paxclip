@@ -1,0 +1,106 @@
+{
+  "valid": [
+    "alpha.txt",
+    "folder/alpha.txt",
+    "中文 文件名.txt",
+    "emoji 😀.txt",
+    "spaces and 'quotes'.md",
+    "a-b_c(1).tar.gz",
+    "ünïcödé/ß.txt",
+    "COM10.txt",
+    "#hash",
+    "!bang",
+    "percent%20.txt",
+    "tilde~.txt"
+  ],
+  "invalid": [
+    {
+      "path": "",
+      "reason": "blank_name"
+    },
+    {
+      "path": "../x",
+      "reason": "path_traversal"
+    },
+    {
+      "path": "a/../../x",
+      "reason": "path_traversal"
+    },
+    {
+      "path": ".",
+      "reason": "path_traversal"
+    },
+    {
+      "path": "..",
+      "reason": "path_traversal"
+    },
+    {
+      "path": "/absolute",
+      "reason": "absolute_path"
+    },
+    {
+      "path": "\\absolute",
+      "reason": "wrong_separator"
+    },
+    {
+      "path": "a\\b",
+      "reason": "wrong_separator"
+    },
+    {
+      "path": "a//b",
+      "reason": "empty_segment"
+    },
+    {
+      "path": "a/b/",
+      "reason": "empty_segment"
+    },
+    {
+      "path": "file.txt:stream",
+      "reason": "alternate_data_stream"
+    },
+    {
+      "path": "C:/x",
+      "reason": "alternate_data_stream"
+    },
+    {
+      "path": "CON",
+      "reason": "reserved_name"
+    },
+    {
+      "path": "nul.txt",
+      "reason": "reserved_name"
+    },
+    {
+      "path": "LPT9.log",
+      "reason": "reserved_name"
+    },
+    {
+      "path": "trailing.",
+      "reason": "trailing_dot_or_space"
+    },
+    {
+      "path": "trailing ",
+      "reason": "trailing_dot_or_space"
+    },
+    {
+      "path": "bad<name",
+      "reason": "illegal_character"
+    },
+    {
+      "path": "bad|name",
+      "reason": "illegal_character"
+    },
+    {
+      "path": "bad\u0001name",
+      "reason": "illegal_character"
+    },
+    {
+      "path": "bad?name",
+      "reason": "illegal_character"
+    },
+    {
+      "path": "...",
+      "reason": "trailing_dot_or_space"
+    }
+  ]
+}

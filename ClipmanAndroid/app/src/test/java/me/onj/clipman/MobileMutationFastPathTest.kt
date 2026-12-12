@@ -134,7 +134,7 @@ class MobileMutationFastPathTest {
             expectedRevision: String,
             exists: Boolean
         ): MobileChannelWriteResult {
-            if (channelKey == refuse) throw IllegalStateException("Clipman Server refused the $channelKey channel.")
+            if (channelKey == refuse) throw IllegalStateException("Paxclip Server refused the $channelKey channel.")
             writes.add(channelKey)
             writeRevisions.add(channelKey to expectedRevision)
             stored[channelKey] = database

@@ -4,7 +4,7 @@ import ClipmanCore
 
 /// The sync rules editor of `sync-rules-spec.md` sections 3 and 4: the global
 /// switch, the channel list with its routes, and the per-device subscription
-/// list. A document written by a newer Clipman is shown but never edited here.
+/// list. A document written by a newer ClipVault is shown but never edited here.
 @MainActor
 final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource, NSTableViewDelegate {
     private let store: ClipStore
@@ -44,7 +44,7 @@ final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource
             backing: .buffered,
             defer: false
         )
-        window.title = "Clipman Sync Rules"
+        window.title = "Paxclip Sync Rules"
         window.center()
         super.init(window: window)
         window.saveShortcutHandler = { [weak self] in
@@ -74,7 +74,7 @@ final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource
         storeChannelKeys = Set(SyncRuleEngine.allChannelKeys(stored))
         storeSubscribedKeys = store.syncSubscribedChannelKeys().map { Set($0) }
         rulesDocument = stored ?? SyncRulesDocument(
-            Clipman: SyncRuleEngine.documentKind,
+            Paxclip: SyncRuleEngine.documentKind,
             Version: SyncRuleEngine.currentVersion,
             Enabled: false,
             UpdatedUnixMs: 0,
@@ -91,7 +91,7 @@ final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource
         }
         enabledCheckbox.state = rulesDocument.Enabled ? .on : .off
         baselineStatusText = readOnly
-            ? "These sync rules were written by a newer version of Clipman. They are shown here but cannot be changed on this Mac."
+            ? "These sync rules were written by a newer version of Paxclip. They are shown here but cannot be changed on this Mac."
             : "This Mac is called \"\(deviceName)\" in these rules."
         statusLabel.stringValue = baselineStatusText
         channelsTable.reloadData()
@@ -611,7 +611,7 @@ final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource
 
     private func showError(_ message: String) {
         let alert = NSAlert()
-        alert.messageText = "Clipman Sync Rules"
+        alert.messageText = "Paxclip Sync Rules"
         alert.informativeText = message
         alert.addButton(withTitle: "OK")
         alert.runModal()

@@ -126,7 +126,7 @@ namespace Clipman
             {
                 if (file.Length > MaximumDecompressedDatabaseBytes)
                 {
-                    throw new InvalidDataException("The Clipman JSON database exceeds the 256 MiB safety limit.");
+                    throw new InvalidDataException("The Paxclip JSON database exceeds the 256 MiB safety limit.");
                 }
                 return DecodeUtf8(ReadBounded(file, MaximumDecompressedDatabaseBytes));
             }
@@ -185,7 +185,7 @@ namespace Clipman
             if (new FileInfo(temp).Length > MaximumLocalDatabaseFileBytes)
             {
                 File.Delete(temp);
-                throw new InvalidDataException("The Clipman database would exceed the 272 MiB local-container safety limit.");
+                throw new InvalidDataException("The Paxclip database would exceed the 272 MiB local-container safety limit.");
             }
 
             ReplaceTemp(temp, path);
@@ -204,7 +204,7 @@ namespace Clipman
         {
             if (string.IsNullOrEmpty(password))
             {
-                throw new DatabasePasswordRequiredException("This Clipman database is encrypted and needs its history password.");
+                throw new DatabasePasswordRequiredException("This Paxclip database is encrypted and needs its history password.");
             }
 
             byte[] bytes;
@@ -215,14 +215,14 @@ namespace Clipman
             }
             if (bytes.Length < EncryptedMagic.Length + 1 + 16 + 16 + 32)
             {
-                throw new InvalidDataException("The encrypted Clipman database is incomplete.");
+                throw new InvalidDataException("The encrypted Paxclip database is incomplete.");
             }
 
             var offset = EncryptedMagic.Length;
             var version = bytes[offset++];
             if (version != 1)
             {
-                throw new InvalidDataException("This encrypted Clipman database uses an unsupported format.");
+                throw new InvalidDataException("This encrypted Paxclip database uses an unsupported format.");
             }
 
             var salt = Slice(bytes, offset, 16);
@@ -237,7 +237,7 @@ namespace Clipman
             {
                 if (!ConstantTimeEquals(h.ComputeHash(signed), hmac))
                 {
-                    throw new DatabasePasswordRequiredException("The Clipman database password is incorrect.");
+                    throw new DatabasePasswordRequiredException("The Paxclip database password is incorrect.");
                 }
             }
 
@@ -300,7 +300,7 @@ namespace Clipman
                 var payload = memory.ToArray();
                 if (payload.LongLength > MaximumLocalDatabaseFileBytes)
                 {
-                    throw new InvalidDataException("The Clipman database would exceed the 272 MiB local-container safety limit.");
+                    throw new InvalidDataException("The Paxclip database would exceed the 272 MiB local-container safety limit.");
                 }
                 File.WriteAllBytes(temp, payload);
             }
@@ -325,7 +325,7 @@ namespace Clipman
             var serialized = Encoding.UTF8.GetBytes(JsonUtil.SerializePretty(database));
             if (serialized.LongLength > MaximumDecompressedDatabaseBytes)
             {
-                throw new InvalidDataException("The Clipman database would expand beyond the 256 MiB safety limit.");
+                throw new InvalidDataException("The Paxclip database would expand beyond the 256 MiB safety limit.");
             }
             return serialized;
         }
@@ -352,7 +352,7 @@ namespace Clipman
                     if (read <= 0) break;
                     if (output.Length + read > maximumBytes)
                     {
-                        throw new InvalidDataException("The Clipman database expands beyond the 256 MiB safety limit.");
+                        throw new InvalidDataException("The Paxclip database expands beyond the 256 MiB safety limit.");
                     }
                     output.Write(buffer, 0, read);
                 }
@@ -364,7 +364,7 @@ namespace Clipman
         {
             if (length < 0 || length > MaximumLocalDatabaseFileBytes)
             {
-                throw new InvalidDataException("The Clipman database file exceeds the 272 MiB local-container safety limit.");
+                throw new InvalidDataException("The Paxclip database file exceeds the 272 MiB local-container safety limit.");
             }
         }
 
@@ -377,7 +377,7 @@ namespace Clipman
             while (offset < output.Length)
             {
                 var read = input.Read(output, offset, output.Length - offset);
-                if (read <= 0) throw new EndOfStreamException("The Clipman database file ended unexpectedly.");
+                if (read <= 0) throw new EndOfStreamException("The Paxclip database file ended unexpectedly.");
                 offset += read;
             }
             return output;

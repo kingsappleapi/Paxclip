@@ -21,7 +21,7 @@ class LinkPresentationTest {
         val article = "https://example.com/2024/03/how-to-fix-the-thing"
 
         assertEquals("Issues 50", LinkPresentation.offlineLabel(issue))
-        assertEquals("Issues 50; github.com/OnjLouis/Clipman/issues/50", LinkPresentation.rowText(ClipEntry(Text = issue)))
+        assertEquals("Issues 50; github.com/OnjLouis/Paxclip/issues/50", LinkPresentation.rowText(ClipEntry(Text = issue)))
         assertEquals("How to fix the thing", LinkPresentation.offlineLabel(article))
         assertEquals(
             "How to fix the thing; example.com/2024/03/how-to-fix-the-thing",

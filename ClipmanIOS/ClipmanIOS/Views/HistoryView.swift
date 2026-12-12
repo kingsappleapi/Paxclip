@@ -29,13 +29,13 @@ struct HistoryView: View {
                     statusBar(proxy: proxy)
                 }
             }
-            .navigationTitle("Clipman")
+            .navigationTitle("Paxclip")
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     PasteButton(payloadType: MobileClipboardPayload.self) { values in
                         app.addPastedClipboardPayload(values.first)
                     }
-                        .accessibilityHint("Adds the current iOS clipboard text and available formatting to Clipman.")
+                        .accessibilityHint("Adds the current iOS clipboard text and available formatting to Paxclip.")
                     QuickClipToolbarButton {
                         app.beginQuickClip()
                     }
@@ -127,7 +127,7 @@ struct HistoryView: View {
                     Task { await app.useWebsiteTitleAsName(entryID: item.entry.Id, url: item.url) }
                 }
             } message: {
-                Text("Clipman will contact \(pendingWebsiteTitleItem?.url.host ?? "the website") once to read the page title. The website can see that it was contacted. Clipman sends the selected link request, but no cookies, credentials or other clipboard content.")
+                Text("Paxclip will contact \(pendingWebsiteTitleItem?.url.host ?? "the website") once to read the page title. The website can see that it was contacted. Paxclip sends the selected link request, but no cookies, credentials or other clipboard content.")
             }
         }
     }

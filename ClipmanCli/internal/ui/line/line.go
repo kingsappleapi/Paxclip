@@ -1,12 +1,12 @@
 // Package line implements the accessible line-oriented history browser used by
-// `clipman-cli menu` and `clipman-cli pick`.
+// `clipvault-cli menu` and `clipvault-cli pick`.
 //
 // Three rules shape everything here.
 //
 // First, the terminal and the payload are different destinations. Prompts,
 // rows, confirmations, and errors go to the controlling terminal through
 // Console. Only a deliberately chosen clip's text goes to Stdout, so
-// `clipman-cli pick | ssh host 'cat > file'` transfers the clip and nothing
+// `clipvault-cli pick | ssh host 'cat > file'` transfers the clip and nothing
 // else.
 //
 // Second, a row heard on its own has no column headers to explain it, so every
@@ -167,7 +167,7 @@ func (b *Browser) announceList() {
 	total := len(entries)
 	now := b.now()
 	if b.query == "" {
-		b.Console.Say(fmt.Sprintf("Clipman history: %s.", output.Count(total, "entry", "entries")))
+		b.Console.Say(fmt.Sprintf("Paxclip history: %s.", output.Count(total, "entry", "entries")))
 	} else {
 		b.Console.Say(fmt.Sprintf("Search %q: %s of %s.", b.query, output.Count(total, "match", "matches"), output.Count(len(b.entries), "entry", "entries")))
 	}
@@ -221,7 +221,7 @@ func (b *Browser) Run(ctx context.Context) error {
 	// interfaces ship, and a user who is never told which one they are in has no
 	// reason to look for the other; naming it costs one word per launch and is
 	// what makes the choice discoverable at all.
-	b.Console.Say("Clipman line interface. Type ? for commands.")
+	b.Console.Say("Paxclip line interface. Type ? for commands.")
 	b.applyArrival()
 	b.announceList()
 	b.announceArrival()
@@ -330,7 +330,7 @@ func (b *Browser) dispatch(ctx context.Context, answer string) (bool, error) {
 	}
 	switch strings.ToLower(action) {
 	case "q", "quit":
-		b.Console.Say("Leaving Clipman history.")
+		b.Console.Say("Leaving Paxclip history.")
 		return true, nil
 	case "?", "h", "help":
 		b.Console.Say(helpText)

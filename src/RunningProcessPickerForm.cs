@@ -18,6 +18,7 @@ namespace Clipman
         {
             Text = "Choose Running Application";
             StartPosition = FormStartPosition.CenterParent;
+            Icon = ClipmanApplicationContext.GetApplicationIcon();
             Width = 720;
             Height = 500;
             MinimizeBox = false;

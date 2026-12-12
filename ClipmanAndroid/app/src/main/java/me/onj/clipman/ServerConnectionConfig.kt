@@ -66,10 +66,10 @@ object ServerConnectionConfig {
     fun parse(text: String): ServerConnectionDetails {
         val objectValue = Json.parseToJsonElement(text).jsonObject
         require(objectValue["clipman"]?.jsonPrimitive?.content == "server-connection") {
-            "This is not a Clipman Server connection file."
+            "This is not a Paxclip Server connection file."
         }
         require(objectValue["version"]?.jsonPrimitive?.intOrNull == 1) {
-            "This Clipman Server connection-file version is not supported."
+            "This Paxclip Server connection-file version is not supported."
         }
 
         var address = objectValue["address"]?.jsonPrimitive?.content?.trim().orEmpty()

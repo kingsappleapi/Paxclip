@@ -76,7 +76,7 @@ namespace Clipman
                 if (warningLogger != null)
                 {
                     warningLogger(
-                        "Clipman continued startup with its existing settings because the normalized settings file was temporarily unavailable for writing.",
+                        "Paxclip continued startup with its existing settings because the normalized settings file was temporarily unavailable for writing.",
                         ex);
                 }
             }
@@ -222,7 +222,7 @@ namespace Clipman
             settings.IncludeImagesInRichText = settings.RichTextHistoryEnabled && settings.IncludeImagesInRichText;
             settings.AutoAddImageFilesToRichText = settings.IncludeImagesInRichText && settings.AutoAddImageFilesToRichText;
             settings.HistoryTabOrder = HistoryTabs.NormalizeOrder(settings.HistoryTabOrder);
-            if (settings.LastPreferencesTab < 0 || settings.LastPreferencesTab > 5)
+            if (settings.LastPreferencesTab < 0 || settings.LastPreferencesTab > 6)
             {
                 settings.LastPreferencesTab = 0;
             }
@@ -263,6 +263,57 @@ namespace Clipman
                 settings.ProtectedDatabasePassword = string.Empty;
             }
             settings.PlainDatabasePassword = string.Empty;
+
+            var language = (settings.Language ?? string.Empty).Trim();
+            if (language.Length == 0 || string.Equals(language, Localization.AutoLanguage, StringComparison.OrdinalIgnoreCase))
+            {
+                settings.Language = Localization.AutoLanguage;
+            }
+            else if (string.Equals(language, Localization.SimplifiedChinese, StringComparison.OrdinalIgnoreCase))
+            {
+                settings.Language = Localization.SimplifiedChinese;
+            }
+            else
+            {
+                settings.Language = Localization.English;
+            }
+
+            if (string.IsNullOrWhiteSpace(settings.FileTransferCacheDirectory))
+            {
+                settings.FileTransferCacheDirectory = DefaultFileTransferCacheDirectory();
+            }
+            else
+            {
+                settings.FileTransferCacheDirectory = settings.FileTransferCacheDirectory.Trim();
+            }
+            if (settings.FileTransferCacheMaxBytes < 64L * 1024L * 1024L)
+            {
+                settings.FileTransferCacheMaxBytes = 64L * 1024L * 1024L;
+            }
+            if (settings.FileTransferCacheMaxBytes > 1024L * 1024L * 1024L * 1024L)
+            {
+                settings.FileTransferCacheMaxBytes = 1024L * 1024L * 1024L * 1024L;
+            }
+            if (settings.FileTransferRetentionHours < 1)
+            {
+                settings.FileTransferRetentionHours = 1;
+            }
+            if (settings.FileTransferRetentionHours > 8760)
+            {
+                settings.FileTransferRetentionHours = 8760;
+            }
+            if (settings.FileTransferMaxConcurrentTransfers < 1)
+            {
+                settings.FileTransferMaxConcurrentTransfers = 1;
+            }
+            if (settings.FileTransferMaxConcurrentTransfers > 4)
+            {
+                settings.FileTransferMaxConcurrentTransfers = 4;
+            }
+            if (settings.FileTransferListenPort < 0 || settings.FileTransferListenPort > 65535)
+            {
+                settings.FileTransferListenPort = 0;
+            }
         }
 
         private static string NormalizeClipMergeSeparatorMode(string value)
@@ -324,7 +375,7 @@ namespace Clipman
                 out authority,
                 out error))
             {
-                throw new InvalidDataException("Clipman could not use the configured private certificate authority: " + error);
+                throw new InvalidDataException("Paxclip could not use the configured private certificate authority: " + error);
             }
             if (!string.IsNullOrWhiteSpace(settings.ServerCaHost) &&
                 !string.Equals(settings.ServerCaHost.Trim(), authority.Host, StringComparison.OrdinalIgnoreCase))
@@ -334,7 +385,7 @@ namespace Clipman
                 if (warningLogger != null)
                 {
                     warningLogger(
-                        "Clipman removed the private certificate authority because the configured server host changed.",
+                        "Paxclip removed the private certificate authority because the configured server host changed.",
                         null);
                 }
                 return;
@@ -357,9 +408,9 @@ namespace Clipman
                     catch (Exception ex)
                     {
                         throw new IOException(
-                            "Clipman could not read the settings file in the configured data folder:\r\n\r\n" +
+                            "Paxclip could not read the settings file in the configured data folder:\r\n\r\n" +
                             pointerSettingsPath +
-                            "\r\n\r\nClipman did not switch to a different data folder. Restore access to this file, then start Clipman again.",
+                            "\r\n\r\nPaxclip did not switch to a different data folder. Restore access to this file, then start Paxclip again.",
                             ex);
                     }
                 }
@@ -367,21 +418,21 @@ namespace Clipman
                 if (!Directory.Exists(pointerFolder))
                 {
                     throw new IOException(
-                        "Clipman cannot reach the configured data folder:\r\n\r\n" +
+                        "Paxclip cannot reach the configured data folder:\r\n\r\n" +
                         pointerFolder +
-                        "\r\n\r\nReconnect the drive, cloud service, or network share, then start Clipman again. " +
-                        "Clipman did not switch to the default data folder.");
+                        "\r\n\r\nReconnect the drive, cloud service, or network share, then start Paxclip again. " +
+                        "Paxclip did not switch to the default data folder.");
                 }
 
-                var databasePath = Path.Combine(pointerFolder, "clipman-history.clipdb");
+                var databasePath = Path.Combine(pointerFolder, "clipvault-history.clipdb");
                 if (hasSavedMachineFolder && !IsCurrentDefaultDatabasePath(databasePath))
                 {
                     // This pointer is saved after the machine settings. A visible cloud folder can still be missing its files.
                     throw new IOException(
-                        "Clipman cannot find this computer's settings file in the configured data folder:\r\n\r\n" +
+                        "Paxclip cannot find this computer's settings file in the configured data folder:\r\n\r\n" +
                         pointerSettingsPath +
-                        "\r\n\r\nWait for the folder to sync, or restore the settings file, then start Clipman again. " +
-                        "Clipman did not replace your settings or change the data folder.");
+                        "\r\n\r\nWait for the folder to sync, or restore the settings file, then start Paxclip again. " +
+                        "Paxclip did not replace your settings or change the data folder.");
                 }
 
                 var localPath = Path.Combine(AppSettingsDirectory, MachineSettingsFileName());
@@ -394,7 +445,7 @@ namespace Clipman
                 }
                 catch (Exception ex)
                 {
-                    throw new IOException("Clipman could not read the local settings needed to initialize the selected data folder.", ex);
+                    throw new IOException("Paxclip could not read the local settings needed to initialize the selected data folder.", ex);
                 }
 
                 settings.DatabasePath = databasePath;
@@ -411,7 +462,7 @@ namespace Clipman
                 }
                 catch (Exception ex)
                 {
-                    throw new IOException("Clipman could not read its settings file:\r\n\r\n" + appSettingsPath, ex);
+                    throw new IOException("Paxclip could not read its settings file:\r\n\r\n" + appSettingsPath, ex);
                 }
             }
 
@@ -437,9 +488,9 @@ namespace Clipman
             catch (Exception ex)
             {
                 throw new IOException(
-                    "Clipman could not read its data-folder pointer:\r\n\r\n" +
+                    "Paxclip could not read its data-folder pointer:\r\n\r\n" +
                     path +
-                    "\r\n\r\nClipman did not switch to the default data folder.",
+                    "\r\n\r\nPaxclip did not switch to the default data folder.",
                     ex);
             }
         }
@@ -454,7 +505,7 @@ namespace Clipman
             if (pointer == null && File.Exists(path))
             {
                 throw new IOException(
-                    "Clipman could not update its data-folder pointer because the existing file is unreadable:\r\n\r\n" +
+                    "Paxclip could not update its data-folder pointer because the existing file is unreadable:\r\n\r\n" +
                     path);
             }
             pointer = pointer ?? new SettingsLocationPointer();
@@ -467,7 +518,7 @@ namespace Clipman
             catch (Exception ex)
             {
                 throw new IOException(
-                    "Clipman saved the settings but could not save the data-folder pointer:\r\n\r\n" +
+                    "Paxclip saved the settings but could not save the data-folder pointer:\r\n\r\n" +
                     path +
                     "\r\n\r\nThe selected data folder cannot be used safely until this pointer can be written.",
                     ex);
@@ -725,7 +776,7 @@ namespace Clipman
 
         public string DefaultDatabasePath()
         {
-            return Path.Combine(SettingsDirectory, "clipman-history.clipdb");
+            return Path.Combine(SettingsDirectory, "clipvault-history.clipdb");
         }
 
         public string EffectiveTextHistoryDatabasePath(AppSettings settings)
@@ -742,7 +793,12 @@ namespace Clipman
             {
                 root = Path.GetTempPath();
             }
-            return Path.Combine(root, "Clipman", "ServerCache", Environment.MachineName, "clipman-history.clipdb");
+            return Path.Combine(root, "ClipVault", "ServerCache", Environment.MachineName, "clipvault-history.clipdb");
+        }
+
+        public string DefaultFileTransferCacheDirectory()
+        {
+            return Path.Combine(SettingsDirectory, "FileTransferCache");
         }
 
         public string DefaultFileHistoryDatabasePath()
@@ -765,7 +821,7 @@ namespace Clipman
                 var full = Path.GetFullPath(databasePath);
                 var file = Path.GetFileName(full);
                 var parent = Directory.GetParent(full);
-                return string.Equals(file, "clipman-history.clipdb", StringComparison.OrdinalIgnoreCase) &&
+                return string.Equals(file, "clipvault-history.clipdb", StringComparison.OrdinalIgnoreCase) &&
                     parent != null &&
                     string.Equals(parent.Name, "Settings", StringComparison.OrdinalIgnoreCase);
             }
@@ -782,7 +838,7 @@ namespace Clipman
             {
                 return string.Equals(
                     Path.GetFullPath(databasePath),
-                    Path.GetFullPath(Path.Combine(AppSettingsDirectory, "clipman-history.clipdb")),
+                    Path.GetFullPath(Path.Combine(AppSettingsDirectory, "clipvault-history.clipdb")),
                     StringComparison.OrdinalIgnoreCase);
             }
             catch

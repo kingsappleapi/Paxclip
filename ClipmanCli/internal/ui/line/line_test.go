@@ -237,7 +237,7 @@ func TestSearchIsClearedBySlashAlone(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	console.heard(t, "Search cleared.")
-	console.heard(t, "Clipman history: 3 entries.")
+	console.heard(t, "Paxclip history: 3 entries.")
 }
 
 func TestSearchTextMayContainSpaces(t *testing.T) {
@@ -300,7 +300,7 @@ func TestDeleteConfirmsAndDropsTheEntryLocally(t *testing.T) {
 		t.Fatalf("expected id01 deleted, got %v", store.deleted)
 	}
 	console.heard(t, "Deleted clip number 1.")
-	console.heard(t, "Clipman history: 2 entries.")
+	console.heard(t, "Paxclip history: 2 entries.")
 	// The delete already uploaded, so the list must not be downloaded again.
 	if store.loads != 1 {
 		t.Fatalf("delete should not trigger a reload, got %d loads", store.loads)
@@ -419,7 +419,7 @@ func TestEmptyHistoryStillOffersCommands(t *testing.T) {
 	if err := newBrowser(store, console, &stdout, 20).Run(context.Background()); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	console.heard(t, "Clipman history: 0 entries.")
+	console.heard(t, "Paxclip history: 0 entries.")
 }
 
 func TestTemplateIsResolvedOnOutput(t *testing.T) {
@@ -506,7 +506,7 @@ func TestAllEntriesModeDisablesPaging(t *testing.T) {
 
 // TestTheInterfaceNamesItselfOnEntry is the regression guard for the bug that
 // cost a debugging session: two interchangeable interfaces ship, and this one
-// announced itself only as "Clipman history browser", so a user had no reason
+// announced itself only as "Paxclip history browser", so a user had no reason
 // to suspect the other existed. The greeting has to name which one is running.
 func TestTheInterfaceNamesItselfOnEntry(t *testing.T) {
 	store := &fakeStore{entries: sampleEntries(2)}
@@ -515,7 +515,7 @@ func TestTheInterfaceNamesItselfOnEntry(t *testing.T) {
 	if err := newBrowser(store, console, &stdout, 20).Run(context.Background()); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	console.heard(t, "Clipman line interface. Type ? for commands.")
+	console.heard(t, "Paxclip line interface. Type ? for commands.")
 }
 
 // TestHelpNamesTheOtherInterface checks the escape hatch is reachable. Knowing

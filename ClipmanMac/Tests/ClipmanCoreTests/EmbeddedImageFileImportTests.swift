@@ -10,7 +10,7 @@ final class EmbeddedImageFileImportTests: XCTestCase {
 
     override func setUpWithError() throws {
         temporaryDirectory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ClipmanImageFileImportTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("ClipVaultImageFileImportTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
     }
 

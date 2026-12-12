@@ -10,7 +10,8 @@ final class SettingsStore {
 
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("Clipman", isDirectory: true)
+            .appendingPathComponent("ClipVault", isDirectory: true)
+        LegacyDataMigration.run(applicationSupportURL: support, log: { RuntimeLogger.write($0) })
         applicationSupportURL = support
         machine = Host.current().localizedName ?? ProcessInfo.processInfo.hostName
         pointerURL = support.appendingPathComponent("settings-location.json")
@@ -37,7 +38,7 @@ final class SettingsStore {
                 }
 
                 var migrated = try loadLocalSettings()?.settings ?? ClipmanSettings.defaults(applicationSupport: applicationSupportURL)
-                migrated.databasePath = pointerFolder.appendingPathComponent("clipman-history.clipdb").path
+                migrated.databasePath = pointerFolder.appendingPathComponent("clipvault-history.clipdb").path
                 loaded = (migrated, pointerSettingsURL)
             }
         } else {
@@ -136,7 +137,7 @@ final class SettingsStore {
             changed = true
         }
         if settings.databasePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            settings.databasePath = applicationSupportURL.appendingPathComponent("clipman-history.clipdb").path
+            settings.databasePath = applicationSupportURL.appendingPathComponent("clipvault-history.clipdb").path
             changed = true
         }
         let normalizedDatabasePath = normalizeDatabasePath(settings.databasePath)
@@ -379,13 +380,17 @@ final class SettingsStore {
 
     private func normalizeDatabasePath(_ value: String) -> String {
         let url = URL(fileURLWithPath: value)
-        if url.lastPathComponent.lowercased() == "clipman-history.clipdb" {
+        if url.lastPathComponent.lowercased() == "clipvault-history.clipdb" {
             return url.path
+        }
+        if url.lastPathComponent.lowercased() == LegacyDataMigration.legacyHistoryFileName {
+            return url.deletingLastPathComponent()
+                .appendingPathComponent(LegacyDataMigration.historyFileName).path
         }
         if url.pathExtension.lowercased() == "clipdb" {
             return url.path
         }
-        return url.appendingPathComponent("clipman-history.clipdb").path
+        return url.appendingPathComponent("clipvault-history.clipdb").path
     }
 
     private func normalizeTextSortMode(_ sortMode: String) -> String {
@@ -442,11 +447,11 @@ private enum SettingsStoreError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .dataFolderUnavailable(let path):
-            return "Clipman cannot reach the configured data folder:\n\n\(path)\n\nReconnect the drive, cloud service, or network share, then start Clipman again. Clipman did not switch to the default data folder."
+            return "Paxclip cannot reach the configured data folder:\n\n\(path)\n\nReconnect the drive, cloud service, or network share, then start Paxclip again. Paxclip did not switch to the default data folder."
         case .unreadablePointer(let path):
-            return "Clipman could not read its data-folder pointer:\n\n\(path)\n\nClipman did not switch to the default data folder."
+            return "Paxclip could not read its data-folder pointer:\n\n\(path)\n\nPaxclip did not switch to the default data folder."
         case .unreadableSettings(let path, let underlying):
-            return "Clipman could not read the settings file in the configured data folder:\n\n\(path)\n\n\(underlying.localizedDescription)\n\nClipman did not switch to a different data folder."
+            return "Paxclip could not read the settings file in the configured data folder:\n\n\(path)\n\n\(underlying.localizedDescription)\n\nPaxclip did not switch to a different data folder."
         }
     }
 }

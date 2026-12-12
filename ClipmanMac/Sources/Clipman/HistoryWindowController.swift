@@ -645,19 +645,19 @@ final class HistoryWindow: NSWindow {
     var onHide: (() -> Void)?
 
     override func keyDown(with event: NSEvent) {
-        if handleClipmanShortcut(event) { return }
+        if handleClipVaultShortcut(event) { return }
         if handleWindowCommand(event) { return }
         super.keyDown(with: event)
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if handleClipmanShortcut(event) { return true }
+        if handleClipVaultShortcut(event) { return true }
         if handleListNavigationShortcut(event) { return true }
         if handleFunctionKeyShortcut(event) { return true }
         return super.performKeyEquivalent(with: event)
     }
 
-    private func handleClipmanShortcut(_ event: NSEvent) -> Bool {
+    private func handleClipVaultShortcut(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
         if let digitIndex = Self.digitIndex(for: event.keyCode) {
 			if modifiers == [.control] {
@@ -976,7 +976,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
             backing: .buffered,
             defer: false
         )
-        window.title = "Clipman History"
+        window.title = "Paxclip History"
         super.init(window: window)
         window.onEnter = { [weak self] in self?.chooseSelectedEntry(triggeredByEnter: true) }
         window.onShiftEnter = { [weak self] in self?.toggleSelectedPin() }
@@ -1351,7 +1351,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         toolbarStack.orientation = .horizontal
         toolbarStack.alignment = .centerY
         toolbarStack.spacing = 8
-        toolbarStack.setAccessibilityLabel("Clipman toolbar")
+        toolbarStack.setAccessibilityLabel("Paxclip toolbar")
 
         configureToolbarButton(groupButton, title: "Set Group...", action: #selector(groupToolbarClicked), accessibilityLabel: "Set selected entries group, Command+G")
         configureToolbarButton(setToFilterButton, title: "Set to Filter", action: #selector(setToFilterToolbarClicked), accessibilityLabel: "Set selected entries to current group filter")
@@ -2274,7 +2274,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         guard mode == .files, allFileEvents.contains(where: { !$0.Pinned }) else { return }
         let alert = NSAlert()
         alert.messageText = "Clear unpinned file history?"
-        alert.informativeText = "This removes the unpinned file-history events from Clipman on this Mac. It does not delete files from disk."
+        alert.informativeText = "This removes the unpinned file-history events from Paxclip on this Mac. It does not delete files from disk."
         alert.alertStyle = .warning
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Clear History")
@@ -2444,7 +2444,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         let alert = NSAlert()
         alert.messageText = isNew ? "Quick Clip" : (quickCopyOnly ? "Set Quick Paste Target" : "Clipboard Entry Properties")
         alert.informativeText = isNew
-            ? "Enter text to save directly to Clipman history without changing the Mac clipboard."
+            ? "Enter text to save directly to Paxclip history without changing the Mac clipboard."
             : quickCopyOnly
             ? "Choose whether this entry is pasted by the global Quick Paste hotkey, and set the hotkey if needed."
             : "Edit the entry and choose whether it is pasted by the global Quick Paste hotkey."
@@ -2654,7 +2654,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
     private func confirmSingleModifierQuickPasteHotkey() -> Bool {
         let alert = NSAlert()
         alert.messageText = "Keep single-modifier Quick Paste hotkey?"
-        alert.informativeText = "This Quick Paste hotkey uses only one modifier. Clipman allows this for compatibility, but it is more likely to conflict with other apps or keyboard layouts."
+        alert.informativeText = "This Quick Paste hotkey uses only one modifier. Paxclip allows this for compatibility, but it is more likely to conflict with other apps or keyboard layouts."
         alert.addButton(withTitle: "Keep")
         alert.addButton(withTitle: "Go Back")
         return alert.runModal() == .alertFirstButtonReturn

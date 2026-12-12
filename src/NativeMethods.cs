@@ -139,5 +139,8 @@ namespace Clipman
         [DllImport("user32.dll", SetLastError = true)]
         public static extern uint SendInput(uint inputCount, Input[] inputs, int inputSize);
 
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool DestroyIcon(IntPtr hIcon);
+
     }
 }

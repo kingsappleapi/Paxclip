@@ -8,14 +8,15 @@ final class StartupService {
         case bootstrapFailed
 
         var errorDescription: String? {
-            "macOS did not accept Clipman's Run at login registration."
+            "macOS did not accept Paxclip's Run at login registration."
         }
     }
 
     private static let launchctlTimeout: TimeInterval = 3
     private static let launchctlTerminationTimeout: TimeInterval = 1
 
-    private let label = "com.andrelouis.clipman.login"
+    private let label = "app.clipvault.login"
+    private static let legacyLabel = "com.andrelouis.clipman.login"
     private let fileManager: FileManager
     private let launchAgentsDirectory: URL
     private let launchctlRunner: LaunchctlRunner
@@ -34,10 +35,25 @@ final class StartupService {
                 .appendingPathComponent("LaunchAgents", isDirectory: true)
         self.launchctlRunner = launchctlRunner ?? Self.runLaunchctl
         self.debugLogger = debugLogger
+        removeLegacyRegistration()
     }
 
     private var plistURL: URL {
         launchAgentsDirectory.appendingPathComponent("\(label).plist")
+    }
+
+    /// A pre-rename install may still have the Clipman launch agent. Remove it
+    /// so the Mac does not try to start the old bundle at login.
+    private func removeLegacyRegistration() {
+        let legacyURL = launchAgentsDirectory.appendingPathComponent("\(Self.legacyLabel).plist")
+        guard fileManager.fileExists(atPath: legacyURL.path) else { return }
+        _ = invokeLaunchctl(["bootout", "gui/\(getuid())", legacyURL.path])
+        do {
+            try fileManager.removeItem(at: legacyURL)
+            debugLogger("Removed the legacy Clipman login registration.")
+        } catch {
+            debugLogger("Could not remove the legacy Clipman login registration: \(error.localizedDescription)")
+        }
     }
 
     func isEnabled() -> Bool {

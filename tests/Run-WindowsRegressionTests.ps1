@@ -25,6 +25,11 @@ try {
     ) -join ','
     $sources = @(Get-ChildItem -LiteralPath (Join-Path $repositoryRoot 'src') -Filter '*.cs' | Sort-Object Name | ForEach-Object { $_.FullName })
     $sources += Join-Path $PSScriptRoot 'WindowsRegressionTests.cs'
+    $sources += Join-Path $PSScriptRoot 'FileTransferTests.cs'
+    $sources += Join-Path $PSScriptRoot 'FileTransferCacheTests.cs'
+    $sources += Join-Path $PSScriptRoot 'FileTransferTransportTests.cs'
+    $sources += Join-Path $PSScriptRoot 'FileTransferDnsTests.cs'
+    $sources += Join-Path $PSScriptRoot 'LocalizationTests.cs'
     $arguments = @(
         '/nologo',
         '/target:exe',

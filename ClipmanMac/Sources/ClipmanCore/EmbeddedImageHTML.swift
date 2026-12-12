@@ -40,7 +40,7 @@ public enum EmbeddedImageError: Equatable, Error, LocalizedError, Sendable {
         case .inputTooLarge: return "The image is larger than the 16 MiB input limit."
         case .dimensionsTooLarge: return "The image exceeds the 16 megapixel or 4096-pixel dimension limit."
         case .invalidImage: return "The clipboard image could not be decoded safely."
-        case .cannotOptimize: return "The image could not be reduced to Clipman's storage limits."
+        case .cannotOptimize: return "The image could not be reduced to Paxclip's storage limits."
         case .storedImageTooLarge: return "The optimized image is larger than the 512 KiB per-image limit."
         case .wrapperTooLarge: return "The embedded image would exceed the Rich Text HTML limit."
         }

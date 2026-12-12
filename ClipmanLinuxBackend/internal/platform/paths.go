@@ -9,6 +9,9 @@ import (
 )
 
 func ConfigDir() (string, error) {
+	if value := os.Getenv("CLIPVAULT_HOME"); value != "" {
+		return filepath.Abs(value)
+	}
 	if value := os.Getenv("CLIPMAN_HOME"); value != "" {
 		return filepath.Abs(value)
 	}
@@ -40,7 +43,7 @@ func SavePrivate(path string, data []byte) error {
 	if err := validatePrivateDirectory(dir); err != nil {
 		return err
 	}
-	temp, err := os.CreateTemp(dir, ".clipman-*.tmp")
+	temp, err := os.CreateTemp(dir, ".clipvault-*.tmp")
 	if err != nil {
 		return err
 	}

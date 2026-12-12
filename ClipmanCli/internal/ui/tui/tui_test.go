@@ -535,7 +535,7 @@ func TestTabSwitchesKindAndReloads(t *testing.T) {
 		t.Fatalf("the store was not told about the new kind, got %q", store.kind)
 	}
 	rows := screenRows(t, screen)
-	if !rowsContain(rows, "Clipman templates: 1 entry") {
+	if !rowsContain(rows, "Paxclip templates: 1 entry") {
 		t.Fatalf("kind switch not announced:\n%s", strings.Join(rows, "\n"))
 	}
 }

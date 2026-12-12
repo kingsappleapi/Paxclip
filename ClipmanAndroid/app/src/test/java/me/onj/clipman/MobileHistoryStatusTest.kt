@@ -15,8 +15,8 @@ class MobileHistoryStatusTest {
             historyStatusText(1, "Links", "Ready. Using local history.")
         )
         assertEquals(
-            "3 rich text entries. Shared text added to Clipman history.",
-            historyStatusText(3, "Rich Text", "Shared text added to Clipman history.")
+            "3 rich text entries. Shared text added to Paxclip history.",
+            historyStatusText(3, "Rich Text", "Shared text added to Paxclip history.")
         )
     }
 }

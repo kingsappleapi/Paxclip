@@ -11,9 +11,9 @@ object AndroidTextSharePolicy {
     const val actionSend = "android.intent.action.SEND"
 
     fun rejectionMessage(action: String?, mimeType: String?, text: String): String? {
-        if (action != actionSend) return "This share action is not supported by Clipman."
+        if (action != actionSend) return "This share action is not supported by Paxclip."
         if (mimeType.isNullOrBlank() || !mimeType.startsWith("text/", ignoreCase = true)) {
-            return "Share text or a link to Clipman."
+            return "Share text or a link to Paxclip."
         }
         if (text.isBlank()) return "The shared item does not contain text or a link."
         return null

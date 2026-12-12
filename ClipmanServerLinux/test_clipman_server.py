@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Focused protocol tests for the shared Clipman Server implementation."""
+"""Focused protocol tests for the shared ClipVault Server implementation."""
 
 from __future__ import annotations
 
@@ -34,8 +34,8 @@ class ServerStartupTests(unittest.TestCase):
     def write_test_settings(self, root: Path) -> tuple[Path, dict[str, object]]:
         config = root / "settings.json"
         settings, _ = clipman_server.load_settings(config)
-        settings["DatabasePath"] = str(root / "data" / "clipman-history.clipdb")
-        settings["LogPath"] = str(root / "logs" / "clipman-server.log")
+        settings["DatabasePath"] = str(root / "data" / "clipvault-history.clipdb")
+        settings["LogPath"] = str(root / "logs" / "clipvault-server.log")
         clipman_server.save_settings(config, settings)
         return config, settings
 
@@ -126,8 +126,8 @@ class ServerStartupTests(unittest.TestCase):
             original = (
                 "{\n"
                 '  "Host": "127.0.0.1",\n'
-                f'  "DatabasePath": {json.dumps(str(data_root / "clipman-history.clipdb"))},\n'
-                f'  "LogPath": {json.dumps(str(root / "logs" / "clipman-server.log"))}\n'
+                f'  "DatabasePath": {json.dumps(str(data_root / "clipvault-history.clipdb"))},\n'
+                f'  "LogPath": {json.dumps(str(root / "logs" / "clipvault-server.log"))}\n'
                 "}\n"
             ).encode("utf-8")
             config.write_bytes(original)
@@ -229,7 +229,7 @@ class ServerStartupTests(unittest.TestCase):
             holder = self.start_lock_holder(locked_root)
             try:
                 config, settings = self.write_test_settings(root / "second-server")
-                settings["DatabasePath"] = str(locked_root / "clipman-history.clipdb")
+                settings["DatabasePath"] = str(locked_root / "clipvault-history.clipdb")
                 settings["AuthToken"] = "must-not-appear-in-errors"
                 clipman_server.save_settings(config, settings)
                 error_output = io.StringIO()
@@ -250,7 +250,7 @@ class ServerStartupTests(unittest.TestCase):
 
             with clipman_server.DataRootLock(locked_root):
                 pass
-            self.assertEqual(b"0\n", (locked_root / ".clipman-server.lock").read_bytes())
+            self.assertEqual(b"0\n", (locked_root / ".clipvault-server.lock").read_bytes())
 
     def test_killed_lock_holder_does_not_block_restart(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -277,8 +277,8 @@ class ServerStartupTests(unittest.TestCase):
             root = Path(folder)
             config = root / "settings.json"
             settings, _created = clipman_server.load_settings(config)
-            settings["DatabasePath"] = str(root / "data" / "clipman-history.clipdb")
-            settings["LogPath"] = str(root / "logs" / "clipman-server.log")
+            settings["DatabasePath"] = str(root / "data" / "clipvault-history.clipdb")
+            settings["LogPath"] = str(root / "logs" / "clipvault-server.log")
             clipman_server.save_settings(config, settings)
             error_output = io.StringIO()
             args = ["clipman_server.py", "--config", str(config)]
@@ -384,8 +384,8 @@ class TemporarySetupLinkTests(unittest.TestCase):
             "Host": "127.0.0.1",
             "AdvertiseHost": "127.0.0.1",
             "AuthToken": "permanent-test-token",
-            "DatabasePath": str(self.root / "data" / "clipman-history.clipdb"),
-            "LogPath": str(self.root / "logs" / "clipman-server.log"),
+            "DatabasePath": str(self.root / "data" / "clipvault-history.clipdb"),
+            "LogPath": str(self.root / "logs" / "clipvault-server.log"),
         })
         self.server = clipman_server.ThreadingServer(("127.0.0.1", 0), clipman_server.Handler)
         self.settings["Port"] = self.server.server_port
@@ -448,7 +448,7 @@ class TemporarySetupLinkTests(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertIn("On this iPhone or iPad", page)
         self.assertIn("Windows, macOS, Linux and Android downloads", page)
-        self.assertIn("Clipman for iPhone and iPad", page)
+        self.assertIn("ClipVault for iPhone and iPad", page)
         self.assertIn(f'/setup/{code}/connection.clpconf', page)
         self.assertNotIn(self.settings["AuthToken"], page)
         self.assertEqual("no-store, max-age=0", headers["cache-control"])
@@ -467,8 +467,8 @@ class TemporarySetupLinkTests(unittest.TestCase):
         status, body, headers = self.request("GET", path)
         document = json.loads(body)
         self.assertEqual(200, status)
-        self.assertEqual("application/x-clipman-server-connection", headers["content-type"])
-        self.assertIn("clipman-server-connection.clpconf", headers["content-disposition"])
+        self.assertEqual("application/x-clipvault-server-connection", headers["content-type"])
+        self.assertIn("clipvault-server-connection.clpconf", headers["content-disposition"])
         self.assertEqual("permanent-test-token", document["token"])
         self.assertNotIn("password", json.dumps(document).lower())
         self.assertEqual(1, json.loads(clipman_server.setup_state_path(self.config_path).read_text())["remaining_downloads"])
@@ -490,7 +490,7 @@ class TemporarySetupLinkTests(unittest.TestCase):
                 self.assertEqual(200, status)
                 self.assertEqual("text/plain; charset=utf-8", headers["content-type"])
                 self.assertNotIn(self.settings["AuthToken"].encode("utf-8"), body)
-                self.assertEqual(b"" if method == "HEAD" else b"Clipman Server is running.\n", body)
+                self.assertEqual(b"" if method == "HEAD" else b"ClipVault Server is running.\n", body)
 
     def test_final_download_revokes_link(self) -> None:
         _url, code, _state = self.create(downloads=1)
@@ -564,8 +564,8 @@ class CertificateTests(unittest.TestCase):
         self.settings.update({
             "Host": "127.0.0.1",
             "AdvertiseHost": "localhost",
-            "DatabasePath": str(self.root / "clipman-history.clipdb"),
-            "LogPath": str(self.root / "logs" / "clipman-server.log"),
+            "DatabasePath": str(self.root / "clipvault-history.clipdb"),
+            "LogPath": str(self.root / "logs" / "clipvault-server.log"),
         })
 
     def tearDown(self) -> None:
@@ -670,7 +670,7 @@ class CertificateTests(unittest.TestCase):
         self.assertTrue(authority.is_file())
         self.assertTrue(certificate.is_file())
         self.assertEqual(str(authority.resolve()), self.settings["CaFile"])
-        self.assertTrue(str(self.settings["CertFile"]).endswith("clipman-server-fullchain.crt"))
+        self.assertTrue(str(self.settings["CertFile"]).endswith("clipvault-server-fullchain.crt"))
         openssl = clipman_server.find_openssl()
         details = clipman_server.run_openssl(openssl, ["x509", "-in", str(certificate), "-noout", "-text"])
         self.assertIn("CA:FALSE", details)
@@ -744,7 +744,7 @@ class CertificateTests(unittest.TestCase):
             connection.close()
 
             connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
-            connection.request("GET", "/clipman-server-ca.key")
+            connection.request("GET", "/clipvault-server-ca.key")
             response = connection.getresponse()
             response.read()
             self.assertEqual(404, response.status)
@@ -757,7 +757,7 @@ class CertificateTests(unittest.TestCase):
             data = response.read()
             self.assertEqual(200, response.status)
             self.assertEqual("application/x-x509-ca-cert", response.getheader("Content-Type"))
-            self.assertIn("clipman-server-ca.crt", response.getheader("Content-Disposition"))
+            self.assertIn("clipvault-server-ca.crt", response.getheader("Content-Disposition"))
             self.assertEqual("no-store", response.getheader("Cache-Control"))
             self.assertEqual(server.certificate_data, data)
             self.assertTrue(server.downloaded.wait(1))
@@ -772,7 +772,7 @@ class DatabasePathTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
-        self.settings = {"DatabasePath": str(self.root / "clipman-history.clipdb")}
+        self.settings = {"DatabasePath": str(self.root / "clipvault-history.clipdb")}
 
     def tearDown(self) -> None:
         self.temp.cleanup()
@@ -946,7 +946,7 @@ class ConditionalCreateTests(unittest.TestCase):
         root = Path(self.temp.name)
         self.settings, _ = clipman_server.load_settings(root / "settings.json")
         self.settings["AuthToken"] = "test-token"
-        self.settings["DatabasePath"] = str(root / "clipman-history.clipdb")
+        self.settings["DatabasePath"] = str(root / "clipvault-history.clipdb")
         self.settings["MaxDatabaseBytes"] = 1024 * 1024
         self.server = clipman_server.ThreadingServer(("127.0.0.1", 0), clipman_server.Handler)
         self.settings["Host"] = "127.0.0.1"
@@ -1041,7 +1041,7 @@ class ConditionalCreateTests(unittest.TestCase):
 class BackupRetentionTests(unittest.TestCase):
     def settings(self, root: Path) -> dict[str, object]:
         return {
-            "DatabasePath": str(root / "clipman-history.clipdb"),
+            "DatabasePath": str(root / "clipvault-history.clipdb"),
             "BackupIntervalMinutes": 60,
             "BackupRetentionHours": 1,
             "MaxBackups": 2,

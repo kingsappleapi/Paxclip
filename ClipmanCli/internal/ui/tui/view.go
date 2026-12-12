@@ -433,7 +433,7 @@ func runesBefore(text string, count int) string {
 func (b *Browser) openHelp() {
 	b.viewText = strings.Join(helpLines, "\n")
 	b.viewIsClip = false
-	b.viewTitle = "Clipman keys"
+	b.viewTitle = "Paxclip keys"
 	b.viewRows = nil
 	b.viewWidth = 0
 	b.viewCursor = 0

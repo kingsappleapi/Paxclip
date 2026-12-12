@@ -15,7 +15,7 @@ enum ReleaseSignature {
               let key = SecKeyCreateWithData(data as CFData, attributes as CFDictionary, nil) else {
             throw failure("The server release verification key is invalid.")
         }
-        let message = Data("Clipman Server ZIP\n\(digest)\n".utf8)
+        let message = Data("Paxclip Server ZIP\n\(digest)\n".utf8)
         guard SecKeyVerifySignature(key, .rsaSignatureMessagePKCS1v15SHA256,
                                     message as CFData, signature as CFData, nil) else {
             throw failure("The server release publisher signature is invalid.")
@@ -23,6 +23,6 @@ enum ReleaseSignature {
     }
 
     private static func failure(_ message: String) -> NSError {
-        NSError(domain: "ClipmanServerUpdate", code: 3, userInfo: [NSLocalizedDescriptionKey: message])
+        NSError(domain: "ClipVaultServerUpdate", code: 3, userInfo: [NSLocalizedDescriptionKey: message])
     }
 }

@@ -28,11 +28,11 @@ object AndroidImageSharePolicy {
 
     fun rejectionMessage(action: String?, mimeType: String?, distinctStreamCount: Int): String? {
         if (action == actionSendMultiple || distinctStreamCount > 1) {
-            return "Clipman can add one shared photo at a time."
+            return "Paxclip can add one shared photo at a time."
         }
-        if (action != actionSend) return "This share action is not supported by Clipman."
+        if (action != actionSend) return "This share action is not supported by Paxclip."
         if (mimeType.isNullOrBlank() || !mimeType.startsWith("image/", ignoreCase = true)) {
-            return "Share a photo in PNG or JPEG format to Clipman."
+            return "Share a photo in PNG or JPEG format to Paxclip."
         }
         if (distinctStreamCount == 0) return "The shared photo does not contain readable image data."
         return null
@@ -50,7 +50,7 @@ object AndroidImageClipboard {
 
     fun read(context: Context, clip: ClipData, existingEntries: List<ClipEntry>): AndroidClipboardContent {
         if (clip.itemCount != 1) {
-            throw ImageClipboardException("Clipman can add one standalone clipboard image at a time.")
+            throw ImageClipboardException("Paxclip can add one standalone clipboard image at a time.")
         }
         val item = clip.getItemAt(0)
         val existingWrapper = item.htmlText?.let {
@@ -81,7 +81,7 @@ object AndroidImageClipboard {
     ): AndroidClipboardContent {
         val fallback = EmbeddedImageRichText.fallbackText(image.filename, image.bytes)
         if (EmbeddedImageRichText.exceedsTotalBudget(existingEntries, fallback, image.bytes.size)) {
-            throw ImageClipboardException("Clipman's 8 MiB embedded-image history limit has been reached. Delete an image entry before adding another.")
+            throw ImageClipboardException("Paxclip's 8 MiB embedded-image history limit has been reached. Delete an image entry before adding another.")
         }
         val html = EmbeddedImageRichText.wrap(image.filename, image.altText, image.mimeType, image.bytes)
         return AndroidClipboardContent(
@@ -103,13 +103,13 @@ object AndroidImageClipboard {
             .replace(Regex("[^A-Za-z0-9._ -]"), "_")
             .trim()
             .take(100)
-            .ifBlank { "Clipman image.${EmbeddedImageRichText.extensionFor(image.mimeType)}" }
+            .ifBlank { "Paxclip image.${EmbeddedImageRichText.extensionFor(image.mimeType)}" }
         val filename = ensureExtension(safeName, image.mimeType)
         val file = File(directory, filename)
         file.writeBytes(image.bytes)
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val description = ClipDescription(
-            "Clipman image",
+            "Paxclip image",
             arrayOf(image.mimeType, ClipDescription.MIMETYPE_TEXT_HTML, ClipDescription.MIMETYPE_TEXT_PLAIN)
         )
         return ClipData(description, ClipData.Item(plainText, html, null, uri))
@@ -121,7 +121,7 @@ object AndroidImageClipboard {
     internal fun prepareImage(input: ByteArray, filenameHint: String): EmbeddedImageData {
         if (input.isEmpty()) throw ImageClipboardException("The Android clipboard image is empty.")
         if (input.size > EmbeddedImageRichText.maxInputBytes) {
-            throw ImageClipboardException("The Android clipboard image exceeds Clipman's 16 MiB input limit.")
+            throw ImageClipboardException("The Android clipboard image exceeds Paxclip's 16 MiB input limit.")
         }
         val info = EncodedImageInspector.inspect(input)
             ?: throw ImageClipboardException("Only standalone PNG and JPEG clipboard images are supported.")
@@ -136,7 +136,7 @@ object AndroidImageClipboard {
         }
         if (info.animated) throw ImageClipboardException("Animated images are not supported in Rich Text history.")
         if (!EmbeddedImageRichText.isWithinInputLimits(input.size, info.width, info.height)) {
-            throw ImageClipboardException("The Android clipboard image exceeds Clipman's 4096-pixel or 16-megapixel input limit.")
+            throw ImageClipboardException("The Android clipboard image exceeds Paxclip's 4096-pixel or 16-megapixel input limit.")
         }
         val filename = normalizedFilename(filenameHint, info.mimeType)
         if (input.size <= EmbeddedImageRichText.maxStoredImageBytes &&
@@ -168,7 +168,7 @@ object AndroidImageClipboard {
                     val encoded = encodeBitmap(scaled, info.mimeType, metadata)
                     if (encoded != null) {
                         val encodedInfo = EncodedImageInspector.inspect(encoded)
-                            ?: throw ImageClipboardException("Clipman could not validate the optimized image.")
+                            ?: throw ImageClipboardException("Paxclip could not validate the optimized image.")
                         val outputName = normalizedFilename(filename, encodedInfo.mimeType)
                         return EmbeddedImageData(
                             outputName,
@@ -193,7 +193,7 @@ object AndroidImageClipboard {
         } finally {
             decoded.recycle()
         }
-        throw ImageClipboardException("The image could not be optimized below Clipman's 512 KiB storage limit.")
+        throw ImageClipboardException("The image could not be optimized below Paxclip's 512 KiB storage limit.")
     }
 
     private fun encodeBitmap(bitmap: Bitmap, mimeType: String, metadata: List<ByteArray>): ByteArray? {
@@ -258,7 +258,7 @@ object AndroidImageClipboard {
             val count = read(buffer)
             if (count < 0) break
             total += count
-            if (total > maxBytes) throw ImageClipboardException("The Android clipboard image exceeds Clipman's 16 MiB input limit.")
+            if (total > maxBytes) throw ImageClipboardException("The Android clipboard image exceeds Paxclip's 16 MiB input limit.")
             output.write(buffer, 0, count)
         }
         return output.toByteArray()

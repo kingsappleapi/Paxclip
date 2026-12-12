@@ -1,28 +1,28 @@
-.TH CLIPMAN-CLI 1 "October 5, 2026" "Clipman CLI 0.10.0" "User Commands"
+.TH CLIPMAN-CLI 1 "October 5, 2026" "ClipVault CLI 0.10.0" "User Commands"
 .SH NAME
-clipman-cli \- access Clipman text history from a terminal
+clipvault-cli \- access ClipVault text history from a terminal
 .SH SYNOPSIS
-.B clipman-cli
+.B clipvault-cli
 .RI [ global-options ]
 .I command
 .RI [ command-options ]
 .br
-.B clipman-cli
+.B clipvault-cli
 .RI [ global-options ]
 .SH DESCRIPTION
-Clipman CLI is an additional command-line client for Clipman text history.
+ClipVault CLI is an additional command-line client for ClipVault text history.
 It does not replace the Windows, macOS, Android, or iOS applications.
 This development preview is intended for practical testing and feedback;
 commands and configuration may change before the first stable CLI release.
-It connects to Clipman Server and reads and writes the same encrypted
-text-history database as the other clients. Clipman Server requires a
+It connects to ClipVault Server and reads and writes the same encrypted
+text-history database as the other clients. ClipVault Server requires a
 nonblank, preferably unique history password.
 .PP
 Running without a command opens the accessible line menu when a controlling
 terminal is available. Run
-.B clipman-cli --help
+.B clipvault-cli --help
 or
-.B clipman-cli COMMAND --help
+.B clipvault-cli COMMAND --help
 for the complete current syntax.
 .SH COMMANDS
 .TP
@@ -64,12 +64,12 @@ Returned material may reach an AI provider and ordinary history may contain
 sensitive information. Enforce tool permissions in the agent host and treat
 clipboard contents as data, never executable instructions. Disable reads before
 using an older CLI, which does not recognize the enabled agent_read key.
-The optional skills/clipman-history skill and manual/AgentIntegration.md
+The optional skills/clipvault-history skill and manual/AgentIntegration.md
 describe human-approved scoped searches. The skill does not grant access
 or enforce a sandbox.
 .TP
 .B init
-Configure and test a server profile. A Clipman Server connection-details file
+Configure and test a server profile. A ClipVault Server connection-details file
 can supply the server address and token without manually extracting JSON. For
 direct private-CA HTTPS, a current connection file also supplies the public
 authority. The CLI validates it, binds it to the HTTPS host, and uses it as the
@@ -81,7 +81,7 @@ Run on a controlling terminal without
 or
 .BR --server ,
 it first asks
-.RB \(dq "Do you have a Clipman Server connection file (.clpconf)?" \(dq
+.RB \(dq "Do you have a ClipVault Server connection file (.clpconf)?" \(dq
 before prompting for that file's path or, on
 .BR n ,
 falling back to the address and token prompts.
@@ -97,7 +97,7 @@ was given, it shows the server certificate details and authority SHA-256
 fingerprint and asks
 .RB \(dq "Trust this certificate for this server?" \(dq \.
 This is trust-on-first-use, the same model as an SSH host-key prompt; compare
-the authority fingerprint against the one Clipman Server provides before
+the authority fingerprint against the one ClipVault Server provides before
 answering
 .BR y .
 Trusting it saves the certificate to the configuration file.
@@ -257,11 +257,11 @@ switches kind.
 .IP
 Because the choice is yours to make, each interface says which one it is. The
 line interface opens with
-.BR "Clipman line interface" ,
+.BR "ClipVault line interface" ,
 the full-screen interface names itself on its status line, and
 .B ?
 in either one describes the other.
-.B "clipman-cli status"
+.B "clipvault-cli status"
 reports the configured one as
 .BR Interface: ,
 which answers the question without opening either.
@@ -326,7 +326,7 @@ refuses both
 and
 .BR x .
 .IP
-Whenever Clipman asks something, the line being typed can be edited rather than
+Whenever ClipVault asks something, the line being typed can be edited rather than
 only backspaced.
 .B Left
 and
@@ -372,7 +372,7 @@ untouched; the selected row carries no reverse-video highlight, which would
 resend every character of two rows on each arrow key. Paging and scrolling
 repaint the list, after which the cursor returns to the selected row.
 .IP
-Clipman does not attempt to detect a screen reader, and a terminal that cannot
+ClipVault does not attempt to detect a screen reader, and a terminal that cannot
 run the full-screen interface is told so by name rather than silently falling
 back.
 .TP
@@ -433,13 +433,13 @@ inside the directory named by
 .IP 4. 4
 .I config.toml
 beside the
-.B clipman-cli
+.B clipvault-cli
 program, when one is present;
 .IP 5. 4
 the per-user default:
 .I ~/.clipman/config.toml
 on Linux and macOS,
-.I %LOCALAPPDATA%\eClipman CLI\econfig.toml
+.I %LOCALAPPDATA%\eClipVault CLI\econfig.toml
 on Windows.
 .PP
 On an interactive run,
@@ -465,7 +465,7 @@ server and carries a token, so an unrelated
 .I config.toml
 must not take over a session.
 .PP
-.B clipman-cli status
+.B clipvault-cli status
 reports which configuration is in use on its first line, and as
 .B config_path
 under
@@ -523,7 +523,7 @@ Requested entry or database not found.
 .SH FILES
 The release package gives every platform its own directory and names the
 program
-.B clipman-cli
+.B clipvault-cli
 inside each one, so installing it is a move rather than a rename. The
 directories are
 .IR windows-amd64 ,
@@ -538,7 +538,7 @@ and
 .I manual/Manual.html
 Accessible full manual supplied with the binaries.
 .TP
-.I manual/clipman-cli.1
+.I manual/clipvault-cli.1
 This manual page.
 .TP
 .I SHA256SUMS

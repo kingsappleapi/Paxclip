@@ -16,7 +16,7 @@ private let f1KeyEquivalent = String(UnicodeScalar(NSF1FunctionKey)!)
 final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, ClipStoreDelegate, FileHistoryStoreDelegate, ClipboardMonitorDelegate, HistoryWindowControllerDelegate, PreferencesWindowControllerDelegate, SecretsWindowControllerDelegate {
     private let settingsStore = SettingsStore()
     private let keychain = KeychainPasswordStore()
-    private let serverTokenKeychain = KeychainPasswordStore(service: "Clipman.server.token")
+    private let serverTokenKeychain = KeychainPasswordStore(service: "ClipVault.server.token")
     private let monitor = ClipboardMonitor()
     private var clipMergeDetector = ClipMergeDetector()
     private let hotkeys = HotkeyManager()
@@ -68,7 +68,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         ContextHelp.shared.install(openManual: { [weak self] in self?.openManual(nil) })
         RuntimeLogger.debug("Application launch callback entered.")
         guard enforceSingleRunningInstance() else {
-            RuntimeLogger.debug("Application launch stopped because another Clipman instance remained active.")
+            RuntimeLogger.debug("Application launch stopped because another Paxclip instance remained active.")
             NSApp.terminate(nil)
             return
         }
@@ -79,7 +79,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         } catch {
             RuntimeLogger.debug("Settings load failed.", details: "errorType=\(String(describing: type(of: error)))")
             let alert = NSAlert()
-            alert.messageText = "Clipman could not open its data folder"
+            alert.messageText = "Paxclip could not open its data folder"
             alert.informativeText = error.localizedDescription
             alert.alertStyle = .critical
             alert.addButton(withTitle: "Close")
@@ -208,17 +208,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.showInformationalAlert(
-                title: "Clipman Server History Password",
-                message: "Clipman Server now requires a history password. Server synchronization has not started, and your local cached history has not been changed. Open Storage and Password preferences and enter a unique password shared only with your own Clipman clients."
+                title: "Paxclip Server History Password",
+                message: "Paxclip Server now requires a history password. Server synchronization has not started, and your local cached history has not been changed. Open Storage and Password preferences and enter a unique password shared only with your own Paxclip clients."
             )
             self.showPreferences(nil)
         }
     }
 
     private func enforceSingleRunningInstance() -> Bool {
-        RuntimeLogger.debug("Checking for another running Clipman instance.")
+        RuntimeLogger.debug("Checking for another running Paxclip instance.")
         let currentPID = ProcessInfo.processInfo.processIdentifier
-        let bundleIdentifier = Bundle.main.bundleIdentifier ?? "com.andrelouis.clipman"
+        let bundleIdentifier = Bundle.main.bundleIdentifier ?? "app.clipvault.mac"
         let otherInstances = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
             .filter { $0.processIdentifier != currentPID && !$0.isTerminated }
         RuntimeLogger.debug("Single-instance query completed.", details: "otherInstanceCount=\(otherInstances.count)")
@@ -228,8 +228,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 
         RuntimeLogger.debug("Presenting the existing-instance confirmation.")
         let alert = NSAlert()
-        alert.messageText = "Clipman is already running"
-        alert.informativeText = "Another copy of Clipman is already running. Running two copies at the same time can cause duplicate clipboard monitoring and database conflicts. Quit the existing copy and continue with this one?"
+        alert.messageText = "Paxclip is already running"
+        alert.informativeText = "Another copy of Paxclip is already running. Running two copies at the same time can cause duplicate clipboard monitoring and database conflicts. Quit the existing copy and continue with this one?"
         alert.addButton(withTitle: "Quit Existing and Continue")
         alert.addButton(withTitle: "Cancel")
         let response = alert.runModal()
@@ -238,21 +238,21 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
             return false
         }
 
-        RuntimeLogger.debug("Requesting termination of the existing Clipman instance.")
+        RuntimeLogger.debug("Requesting termination of the existing Paxclip instance.")
         existing.terminate()
         let deadline = Date().addingTimeInterval(5)
         while !existing.isTerminated && Date() < deadline {
             RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.1))
         }
         if existing.isTerminated {
-            RuntimeLogger.debug("The existing Clipman instance terminated.")
+            RuntimeLogger.debug("The existing Paxclip instance terminated.")
             return true
         }
 
-        RuntimeLogger.debug("The existing Clipman instance did not terminate within five seconds.")
+        RuntimeLogger.debug("The existing Paxclip instance did not terminate within five seconds.")
         let failedAlert = NSAlert()
-        failedAlert.messageText = "Could Not Quit Existing Clipman"
-        failedAlert.informativeText = "The existing Clipman copy did not close. This copy will quit so two clipboard monitors do not run at the same time."
+        failedAlert.messageText = "Could Not Quit Existing Paxclip"
+        failedAlert.informativeText = "The existing Paxclip copy did not close. This copy will quit so two clipboard monitors do not run at the same time."
         failedAlert.addButton(withTitle: "OK")
         failedAlert.runModal()
         return false
@@ -307,7 +307,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 		NSApp.unhide(nil)
 		if NSApp.activationPolicy() != .regular {
 			guard NSApp.setActivationPolicy(.regular) else {
-				RuntimeLogger.debug("Could not show Clipman in the Dock while opening a window.")
+				RuntimeLogger.debug("Could not show Paxclip in the Dock while opening a window.")
 				present()
 				return
 			}
@@ -359,31 +359,31 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 
     private func updateStatusItem() {
         guard let button = statusItem?.button else { return }
-        let title = settings.monitoringEnabled ? "Clipman: On" : "Clipman: Off"
+        let title = settings.monitoringEnabled ? "Paxclip: On" : "Paxclip: Off"
         button.title = title
 		// Give VoiceOver the full name and state once, without a second accessibility title.
 		button.setAccessibilityLabel(title)
 		button.setAccessibilityTitle(nil)
-		button.toolTip = statusWarningReason.isEmpty ? nil : "Clipman: \(statusWarningReason)"
-		if let monitoringItem = NSApp.mainMenu?.item(withTitle: "Clipman")?.submenu?.items.first(where: { $0.action == #selector(toggleMonitoring(_:)) }) {
+		button.toolTip = statusWarningReason.isEmpty ? nil : "Paxclip: \(statusWarningReason)"
+		if let monitoringItem = NSApp.mainMenu?.item(withTitle: "Paxclip")?.submenu?.items.first(where: { $0.action == #selector(toggleMonitoring(_:)) }) {
 			monitoringItem.title = settings.monitoringEnabled ? "Turn Monitoring Off" : "Turn Monitoring On"
 			monitoringItem.isEnabled = storageUnavailableReason.isEmpty
 		}
     }
 
     private func buildMainMenu() {
-		let mainMenu = NSMenu(title: "Clipman")
-		let appMenu = NSMenu(title: "Clipman")
-		mainMenu.addItem(mainMenuRoot("Clipman", submenu: appMenu))
-		appMenu.addItem(mainMenuItem("About Clipman", action: #selector(showAbout(_:))))
+		let mainMenu = NSMenu(title: "Paxclip")
+		let appMenu = NSMenu(title: "Paxclip")
+		mainMenu.addItem(mainMenuRoot("Paxclip", submenu: appMenu))
+		appMenu.addItem(mainMenuItem("About Paxclip", action: #selector(showAbout(_:))))
 		appMenu.addItem(.separator())
 		appMenu.addItem(mainMenuItem("Preferences...", action: #selector(showPreferences(_:)), key: ","))
 		appMenu.addItem(mainMenuItem("Check for Updates...", action: #selector(checkForUpdates(_:)), key: f1KeyEquivalent, modifiers: [.shift]))
 		appMenu.addItem(mainMenuItem("Secrets...", action: #selector(showSecrets(_:)), key: "e", modifiers: [.command, .shift]))
 		appMenu.addItem(mainMenuItem("Toggle Monitoring", action: #selector(toggleMonitoring(_:))))
 		appMenu.addItem(.separator())
-		appMenu.addItem(mainMenuItem("Hide Clipman", action: #selector(hideClipman(_:)), key: "h"))
-		appMenu.addItem(mainMenuItem("Quit Clipman", action: #selector(quit(_:)), key: "q"))
+		appMenu.addItem(mainMenuItem("Hide Paxclip", action: #selector(hideClipVault(_:)), key: "h"))
+		appMenu.addItem(mainMenuItem("Quit Paxclip", action: #selector(quit(_:)), key: "q"))
 
 		for title in ["File", "Edit", "Actions", "Groups", "Quick Paste", "View"] {
 			let menu = NSMenu(title: title)
@@ -402,7 +402,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 
 		let helpMenu = NSMenu(title: "Help")
 		helpMenu.addItem(mainMenuItem("Help for Focused Control", action: #selector(showContextHelp(_:)), key: f1KeyEquivalent, modifiers: []))
-		helpMenu.addItem(mainMenuItem("Clipman Manual", action: #selector(openManual(_:))))
+		helpMenu.addItem(mainMenuItem("Paxclip Manual", action: #selector(openManual(_:))))
 		helpMenu.addItem(mainMenuItem("Version History...", action: #selector(openVersionHistory(_:))))
 		helpMenu.addItem(mainMenuItem("Project Page", action: #selector(openProjectPage(_:)), key: f1KeyEquivalent, modifiers: [.control]))
 		helpMenu.addItem(mainMenuItem("Contact", action: #selector(openContactPage(_:))))
@@ -466,7 +466,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 		NSApp.keyWindow?.performClose(sender)
 	}
 
-	@objc private func hideClipman(_ sender: Any?) {
+	@objc private func hidePaxclip(_ sender: Any?) {
 		let historyIsOpen = historyWindow.window.map { openManagedWindowIDs.contains(ObjectIdentifier($0)) } ?? false
 		for window in managedWindows where window !== historyWindow.window && openManagedWindowIDs.contains(ObjectIdentifier(window)) {
 			window.orderOut(nil)
@@ -486,7 +486,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 
     private func rebuildMenu() {
         guard statusItem != nil else { return }
-        let menu = NSMenu(title: "Clipman")
+        let menu = NSMenu(title: "Paxclip")
         if !storageUnavailableReason.isEmpty {
             let item = NSMenuItem(title: "Storage unavailable", action: nil, keyEquivalent: "")
             item.isEnabled = false
@@ -521,9 +521,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         menu.addItem(NSMenuItem(title: "Open Settings Folder", action: #selector(openSettingsFolder(_:)), keyEquivalent: ""))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Preferences...", action: #selector(showPreferences(_:)), keyEquivalent: ","))
-        menu.addItem(NSMenuItem(title: "About Clipman", action: #selector(showAbout(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "About Paxclip", action: #selector(showAbout(_:)), keyEquivalent: ""))
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit Clipman", action: #selector(quit(_:)), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: "Quit Paxclip", action: #selector(quit(_:)), keyEquivalent: "q"))
         for item in menu.items {
             item.target = self
         }
@@ -565,7 +565,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         let currentPassword = currentDatabasePassword(for: settings.databasePath)
         guard !currentPassword.isEmpty else {
             showInformationalAlert(
-                title: "Clipman Secrets",
+                title: "Paxclip Secrets",
                 message: "Secrets require a history password. Open Preferences, set a history password, and remember it in Keychain if you want secrets available after restart."
             )
             return
@@ -582,7 +582,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 
     private func confirmSecretsPassword(currentPassword: String) -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Unlock Clipman Secrets"
+        alert.messageText = "Unlock Paxclip Secrets"
         alert.informativeText = "Enter the current history password to open Secrets."
         alert.addButton(withTitle: "Unlock")
         alert.addButton(withTitle: "Cancel")
@@ -593,7 +593,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         if field.stringValue == currentPassword {
             return true
         }
-        showInformationalAlert(title: "Clipman Secrets", message: "The history password did not match. Secrets were not opened.")
+        showInformationalAlert(title: "Paxclip Secrets", message: "The history password did not match. Secrets were not opened.")
         return false
     }
 
@@ -815,7 +815,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
             NSWorkspace.shared.open(bundled)
         } else {
             let alert = NSAlert()
-            alert.messageText = "Clipman Manual Not Found"
+            alert.messageText = "Paxclip Manual Not Found"
             alert.informativeText = "Manual.html was not found in the app bundle."
             alert.runModal()
         }
@@ -868,7 +868,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
             total + payload.HtmlFragment.utf8.count + (Data(base64Encoded: payload.RtfBase64)?.count ?? 0)
         }
         let report = [
-            "Clipman diagnostics",
+            "Paxclip diagnostics",
             "",
             "Version: \(version)",
             "Build: \(build)",
@@ -914,7 +914,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         ].joined(separator: "\n")
 
         let alert = NSAlert()
-        alert.messageText = "Clipman Diagnostics"
+        alert.messageText = "Paxclip Diagnostics"
         alert.addButton(withTitle: "Close")
         let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 620, height: 320))
         textView.string = report
@@ -922,7 +922,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         textView.isSelectable = true
         textView.isRichText = false
         textView.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
-        textView.setAccessibilityLabel("Clipman diagnostics report")
+        textView.setAccessibilityLabel("Paxclip diagnostics report")
         let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 620, height: 320))
         scroll.borderType = .bezelBorder
         scroll.hasVerticalScroller = true
@@ -963,8 +963,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 
     @objc private func showAbout(_ sender: Any?) {
         let alert = NSAlert()
-        alert.messageText = "Clipman"
-        alert.informativeText = "Native macOS clipboard history for shared Clipman text databases."
+        alert.messageText = "Paxclip"
+        alert.informativeText = "Native macOS clipboard history for shared Paxclip text databases. Published by ZhuRiver (based on Clipman)."
         alert.runModal()
     }
 
@@ -1064,7 +1064,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
             element: NSApplication.shared,
             notification: .announcementRequested,
             userInfo: [
-                .announcement: "Clipman did not save the image. \(reason)",
+                .announcement: "Paxclip did not save the image. \(reason)",
                 .priority: NSAccessibilityPriorityLevel.high.rawValue
             ]
         )
@@ -1178,7 +1178,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         guard !channelNames.isEmpty else { return }
         for name in channelNames {
             let message = "Added to \(name) for your other devices."
-            RuntimeLogger.write("Clipman wrote an entry through to an unsubscribed sync channel.", details: message)
+            RuntimeLogger.write("Paxclip wrote an entry through to an unsubscribed sync channel.", details: message)
             NSAccessibility.post(
                 element: NSApplication.shared,
                 notification: .announcementRequested,
@@ -1268,7 +1268,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         guard !databaseErrorAlertShown else { return }
         databaseErrorAlertShown = true
         let alert = NSAlert(error: error)
-        alert.messageText = "Clipman Database Error"
+        alert.messageText = "Paxclip Database Error"
         alert.runModal()
     }
 
@@ -1284,7 +1284,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
     private func handleStorageFailure(error: Error, area: String) {
         guard isRecoverableStorageError(error) else {
             let alert = NSAlert(error: error)
-            alert.messageText = area == "file history" ? "Clipman File History Error" : "Clipman Database Error"
+            alert.messageText = area == "file history" ? "Paxclip File History Error" : "Paxclip Database Error"
             alert.runModal()
             return
         }
@@ -1399,7 +1399,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
                 return monitoring + "Server is not configured; using local cache."
             }
             if status.lastSuccessUnixMs <= 0 {
-                return monitoring + "Connecting to Clipman Server."
+                return monitoring + "Connecting to Paxclip Server."
             }
             return settings.monitoringEnabled ? "Ready. Server sync connected." : "Monitoring off. Server sync connected."
         }
@@ -1587,7 +1587,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
                 return
             }
             guard storageUnavailableReason.isEmpty else {
-                reportExplicitImagePasteFailure("Clipman storage is currently unavailable.", in: controller)
+                reportExplicitImagePasteFailure("Paxclip storage is currently unavailable.", in: controller)
                 return
             }
             Task { @MainActor [weak self, weak controller] in
@@ -1614,7 +1614,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
                         case .refused(let reason):
                             self.reportExplicitImagePasteFailure(reason, in: controller)
                         case .failed:
-                            self.reportExplicitImagePasteFailure("The image could not be saved to Clipman history.", in: controller)
+                            self.reportExplicitImagePasteFailure("The image could not be saved to Paxclip history.", in: controller)
                         }
                     }
                 } catch {
@@ -1678,7 +1678,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
     private func promptForImportPassword(path: String) -> String? {
         let alert = NSAlert()
         alert.messageText = "Import Password Required"
-        alert.informativeText = "The selected Clipman import file is encrypted. Enter its history password."
+        alert.informativeText = "The selected Paxclip import file is encrypted. Enter its history password."
         alert.addButton(withTitle: "Import")
         alert.addButton(withTitle: "Cancel")
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 360, height: 24))
@@ -1858,7 +1858,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         }
         guard !websiteTitleFetches.contains(current.Id) else {
             sounds.play(.skip)
-            showInformationalAlert(title: "Website Title", message: "Clipman is already requesting a title for this link.")
+            showInformationalAlert(title: "Website Title", message: "Paxclip is already requesting a title for this link.")
             return
         }
 
@@ -1866,7 +1866,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         if settings.confirmWebsiteTitleRequests {
             let alert = NSAlert()
             alert.messageText = "Contact Website for Its Title?"
-            alert.informativeText = "Clipman will contact \(host) once to read the page title. The website can see that it was contacted. Clipman sends the selected link request, but no cookies, credentials or other clipboard content."
+            alert.informativeText = "Paxclip will contact \(host) once to read the page title. The website can see that it was contacted. Paxclip sends the selected link request, but no cookies, credentials or other clipboard content."
             alert.alertStyle = .warning
             alert.addButton(withTitle: "Cancel")
             alert.addButton(withTitle: "Use Website Title")
@@ -1900,7 +1900,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
                           latest.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     else {
                         self.sounds.play(.skip)
-                        self.showInformationalAlert(title: "Website Title Not Applied", message: "The entry changed while Clipman was reading the website title, so its Name was left unchanged.")
+                        self.showInformationalAlert(title: "Website Title Not Applied", message: "The entry changed while Paxclip was reading the website title, so its Name was left unchanged.")
                         return
                     }
                     self.store.setNameIfEmpty(id: latest.Id, expectedText: latest.Text, name: title) { [weak self] saved in
@@ -2026,7 +2026,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
             sounds.play(.skip)
             showInformationalAlert(
                 title: "Could Not Restore Files",
-                message: "Clipman could not access the original files. Allow access if macOS asks. If access was denied, review Clipman under System Settings, Privacy & Security, Files and Folders.\n\n\(error.localizedDescription)"
+                message: "Paxclip could not access the original files. Allow access if macOS asks. If access was denied, review Paxclip under System Settings, Privacy & Security, Files and Folders.\n\n\(error.localizedDescription)"
             )
             return
         }
@@ -2261,7 +2261,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
                 localDatabasesRekeyed = true
             } catch {
                 let alert = NSAlert()
-                alert.messageText = "Clipman could not change the history password"
+                alert.messageText = "Paxclip could not change the history password"
                 alert.informativeText = error.localizedDescription
                 alert.alertStyle = .warning
                 alert.addButton(withTitle: "Close")
@@ -2282,7 +2282,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
                 )
             }
             let alert = NSAlert()
-            alert.messageText = "Clipman could not save Preferences"
+            alert.messageText = "Paxclip could not save Preferences"
             alert.informativeText = error.localizedDescription
             alert.alertStyle = .warning
             alert.addButton(withTitle: "Close")
@@ -2609,7 +2609,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         return settingsStore.applicationSupportURL
             .appendingPathComponent("ServerCache", isDirectory: true)
             .appendingPathComponent(safeMachine.isEmpty ? "Mac" : safeMachine, isDirectory: true)
-            .appendingPathComponent("clipman-history.clipdb")
+            .appendingPathComponent("clipvault-history.clipdb")
     }
 
     private func seedServerCacheFromConfiguredDatabase() {
@@ -2829,11 +2829,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
             RuntimeLogger.debug("Login-registration preference applied.")
         } catch {
             RuntimeLogger.debug("Login-registration preference failed.", details: "errorType=\(String(describing: type(of: error)))")
-            RuntimeLogger.write("Clipman could not update its login item.", error: error)
+            RuntimeLogger.write("Paxclip could not update its login item.", error: error)
             guard showErrors else { return }
             let alert = NSAlert(error: error)
             alert.messageText = "Could Not Update Login Setting"
-            alert.informativeText = "Clipman could not update its LaunchAgent. Try moving Clipman to Applications and saving Preferences again."
+            alert.informativeText = "Paxclip could not update its LaunchAgent. Try moving Paxclip to Applications and saving Preferences again."
             alert.runModal()
         }
     }

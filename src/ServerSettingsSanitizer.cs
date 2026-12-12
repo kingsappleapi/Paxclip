@@ -95,14 +95,14 @@ namespace Clipman
                 var parsed = serializer.DeserializeObject(value ?? string.Empty) as Dictionary<string, object>;
                 if (parsed == null || !string.Equals(GetString(parsed, "clipman"), "server-connection", StringComparison.Ordinal))
                 {
-                    error = "This is not a Clipman Server connection file.";
+                    error = "This is not a Paxclip Server connection file.";
                     return false;
                 }
 
                 int version;
                 if (!int.TryParse(GetString(parsed, "version"), out version) || version != 1)
                 {
-                    error = "This Clipman Server connection-file version is not supported.";
+                    error = "This Paxclip Server connection-file version is not supported.";
                     return false;
                 }
 
@@ -134,7 +134,7 @@ namespace Clipman
             }
             catch (Exception ex)
             {
-                error = "Clipman could not read this connection file: " + ex.Message;
+                error = "Paxclip could not read this connection file: " + ex.Message;
                 return false;
             }
         }
@@ -158,7 +158,7 @@ namespace Clipman
             var token = CleanToken(tokenValue);
             if (address.Length == 0 || token.Length == 0)
             {
-                error = "Enter both a Clipman Server address and token before exporting the connection file.";
+                error = "Enter both a Paxclip Server address and token before exporting the connection file.";
                 return false;
             }
 
@@ -166,7 +166,7 @@ namespace Clipman
             var transport = CleanTransportUrl(address);
             if (!Uri.TryCreate(transport, UriKind.Absolute, out uri) || string.IsNullOrWhiteSpace(uri.Host))
             {
-                error = "The Clipman Server address is not valid.";
+                error = "The Paxclip Server address is not valid.";
                 return false;
             }
 
@@ -240,7 +240,7 @@ namespace Clipman
             }
             catch (Exception ex)
             {
-                error = "Clipman could not parse the private certificate authority: " + ex.Message;
+                error = "Paxclip could not parse the private certificate authority: " + ex.Message;
                 return false;
             }
 

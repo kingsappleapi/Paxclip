@@ -50,7 +50,7 @@ func Resolve(typed string) (string, error) {
 	case strings.HasPrefix(path, "~"):
 		// ~otheruser is not resolvable without a user database this program has
 		// no business consulting, and guessing would write to the wrong place.
-		return "", fmt.Errorf("%q names another user's home directory, which Clipman cannot resolve; type the full path instead", path)
+		return "", fmt.Errorf("%q names another user's home directory, which Paxclip cannot resolve; type the full path instead", path)
 	}
 	absolute, err := filepath.Abs(path)
 	if err != nil {
@@ -78,7 +78,7 @@ func IsDirectory(path string) bool {
 //
 // Nothing is added: no trailing newline, no line-ending translation. What is
 // written is byte for byte what Enter would emit, so the two ways of getting a
-// clip out of Clipman cannot disagree about its contents.
+// clip out of Paxclip cannot disagree about its contents.
 func Write(path, text string) error {
 	if IsDirectory(path) {
 		return fmt.Errorf("%s is a directory", path)

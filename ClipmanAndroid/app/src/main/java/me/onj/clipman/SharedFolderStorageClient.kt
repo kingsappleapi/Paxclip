@@ -75,7 +75,7 @@ private class AndroidSharedFolderDocumentBackend(
             ?: throw SharedFolderStorageException("The selected shared folder is no longer available.")
         if (!folder.canRead() || !folder.canWrite()) {
             throw SharedFolderStorageException(
-                "Clipman no longer has read and write permission for the selected shared folder."
+                "Paxclip no longer has read and write permission for the selected shared folder."
             )
         }
         return folder
@@ -88,7 +88,7 @@ private class AndroidSharedFolderDocumentBackend(
 
 /**
  * Presents a Storage Access Framework folder through the same revisioned
- * contract used by Clipman Server. Provider-specific networking and accounts
+ * contract used by Paxclip Server. Provider-specific networking and accounts
  * remain the responsibility of Android and the selected document provider.
  */
 internal class SharedFolderStorageClient private constructor(

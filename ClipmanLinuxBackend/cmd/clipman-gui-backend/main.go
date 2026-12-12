@@ -79,6 +79,9 @@ type session struct {
 	// refresh's HEAD short-circuit and the "channels" response field work
 	// uniformly whether or not rules are in use.
 	view *syncengine.ViewState
+	// ft owns LAN file transfer and clipboard sync. It is created at startup but only
+	// starts listening after the GUI applies its preferences.
+	ft *fileTransferBridge
 }
 
 var version = "0.1.0-preview"
@@ -117,19 +120,20 @@ type storedRichText struct {
 }
 
 func main() {
-	configPath := flag.String("config", "", "Clipman Linux GUI configuration path")
+	configPath := flag.String("config", "", "Paxclip Linux GUI configuration path")
 	flag.Parse()
 	path, err := platform.ConfigPath(*configPath)
 	if err != nil {
-		write(response{OK: false, Error: "Cannot locate Clipman configuration: " + err.Error()})
+		write(response{OK: false, Error: "Cannot locate Paxclip configuration: " + err.Error()})
 		return
 	}
 	dir, err := platform.ConfigDir()
 	if err != nil {
-		write(response{OK: false, Error: "Cannot locate Clipman data directory: " + err.Error()})
+		write(response{OK: false, Error: "Cannot locate Paxclip data directory: " + err.Error()})
 		return
 	}
 	s := &session{configPath: path, cachePath: filepath.Join(dir, "gui-cache.clipdb"), cfg: config.Default()}
+	s.ft = newFileTransferBridge(filepath.Join(dir, "file-transfer"), filepath.Join(dir, "file-transfer.json"), writeEvent)
 	s.loadConfiguration()
 	write(response{OK: true, Result: map[string]any{
 		"event": "ready", "protocol": protocolVersion, "configured": config.Exists(path),
@@ -152,8 +156,17 @@ func main() {
 			go respond(s, req)
 			continue
 		}
+		if isFileTransferAction(req.Action) {
+			// File transfer actions can block on pairing prompts or transfers; keep the
+			// history RPC loop responsive while they run.
+			go respond(s, req)
+			continue
+		}
 		respond(s, req)
 		if req.Action == "shutdown" {
+			if s.ft != nil {
+				s.ft.close()
+			}
 			return
 		}
 	}
@@ -169,6 +182,9 @@ func respond(s *session, req request) {
 }
 
 func (s *session) handle(action string, raw json.RawMessage) (any, error) {
+	if isFileTransferAction(action) {
+		return s.ft.handle(action, raw)
+	}
 	switch action {
 	case "fetch_website_title":
 		var p struct {
@@ -217,7 +233,7 @@ func (s *session) handle(action string, raw json.RawMessage) (any, error) {
 			return nil, err
 		}
 		if address == "" || token == "" {
-			return nil, errors.New("the selected file does not contain Clipman Server connection details")
+			return nil, errors.New("the selected file does not contain Paxclip Server connection details")
 		}
 		result := map[string]string{"server": address, "token": token, "ca_cert_pem": caCertPEM}
 		if caCertPEM != "" {
@@ -503,7 +519,7 @@ func (s *session) activate(cfg config.Config, password string) error {
 	if cfg.CACertPEM != "" {
 		options = append(options, server.WithExclusiveCACertPEM([]byte(cfg.CACertPEM)))
 	}
-	client, err := server.New(cfg.Server, token, databaseID, "clipman-linux/"+version+" ("+runtime.GOOS+"/"+runtime.GOARCH+")", options...)
+	client, err := server.New(cfg.Server, token, databaseID, "clipvault-linux/"+version+" ("+runtime.GOOS+"/"+runtime.GOARCH+")", options...)
 	if err != nil {
 		return err
 	}
@@ -540,7 +556,7 @@ func (s *session) activate(cfg config.Config, password string) error {
 
 func (s *session) refresh(force bool) (any, error) {
 	if s.engine == nil {
-		return nil, errors.New("Clipman is not configured or the history password has not been entered")
+		return nil, errors.New("Paxclip is not configured or the history password has not been entered")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -764,7 +780,7 @@ func (s *session) mutate(fn syncengine.Mutation) (any, error) {
 		return nil, errors.New("history is locked")
 	}
 	if s.offline {
-		return nil, errors.New("history is read-only while Clipman Server is unavailable")
+		return nil, errors.New("history is read-only while Paxclip Server is unavailable")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -1902,11 +1918,11 @@ func decode(raw json.RawMessage, target any) error {
 func friendlyError(err error) string {
 	switch {
 	case errors.Is(err, server.ErrUnauthorized):
-		return "Clipman Server rejected the token. Check the server connection details."
+		return "Paxclip Server rejected the token. Check the server connection details."
 	case errors.Is(err, server.ErrConflict):
 		return "The history changed on another device. Please try again."
 	case errors.Is(err, context.DeadlineExceeded):
-		return "Clipman Server did not respond before the request timed out."
+		return "Paxclip Server did not respond before the request timed out."
 	default:
 		return err.Error()
 	}
@@ -1916,5 +1932,17 @@ func write(value response) {
 	responseWriteMu.Lock()
 	defer responseWriteMu.Unlock()
 	data, _ := json.Marshal(value)
+	fmt.Println(string(data))
+}
+
+// writeEvent sends one unsolicited event to the graphical application. Events carry no id so
+// they cannot be mistaken for a reply to a request.
+func writeEvent(value map[string]any) {
+	responseWriteMu.Lock()
+	defer responseWriteMu.Unlock()
+	data, err := json.Marshal(value)
+	if err != nil {
+		return
+	}
 	fmt.Println(string(data))
 }

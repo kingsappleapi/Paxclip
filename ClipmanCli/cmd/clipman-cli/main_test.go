@@ -37,7 +37,7 @@ func testServerWithCertificateChain(t *testing.T) (*httptest.Server, *x509.Certi
 	}
 	caTemplate := &x509.Certificate{
 		SerialNumber:          big.NewInt(1),
-		Subject:               pkix.Name{CommonName: "Clipman Test Authority"},
+		Subject:               pkix.Name{CommonName: "Paxclip Test Authority"},
 		NotBefore:             now.Add(-time.Hour),
 		NotAfter:              now.Add(time.Hour),
 		IsCA:                  true,
@@ -269,7 +269,7 @@ func TestCommandHelpWorksAfterOtherOptions(t *testing.T) {
 	if !errors.Is(err, errHelpRequested) {
 		t.Fatalf("parseCommandFlags returned %v, want errHelpRequested", err)
 	}
-	if !strings.Contains(output, "Usage: clipman-cli") {
+	if !strings.Contains(output, "Usage: clipvault-cli") {
 		t.Fatalf("help output = %q", output)
 	}
 	if printError(err) != 0 {

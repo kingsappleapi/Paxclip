@@ -64,16 +64,16 @@ object RichTextClipboard {
                 plan.embeddedImage
             )
         } else if (!plan.html.isNullOrEmpty()) {
-            ClipData.newHtmlText("Clipman entry", plan.plainText, plan.html)
+            ClipData.newHtmlText("Paxclip entry", plan.plainText, plan.html)
         } else {
-            ClipData.newPlainText("Clipman entry", plan.plainText)
+            ClipData.newPlainText("Paxclip entry", plan.plainText)
         }
         clipboard.setPrimaryClip(clip)
     }
 
     fun writePlainText(context: Context, text: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("Clipman entry", text))
+        clipboard.setPrimaryClip(ClipData.newPlainText("Paxclip entry", text))
     }
 
     internal fun planWrite(entry: ClipEntry, includeRichText: Boolean): ClipboardWritePlan {

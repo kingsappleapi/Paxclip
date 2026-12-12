@@ -10,7 +10,7 @@ enum SharedFolderStorageError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unavailable:
-            "The selected shared folder is unavailable. Clipman will keep the change locally and retry."
+            "The selected shared folder is unavailable. Paxclip will keep the change locally and retry."
         case .staleBookmark:
             "Permission for the shared folder has expired. Choose the folder again in Settings."
         case .invalidPassword:
@@ -22,7 +22,7 @@ enum SharedFolderStorageError: Error, LocalizedError {
 }
 
 /// Presents a coordinated file as the same revisioned storage contract used by
-/// Clipman Server. The repository therefore applies one merge algorithm to both
+/// Paxclip Server. The repository therefore applies one merge algorithm to both
 /// transports, including deletion tombstones and channel routing.
 final class SharedFolderStorageClient: @unchecked Sendable, HistoryStorageClient {
     enum ContentKind: Sendable {
@@ -46,14 +46,14 @@ final class SharedFolderStorageClient: @unchecked Sendable, HistoryStorageClient
         self.bookmark = bookmark
         self.directDirectory = nil
         self.password = password
-        self.fileName = "clipman-history.clipdb"
+        self.fileName = "clipvault-history.clipdb"
         self.contentKind = .history
         self.databaseID = fileName
         self.isConfigured = !bookmark.isEmpty && !password.isEmpty
         self.syncCacheIdentity = "shared-folder|\(Self.bookmarkIdentity(bookmark))|\(fileName)"
     }
 
-    init(directory: URL, password: String, fileName: String = "clipman-history.clipdb", contentKind: ContentKind = .history) {
+    init(directory: URL, password: String, fileName: String = "clipvault-history.clipdb", contentKind: ContentKind = .history) {
         self.bookmark = nil
         self.directDirectory = directory
         self.password = password

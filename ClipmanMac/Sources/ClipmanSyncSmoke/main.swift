@@ -19,7 +19,7 @@ func tempDirectory() throws -> URL {
 
 do {
     let dir = try tempDirectory()
-    let canonical = dir.appendingPathComponent("clipman-history.clipdb")
+    let canonical = dir.appendingPathComponent("clipvault-history.clipdb")
     let password = "sync-smoke-password"
     let initial = ClipDatabase(Entries: [
         ClipEntry(Id: "one", Text: "first", SourceMachine: "Mac", CreatedUnixMs: 1, LastUsedUnixMs: 1, ManualOrder: 1)
@@ -154,7 +154,7 @@ do {
     SyncConflictResolver.merge(into: &rightFirst, source: duplicateFirst)
     expect(leftFirst.Entries.map(\.Id) == ["a-id"] && rightFirst.Entries.map(\.Id) == ["a-id"], "duplicate text should converge on one stable identity")
 
-    print("Clipman sync smoke tests passed.")
+    print("Paxclip sync smoke tests passed.")
 } catch {
     fputs("FAIL: \(error.localizedDescription)\n", stderr)
     exit(1)

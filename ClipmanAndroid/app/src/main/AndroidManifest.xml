@@ -8,10 +8,10 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@drawable/clipman_app_icon"
-        android:label="Clipman"
+        android:icon="@drawable/clipvault_app_icon"
+        android:label="Paxclip"
         android:networkSecurityConfig="@xml/network_security_config"
-        android:roundIcon="@drawable/clipman_app_icon"
+        android:roundIcon="@drawable/clipvault_app_icon"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
         android:theme="@style/AppTheme">

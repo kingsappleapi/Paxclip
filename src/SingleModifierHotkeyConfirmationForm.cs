@@ -9,8 +9,9 @@ namespace Clipman
 
         private SingleModifierHotkeyConfirmationForm(string message)
         {
-            Text = "Clipman hotkeys";
+            Text = "Paxclip hotkeys";
             StartPosition = FormStartPosition.CenterParent;
+            Icon = ClipmanApplicationContext.GetApplicationIcon();
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MinimizeBox = false;
             MaximizeBox = false;
@@ -60,6 +61,7 @@ namespace Clipman
             AcceptButton = goBack;
             CancelButton = goBack;
             ActiveControl = goBack;
+            Localization.ApplyToForm(this);
         }
 
         public static bool Ask(IWin32Window owner, string message, out bool suppressFuturePrompts)

@@ -17,6 +17,7 @@ namespace Clipman
         {
             Text = "Search Clipboard History";
             StartPosition = FormStartPosition.CenterParent;
+            Icon = ClipmanApplicationContext.GetApplicationIcon();
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MinimizeBox = false;
             MaximizeBox = false;
@@ -65,6 +66,7 @@ namespace Clipman
             AcceptButton = ok;
             CancelButton = cancel;
             label.Focus();
+            Localization.ApplyToForm(this);
         }
 
         protected override void OnShown(EventArgs e)

@@ -34,7 +34,7 @@ class AndroidTextShareTest {
             )
         )
         assertEquals(
-            "Share text or a link to Clipman.",
+            "Share text or a link to Paxclip.",
             AndroidTextSharePolicy.rejectionMessage(
                 AndroidTextSharePolicy.actionSend,
                 "application/pdf",

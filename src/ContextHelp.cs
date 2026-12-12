@@ -11,9 +11,10 @@ namespace Clipman
         private const int KeyDownMessage = 0x0100;
         private sealed class HelpText { public string Text; }
         private static readonly ConditionalWeakTable<Control, HelpText> Descriptions = new ConditionalWeakTable<Control, HelpText>();
+        private static readonly ConditionalWeakTable<Control, HelpText> EnglishNames = new ConditionalWeakTable<Control, HelpText>();
         private static readonly Dictionary<string, string> Instructions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            { "Clipman sections", "Choose Text, Links, Rich Text or Files. Only enabled sections are shown. Control+Tab moves between sections; Alt+Left or Alt+Right reorders the focused tab." },
+            { "Paxclip sections", "Choose Text, Links, Rich Text or Files. Only enabled sections are shown. Control+Tab moves between sections; Alt+Left or Alt+Right reorders the focused tab." },
             { "Text history", "Select text clips with the arrow keys. Enter copies and closes, optionally pasting according to Preferences. Control+Enter includes the name; F2 edits and F4 views." },
             { "Links history", "Select web links with the arrow keys. Enter copies the destination; Control+Enter includes its name. Alt+Enter opens the link in your browser and closes History." },
             { "Rich text history", "Formatted clips and embedded images. Copy preserves supported formatting. Alt+Enter opens a selected image in its default application." },
@@ -46,10 +47,10 @@ namespace Clipman
             { "Maximum entry age, days", "Remove old normal text history after this many days. Zero means no age limit. Pinned entries are retained." },
             { "Automatically remove unavailable file-history events", "Remove unpinned events whose referenced files are no longer available. This removes history records, never the files themselves." },
             { "Diagnostics event limit", "Limit the number of file events included in diagnostics, not the number stored in history." },
-            { "History storage type", "Local or shared folder uses your chosen data folder. Clipman Server exchanges encrypted history with the configured server; file events and secrets remain device-local." },
-            { "Data folder", "Folder containing this device's settings, sounds, logs and history. Use a dedicated folder. A cloud provider must actually synchronize shared files; Clipman does not configure that provider." },
-            { "Browse", "Select the Clipman data folder. Review the destination before accepting a settings move." },
-            { "Clipman Server host", "Enter the reachable server address and port. Use HTTPS for a remote connection. A wildcard listen address such as 0.0.0.0 is not a client destination." },
+            { "History storage type", "Local or shared folder uses your chosen data folder. Paxclip Server exchanges encrypted history with the configured server; file events and secrets remain device-local." },
+            { "Data folder", "Folder containing this device's settings, sounds, logs and history. Use a dedicated folder. A cloud provider must actually synchronize shared files; Paxclip does not configure that provider." },
+            { "Browse", "Select the Paxclip data folder. Review the destination before accepting a settings move." },
+            { "Paxclip Server host", "Enter the reachable server address and port. Use HTTPS for a remote connection. A wildcard listen address such as 0.0.0.0 is not a client destination." },
             { "Private certificate authority SHA-256 fingerprint", "Compare this public certificate fingerprint with the server owner's trusted copy before accepting a private authority." },
             { "Show history password", "Reveal or hide the password fields on screen. This does not change encryption or whether the password is remembered." },
             { "Generate password", "Generate a strong history password. Keep a safe copy and use the same password on devices that should share history." },
@@ -57,10 +58,10 @@ namespace Clipman
             { "Ignored applications", "One process name per line, with or without .exe. Automatic copies from these apps are ignored; explicit imports are separate." },
             { "Add running app", "Choose a currently running application to add to the ignore list." },
             { "Refresh", "Refresh the list of running applications without changing the ignored applications list." },
-            { "Run Clipman at Windows startup", "Start the background clipboard manager when you sign into Windows. This does not open history." },
-            { "Update check frequency", "Choose when Clipman checks for a newer Windows client. Never disables automatic checks, but manual Check for updates remains available." },
+            { "Run Paxclip at Windows startup", "Start the background clipboard manager when you sign into Windows. This does not open history." },
+            { "Update check frequency", "Choose when Paxclip checks for a newer Windows client. Never disables automatic checks, but manual Check for updates remains available." },
             { "Install updates silently when possible", "Allow automatic update installation without asking. Settings and history are preserved; manual update commands remain available." },
-            { "Add Clipman to the Windows Send To menu for text files", "Add selected text-file contents to history from Explorer's Send To menu without opening the file in an editor." },
+            { "Add Paxclip to the Windows Send To menu for text files", "Add selected text-file contents to history from Explorer's Send To menu without opening the file in an editor." },
             { "Show history window after Send To imports", "Open history after a Send To import. Otherwise the import completes in the background." },
             { "Sensitive data mode", "Exclude from history applies selected detection presets to automatic capture only. It does not erase the system clipboard, existing history or deliberate imports." },
             { "History password", "Unlock the encrypted history. Devices using different history passwords have separate server buckets; the server token alone does not select your history." },
@@ -95,6 +96,8 @@ namespace Clipman
 
         internal static void Prepare(Control control, bool moveDescriptions)
         {
+            if (control == null) return;
+            Localization.ApplyToControl(control);
             if (!string.IsNullOrEmpty(control.AccessibleDescription))
             {
                 Descriptions.GetValue(control, key => new HelpText()).Text = control.AccessibleDescription;
@@ -118,24 +121,49 @@ namespace Clipman
             { "Pinned", "A pinned clip is protected from ordinary history limits and bulk clearing." },
             { "Template", "A template expands supported fields, such as the current date, when you copy the full clip from History." },
             { "Added", "When this clip was first saved to History." },
-            { "Last used", "When Clipman last recorded this clip as used. This can differ from when it was added." },
+            { "Last used", "When Paxclip last recorded this clip as used. This can differ from when it was added." },
             { "Manual order", "The stored position used when History is sorted in Manual order." },
             { "Text length", "The length of this clip's stored plain text, including spaces and line breaks." },
             { "Links", "The number of web addresses found in the stored text. The Links list lets you copy or open individual addresses." },
             { "Formatting", "The stored rich-text formats or the type, dimensions and size of an embedded image." },
-            { "Entry ID", "A unique identifier Clipman uses to recognize this entry independently of its name and text." },
+            { "Entry ID", "A unique identifier Paxclip uses to recognize this entry independently of its name and text." },
             { "Selected entries", "The number of History entries combined in this review." },
             { "Combined text length", "The length of the preview text for all selected entries, including separators." },
             { "Combined links", "The number of web addresses found in the preview text for all selected entries." }
         };
 
+        /// <summary>
+        /// True when this list is the entry-detail list. It compares against the recorded English
+        /// name because the visible accessible name may already be translated.
+        /// </summary>
+        private static bool IsEntryDetailsList(ListView list)
+        {
+            HelpText remembered;
+            if (EnglishNames.TryGetValue(list, out remembered) && !string.IsNullOrWhiteSpace(remembered.Text))
+                return string.Equals(remembered.Text, "Entry details", StringComparison.Ordinal);
+            return string.Equals(list.AccessibleName, "Entry details", StringComparison.Ordinal);
+        }
+
         private static string SelectedEntryDetail(Control control)
         {
             var list = control as ListView;
-            if (list == null || list.AccessibleName != "Entry details" || !(list.FindForm() is TextViewerForm) || list.SelectedItems.Count != 1)
+            if (list == null || !IsEntryDetailsList(list) || !(list.FindForm() is TextViewerForm) || list.SelectedItems.Count != 1)
                 return null;
-            var name = list.SelectedItems[0].Text;
+            var item = list.SelectedItems[0];
+            // The English label is stored in Tag because the visible text may be translated.
+            var name = item.Tag as string;
+            if (string.IsNullOrEmpty(name)) name = item.Text;
             return EntryDetailInstructions.ContainsKey(name) ? name : null;
+        }
+
+        /// <summary>
+        /// Records the English label behind a translated one. Context help is keyed by English
+        /// sentences, so the original must survive the translation or the help silently degrades.
+        /// </summary>
+        internal static void RememberEnglish(Control control, string english)
+        {
+            if (control == null || string.IsNullOrWhiteSpace(english)) return;
+            EnglishNames.GetValue(control, key => new HelpText()).Text = english;
         }
 
         internal static string ControlName(Control control)
@@ -144,6 +172,9 @@ namespace Clipman
             if (detail != null) return detail;
             for (var current = control; current != null && !(current is Form); current = current.Parent)
             {
+                HelpText remembered;
+                if (EnglishNames.TryGetValue(current, out remembered) && !string.IsNullOrWhiteSpace(remembered.Text))
+                    return remembered.Text;
                 if (!string.IsNullOrWhiteSpace(current.AccessibleName)) return current.AccessibleName;
                 if (current is ButtonBase || current is TabPage) return CleanLabel(current.Text);
                 var index = current.Parent == null ? -1 : current.Parent.Controls.GetChildIndex(current);
@@ -200,7 +231,7 @@ namespace Clipman
             }
             catch
             {
-                MessageBox.Show(owner, "Could not open the manual. You can also use Help, Manual from history.", "Clipman Help", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(owner, Localization.T("Could not open the manual. You can also use Help, Manual from history."), Localization.T("Paxclip Help"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -221,6 +252,7 @@ namespace Clipman
         {
             Text = "Help: " + name;
             StartPosition = FormStartPosition.CenterParent;
+            Icon = ClipmanApplicationContext.GetApplicationIcon();
             Size = new Size(620, 360);
             MinimizeBox = false; MaximizeBox = false; ShowInTaskbar = false;
             var text = new TextBox { Multiline = true, ReadOnly = true, AcceptsTab = false, ScrollBars = ScrollBars.Vertical,

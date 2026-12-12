@@ -2260,7 +2260,7 @@ namespace Clipman
             {
                 if (SyncRuleEngine.ReadOnly(syncRules))
                 {
-                    return "These sync rules were written by a newer version of Clipman, so this device can only apply them.";
+                    return "These sync rules were written by a newer version of Paxclip, so this device can only apply them.";
                 }
 
                 var unsubscribedRemoval = RefusalForUnsubscribedRemovalLocked(doc);
@@ -2279,7 +2279,7 @@ namespace Clipman
                 catch (Exception ex)
                 {
                     if (!IsStorageAccessException(ex) && !IsRecoverableServerException(ex)) throw;
-                    return "Clipman could not move the entries out of the channels being removed: " + ex.Message;
+                    return "Paxclip could not move the entries out of the channels being removed: " + ex.Message;
                 }
 
                 try
@@ -2289,7 +2289,7 @@ namespace Clipman
                 catch (Exception ex)
                 {
                     if (!IsStorageAccessException(ex) && !IsRecoverableServerException(ex)) throw;
-                    return "Clipman could not save the sync rules: " + ex.Message;
+                    return "Paxclip could not save the sync rules: " + ex.Message;
                 }
 
                 selfRegistrationAttempted = false;
@@ -2515,7 +2515,7 @@ namespace Clipman
 
         private void AnnounceChannelWriteLocked(string channelKey)
         {
-            channelAnnouncement = "Added to " + ChannelDisplayNameLocked(channelKey) + " for your other devices.";
+            channelAnnouncement = Localization.T("Added to ") + ChannelDisplayNameLocked(channelKey) + Localization.T(" for your other devices.");
             channelAnnouncementUnixMs = TimeUtil.NowUnixMs();
         }
 

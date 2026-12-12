@@ -68,17 +68,21 @@ namespace Clipman
         private readonly CheckBox showHistoryAfterSendTo;
         private readonly ComboBox sensitiveDataMode;
         private readonly CheckedListBox sensitiveDataPresets;
+        private readonly FileTransferPreferencesPage fileTransferPage;
+        private readonly ComboBox language;
+        private readonly List<string> languageCodes;
         private bool loading;
 
-        public PreferencesForm(AppSettings current, Action<AppSettings> applySettings, Action<string> copySensitiveText, Func<bool> openSyncRules)
+        public PreferencesForm(AppSettings current, Action<AppSettings> applySettings, Action<string> copySensitiveText, Func<bool> openSyncRules, FileTransferService fileTransfer = null)
         {
             this.applySettings = applySettings;
             this.copySensitiveText = copySensitiveText;
             this.openSyncRules = openSyncRules;
             settings = CloneSettings(current);
 
-            Text = "Clipman Preferences";
+            Text = "Paxclip Preferences";
             StartPosition = FormStartPosition.CenterParent;
+            Icon = ClipmanApplicationContext.GetApplicationIcon();
             Width = 800;
             Height = 610;
             MinimizeBox = false;
@@ -97,7 +101,7 @@ namespace Clipman
                 Height = 515,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right | AnchorStyles.Bottom,
                 AccessibleName = "Preference sections",
-                AccessibleDescription = "Preference sections. Press Control 1 through Control 6 to switch tabs."
+                AccessibleDescription = "Preference sections. Press Control 1 through Control 7 to switch tabs."
             };
 
             var general = new TabPage("General");
@@ -135,7 +139,7 @@ namespace Clipman
             {
                 clipMergeWindow.Enabled = clipMergeEnabled.Checked;
                 clipMergeSeparator.Enabled = clipMergeEnabled.Checked;
-                clipMergeCustomSeparator.Enabled = clipMergeEnabled.Checked && string.Equals(Convert.ToString(clipMergeSeparator.SelectedItem), "Custom", StringComparison.OrdinalIgnoreCase);
+                clipMergeCustomSeparator.Enabled = clipMergeEnabled.Checked && MatchesChoice(Convert.ToString(clipMergeSeparator.SelectedItem), "Custom");
             };
             clipMergeEnabled.CheckedChanged += (s, e) => updateClipMergeAvailability();
             clipMergeSeparator.SelectedIndexChanged += (s, e) => updateClipMergeAvailability();
@@ -149,24 +153,24 @@ namespace Clipman
             multipleEntryCustomSeparator.AccessibleDescription = "Text inserted between selected clipboard entries when Custom is selected. Backslash n, backslash r backslash n, and backslash t are supported.";
             Action updateMultipleEntrySeparatorAvailability = () =>
             {
-                multipleEntryCustomSeparator.Enabled = string.Equals(Convert.ToString(multipleEntrySeparator.SelectedItem), "Custom", StringComparison.OrdinalIgnoreCase);
+                multipleEntryCustomSeparator.Enabled = MatchesChoice(Convert.ToString(multipleEntrySeparator.SelectedItem), "Custom");
             };
             multipleEntrySeparator.SelectedIndexChanged += (s, e) => updateMultipleEntrySeparatorAvailability();
             updateMultipleEntrySeparatorAvailability();
             autoGroupByApp = NewCheckBox("Automatically group &new clips by source application", settings.AutoGroupByApp);
-            autoCopyLatestRemoteText = NewCheckBox("Put new text received or sent to Clipman on the &clipboard", settings.AutoCopyLatestRemoteText);
-            autoCopyLatestRemoteText.AccessibleDescription = "When checked, Clipman copies newly created text received from another device or added through Windows Send To and command-line additions onto this device's clipboard. Reusing an older entry on another device does not trigger this. This is off by default.";
+            autoCopyLatestRemoteText = NewCheckBox("Put new text received or sent to Paxclip on the &clipboard", settings.AutoCopyLatestRemoteText);
+            autoCopyLatestRemoteText.AccessibleDescription = "When checked, Paxclip copies newly created text received from another device or added through Windows Send To and command-line additions onto this device's clipboard. Reusing an older entry on another device does not trigger this. This is off by default.";
             pasteAfterEnter = NewCheckBox("After Enter, paste into the pre&vious application", settings.PasteAfterEnter);
-            pasteAfterEnter.AccessibleDescription = "When checked, pressing Enter on a Text or Links history entry copies it, closes Clipman, returns to the previously active application, and pastes it. This is off by default.";
+            pasteAfterEnter.AccessibleDescription = "When checked, pressing Enter on a Text or Links history entry copies it, closes Paxclip, returns to the previously active application, and pastes it. This is off by default.";
             dynamicHistoryMode = NewCheckBox("Open history to the most recent clipboard t&ype", settings.DynamicHistoryMode);
-            dynamicHistoryMode.AccessibleDescription = "When checked, opening history selects Text, Links, or Files according to the most recent clipboard data Clipman accepted during this run. This is off by default.";
+            dynamicHistoryMode.AccessibleDescription = "When checked, opening history selects Text, Links, or Files according to the most recent clipboard data Paxclip accepted during this run. This is off by default.";
             autoRemoveUrlTracking = NewCheckBox("Automatically remove URL &tracking from copied text", settings.AutoRemoveUrlTracking);
             linksHistoryEnabled = NewCheckBox("Show &Links history tab", settings.LinksHistoryEnabled);
             richTextHistoryEnabled = NewCheckBox("Preserve copied formatting and show rich te&xt history", settings.RichTextHistoryEnabled);
             includeImagesInRichText = NewCheckBox("Include copied i&mages in rich text history", settings.IncludeImagesInRichText);
             autoAddImageFilesToRichText = NewCheckBox("Also add copied PNG and JPEG &files to rich text history", settings.AutoAddImageFilesToRichText);
-            richTextHistoryEnabled.AccessibleDescription = "When checked, Clipman preserves available HTML and RTF formatting alongside plain text and shows the Rich Text history tab. Enable this before copying formatted content. This is off by default.";
-            includeImagesInRichText.AccessibleDescription = "When checked, Clipman can store a bounded PNG or JPEG clipboard image as an optimized Rich Text entry. Images remain inside the history database and count toward its size. Preserved image metadata can include camera or location information and follows the history's encryption and sync choices. This is off by default.";
+            richTextHistoryEnabled.AccessibleDescription = "When checked, Paxclip preserves available HTML and RTF formatting alongside plain text and shows the Rich Text history tab. Enable this before copying formatted content. This is off by default.";
+            includeImagesInRichText.AccessibleDescription = "When checked, Paxclip can store a bounded PNG or JPEG clipboard image as an optimized Rich Text entry. Images remain inside the history database and count toward its size. Preserved image metadata can include camera or location information and follows the history's encryption and sync choices. This is off by default.";
             autoAddImageFilesToRichText.AccessibleDescription = "When checked, copying exactly one PNG or JPEG file records the normal File History event and also adds the image to Rich Text history. This is off by default. You can still paste one copied image file explicitly while Rich Text history is open.";
             includeImagesInRichText.Enabled = richTextHistoryEnabled.Checked;
             autoAddImageFilesToRichText.Enabled = richTextHistoryEnabled.Checked && includeImagesInRichText.Checked;
@@ -195,6 +199,24 @@ namespace Clipman
 
             var generalLayout = NewRows();
             AddFullRow(generalLayout, active);
+            var choices = Localization.LanguageChoices();
+            languageCodes = new List<string>();
+            language = new ComboBox
+            {
+                Width = 190,
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                AccessibleName = "Language",
+                AccessibleDescription = "Language used by Paxclip. Changes take effect after Paxclip restarts."
+            };
+            foreach (var choice in choices)
+            {
+                languageCodes.Add(choice.Key);
+                language.Items.Add(choice.Value);
+            }
+            var currentLanguage = settings.Language ?? Localization.AutoLanguage;
+            var languageIndex = languageCodes.IndexOf(currentLanguage);
+            language.SelectedIndex = languageIndex < 0 ? 0 : languageIndex;
+            AddRow(generalLayout, "&Language:", language);
             AddRow(generalLayout, "Device la&bel:", deviceName);
             AddFullRow(generalLayout, confirmDeletions);
             AddFullRow(generalLayout, confirmWebsiteTitleRequests);
@@ -238,9 +260,9 @@ namespace Clipman
             toggleHotkey = NewHotkeyBox(settings.ToggleActiveHotkey, "Toggle clipboard monitoring global hotkey");
             saveCurrentClipboardHotkey = NewHotkeyBox(settings.SaveCurrentClipboardHotkey, "Save current clipboard to history global hotkey, optional");
             quickClipHotkey = NewHotkeyBox(settings.QuickClipHotkey, "Quick Clip global hotkey, optional");
-            quickClipHotkey.AccessibleDescription = "Show or hide one unfinished Quick Clip. Hiding keeps the draft until it is saved, cancelled, or Clipman quits. " + quickClipHotkey.AccessibleDescription;
+            quickClipHotkey.AccessibleDescription = "Show or hide one unfinished Quick Clip. Hiding keeps the draft until it is saved, cancelled, or Paxclip quits. " + quickClipHotkey.AccessibleDescription;
             confirmSingleModifierHotkeys = NewCheckBox("&Warn before saving single-modifier global hotkeys", settings.ConfirmSingleModifierHotkeys);
-            confirmSingleModifierHotkeys.AccessibleDescription = "When checked, Clipman warns before saving an allowed global hotkey that uses only one modifier. You can also turn this warning off from its confirmation dialog.";
+            confirmSingleModifierHotkeys.AccessibleDescription = "When checked, Paxclip warns before saving an allowed global hotkey that uses only one modifier. You can also turn this warning off from its confirmation dialog.";
             var hotkeyLayout = NewRows();
             AddRow(hotkeyLayout, "&Show history hotkey:", showHotkey);
             AddRow(hotkeyLayout, "&Toggle on/off hotkey:", toggleHotkey);
@@ -252,12 +274,12 @@ namespace Clipman
             hotkeys.Controls.Add(hotkeyLayout);
 
             databasePath = NewTextBox(DisplayDatabaseFolder(settings.DatabasePath));
-            storageMode = NewComboBox("History storage type", new[] { "Local or shared folder", "Clipman Server" }, DisplayStorageMode(settings.StorageMode));
+            storageMode = NewComboBox("History storage type", new[] { "Local or shared folder", "Paxclip Server" }, DisplayStorageMode(settings.StorageMode));
             serverUrl = NewTextBox(settings.ServerUrl);
-            serverUrl.AccessibleName = "Clipman Server host";
+            serverUrl.AccessibleName = "Paxclip Server host";
             serverToken = NewTextBox(settings.ServerToken);
             serverToken.UseSystemPasswordChar = true;
-            serverToken.AccessibleName = "Clipman Server token";
+            serverToken.AccessibleName = "Paxclip Server token";
             serverToken.AccessibleDescription = "Server authentication token. The token is hidden on screen and saved with Windows user protection.";
             serverCaStatus = NewNote(string.Empty);
             serverCaStatus.AccessibleName = "Private certificate authority status";
@@ -269,18 +291,18 @@ namespace Clipman
                 Width = 260,
                 UseSystemPasswordChar = true,
                 AccessibleName = "History database password",
-                AccessibleDescription = "Password used to encrypt the shared Clipman history database. Leave blank to keep the current password."
+                AccessibleDescription = "Password used to encrypt the shared Paxclip history database. Leave blank to keep the current password."
             };
             databasePasswordConfirm = new TextBox
             {
                 Width = 260,
                 UseSystemPasswordChar = true,
                 AccessibleName = "Confirm history database password",
-                AccessibleDescription = "Retype the history database password. The password and confirmation must match before Clipman saves it."
+                AccessibleDescription = "Retype the history database password. The password and confirmation must match before Paxclip saves it."
             };
             showDatabasePassword = NewCheckBox("Sho&w history password", false);
             rememberDatabasePassword = NewCheckBox("&Remember history password on this computer", settings.RememberDatabasePassword);
-            rememberDatabasePassword.AccessibleDescription = "When checked, Clipman stores the history password with Windows user protection. When unchecked, Clipman asks for the password when it starts and keeps it only for the current session.";
+            rememberDatabasePassword.AccessibleDescription = "When checked, Paxclip stores the history password with Windows user protection. When unchecked, Paxclip asks for the password when it starts and keeps it only for the current session.";
             ignoredProcesses = new TextBox
             {
                 Width = 455,
@@ -301,10 +323,10 @@ namespace Clipman
             var addRunningApp = new Button { Text = "Add runn&ing app...", Width = 125 };
             addRunningApp.Click += (s, e) => AddRunningApplication();
             var importServerConnection = new Button { Text = "Import server &file...", AutoSize = true };
-            importServerConnection.AccessibleDescription = "Import a Clipman Server connection file, review its address, and apply it to these preferences.";
+            importServerConnection.AccessibleDescription = "Import a Paxclip Server connection file, review its address, and apply it to these preferences.";
             importServerConnection.Click += (s, e) => ImportServerConnection();
             var exportServerConnection = new Button { Text = "E&xport server file...", AutoSize = true };
-            exportServerConnection.AccessibleDescription = "Export the current Clipman Server address and private token to a connection file.";
+            exportServerConnection.AccessibleDescription = "Export the current Paxclip Server address and private token to a connection file.";
             exportServerConnection.Click += (s, e) => ExportServerConnection();
             var importServerAuthority = new Button { Text = "Import a&uthority...", AutoSize = true };
             importServerAuthority.AccessibleDescription = "Import a public private-authority certificate for the currently entered HTTPS server host.";
@@ -335,7 +357,7 @@ namespace Clipman
             var storageLayout = NewRows();
             AddRow(storageLayout, "Storage &type:", storageMode);
             AddRow(storageLayout, "&Data folder:", dbPanel);
-            AddFullRow(storageLayout, NewNote("Choose the folder that contains Clipman's settings, sounds, logs, file history, and local text-history cache. In server mode, Clipman syncs that text-history cache with a Clipman Server."));
+            AddFullRow(storageLayout, NewNote("Choose the folder that contains Paxclip's settings, sounds, logs, file history, and local text-history cache. In server mode, Paxclip syncs that text-history cache with a Paxclip Server."));
             AddRow(storageLayout, "Server &host:", serverUrl);
             AddRow(storageLayout, "Server t&oken:", serverToken);
             var serverFilePanel = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight };
@@ -346,25 +368,25 @@ namespace Clipman
             AddFullRow(storageLayout, serverFilePanel);
             AddFullRow(storageLayout, serverCaStatus);
             AddRow(storageLayout, "Authority fingerprint chec&ksum:", serverCaFingerprint);
-            AddFullRow(storageLayout, NewNote("Enter a host and port such as home-server:49152. Clipman will infer the local server protocol. Server mode stores the raw clipman-history.clipdb on a Clipman Server. The server never knows the history password; encryption still happens on this computer."));
+            AddFullRow(storageLayout, NewNote("Enter a host and port such as home-server:49152. Paxclip will infer the local server protocol. Server mode stores the raw clipvault-history.clipdb on a Paxclip Server. The server never knows the history password; encryption still happens on this computer."));
             AddFullRow(storageLayout, syncRulesButton);
             AddFullRow(storageLayout, NewNote("Sync rules split clipboard history into named channels so only chosen devices receive each channel. This is off by default and independent of the storage type above."));
             AddRow(storageLayout, "History &password:", passwordPanel);
             AddRow(storageLayout, "&Confirm password:", passwordConfirmPanel);
             AddFullRow(storageLayout, rememberDatabasePassword);
             AddFullRow(storageLayout, passwordActionsPanel);
-            AddFullRow(storageLayout, NewNote("Leave the password fields blank to keep the current password. To change or add encryption, type the same password in both fields. When Remember is unchecked, Clipman does not save an unlockable password in settings and will ask for it when it starts. To remove encryption, choose Use no password."));
+            AddFullRow(storageLayout, NewNote("Leave the password fields blank to keep the current password. To change or add encryption, type the same password in both fields. When Remember is unchecked, Paxclip does not save an unlockable password in settings and will ask for it when it starts. To remove encryption, choose Use no password."));
             AddRow(storageLayout, "Ignored &applications:", ignoredPanel);
             AddFullRow(storageLayout, NewNote("One process name per line, such as keepass, chrome, or passwordmanager.exe."));
             storage.Controls.Add(storageLayout);
             UpdateServerAuthorityStatus();
 
-            runAtStartup = NewCheckBox("Run Clipman at Windows &startup", settings.RunAtStartup);
-            captureClipboardOnStartup = NewCheckBox("Add current &clipboard item to Clipman on start", settings.CaptureClipboardOnStartup);
-            captureClipboardOnStartup.AccessibleDescription = "When checked, Clipman tries to add the current Windows clipboard item to history once when Clipman starts. This is off by default and still follows monitoring, ignored application, privacy signal, and sensitive data settings.";
+            runAtStartup = NewCheckBox("Run Paxclip at Windows &startup", settings.RunAtStartup);
+            captureClipboardOnStartup = NewCheckBox("Add current &clipboard item to Paxclip on start", settings.CaptureClipboardOnStartup);
+            captureClipboardOnStartup.AccessibleDescription = "When checked, Paxclip tries to add the current Windows clipboard item to history once when Paxclip starts. This is off by default and still follows monitoring, ignored application, privacy signal, and sensitive data settings.";
             updateCheckFrequency = NewComboBox("Update check frequency", new[] { "Never", "At startup", "Hourly", "Daily" }, DisplayUpdateFrequency(settings.UpdateCheckFrequency));
             installUpdatesSilently = NewCheckBox("&Install updates silently when possible", settings.InstallUpdatesSilently);
-            sendToEnabled = NewCheckBox("Add Clipman to the Windows Send &To menu for text files", settings.SendToEnabled);
+            sendToEnabled = NewCheckBox("Add Paxclip to the Windows Send &To menu for text files", settings.SendToEnabled);
             showHistoryAfterSendTo = NewCheckBox("Show history window &after Send To imports", settings.ShowHistoryAfterSendTo);
 
             var integrationLayout = NewRows();
@@ -372,7 +394,7 @@ namespace Clipman
             AddFullRow(integrationLayout, captureClipboardOnStartup);
             AddRow(integrationLayout, "Check for &updates:", updateCheckFrequency);
             AddFullRow(integrationLayout, installUpdatesSilently);
-            AddFullRow(integrationLayout, NewNote("Silent installs only run when a GitHub release contains a Clipman ZIP package. Settings are preserved."));
+            AddFullRow(integrationLayout, NewNote("Silent installs only run when a GitHub release contains a Paxclip ZIP package. Settings are preserved."));
             AddFullRow(integrationLayout, sendToEnabled);
             AddFullRow(integrationLayout, showHistoryAfterSendTo);
             integration.Controls.Add(integrationLayout);
@@ -394,9 +416,14 @@ namespace Clipman
             var sensitiveLayout = NewRows();
             AddRow(sensitiveLayout, "&Sensitive data mode:", sensitiveDataMode);
             AddRow(sensitiveLayout, "Exclusion &presets:", sensitiveDataPresets);
-            AddFullRow(sensitiveLayout, NewNote("Sensitive data exclusions apply only to automatic clipboard capture. They do not change the Windows clipboard, existing history, Send To imports, explicit imports, or entries you manually copy from Clipman."));
+            AddFullRow(sensitiveLayout, NewNote("Sensitive data exclusions apply only to automatic clipboard capture. They do not change the Windows clipboard, existing history, Send To imports, explicit imports, or entries you manually copy from Paxclip."));
             AddFullRow(sensitiveLayout, NewNote("Built-in presets are deliberately off by default. Credit card detection uses a Luhn check to reduce false positives. International phone numbers include compact E.164-style numbers such as +447890123456 and common spaced, dashed, dotted, or bracketed variants."));
             sensitiveData.Controls.Add(sensitiveLayout);
+
+            if (fileTransfer != null)
+            {
+                fileTransferPage = new FileTransferPreferencesPage(settings, fileTransfer);
+            }
 
             preferencesTabs.TabPages.Add(general);
             preferencesTabs.TabPages.Add(fileHistory);
@@ -404,6 +431,10 @@ namespace Clipman
             preferencesTabs.TabPages.Add(storage);
             preferencesTabs.TabPages.Add(integration);
             preferencesTabs.TabPages.Add(sensitiveData);
+            if (fileTransferPage != null)
+            {
+                preferencesTabs.TabPages.Add(fileTransferPage.Page);
+            }
             preferencesTabs.SelectedIndex = Clamp(settings.LastPreferencesTab, 0, preferencesTabs.TabPages.Count - 1);
             preferencesTabs.SelectedIndexChanged += (s, e) => ApplyNow();
             Controls.Add(preferencesTabs);
@@ -428,6 +459,10 @@ namespace Clipman
             WireLiveEvents();
             loading = false;
             ContextHelp.Prepare(this, true);
+            FormClosed += delegate
+            {
+                if (fileTransferPage != null) fileTransferPage.Shutdown();
+            };
         }
 
         public void SetActiveChecked(bool value)
@@ -559,6 +594,9 @@ namespace Clipman
             settings.LastSelectedHistoryTab = HistoryTabs.Normalize(settings.LastSelectedHistoryTab, settings.LinksHistoryEnabled, settings.RichTextHistoryEnabled);
             settings.SaveListPosition = saveListPosition.Checked;
             settings.Active = active.Checked;
+            settings.Language = language.SelectedIndex >= 0 && language.SelectedIndex < languageCodes.Count
+                ? languageCodes[language.SelectedIndex]
+                : Localization.AutoLanguage;
             settings.DeviceName = string.IsNullOrWhiteSpace(deviceName.Text) ? Environment.MachineName : deviceName.Text.Trim();
             settings.ConfirmDeletions = confirmDeletions.Checked;
             settings.ConfirmSingleModifierHotkeys = confirmSingleModifierHotkeys.Checked;
@@ -610,6 +648,10 @@ namespace Clipman
                 .Select(p => p.Id)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
+            if (fileTransferPage != null)
+            {
+                fileTransferPage.ApplyTo(settings);
+            }
             settings.IgnoredProcesses = ignoredProcesses.Lines
                 .Select(l => l.Trim())
                 .Where(l => l.Length > 0)
@@ -626,8 +668,8 @@ namespace Clipman
                 {
                     MessageBox.Show(
                         this,
-                        "Clipman could not save these preferences. The previous settings are still active.\r\n\r\n" + ex.Message,
-                        "Clipman Preferences",
+                        Localization.T("Paxclip could not save these preferences. The previous settings are still active.\r\n\r\n") + ex.Message,
+                        Localization.T("Paxclip Preferences"),
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
                     return;
@@ -702,8 +744,8 @@ namespace Clipman
         {
             if (!string.IsNullOrWhiteSpace(databasePath.Text) && string.IsNullOrEmpty(DatabasePathFromFolderOrFile(databasePath.Text)))
             {
-                MessageBox.Show(this, "Enter a valid Clipman data folder, or use Browse to select it.",
-                    "Clipman Preferences", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Localization.T("Enter a valid Paxclip data folder, or use Browse to select it."),
+                    Localization.T("Paxclip Preferences"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 databasePath.Focus();
                 e.Cancel = true;
                 return;
@@ -731,7 +773,7 @@ namespace Clipman
             var applied = openSyncRules();
             if (applied)
             {
-                MessageBox.Show(this, "Sync rules were updated.", "Clipman Sync Rules", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, Localization.T("Sync rules were updated."), Localization.T("Paxclip Sync Rules"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
@@ -739,8 +781,8 @@ namespace Clipman
         {
             using (var dialog = new OpenFileDialog
             {
-                Title = "Import Clipman Server connection",
-                Filter = "Clipman Server connection (*.clpconf)|*.clpconf|All files (*.*)|*.*",
+                Title = "Import Paxclip Server connection",
+                Filter = "Paxclip Server connection (*.clpconf)|*.clpconf|All files (*.*)|*.*",
                 CheckFileExists = true,
                 Multiselect = false
             })
@@ -749,7 +791,7 @@ namespace Clipman
 
                 if (new FileInfo(dialog.FileName).Length > 65536)
                 {
-                    MessageBox.Show(this, "This connection file is too large.", "Clipman Server connection", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, Localization.T("This connection file is too large."), Localization.T("Paxclip Server connection"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
@@ -757,21 +799,21 @@ namespace Clipman
                 string error;
                 if (!ServerSettingsSanitizer.TryParseConnectionConfig(File.ReadAllText(dialog.FileName), out details, out error))
                 {
-                    MessageBox.Show(this, error, "Clipman Server connection", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, error, Localization.T("Paxclip Server connection"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
                 var result = MessageBox.Show(
                     this,
-                    "Import this Clipman Server connection?\r\n\r\n" + details.Address +
+                    Localization.T("Import this Paxclip Server connection?\r\n\r\n") + details.Address +
                     ConnectionAuthoritySummary(details.Authority) +
-                    "\r\n\r\nThe token will remain hidden in preferences. Clipman Server requires a unique history password. Synchronization will not start until the connection is applied with a password.",
-                    "Clipman Server connection",
+                    "\r\n\r\nThe token will remain hidden in preferences. Paxclip Server requires a unique history password. Synchronization will not start until the connection is applied with a password.",
+                    Localization.T("Paxclip Server connection"),
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Question);
                 if (result != DialogResult.Yes) return;
 
-                storageMode.SelectedItem = "Clipman Server";
+                storageMode.SelectedItem = "Paxclip Server";
                 serverUrl.Text = details.Address;
                 serverToken.Text = details.Token;
                 if (details.Authority != null)
@@ -818,23 +860,23 @@ namespace Clipman
                 out json,
                 out error))
             {
-                MessageBox.Show(this, error, "Clipman Server connection", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, error, Localization.T("Paxclip Server connection"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             var confirm = MessageBox.Show(
                 this,
-                "This file contains the private Clipman Server token. Anyone with the file can connect to that server. Save it only somewhere you trust, then delete it or move it to a password manager after configuring your devices.\r\n\r\nExport the connection file?",
-                "Export Clipman Server connection",
+                Localization.T("This file contains the private Paxclip Server token. Anyone with the file can connect to that server. Save it only somewhere you trust, then delete it or move it to a password manager after configuring your devices.\r\n\r\nExport the connection file?"),
+                Localization.T("Export Paxclip Server connection"),
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning);
             if (confirm != DialogResult.Yes) return;
 
             using (var dialog = new SaveFileDialog
             {
-                Title = "Export Clipman Server connection",
-                Filter = "Clipman Server connection (*.clpconf)|*.clpconf",
-                FileName = "clipman-server-connection.clpconf",
+                Title = "Export Paxclip Server connection",
+                Filter = "Paxclip Server connection (*.clpconf)|*.clpconf",
+                FileName = "clipvault-server-connection.clpconf",
                 AddExtension = true,
                 DefaultExt = "clpconf",
                 OverwritePrompt = true
@@ -842,7 +884,7 @@ namespace Clipman
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
                 File.WriteAllText(dialog.FileName, json, new System.Text.UTF8Encoding(false));
-                MessageBox.Show(this, "The Clipman Server connection file was exported.", "Clipman Server connection", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, Localization.T("The Paxclip Server connection file was exported."), Localization.T("Paxclip Server connection"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
@@ -859,7 +901,7 @@ namespace Clipman
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
                 if (new FileInfo(dialog.FileName).Length > 32 * 1024)
                 {
-                    MessageBox.Show(this, "This certificate authority file is too large.", "Private certificate authority", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, Localization.T("This certificate authority file is too large."), Localization.T("Private certificate authority"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
                 ServerCertificateAuthority authority;
@@ -870,18 +912,18 @@ namespace Clipman
                     out authority,
                     out error) || authority == null)
                 {
-                    MessageBox.Show(this, error.Length == 0 ? "This file does not contain a certificate authority." : error, "Private certificate authority", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, error.Length == 0 ? "This file does not contain a certificate authority." : error, Localization.T("Private certificate authority"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
                 var result = MessageBox.Show(
                     this,
-                    "Import private authority for this server?\r\n\r\n" +
+                    Localization.T("Import private authority for this server?\r\n\r\n") +
                     "Host: " + authority.Host + "\r\n" +
                     "Subject: " + authority.Subject + "\r\n" +
                     "Expires: " + authority.Expires.ToString("D") + "\r\n" +
                     "SHA-256 fingerprint: " + authority.Fingerprint +
-                    "\r\n\r\nClipman will trust this authority only for the displayed server host.",
-                    "Import private authority for this server?",
+                    "\r\n\r\nPaxclip will trust this authority only for the displayed server host.",
+                    Localization.T("Import private authority for this server?"),
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Warning,
                     MessageBoxDefaultButton.Button2);
@@ -897,8 +939,8 @@ namespace Clipman
             if (string.IsNullOrWhiteSpace(settings.ServerCaCertPem)) return;
             var result = MessageBox.Show(
                 this,
-                "Remove the private certificate authority?\r\n\r\nA private-CA server will stop synchronizing unless its authority is trusted by Windows or a new CA-bearing connection file is imported.",
-                "Remove private certificate authority?",
+                Localization.T("Remove the private certificate authority?\r\n\r\nA private-CA server will stop synchronizing unless its authority is trusted by Windows or a new CA-bearing connection file is imported."),
+                Localization.T("Remove private certificate authority?"),
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning,
                 MessageBoxDefaultButton.Button2);
@@ -933,8 +975,8 @@ namespace Clipman
                 {
                     MessageBox.Show(
                         this,
-                        "The private certificate authority was removed because the server host or connection scheme changed. Import the correct authority for the new HTTPS server if it uses a private certificate.",
-                        "Private certificate authority removed",
+                        Localization.T("The private certificate authority was removed because the server host or connection scheme changed. Import the correct authority for the new HTTPS server if it uses a private certificate."),
+                        Localization.T("Private certificate authority removed"),
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
                 }
@@ -953,7 +995,7 @@ namespace Clipman
             string error;
             if (string.IsNullOrWhiteSpace(settings.ServerCaCertPem))
             {
-                serverCaStatus.Text = "Private certificate authority: Not configured";
+                serverCaStatus.Text = Localization.T("Private certificate authority: Not configured");
                 serverCaFingerprint.Text = string.Empty;
                 return;
             }
@@ -963,12 +1005,12 @@ namespace Clipman
                 out authority,
                 out error) || authority == null)
             {
-                serverCaStatus.Text = "Private certificate authority: " + error;
+                serverCaStatus.Text = Localization.T("Private certificate authority: ") + error;
                 serverCaFingerprint.Text = string.Empty;
                 return;
             }
             var expiresSoon = authority.Expires <= DateTime.Now.AddDays(30);
-            serverCaStatus.Text = "Private certificate authority: " +
+            serverCaStatus.Text = Localization.T("Private certificate authority: ") +
                 (expiresSoon ? "Expires soon" : "Configured for " + authority.Host) +
                 "; Subject: " + authority.Subject +
                 "; Authority expires: " + authority.Expires.ToString("D");
@@ -1002,7 +1044,7 @@ namespace Clipman
             bool suppressFuturePrompts;
             var accepted = SingleModifierHotkeyConfirmationForm.Ask(
                 this,
-                "One of your global hotkeys uses only one modifier. Clipman allows this for compatibility, but it is more likely to conflict with other apps or keyboard layouts. Keep this hotkey anyway?",
+                "One of your global hotkeys uses only one modifier. Paxclip allows this for compatibility, but it is more likely to conflict with other apps or keyboard layouts. Keep this hotkey anyway?",
                 out suppressFuturePrompts);
             if (accepted)
             {
@@ -1026,7 +1068,7 @@ namespace Clipman
             {
                 if (showMessage)
                 {
-                    MessageBox.Show(this, "The history password and confirmation do not match.", "Clipman history password", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, Localization.T("The history password and confirmation do not match."), Localization.T("Paxclip history password"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     databasePasswordConfirm.Focus();
                 }
                 return false;
@@ -1038,8 +1080,8 @@ namespace Clipman
                 {
                     MessageBox.Show(
                         this,
-                        "Clipman Server requires a history password. Enter and confirm a unique password before connecting. This prevents an unencrypted history and avoids accidentally sharing a database with another user who chose no password.",
-                        "Clipman Server history password",
+                        Localization.T("Paxclip Server requires a history password. Enter and confirm a unique password before connecting. This prevents an unencrypted history and avoids accidentally sharing a database with another user who chose no password."),
+                        Localization.T("Paxclip Server history password"),
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
                     databasePassword.Focus();
@@ -1065,7 +1107,7 @@ namespace Clipman
         {
             using (var dialog = new FolderBrowserDialog())
             {
-                dialog.Description = "Choose the Clipman data folder. Clipman will use clipman-history.clipdb inside this folder.";
+                dialog.Description = "Choose the Paxclip data folder. Paxclip will use clipvault-history.clipdb inside this folder.";
                 dialog.ShowNewFolderButton = true;
                 var dir = DisplayDatabaseFolder(databasePath.Text);
                 if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
@@ -1114,7 +1156,7 @@ namespace Clipman
             databasePasswordConfirm.Text = password;
             copySensitiveText(password);
             ApplyNow();
-            MessageBox.Show(this, "A new history password was generated and copied to the Windows clipboard. Clipman will not save this generated password in clipboard history. Save it somewhere safe and enter it on each computer that shares this Clipman database.", "Clipman history password", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Localization.T("A new history password was generated and copied to the Windows clipboard. Paxclip will not save this generated password in clipboard history. Save it somewhere safe and enter it on each computer that shares this Paxclip database."), Localization.T("Paxclip history password"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             databasePassword.Focus();
         }
 
@@ -1122,14 +1164,14 @@ namespace Clipman
         {
             if (IsServerStorageSelected())
             {
-                MessageBox.Show(this, "Clipman Server requires a history password. Switch to local or shared-folder storage before removing the password.", "Clipman Server history password", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Localization.T("Paxclip Server requires a history password. Switch to local or shared-folder storage before removing the password."), Localization.T("Paxclip Server history password"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 databasePassword.Focus();
                 return;
             }
 
             if (settings.DatabaseEncryptionEnabled || !string.IsNullOrWhiteSpace(settings.ProtectedDatabasePassword))
             {
-                var result = MessageBox.Show(this, "Remove the saved history password and rewrite the Clipman database without password encryption?", "Clipman history password", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                var result = MessageBox.Show(this, Localization.T("Remove the saved history password and rewrite the Paxclip database without password encryption?"), Localization.T("Paxclip history password"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
                 if (result != DialogResult.Yes) return;
             }
 
@@ -1143,7 +1185,7 @@ namespace Clipman
             settings.DatabaseEncryptionEnabled = false;
             rememberDatabasePassword.Checked = false;
             ApplyNow();
-            MessageBox.Show(this, "Clipman will use this database without a history password.", "Clipman history password", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Localization.T("Paxclip will use this database without a history password."), Localization.T("Paxclip history password"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             databasePassword.Focus();
         }
 
@@ -1159,6 +1201,7 @@ namespace Clipman
             return new AppSettings
             {
                 DeviceName = current.DeviceName,
+                Language = current.Language,
                 ShowHistoryHotkey = current.ShowHistoryHotkey,
                 ToggleActiveHotkey = current.ToggleActiveHotkey,
                 SaveCurrentClipboardHotkey = current.SaveCurrentClipboardHotkey,
@@ -1227,7 +1270,17 @@ namespace Clipman
                 PasswordClearRequested = false,
                 UseDefaultDatabasePath = current.UseDefaultDatabasePath,
                 SensitiveDataMode = SensitiveDataExclusion.NormalizeMode(current.SensitiveDataMode),
-                SensitiveDataPresetIds = current.SensitiveDataPresetIds == null ? new List<string>() : new List<string>(current.SensitiveDataPresetIds)
+                SensitiveDataPresetIds = current.SensitiveDataPresetIds == null ? new List<string>() : new List<string>(current.SensitiveDataPresetIds),
+                FileTransferEnabled = current.FileTransferEnabled,
+                FileTransferAutoReceive = current.FileTransferAutoReceive,
+                FileTransferSyncText = current.FileTransferSyncText,
+                FileTransferDiscoveryEnabled = current.FileTransferDiscoveryEnabled,
+                FileTransferBroadcastToAll = current.FileTransferBroadcastToAll,
+                FileTransferCacheDirectory = current.FileTransferCacheDirectory,
+                FileTransferCacheMaxBytes = current.FileTransferCacheMaxBytes,
+                FileTransferRetentionHours = current.FileTransferRetentionHours,
+                FileTransferMaxConcurrentTransfers = current.FileTransferMaxConcurrentTransfers,
+                FileTransferListenPort = current.FileTransferListenPort
             };
         }
 
@@ -1237,7 +1290,7 @@ namespace Clipman
             try
             {
                 var appDirectory = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
-                var defaultPath = Path.Combine(appDirectory, "Settings", "clipman-history.clipdb");
+                var defaultPath = Path.Combine(appDirectory, "Settings", "clipvault-history.clipdb");
                 return string.Equals(Path.GetFullPath(path), Path.GetFullPath(defaultPath), StringComparison.OrdinalIgnoreCase);
             }
             catch
@@ -1256,7 +1309,7 @@ namespace Clipman
 
             var fileName = Path.GetFileName(resolved);
             if (string.Equals(Path.GetExtension(fileName), ".clipdb", StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(fileName, "clipman-history.clipdb", StringComparison.OrdinalIgnoreCase))
+                !string.Equals(fileName, "clipvault-history.clipdb", StringComparison.OrdinalIgnoreCase))
             {
                 return resolved;
             }
@@ -1283,17 +1336,17 @@ namespace Clipman
 
             if (Directory.Exists(trimmed))
             {
-                return Path.Combine(trimmed, "clipman-history.clipdb");
+                return Path.Combine(trimmed, "clipvault-history.clipdb");
             }
 
             var fileName = Path.GetFileName(trimmed);
-            if (string.Equals(fileName, "clipman-history.clipdb", StringComparison.OrdinalIgnoreCase) ||
+            if (string.Equals(fileName, "clipvault-history.clipdb", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(Path.GetExtension(fileName), ".clipdb", StringComparison.OrdinalIgnoreCase))
             {
                 return trimmed;
             }
 
-            return Path.Combine(trimmed, "clipman-history.clipdb");
+            return Path.Combine(trimmed, "clipvault-history.clipdb");
         }
 
         private static TableLayoutPanel NewRows()
@@ -1353,8 +1406,8 @@ namespace Clipman
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 AccessibleName = accessibleName
             };
-            foreach (var item in items) combo.Items.Add(item);
-            combo.SelectedItem = selected;
+            foreach (var item in items) combo.Items.Add(Localization.T(item));
+            combo.SelectedItem = Localization.T(selected);
             if (combo.SelectedIndex < 0) combo.SelectedIndex = 0;
             return combo;
         }
@@ -1396,6 +1449,16 @@ namespace Clipman
             return value;
         }
 
+        /// <summary>
+        /// Option lists are shown translated, so a stored callback may receive either the English
+        /// text or its translation. Accept both instead of comparing only the English words.
+        /// </summary>
+        private static bool MatchesChoice(string value, string english)
+        {
+            return string.Equals(value, english, StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(value, Localization.T(english), StringComparison.OrdinalIgnoreCase);
+        }
+
         private static string DisplayUpdateFrequency(string value)
         {
             var stored = StoredUpdateFrequency(value);
@@ -1407,19 +1470,19 @@ namespace Clipman
 
         private static string StoredUpdateFrequency(string value)
         {
-            if (string.Equals(value, "At startup", StringComparison.OrdinalIgnoreCase) ||
+            if (MatchesChoice(value, "At startup") ||
                 string.Equals(value, "Startup", StringComparison.OrdinalIgnoreCase))
             {
                 return "Startup";
             }
-            if (string.Equals(value, "Hourly", StringComparison.OrdinalIgnoreCase)) return "Hourly";
-            if (string.Equals(value, "Daily", StringComparison.OrdinalIgnoreCase)) return "Daily";
+            if (MatchesChoice(value, "Hourly")) return "Hourly";
+            if (MatchesChoice(value, "Daily")) return "Daily";
             return "Never";
         }
 
         private static string DisplayDuplicateMode(string value)
         {
-            if (string.Equals(value, "Ignore", StringComparison.OrdinalIgnoreCase)) return "Ignore";
+            if (MatchesChoice(value, "Ignore")) return "Ignore";
             if (string.Equals(value, "KeepBoth", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(value, "Keep both", StringComparison.OrdinalIgnoreCase))
             {
@@ -1430,8 +1493,8 @@ namespace Clipman
 
         private static string StoredDuplicateMode(string value)
         {
-            if (string.Equals(value, "Ignore", StringComparison.OrdinalIgnoreCase)) return "Ignore";
-            if (string.Equals(value, "Keep both", StringComparison.OrdinalIgnoreCase) ||
+            if (MatchesChoice(value, "Ignore")) return "Ignore";
+            if (MatchesChoice(value, "Keep both") ||
                 string.Equals(value, "KeepBoth", StringComparison.OrdinalIgnoreCase))
             {
                 return "KeepBoth";
@@ -1453,10 +1516,10 @@ namespace Clipman
 
         private static string StoredClipMergeSeparator(string value)
         {
-            if (string.Equals(value, "Blank line", StringComparison.OrdinalIgnoreCase)) return "BlankLine";
-            if (string.Equals(value, "Space", StringComparison.OrdinalIgnoreCase)) return "Space";
-            if (string.Equals(value, "Comma and space", StringComparison.OrdinalIgnoreCase)) return "CommaSpace";
-            if (string.Equals(value, "Custom", StringComparison.OrdinalIgnoreCase)) return "Custom";
+            if (MatchesChoice(value, "Blank line")) return "BlankLine";
+            if (MatchesChoice(value, "Space")) return "Space";
+            if (MatchesChoice(value, "Comma and space")) return "CommaSpace";
+            if (MatchesChoice(value, "Custom")) return "Custom";
             return "NewLine";
         }
 
@@ -1475,24 +1538,24 @@ namespace Clipman
 
         private static string StoredMultipleEntrySeparator(string value)
         {
-            if (string.Equals(value, "No separator", StringComparison.OrdinalIgnoreCase)) return "None";
-            if (string.Equals(value, "New line", StringComparison.OrdinalIgnoreCase)) return "NewLine";
-            if (string.Equals(value, "Space", StringComparison.OrdinalIgnoreCase)) return "Space";
-            if (string.Equals(value, "Comma and space", StringComparison.OrdinalIgnoreCase)) return "CommaSpace";
-            if (string.Equals(value, "Custom", StringComparison.OrdinalIgnoreCase)) return "Custom";
+            if (MatchesChoice(value, "No separator")) return "None";
+            if (MatchesChoice(value, "New line")) return "NewLine";
+            if (MatchesChoice(value, "Space")) return "Space";
+            if (MatchesChoice(value, "Comma and space")) return "CommaSpace";
+            if (MatchesChoice(value, "Custom")) return "Custom";
             return "BlankLine";
         }
 
         private static string DisplayStorageMode(string value)
         {
             return string.Equals(value, "Server", StringComparison.OrdinalIgnoreCase)
-                ? "Clipman Server"
+                ? "Paxclip Server"
                 : "Local or shared folder";
         }
 
         private static string StoredStorageMode(string value)
         {
-            return string.Equals(value, "Clipman Server", StringComparison.OrdinalIgnoreCase) ||
+            return MatchesChoice(value, "Paxclip Server") ||
                    string.Equals(value, "Server", StringComparison.OrdinalIgnoreCase)
                 ? "Server"
                 : "File";
@@ -1518,7 +1581,7 @@ namespace Clipman
 
         private static string StoredSensitiveDataMode(string value)
         {
-            return string.Equals(value, "Exclude from history", StringComparison.OrdinalIgnoreCase)
+            return MatchesChoice(value, "Exclude from history")
                 ? SensitiveDataExclusion.ModeExclude
                 : SensitiveDataExclusion.ModeOff;
         }

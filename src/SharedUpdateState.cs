@@ -33,7 +33,7 @@ namespace Clipman
 
     internal static class SharedUpdateStateStore
     {
-        private const string StateFileName = "clipman-shared-state.json";
+        private const string StateFileName = "clipvault-shared-state.json";
 
         public static string StatePath(string settingsDirectory)
         {
@@ -260,12 +260,12 @@ namespace Clipman
             if (string.Equals(path, canonicalPath, StringComparison.OrdinalIgnoreCase)) return false;
             var name = Path.GetFileNameWithoutExtension(path);
             if (string.IsNullOrWhiteSpace(name) ||
-                !name.StartsWith("clipman-shared-state", StringComparison.OrdinalIgnoreCase))
+                !name.StartsWith("clipvault-shared-state", StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
 
-            var suffix = name.Substring("clipman-shared-state".Length).Trim().ToLowerInvariant();
+            var suffix = name.Substring("clipvault-shared-state".Length).Trim().ToLowerInvariant();
             if (suffix.Length == 0) return false;
             return suffix.Contains("conflicted copy") ||
                 suffix.StartsWith(".sync-conflict-", StringComparison.Ordinal) ||

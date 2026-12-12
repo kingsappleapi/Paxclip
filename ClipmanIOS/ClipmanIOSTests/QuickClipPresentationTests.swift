@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 import XCTest
-@testable import Clipman
+@testable import ClipVault
 
 final class QuickClipPresentationTests: XCTestCase {
     @MainActor
@@ -24,7 +24,7 @@ final class QuickClipPresentationTests: XCTestCase {
     @MainActor
     func testVoiceOverActivationPresentsQuickClipAndFocusesItsText() async throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ClipmanQuickClipPresentation-\(UUID().uuidString)")
+            .appendingPathComponent("ClipVaultQuickClipPresentation-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let app = ClipmanAppModel(
             settings: .empty,
@@ -75,7 +75,7 @@ final class QuickClipPresentationTests: XCTestCase {
     @MainActor
     func testRepeatedQuickClipRequestsKeepTheUnsavedDraft() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ClipmanQuickClipReuse-\(UUID().uuidString)")
+            .appendingPathComponent("ClipVaultQuickClipReuse-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let app = ClipmanAppModel(
             settings: .empty,

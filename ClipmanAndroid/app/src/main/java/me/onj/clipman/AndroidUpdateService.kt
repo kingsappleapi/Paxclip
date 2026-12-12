@@ -34,7 +34,7 @@ internal object AndroidUpdateService {
             .mapNotNull { release ->
                 val version = clientVersionFromTag(release.tagName) ?: return@mapNotNull null
                 if (compareVersions(version, currentVersion) <= 0) return@mapNotNull null
-                val expectedName = "Clipman-Android-$version.apk"
+                val expectedName = "ClipVault-Android-$version.apk"
                 val asset = release.assets.firstOrNull { it.name.equals(expectedName, ignoreCase = true) }
                     ?: return@mapNotNull null
                 AndroidUpdateCandidate(version, asset.downloadUrl, asset.digest)
@@ -54,8 +54,8 @@ internal object AndroidUpdateService {
     ): File = withContext(Dispatchers.IO) {
         val updateDirectory = File(context.cacheDir, "updates").apply { mkdirs() }
         updateDirectory.listFiles()?.forEach { it.delete() }
-        val partial = File(updateDirectory, "Clipman-Android-${candidate.version}.apk.download")
-        val target = File(updateDirectory, "Clipman-Android-${candidate.version}.apk")
+        val partial = File(updateDirectory, "ClipVault-Android-${candidate.version}.apk.download")
+        val target = File(updateDirectory, "ClipVault-Android-${candidate.version}.apk")
         val digest = MessageDigest.getInstance("SHA-256")
         val connection = open(candidate.downloadUrl)
         try {
@@ -145,7 +145,7 @@ internal object AndroidUpdateService {
         connection.readTimeout = 60_000
         connection.instanceFollowRedirects = true
         connection.setRequestProperty("Accept", "application/vnd.github+json")
-        connection.setRequestProperty("User-Agent", "Clipman-Android/${BuildConfig.VERSION_NAME}")
+        connection.setRequestProperty("User-Agent", "clipvault-Android/${BuildConfig.VERSION_NAME}")
         connection.connect()
         require(connection.responseCode in 200..299) {
             "The update service returned HTTP ${connection.responseCode}."
@@ -164,7 +164,7 @@ internal object AndroidUpdateService {
         } else {
             manager.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES)
         } ?: error("Android could not read the downloaded update package.")
-        require(archive.packageName == context.packageName) { "The downloaded update is not Clipman." }
+        require(archive.packageName == context.packageName) { "The downloaded update is not Paxclip." }
         require(archive.versionName == expectedVersion) { "The downloaded update has the wrong version." }
 
         val installed = if (Build.VERSION.SDK_INT >= 33) {
@@ -185,7 +185,7 @@ internal object AndroidUpdateService {
             }
         }
         require(signerDigests(installed).intersect(signerDigests(archive)).isNotEmpty()) {
-            "The downloaded update was not signed by the installed Clipman application."
+            "The downloaded update was not signed by the installed Paxclip application."
         }
     }
 }

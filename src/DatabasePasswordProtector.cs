@@ -6,7 +6,7 @@ namespace Clipman
 {
     internal static class DatabasePasswordProtector
     {
-        private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Clipman.DatabasePassword.v1");
+        private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Paxclip.DatabasePassword.v1");
 
         public static string Protect(string password)
         {

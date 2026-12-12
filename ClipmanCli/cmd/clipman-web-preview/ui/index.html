@@ -1,15 +1,15 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Clipman</title><link rel="icon" href="./icon.png"><link rel="stylesheet" href="./style.css"><script src="./pagination.js" defer></script><script src="./links.js" defer></script><script src="./purify.min.js" defer></script><script src="./rich.js" defer></script><script src="./app.js" defer></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Paxclip</title><link rel="icon" href="./icon.png"><link rel="stylesheet" href="./style.css"><script src="./pagination.js" defer></script><script src="./links.js" defer></script><script src="./purify.min.js" defer></script><script src="./rich.js" defer></script><script src="./app.js" defer></script></head>
 <body>
-<header><img src="./icon.png" alt="" width="36" height="36"><h1>Clipman</h1><button id="disconnect" hidden>Disconnect</button></header>
+<header><img src="./icon.png" alt="" width="36" height="36"><h1>Paxclip</h1><button id="disconnect" hidden>Disconnect</button></header>
 <main>
 <section id="connection"><h2>Connect</h2><p id="server"></p>
 <form id="connect-form" autocomplete="off">
 <label for="config-file">Server connection file</label><input id="config-file" type="file" accept=".clpconf,application/json">
 <label for="token">Server token</label><input id="token" type="password" autocomplete="off" required maxlength="4096">
 <label for="password">History password</label><input id="password" type="password" autocomplete="off" required maxlength="4096">
-<label for="device">Device name</label><input id="device" value="Clipman Web" required maxlength="200">
+<label for="device">Device name</label><input id="device" value="Paxclip Web" required maxlength="200">
 <button id="connect" type="submit">Connect</button>
 </form></section>
 <section id="history" hidden aria-labelledby="history-title">
@@ -30,5 +30,5 @@
 <dialog id="copy-dialog" aria-labelledby="copy-title"><h2 id="copy-title">Copy entry</h2><label for="copy-text">Entry text</label><textarea id="copy-text" readonly rows="8"></textarea><button id="copy-again">Copy</button><button id="close-copy">Close</button></dialog>
 <dialog id="rich-dialog" aria-labelledby="rich-title"><h2 id="rich-title">View entry</h2><p id="rich-format"></p><div id="rich-content" role="document" tabindex="0" aria-label="Entry content"></div><button id="copy-rich">Copy formatted</button><button id="close-rich">Close</button></dialog>
 </main>
-<footer aria-label="Clipman status"><p id="status" role="status" aria-live="polite" aria-atomic="true">Loading Clipman.</p></footer>
+<footer aria-label="Paxclip status"><p id="status" role="status" aria-live="polite" aria-atomic="true">Loading Paxclip.</p></footer>
 </body></html>

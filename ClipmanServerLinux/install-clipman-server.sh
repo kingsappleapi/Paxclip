@@ -11,10 +11,10 @@ else
   exit 1
 fi
 
-APP_DIR="${CLIPMAN_SERVER_APP_DIR:-$HOME/.local/lib/clipman-server}"
+APP_DIR="${CLIPMAN_SERVER_APP_DIR:-$HOME/.local/lib/clipvault-server}"
 BIN_DIR="${CLIPMAN_SERVER_BIN_DIR:-$HOME/.local/bin}"
-CONFIG_DIR="${CLIPMAN_SERVER_CONFIG_DIR:-$HOME/.config/clipman-server}"
-CONFIG_FILE="$CONFIG_DIR/clipman-server-settings.json"
+CONFIG_DIR="${CLIPMAN_SERVER_CONFIG_DIR:-$HOME/.config/clipvault-server}"
+CONFIG_FILE="$CONFIG_DIR/clipvault-server-settings.json"
 
 has_turnstile() {
   [ -d /etc/sv/turnstiled ] ||
@@ -42,8 +42,8 @@ case "$INIT_SYSTEM" in
   systemd)
     command -v systemctl >/dev/null 2>&1 || { echo "systemctl was not found." >&2; exit 1; }
     SERVICE_DIR="${CLIPMAN_SERVER_SERVICE_DIR:-$HOME/.config/systemd/user}"
-    SERVICE_FILE="$SERVICE_DIR/clipman-server.service"
-    UPDATE_SERVICE_FILE="$SERVICE_DIR/clipman-server-update.service"
+    SERVICE_FILE="$SERVICE_DIR/clipvault-server.service"
+    UPDATE_SERVICE_FILE="$SERVICE_DIR/clipvault-server-update.service"
     ;;
   runit)
     command -v sv >/dev/null 2>&1 || { echo "The runit user service requires the sv command." >&2; exit 1; }
@@ -53,12 +53,12 @@ case "$INIT_SYSTEM" in
       exit 1
     fi
     SERVICE_DIR="${CLIPMAN_SERVER_SERVICE_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/service}"
-    SERVICE_FILE="$SERVICE_DIR/clipman-server"
-    UPDATE_SERVICE_FILE="$SERVICE_DIR/clipman-server-update"
+    SERVICE_FILE="$SERVICE_DIR/clipvault-server"
+    UPDATE_SERVICE_FILE="$SERVICE_DIR/clipvault-server-update"
     ;;
   none)
     SERVICE_DIR=""
-    SERVICE_FILE="$CONFIG_DIR/clipman-server.service"
+    SERVICE_FILE="$CONFIG_DIR/clipvault-server.service"
     UPDATE_SERVICE_FILE=""
     ;;
   *)
@@ -84,11 +84,11 @@ ensure_systemd_linger() {
   if command -v loginctl >/dev/null 2>&1 &&
       loginctl --no-ask-password enable-linger "$user_name" >/dev/null 2>&1 &&
       systemd_linger_enabled; then
-    echo "Enabled systemd user lingering so Clipman Server can start at boot without a login."
+    echo "Enabled systemd user lingering so ClipVault Server can start at boot without a login."
     return 0
   fi
   echo "Warning: systemd user lingering is not enabled for $user_name." >&2
-  echo "Clipman Server can stop when the last login ends and will not start at boot until lingering is enabled." >&2
+  echo "ClipVault Server can stop when the last login ends and will not start at boot until lingering is enabled." >&2
   echo "Run: sudo loginctl enable-linger $user_name" >&2
   return 1
 }
@@ -97,14 +97,14 @@ for value in "$APP_DIR" "$BIN_DIR" "$CONFIG_DIR" "$SERVICE_FILE" "$UPDATE_SERVIC
   case "$value" in
     *'"'*|*'$'*|*'`'*|*'\'*|*"
 "*)
-      echo "Clipman Server install paths cannot contain quotes, dollar signs, backticks, backslashes, or newlines." >&2
+      echo "ClipVault Server install paths cannot contain quotes, dollar signs, backticks, backslashes, or newlines." >&2
       exit 2
       ;;
   esac
 done
 case "$APP_DIR:$BIN_DIR:$CONFIG_DIR" in
   /*:/*:/*) ;;
-  *) echo "Clipman Server install paths must be absolute." >&2; exit 2 ;;
+  *) echo "ClipVault Server install paths must be absolute." >&2; exit 2 ;;
 esac
 
 mkdir -p "$APP_DIR" "$BIN_DIR" "$CONFIG_DIR"
@@ -126,17 +126,17 @@ if [ -f "$SOURCE_ROOT/LICENSE.txt" ]; then
   cp "$SOURCE_ROOT/LICENSE.txt" "$APP_DIR/LICENSE.txt"
 fi
 
-cat > "$BIN_DIR/clipman-server" <<EOF
+cat > "$BIN_DIR/clipvault-server" <<EOF
 #!/usr/bin/env sh
 exec python3 "$APP_DIR/clipman_server.py" --config "$CONFIG_FILE" "\$@"
 EOF
-chmod 700 "$BIN_DIR/clipman-server" 2>/dev/null || true
+chmod 700 "$BIN_DIR/clipvault-server" 2>/dev/null || true
 
-cat > "$BIN_DIR/clipmanserver" <<EOF
+cat > "$BIN_DIR/clipvaultserver" <<EOF
 #!/usr/bin/env sh
 set -eu
-SERVICE="clipman-server.service"
-LAUNCHER="$BIN_DIR/clipman-server"
+SERVICE="clipvault-server.service"
+LAUNCHER="$BIN_DIR/clipvault-server"
 CONFIG_FILE="$CONFIG_FILE"
 APP_DIR="$APP_DIR"
 SERVICE_FILE="$SERVICE_FILE"
@@ -160,11 +160,11 @@ ensure_systemd_linger() {
   if command -v loginctl >/dev/null 2>&1 &&
       loginctl --no-ask-password enable-linger "\$user_name" >/dev/null 2>&1 &&
       systemd_linger_enabled; then
-    echo "Enabled systemd user lingering so Clipman Server can start at boot without a login."
+    echo "Enabled systemd user lingering so ClipVault Server can start at boot without a login."
     return 0
   fi
   echo "Warning: systemd user lingering is not enabled for \$user_name." >&2
-  echo "Clipman Server can stop when the last login ends and will not start at boot until lingering is enabled." >&2
+  echo "ClipVault Server can stop when the last login ends and will not start at boot until lingering is enabled." >&2
   echo "Run: sudo loginctl enable-linger \$user_name" >&2
   return 1
 }
@@ -181,19 +181,19 @@ report_systemd_linger() {
 
 usage() {
   cat <<USAGE
-Usage: clipmanserver <command>
+Usage: clipvaultserver <command>
 
 Commands:
-  start       Start Clipman Server
-  stop        Stop Clipman Server
-  restart     Restart Clipman Server
+  start       Start ClipVault Server
+  stop        Stop ClipVault Server
+  restart     Restart ClipVault Server
   status      Show service or process status
   list        List database buckets
   list-json   List database buckets with full IDs as JSON
   prune       Move database buckets inactive for configured or specified days
   delete      Move an inactive database bucket to DeletedDatabases
   force-delete Move a database bucket even if recently active
-  console     Run Clipman Server in the current terminal
+  console     Run ClipVault Server in the current terminal
   token       Print the server token
   connection  Write and print the connection details file path
   setup-link  Create a temporary browser setup link [minutes] [downloads]
@@ -212,15 +212,15 @@ Commands:
   help        Show this help
 
 Certificate examples:
-  clipmanserver cert
-  clipmanserver cert --cert-host server.example
-  clipmanserver cert --cert-ip 192.168.1.50
-  clipmanserver fingerprint
-  clipmanserver share-ca
+  clipvaultserver cert
+  clipvaultserver cert --cert-host server.example
+  clipvaultserver cert --cert-ip 192.168.1.50
+  clipvaultserver fingerprint
+  clipvaultserver share-ca
 
 Listening host examples:
-  clipmanserver host 100.64.0.10
-  clipmanserver host 0.0.0.0 100.64.0.10
+  clipvaultserver host 100.64.0.10
+  clipvaultserver host 0.0.0.0 100.64.0.10
 USAGE
 }
 
@@ -309,7 +309,7 @@ stop_for_maintenance() {
       seconds=\$((seconds + 1))
     done
     if pgrep -f "clipman_server.py --config \$CONFIG_FILE" >/dev/null 2>&1; then
-      echo "Clipman Server did not stop before maintenance." >&2
+      echo "ClipVault Server did not stop before maintenance." >&2
       return 1
     fi
   fi
@@ -341,7 +341,7 @@ run_offline_maintenance() {
 
   if [ "\$was_running" -eq 1 ]; then
     if ! start_after_maintenance; then
-      echo "Clipman Server maintenance finished, but the server could not be restarted." >&2
+      echo "ClipVault Server maintenance finished, but the server could not be restarted." >&2
       [ "\$maintenance_result" -ne 0 ] || maintenance_result=1
     fi
   fi
@@ -356,7 +356,7 @@ case "\${1:-help}" in
       service_command start
     else
       nohup "\$LAUNCHER" >/dev/null 2>&1 &
-      echo "Clipman Server started."
+      echo "ClipVault Server started."
     fi
     ;;
   stop)
@@ -374,7 +374,7 @@ case "\${1:-help}" in
     if has_user_service; then
       service_command status
     else
-      pgrep -af "clipman_server.py --config \$CONFIG_FILE" || echo "Clipman Server is not running."
+      pgrep -af "clipman_server.py --config \$CONFIG_FILE" || echo "ClipVault Server is not running."
     fi
     ;;
   list)
@@ -398,22 +398,22 @@ PY
     fi
     if [ -z "\$DAYS" ] || [ "\$DAYS" = "0" ]; then
       echo "DatabasePruneDays is 0, so automatic stale database cleanup is disabled." >&2
-      echo "Run clipmanserver prune <days> to prune manually." >&2
+      echo "Run clipvaultserver prune <days> to prune manually." >&2
       exit 2
     fi
     run_offline_maintenance "\$LAUNCHER" --prune-databases-days "\$DAYS" --confirm
     ;;
   delete)
     if [ -z "\${2:-}" ]; then
-      echo "Usage: clipmanserver delete <database-id>" >&2
-      echo "Tip: run clipmanserver list first, then use --list-databases-json for full IDs." >&2
+      echo "Usage: clipvaultserver delete <database-id>" >&2
+      echo "Tip: run clipvaultserver list first, then use --list-databases-json for full IDs." >&2
       exit 2
     fi
     run_offline_maintenance "\$LAUNCHER" --delete-database "\$2" --confirm
     ;;
   force-delete)
     if [ -z "\${2:-}" ]; then
-      echo "Usage: clipmanserver force-delete <database-id>" >&2
+      echo "Usage: clipvaultserver force-delete <database-id>" >&2
       echo "This bypasses the 24-hour recent-activity safety guard." >&2
       exit 2
     fi
@@ -477,13 +477,13 @@ PY
     "\$0" stop
     "\$LAUNCHER" --port "\$PORT" --write-connection-info
     "\$0" start
-    echo "Clipman Server now uses port \$PORT. Update each Clipman client's server address or import the refreshed connection file."
+    echo "ClipVault Server now uses port \$PORT. Update each ClipVault client's server address or import the refreshed connection file."
     ;;
   cert)
     shift 2>/dev/null || true
     "\$LAUNCHER" --create-tls-certificate "\$@"
     echo
-    echo "Restarting Clipman Server to use HTTPS."
+    echo "Restarting ClipVault Server to use HTTPS."
     "\$0" restart
     ;;
   fingerprint)
@@ -516,24 +516,24 @@ PY
     fi
     if [ "\$INIT_SYSTEM" = systemd ]; then
       systemctl --user daemon-reload
-      systemctl --user enable --now clipman-server-update.timer
+      systemctl --user enable --now clipvault-server-update.timer
     else
       [ -x "\$UPDATE_SERVICE_FILE/run" ] || { echo "The runit update service is not installed." >&2; exit 2; }
       runit_command start "\$UPDATE_SERVICE_FILE"
     fi
-    echo "Automatic Clipman Server updates enabled."
+    echo "Automatic ClipVault Server updates enabled."
     ;;
   disable-auto-updates)
     if [ "\$INIT_SYSTEM" = systemd ]; then
-      systemctl --user disable --now clipman-server-update.timer 2>/dev/null || true
+      systemctl --user disable --now clipvault-server-update.timer 2>/dev/null || true
     elif [ "\$INIT_SYSTEM" = runit ] && [ -d "\$UPDATE_SERVICE_FILE" ]; then
       runit_command stop "\$UPDATE_SERVICE_FILE" 2>/dev/null || true
     fi
-    echo "Automatic Clipman Server updates disabled."
+    echo "Automatic ClipVault Server updates disabled."
     ;;
   update-status)
     if [ "\$INIT_SYSTEM" = systemd ]; then
-      systemctl --user status clipman-server-update.timer --no-pager
+      systemctl --user status clipvault-server-update.timer --no-pager
     elif [ "\$INIT_SYSTEM" = runit ]; then
       runit_command status "\$UPDATE_SERVICE_FILE"
     else
@@ -550,35 +550,35 @@ PY
     ;;
 esac
 EOF
-chmod 700 "$BIN_DIR/clipmanserver" 2>/dev/null || true
+chmod 700 "$BIN_DIR/clipvaultserver" 2>/dev/null || true
 
 python3 "$APP_DIR/clipman_server.py" --config "$CONFIG_FILE" --write-connection-info >/dev/null
 
-echo "Clipman Server installed."
+echo "ClipVault Server installed."
 echo "Program: $APP_DIR/clipman_server.py"
-echo "Launcher: $BIN_DIR/clipman-server"
-echo "Helper: $BIN_DIR/clipmanserver"
+echo "Launcher: $BIN_DIR/clipvault-server"
+echo "Helper: $BIN_DIR/clipvaultserver"
 echo "Settings: $CONFIG_FILE"
-echo "Connection details: $CONFIG_DIR/clipman-server-connection.txt"
+echo "Connection details: $CONFIG_DIR/clipvault-server-connection.txt"
 echo
 echo "For private-CA HTTPS, run:"
-echo "  clipmanserver cert"
+echo "  clipvaultserver cert"
 echo
 echo "Run now with:"
-echo "  clipmanserver start"
+echo "  clipvaultserver start"
 
 if [ "$INIT_SYSTEM" = systemd ]; then
   ensure_systemd_linger || true
   mkdir -p "$SERVICE_DIR"
   cat > "$SERVICE_FILE" <<EOF
 [Unit]
-Description=Clipman Server
+Description=ClipVault Server
 After=network-online.target tailscaled.service
 Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart="$BIN_DIR/clipman-server"
+ExecStart="$BIN_DIR/clipvault-server"
 Restart=always
 RestartSec=5
 NoNewPrivileges=true
@@ -586,19 +586,19 @@ NoNewPrivileges=true
 [Install]
 WantedBy=default.target
 EOF
-  cat > "$SERVICE_DIR/clipman-server-update.service" <<EOF
+  cat > "$SERVICE_DIR/clipvault-server-update.service" <<EOF
 [Unit]
-Description=Update Clipman Server
+Description=Update ClipVault Server
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart="$BIN_DIR/clipmanserver" update --yes
+ExecStart="$BIN_DIR/clipvaultserver" update --yes
 EOF
-  cat > "$SERVICE_DIR/clipman-server-update.timer" <<EOF
+  cat > "$SERVICE_DIR/clipvault-server-update.timer" <<EOF
 [Unit]
-Description=Check daily for Clipman Server updates
+Description=Check daily for ClipVault Server updates
 
 [Timer]
 OnBootSec=15m
@@ -615,18 +615,18 @@ EOF
   echo
   echo "Enable it with:"
   echo "  systemctl --user daemon-reload"
-  echo "  systemctl --user enable --now clipman-server.service"
+  echo "  systemctl --user enable --now clipvault-server.service"
   echo
   echo "Or use:"
-  echo "  clipmanserver start"
-  if systemctl --user daemon-reload >/dev/null 2>&1 && systemctl --user enable --now clipman-server-update.timer >/dev/null 2>&1; then
+  echo "  clipvaultserver start"
+  if systemctl --user daemon-reload >/dev/null 2>&1 && systemctl --user enable --now clipvault-server-update.timer >/dev/null 2>&1; then
     echo
     echo "Automatic daily server updates are enabled."
-    echo "Disable them with: clipmanserver disable-auto-updates"
+    echo "Disable them with: clipvaultserver disable-auto-updates"
   else
     echo
     echo "Automatic updates could not be enabled in this session."
-    echo "Enable them later with: clipmanserver enable-auto-updates"
+    echo "Enable them later with: clipvaultserver enable-auto-updates"
   fi
 fi
 
@@ -638,7 +638,7 @@ if [ "$INIT_SYSTEM" = runit ]; then
   cat > "$SERVICE_FILE/run.new" <<EOF
 #!/usr/bin/env sh
 set -eu
-exec "$BIN_DIR/clipman-server"
+exec "$BIN_DIR/clipvault-server"
 EOF
   chmod 700 "$SERVICE_FILE/run.new"
   mv -f "$SERVICE_FILE/run.new" "$SERVICE_FILE/run"
@@ -651,7 +651,7 @@ EOF
 set -eu
 while :; do
   sleep 900
-  "$BIN_DIR/clipmanserver" update --yes || true
+  "$BIN_DIR/clipvaultserver" update --yes || true
   sleep 85500
 done
 EOF
@@ -663,14 +663,14 @@ EOF
   echo "  $SERVICE_FILE"
   echo "  $UPDATE_SERVICE_FILE"
   echo
-  echo "Start the server with: clipmanserver start"
-  echo "Enable daily updates with: clipmanserver enable-auto-updates"
+  echo "Start the server with: clipvaultserver start"
+  echo "Enable daily updates with: clipvaultserver enable-auto-updates"
 fi
 
 if [ "$TURNSTILE_MISSING" -eq 1 ]; then
   echo
   echo "runit was detected, but turnstile is not installed."
-  echo "Clipman Server was installed without a persistent per-user service."
+  echo "ClipVault Server was installed without a persistent per-user service."
   if command -v xbps-install >/dev/null 2>&1; then
     echo "Install it with: sudo xbps-install -S turnstile"
   else

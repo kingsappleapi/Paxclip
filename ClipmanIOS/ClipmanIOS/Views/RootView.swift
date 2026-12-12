@@ -51,7 +51,7 @@ struct LockedView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 24) {
-                Text(app.settings.requireAuthentication ? "Clipman Locked" : "Opening Clipman")
+                Text(app.settings.requireAuthentication ? "Paxclip Locked" : "Opening Paxclip")
                     .font(.largeTitle)
                     .bold()
                 Text(app.settings.requireAuthentication ? "Unlock to access clipboard history." : "Loading clipboard history.")
@@ -69,7 +69,7 @@ struct LockedView: View {
                     .font(.callout)
             }
             .padding()
-            .navigationTitle("Clipman")
+            .navigationTitle("Paxclip")
         }
     }
 }

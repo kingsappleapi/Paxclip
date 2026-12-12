@@ -69,7 +69,7 @@ func TestRunPromptExplainsTheRulesInTheHeading(t *testing.T) {
 
 // TestRunRefusesAShellOperatorAndKeepsTheLine. The refusal is the feature: a
 // pipe handed to sort as a literal argument would do something the user did not
-// ask for and would look like Clipman being broken.
+// ask for and would look like Paxclip being broken.
 func TestRunRefusesAShellOperatorAndKeepsTheLine(t *testing.T) {
 	browser, screen := openRun(t, "some clip")
 	typeInto(t, browser, "sort | head")

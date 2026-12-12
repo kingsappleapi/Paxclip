@@ -259,6 +259,17 @@ namespace Clipman
         public int DiagnosticsFileHistoryLimit { get; set; }
         public string SensitiveDataMode { get; set; }
         public List<string> SensitiveDataPresetIds { get; set; }
+        public bool FileTransferEnabled { get; set; }
+        public bool FileTransferAutoReceive { get; set; }
+        public bool FileTransferSyncText { get; set; }
+        public bool FileTransferDiscoveryEnabled { get; set; }
+        public bool FileTransferBroadcastToAll { get; set; }
+        public string FileTransferCacheDirectory { get; set; }
+        public long FileTransferCacheMaxBytes { get; set; }
+        public int FileTransferRetentionHours { get; set; }
+        public int FileTransferMaxConcurrentTransfers { get; set; }
+        public int FileTransferListenPort { get; set; }
+        public string Language { get; set; }
 
         public AppSettings()
         {
@@ -329,6 +340,17 @@ namespace Clipman
             DiagnosticsFileHistoryLimit = 20;
             SensitiveDataMode = "Off";
             SensitiveDataPresetIds = new List<string>();
+            FileTransferEnabled = false;
+            FileTransferAutoReceive = true;
+            FileTransferSyncText = true;
+            FileTransferDiscoveryEnabled = true;
+            FileTransferBroadcastToAll = false;
+            FileTransferCacheDirectory = string.Empty;
+            FileTransferCacheMaxBytes = 5L * 1024L * 1024L * 1024L;
+            FileTransferRetentionHours = 24;
+            FileTransferMaxConcurrentTransfers = 2;
+            FileTransferListenPort = 0;
+            Language = "auto";
         }
     }
 

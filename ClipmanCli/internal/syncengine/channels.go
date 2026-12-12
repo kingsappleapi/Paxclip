@@ -429,7 +429,7 @@ func removeMarkerFor(markers []model.DeletedEntry, id string) []model.DeletedEnt
 // recorded at the last transfer.
 func (e *Engine) readView(ctx context.Context, deviceName string, now int64, restoreRules bool) (*ViewState, error) {
 	if e.Client == nil {
-		return nil, errors.New("no Clipman Server is configured")
+		return nil, errors.New("no Paxclip Server is configured")
 	}
 	core, err := e.readChannel(ctx, "", e.Client.DatabaseID, now)
 	if err != nil {

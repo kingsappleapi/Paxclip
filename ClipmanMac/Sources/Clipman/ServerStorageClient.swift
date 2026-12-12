@@ -44,17 +44,17 @@ enum ServerStorageError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notConfigured:
-            "Clipman Server is not configured."
+            "Paxclip Server is not configured."
         case .notFound:
-            "The Clipman Server database does not exist yet."
+            "The Paxclip Server database does not exist yet."
         case .conflict:
-            "The Clipman Server database changed during upload."
+            "The Paxclip Server database changed during upload."
         case .timeout:
-            "Clipman Server did not respond before the request timed out."
+            "Paxclip Server did not respond before the request timed out."
         case .invalidResponse(let message):
-            "Clipman Server returned an invalid response: \(message)"
+            "Paxclip Server returned an invalid response: \(message)"
         case .httpStatus(let status, let message):
-            "Clipman Server returned HTTP \(status): \(message)"
+            "Paxclip Server returned HTTP \(status): \(message)"
         }
     }
 }
@@ -65,7 +65,7 @@ final class ServerStorageClient: @unchecked Sendable {
     private let token: String
     private let databaseID: String
     private let certificateAuthority: ServerCertificateAuthority?
-    private let userAgent = "ClipmanMac/" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown")
+    private let userAgent = "ClipVaultMac/" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown")
 
     init(serverURL: String, token: String, databasePassword: String, caCertPEM: String = "", caHost: String = "") {
         let cleanedURL = ServerSettingsSanitizer.cleanTransportURL(serverURL)
@@ -270,7 +270,7 @@ private final class ServerHTTPConnectionAttempt: @unchecked Sendable {
     private let request: Data
     private let responseURL: URL
     private let expectsBody: Bool
-    private let queue = DispatchQueue(label: "Clipman.ServerHTTPConnection")
+    private let queue = DispatchQueue(label: "Paxclip.ServerHTTPConnection")
     private let completionSignal = DispatchSemaphore(value: 0)
     private var connection: NWConnection?
     private var pendingHeaders = Data()

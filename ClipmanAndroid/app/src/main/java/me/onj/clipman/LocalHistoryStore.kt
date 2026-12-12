@@ -6,7 +6,7 @@ import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-class LocalHistoryStore(context: Context, fileName: String = "clipman-history.clipdb") {
+class LocalHistoryStore(context: Context, fileName: String = "clipvault-history.clipdb") {
     private val atomicFile = AtomicFile(File(context.filesDir, fileName))
     private var encryptedSalt: ByteArray? = null
 
@@ -74,7 +74,7 @@ class LocalHistoryStore(context: Context, fileName: String = "clipman-history.cl
     }
 
     companion object {
-        const val coreFileName = "clipman-history.clipdb"
+        const val coreFileName = "clipvault-history.clipdb"
 
         /** The sibling file that caches one channel (spec section 2). */
         fun channelFileName(channelKey: String): String =
@@ -1152,7 +1152,7 @@ class MobileHistoryRepository(context: Context) {
             ?: throw IllegalStateException("This ${client.storageName} has no sync rules document yet.")
         if (SyncRuleEngine.isReadOnly(document)) {
             throw IllegalStateException(
-                "These sync rules were written by a newer version of Clipman and cannot be changed here."
+                "These sync rules were written by a newer version of Paxclip and cannot be changed here."
             )
         }
         val updated = SyncRuleEngine.withDeviceSubscription(

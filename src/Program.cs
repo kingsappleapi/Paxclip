@@ -16,15 +16,15 @@ namespace Clipman
         private const int RetainedLogGenerations = 3;
         private static readonly object LogWriteLock = new object();
 
-        public const string MutexName = "Local\\ClipmanPortableSingleInstance";
-        public const string CloseEventName = "Local\\ClipmanCloseRequest";
-        public const string ShowEventName = "Local\\ClipmanShowHistoryRequest";
-        public const string RecoverEventName = "Local\\ClipmanRecoverStorageRequest";
-        public const string PauseEventName = "Local\\ClipmanPauseRequest";
-        public const string ResumeEventName = "Local\\ClipmanResumeRequest";
-        public const string ToggleEventName = "Local\\ClipmanToggleRequest";
-        public const string HistoryChangedEventName = "Local\\ClipmanHistoryChangedRequest";
-        public const string HistoryAddedEventName = "Local\\ClipmanHistoryAddedRequest";
+        public const string MutexName = "Local\\ClipVaultPortableSingleInstance";
+        public const string CloseEventName = "Local\\ClipVaultCloseRequest";
+        public const string ShowEventName = "Local\\ClipVaultShowHistoryRequest";
+        public const string RecoverEventName = "Local\\ClipVaultRecoverStorageRequest";
+        public const string PauseEventName = "Local\\ClipVaultPauseRequest";
+        public const string ResumeEventName = "Local\\ClipVaultResumeRequest";
+        public const string ToggleEventName = "Local\\ClipVaultToggleRequest";
+        public const string HistoryChangedEventName = "Local\\ClipVaultHistoryChangedRequest";
+        public const string HistoryAddedEventName = "Local\\ClipVaultHistoryAddedRequest";
         private static readonly HashSet<string> SupportedTextExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             ".txt", ".log", ".md", ".markdown",
@@ -291,9 +291,8 @@ namespace Clipman
             catch (Exception ex)
             {
                 WriteStartupLog("Startup failed.", ex);
-                MessageBox.Show(
-                    "Clipman could not start.\r\n\r\n" + ex.Message + "\r\n\r\nDetails were written to Logs\\Startup.log beside clipman.exe.",
-                    "Clipman startup failed",
+                MessageBox.Show(Localization.T("Paxclip could not start.\r\n\r\n") + ex.Message + "\r\n\r\nDetails were written to Logs\\Startup.log beside clipvault.exe.",
+                    Localization.T("Paxclip startup failed"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
@@ -551,8 +550,8 @@ namespace Clipman
             catch (DatabasePasswordRequiredException)
             {
                 var password = PasswordPromptForm.Ask(
-                    "Clipman import password",
-                    "The selected Clipman import file is encrypted. Enter its history password.");
+                    "Paxclip import password",
+                    "The selected Paxclip import file is encrypted. Enter its history password.");
                 if (string.IsNullOrEmpty(password))
                 {
                     return false;
@@ -565,13 +564,13 @@ namespace Clipman
                 }
                 catch (DatabasePasswordRequiredException ex)
                 {
-                    MessageBox.Show(ex.Message, "Clipman import", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(ex.Message, Localization.T("Paxclip import"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return false;
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Clipman could not import the selected file.\r\n\r\n" + ex.Message, "Clipman import", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(Localization.T("Paxclip could not import the selected file.\r\n\r\n") + ex.Message, Localization.T("Paxclip import"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
         }
@@ -579,11 +578,11 @@ namespace Clipman
         private static bool ConfirmReplace(string sourcePath)
         {
             var message =
-                "Replace Clipman history?\r\n\r\n" +
+                "Replace Paxclip history?\r\n\r\n" +
                 "This will replace the current clipboard history with:\r\n" +
                 sourcePath + "\r\n\r\n" +
                 "A timestamped backup of the current database will be created first.";
-            return MessageBox.Show(message, "Clipman Import Replace", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+            return MessageBox.Show(message, Localization.T("Paxclip Import Replace"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
         }
 
         private static void BackupDatabase(string databasePath)
@@ -593,7 +592,7 @@ namespace Clipman
             var name = Path.GetFileNameWithoutExtension(databasePath);
             var extension = Path.GetExtension(databasePath);
             if (string.IsNullOrEmpty(directory)) directory = AppDomain.CurrentDomain.BaseDirectory;
-            if (string.IsNullOrEmpty(name)) name = "clipman-history";
+            if (string.IsNullOrEmpty(name)) name = "clipvault-history";
             if (string.IsNullOrEmpty(extension)) extension = ".json";
             var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
             var backupPath = Path.Combine(directory, name + ".before-import-replace-" + stamp + extension);
@@ -699,8 +698,8 @@ namespace Clipman
 
     internal static class SendToInstaller
     {
-        private const string SendToShortcutName = "&Clipman - add text to history.lnk";
-        private const string OldSendToShortcutName = "Clipman - add text to history.lnk";
+        private const string SendToShortcutName = "&Paxclip - add text to history.lnk";
+        private const string OldSendToShortcutName = "Paxclip - add text to history.lnk";
 
         public static void SetInstalled(bool installed)
         {
@@ -719,7 +718,7 @@ namespace Clipman
                 var shortcutType = shortcut.GetType();
                 shortcutType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { Application.ExecutablePath });
                 shortcutType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { Application.StartupPath });
-                shortcutType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Add text files to Clipman history" });
+                shortcutType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Add text files to Paxclip history" });
                 shortcutType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
             }
             else if (File.Exists(path))

@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 import ClipmanCore
-@testable import Clipman
+@testable import ClipVault
 
 final class FileHistorySelectionTests: XCTestCase {
     @MainActor func testEnterAndChooseSelectedRestoreEverySelectedEvent() throws {

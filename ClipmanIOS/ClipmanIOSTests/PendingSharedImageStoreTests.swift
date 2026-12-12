@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import Clipman
+@testable import ClipVault
 
 final class PendingSharedImageStoreTests: XCTestCase {
     func testPendingPhotoRoundTripsAtomically() throws {
@@ -53,7 +53,7 @@ final class PendingSharedImageStoreTests: XCTestCase {
 
     private func temporaryDirectory() -> URL {
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ClipmanPendingShareTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("ClipVaultPendingShareTests-\(UUID().uuidString)", isDirectory: true)
         try! FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }

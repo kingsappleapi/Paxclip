@@ -141,7 +141,7 @@ namespace Clipman
             }
             if (!allowCapabilityUrl && IsCapabilityUrl(uri))
             {
-                reason = "This link contains a token-like path or a credential-related parameter, so Clipman will not contact it.";
+                reason = "This link contains a token-like path or a credential-related parameter, so Paxclip will not contact it.";
                 return false;
             }
             if (resolveHost)
@@ -285,7 +285,7 @@ namespace Clipman
             var target = string.IsNullOrEmpty(uri.PathAndQuery) ? "/" : uri.PathAndQuery;
             var request = "GET " + target + " HTTP/1.1\r\n" +
                           "Host: " + host + "\r\n" +
-                          "User-Agent: Clipman/WebsiteTitle\r\n" +
+                          "User-Agent: Paxclip/WebsiteTitle\r\n" +
                           "Accept: text/html,application/xhtml+xml;q=0.9\r\n" +
                           "Accept-Encoding: gzip\r\n" +
                           "Connection: close\r\n\r\n";
@@ -541,7 +541,7 @@ namespace Clipman
                     if (matched == marker.Length) return output.ToArray();
                 }
             }
-            throw new InvalidDataException("The website returned HTTP headers larger than Clipman accepts.");
+            throw new InvalidDataException("The website returned HTTP headers larger than Paxclip accepts.");
         }
 
         private static byte[] ReadPrefix(Stream stream, int maximum)
@@ -571,7 +571,7 @@ namespace Clipman
                     var read = gzip.Read(buffer, 0, buffer.Length);
                     if (read <= 0) break;
                     if (output.Length + read > maximum)
-                        throw new InvalidDataException("The website response exceeded Clipman's decompression safety limit.");
+                        throw new InvalidDataException("The website response exceeded Paxclip's decompression safety limit.");
                     output.Write(buffer, 0, read);
                 }
                 return output.ToArray();

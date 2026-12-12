@@ -21,8 +21,9 @@ namespace Clipman
             this.hasCurrentPassword = hasCurrentPassword;
             this.currentPasswordMatches = currentPasswordMatches ?? (password => false);
 
-            Text = "Clipman export password";
+            Text = "Paxclip export password";
             StartPosition = FormStartPosition.CenterParent;
+            Icon = ClipmanApplicationContext.GetApplicationIcon();
             Width = 520;
             Height = 285;
             MinimizeBox = false;
@@ -158,8 +159,9 @@ namespace Clipman
             {
                 using (var dialog = new Form())
                 {
-                    dialog.Text = "Confirm history password";
+                    dialog.Text = Localization.T("Confirm history password");
                     dialog.StartPosition = FormStartPosition.CenterParent;
+                    dialog.Icon = ClipmanApplicationContext.GetApplicationIcon();
                     dialog.Width = 470;
                     dialog.Height = 170;
                     dialog.MinimizeBox = false;
@@ -207,7 +209,7 @@ namespace Clipman
                     if (dialog.ShowDialog(owner) != DialogResult.OK) return false;
                     if (currentPasswordMatches(passwordBox.Text)) return true;
 
-                    MessageBox.Show(owner, "The current history password did not match. The export was not created.", "Clipman export password", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(owner, Localization.T("The current history password did not match. The export was not created."), Localization.T("Paxclip export password"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
         }
@@ -230,13 +232,13 @@ namespace Clipman
             {
                 if (passwordBox.Text.Length == 0)
                 {
-                    MessageBox.Show(this, "Enter the current history password to create this export.", "Clipman export password", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, Localization.T("Enter the current history password to create this export."), Localization.T("Paxclip export password"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     passwordBox.Focus();
                     return false;
                 }
                 if (!currentPasswordMatches(passwordBox.Text))
                 {
-                    MessageBox.Show(this, "The current history password did not match. The export was not created.", "Clipman export password", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, Localization.T("The current history password did not match. The export was not created."), Localization.T("Paxclip export password"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     passwordBox.Focus();
                     passwordBox.SelectAll();
                     return false;
@@ -246,13 +248,13 @@ namespace Clipman
             if (!newPassword.Checked) return true;
             if (passwordBox.Text.Length == 0)
             {
-                MessageBox.Show(this, "Enter an export password, or choose Use no password.", "Clipman export password", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Localization.T("Enter an export password, or choose Use no password."), Localization.T("Paxclip export password"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 passwordBox.Focus();
                 return false;
             }
             if (!string.Equals(passwordBox.Text, confirmBox.Text, StringComparison.Ordinal))
             {
-                MessageBox.Show(this, "The export password and confirmation do not match.", "Clipman export password", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Localization.T("The export password and confirmation do not match."), Localization.T("Paxclip export password"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 confirmBox.Focus();
                 return false;
             }

@@ -1,6 +1,6 @@
 import Photos
 import XCTest
-@testable import Clipman
+@testable import ClipVault
 
 final class EmbeddedImageActionTests: XCTestCase {
     private let coreActionLabels = ["View", "Edit", "Pin", "Delete"]

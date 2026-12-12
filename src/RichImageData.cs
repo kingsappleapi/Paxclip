@@ -343,7 +343,7 @@ namespace Clipman
             var device = NormalizeVirtualFileStem(entry == null ? string.Empty : entry.SourceMachine, 80);
             if (device.Length == 0) device = "Unknown device";
             var extension = string.Equals(NormalizeMime(mimeType), "image/png", StringComparison.Ordinal) ? ".png" : ".jpg";
-            return "Clipman image " + created.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture) + " - " + device + extension;
+            return "Paxclip image " + created.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture) + " - " + device + extension;
         }
 
         private static DateTime EntryCreatedTime(ClipEntry entry)

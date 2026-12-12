@@ -43,7 +43,7 @@ var ErrProgramNotFound = errors.New("program not found")
 // Run executes plan and captures what it produced.
 //
 // Nothing here is given the process's own standard output. That stream may be a
-// pipe belonging to the user — `clipman-cli pick --tui | ssh host 'cat > f'` has
+// pipe belonging to the user — `clipvault-cli pick --tui | ssh host 'cat > f'` has
 // one — and anything a child wrote into it would be injected into the payload
 // and silently corrupt the file at the far end. Terminal and payload are
 // different destinations, and a child process does not get to blur them.

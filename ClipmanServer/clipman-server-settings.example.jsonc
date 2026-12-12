@@ -1,21 +1,21 @@
 {
-  // Clipman Server example settings.
+  // ClipVault Server example settings.
   //
   // The real settings file is normal JSON and is created automatically on first
   // run. JSON does not support comments, so do not paste this entire commented
   // file over the live settings file. Instead, copy the setting names and values
-  // you want into clipman-server-settings.json, then restart the server.
+  // you want into clipvault-server-settings.json, then restart the server.
   //
   // Common locations:
-  // Linux:   ~/.config/clipman-server/clipman-server-settings.json
-  // Windows: %LOCALAPPDATA%\Clipman Server\clipman-server-settings.json
-  // macOS:   ~/Library/Application Support/Clipman Server/clipman-server-settings.json
+  // Linux:   ~/.config/clipvault-server/clipvault-server-settings.json
+  // Windows: %LOCALAPPDATA%\ClipVault Server\clipvault-server-settings.json
+  // macOS:   ~/Library/Application Support/ClipVault Server/clipvault-server-settings.json
 
   // Where the server listens.
   //
   // Keep 127.0.0.1 for same-machine testing only.
   // Use a private LAN or VPN address for other devices on your network.
-  // Clipman Server refuses public non-TLS HTTP listeners unless
+  // ClipVault Server refuses public non-TLS HTTP listeners unless
   // AllowInsecureRemote is deliberately set to true.
   "Host": "127.0.0.1",
 
@@ -38,9 +38,9 @@
   // You normally do not point clients directly at this file. Clients compute a
   // bucket from the server token and the history password, then upload/download
   // encrypted .clipdb blobs through the server.
-  "DatabasePath": "/home/clipman/.local/share/clipman-server/clipman-history.clipdb",
+  "DatabasePath": "/home/clipvault/.local/share/clipvault-server/clipvault-history.clipdb",
 
-  // Bearer token used by Clipman clients.
+  // Bearer token used by ClipVault clients.
   //
   // Keep this private. The first-run connection details file exists so users do
   // not have to manually copy this from JSON.
@@ -48,15 +48,15 @@
 
   // Rotating server log path.
   //
-  // Linux default:   ~/.local/state/clipman-server/logs/clipman-server.log
-  // Windows default: %LOCALAPPDATA%\Clipman Server\logs\clipman-server.log
-  // macOS default:   ~/Library/Logs/Clipman Server/logs/clipman-server.log
-  "LogPath": "/home/clipman/.local/state/clipman-server/logs/clipman-server.log",
+  // Linux default:   ~/.local/state/clipvault-server/logs/clipvault-server.log
+  // Windows default: %LOCALAPPDATA%\ClipVault Server\logs\clipvault-server.log
+  // macOS default:   ~/Library/Logs/ClipVault Server/logs/clipvault-server.log
+  "LogPath": "/home/clipvault/.local/state/clipvault-server/logs/clipvault-server.log",
 
   // Direct HTTPS certificate authority, certificate chain, and key.
   //
   // Leave both blank for loopback, private LAN, or VPN use.
-  // For VPS/public use, configure TLS directly here or put Clipman Server behind
+  // For VPS/public use, configure TLS directly here or put ClipVault Server behind
   // a TLS reverse proxy. If these are set, clients should use https://.
   //
   // The built-in private-CA generator fills all three paths automatically.
@@ -89,7 +89,7 @@
 
   // Backup behavior.
   //
-  // Before writes, Clipman Server creates rolling backups under:
+  // Before writes, ClipVault Server creates rolling backups under:
   // Databases/<database-id>/ServerBackups/
   //
   // Identical uploads do not rewrite the database and do not create a backup.
@@ -101,7 +101,7 @@
   // Largest database upload the server accepts, in bytes.
   //
   // The default is 64 MiB. This rejects unexpectedly large requests before
-  // they can consume unbounded memory or replace a normal Clipman database.
+  // they can consume unbounded memory or replace a normal ClipVault database.
   "MaxDatabaseBytes": 67108864,
 
   // Optional stale database cleanup.

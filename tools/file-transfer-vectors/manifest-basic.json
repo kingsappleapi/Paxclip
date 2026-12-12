@@ -1,0 +1,43 @@
+{
+  "protocol": "file-transfer/1",
+  "transfer_id": "0123456789abcdef0123456789abcdef",
+  "source_device_id": "did:clipman:cert:0123456789abcdef0123456789abcdef",
+  "source_device_name": "TEST-DEVICE",
+  "operation": "copy",
+  "root_name": "资料",
+  "layout": "single_root",
+  "total_files": 2,
+  "total_directories": 2,
+  "total_bytes": 3,
+  "chunk_size": 4194304,
+  "created_unix_ms": 1790000000000,
+  "expires_unix_ms": 4102444800000,
+  "manifest_digest": "4e62bcb326a3a1c9cc54bf89a73dca53556d9dbb21628071bd1ef110ac2b024f",
+  "entries": [
+    {
+      "entry_id": "e-root",
+      "relative_path": "资料",
+      "type": "directory"
+    },
+    {
+      "entry_id": "e-empty",
+      "relative_path": "资料/empty folder",
+      "type": "directory"
+    },
+    {
+      "entry_id": "e-alpha",
+      "relative_path": "资料/alpha.txt",
+      "type": "file",
+      "size": 3,
+      "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+      "modified_time": 1765000000
+    },
+    {
+      "entry_id": "e-zh",
+      "relative_path": "资料/中文 名称.txt",
+      "type": "file",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

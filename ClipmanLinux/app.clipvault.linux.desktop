@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ClipVault
+Comment=Accessible encrypted clipboard history
+Exec=clipvault-linux %U
+Icon=app.clipvault.linux
+Terminal=false
+Categories=Utility;GTK;Accessibility;
+Keywords=clipboard;history;accessible;vault;
+MimeType=application/x-clipman-server-connection;
+StartupNotify=true

@@ -37,17 +37,17 @@ final class ServerController: NSObject, NSApplicationDelegate {
     private var scriptURL: URL { resourceURL.appendingPathComponent("clipman_server.py") }
     private var supportURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("Clipman Server", isDirectory: true)
+            .appendingPathComponent("ClipVault Server", isDirectory: true)
     }
     private var logsURL: URL {
         FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first!
             .appendingPathComponent("Logs", isDirectory: true)
-            .appendingPathComponent("Clipman Server", isDirectory: true)
+            .appendingPathComponent("ClipVault Server", isDirectory: true)
     }
-    private var settingsURL: URL { supportURL.appendingPathComponent("clipman-server-settings.json") }
-    private var connectionURL: URL { supportURL.appendingPathComponent("clipman-server-connection.txt") }
-    private var setupLinkStateURL: URL { supportURL.appendingPathComponent("clipman-server-setup-link.json") }
-    private var wrapperLogURL: URL { logsURL.appendingPathComponent("clipman-server-wrapper.log") }
+    private var settingsURL: URL { supportURL.appendingPathComponent("clipvault-server-settings.json") }
+    private var connectionURL: URL { supportURL.appendingPathComponent("clipvault-server-connection.txt") }
+    private var setupLinkStateURL: URL { supportURL.appendingPathComponent("clipvault-server-setup-link.json") }
+    private var wrapperLogURL: URL { logsURL.appendingPathComponent("clipvault-server-wrapper.log") }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -63,14 +63,14 @@ final class ServerController: NSObject, NSApplicationDelegate {
     }
 
     private func configureStatusItem() {
-        statusItem.button?.title = "Clipman Server: Starting"
+        statusItem.button?.title = "Paxclip Server: Starting"
         statusItem.menu = buildMenu()
     }
 
     private func buildMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        let status = NSMenuItem(title: "Clipman Server: \(statusText())", action: nil, keyEquivalent: "")
+        let status = NSMenuItem(title: "Paxclip Server: \(statusText())", action: nil, keyEquivalent: "")
         status.isEnabled = false
         menu.addItem(status)
         menu.addItem(NSMenuItem(title: "Copy Connection Details", action: #selector(copyConnectionDetails), keyEquivalent: ""))
@@ -106,7 +106,7 @@ final class ServerController: NSObject, NSApplicationDelegate {
     }
 
     private func refreshMenu() {
-        statusItem.button?.title = "Clipman Server: \(statusText().capitalized)"
+        statusItem.button?.title = "Paxclip Server: \(statusText().capitalized)"
         statusItem.menu = buildMenu()
     }
 
@@ -124,18 +124,18 @@ final class ServerController: NSObject, NSApplicationDelegate {
             try FileManager.default.createDirectory(at: supportURL, withIntermediateDirectories: true)
             try FileManager.default.createDirectory(at: logsURL, withIntermediateDirectories: true)
         } catch {
-            showAlert("Could not create Clipman Server folders: \(error.localizedDescription)")
+            showAlert("Could not create Paxclip Server folders: \(error.localizedDescription)")
             return
         }
 
         guard FileManager.default.fileExists(atPath: scriptURL.path) else {
-            showAlert("clipman_server.py was not found inside Clipman Server.app.")
+            showAlert("clipman_server.py was not found inside ClipVault Server.app.")
             refreshMenu()
             return
         }
 
         guard let python = findPython() else {
-            showAlert("Python 3 was not found. Install Python 3, then restart Clipman Server.")
+            showAlert("Python 3 was not found. Install Python 3, then restart Paxclip Server.")
             refreshMenu()
             return
         }
@@ -174,10 +174,10 @@ final class ServerController: NSObject, NSApplicationDelegate {
                 }
                 self.unexpectedRestartCount += 1
                 guard self.unexpectedRestartCount <= 3 else {
-                    self.showAlert("Clipman Server stopped repeatedly. Open the logs folder for details.")
+                    self.showAlert("Paxclip Server stopped repeatedly. Open the logs folder for details.")
                     return
                 }
-                self.showNotification("Clipman Server stopped unexpectedly. Restarting in 5 seconds.")
+                self.showNotification("Paxclip Server stopped unexpectedly. Restarting in 5 seconds.")
                 DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
                     guard let self, !self.quitting, self.serverProcess == nil else { return }
                     self.startServer()
@@ -190,10 +190,10 @@ final class ServerController: NSObject, NSApplicationDelegate {
             serverProcess = process
             serverStartedAt = Date()
             refreshMenu()
-            showNotification("Clipman Server started in the background.")
+            showNotification("Paxclip Server started in the background.")
         } catch {
             appendLog(error.localizedDescription)
-            showAlert("Clipman Server could not start: \(error.localizedDescription)")
+            showAlert("Paxclip Server could not start: \(error.localizedDescription)")
             refreshMenu()
         }
     }
@@ -257,7 +257,7 @@ final class ServerController: NSObject, NSApplicationDelegate {
         if !detectedAddresses.isEmpty {
             let addressAlert = NSAlert()
             addressAlert.messageText = "Include Detected IP Addresses?"
-            addressAlert.informativeText = "Clipman found these active non-loopback addresses:\n\n\(detectedAddresses.joined(separator: "\n"))\n\nInclude all of them in the certificate? Localhost, configured addresses, and the computer name are included automatically."
+            addressAlert.informativeText = "Paxclip found these active non-loopback addresses:\n\n\(detectedAddresses.joined(separator: "\n"))\n\nInclude all of them in the certificate? Localhost, configured addresses, and the computer name are included automatically."
             addressAlert.addButton(withTitle: "Include All")
             addressAlert.addButton(withTitle: "Skip")
             addressAlert.addButton(withTitle: "Cancel")
@@ -274,7 +274,7 @@ final class ServerController: NSObject, NSApplicationDelegate {
         hostnameAlert.addButton(withTitle: "Create Certificate")
         hostnameAlert.addButton(withTitle: "Cancel")
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 360, height: 24))
-        field.placeholderString = "server.example, clipman.local"
+        field.placeholderString = "server.example, clipvault.local"
         field.setAccessibilityLabel("Additional hostnames, comma-separated")
         hostnameAlert.accessoryView = field
         guard hostnameAlert.runModal() == .alertFirstButtonReturn else { return nil }
@@ -302,7 +302,7 @@ final class ServerController: NSObject, NSApplicationDelegate {
             switch result {
             case .success(let output):
                 self.restartServer()
-                self.showAlert(output + "\n\nImport the refreshed .clpconf file in current Clipman clients. It carries the public authority for app-specific trust. Older clients may still require Share Certificate Authority and operating-system trust.")
+                self.showAlert(output + "\n\nImport the refreshed .clpconf file in current Paxclip clients. It carries the public authority for app-specific trust. Older clients may still require Share Certificate Authority and operating-system trust.")
             case .failure(let error):
                 self.appendLog(error.localizedDescription + "\n")
                 self.showAlert(error.localizedDescription)
@@ -337,13 +337,13 @@ final class ServerController: NSObject, NSApplicationDelegate {
                 self.showAlert(error.localizedDescription)
             case .success(let output):
                 guard let suggestedPort = Int(output.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-                    self.showAlert("Clipman Server could not suggest an available port.")
+                    self.showAlert("Paxclip Server could not suggest an available port.")
                     return
                 }
 
                 let alert = NSAlert()
                 alert.messageText = "Change Listening Port"
-                alert.informativeText = "Choose an available port. Clipman will preserve server settings and databases."
+                alert.informativeText = "Choose an available port. Paxclip will preserve server settings and databases."
                 alert.addButton(withTitle: "Save and Restart")
                 alert.addButton(withTitle: "Cancel")
                 let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
@@ -367,7 +367,7 @@ final class ServerController: NSObject, NSApplicationDelegate {
                     case .success:
                         self.unexpectedRestartCount = 0
                         self.startServer()
-                        self.showAlert("Clipman Server now uses port \(port).\n\nUpdate the server address on each Clipman client, or import the refreshed connection file from the server settings folder.")
+                        self.showAlert("Paxclip Server now uses port \(port).\n\nUpdate the server address on each Paxclip client, or import the refreshed connection file from the server settings folder.")
                     }
                 }
             }
@@ -425,7 +425,7 @@ final class ServerController: NSObject, NSApplicationDelegate {
 
     private func runPythonUtility(_ arguments: [String], timeout: TimeInterval, completion: @escaping (Result<String, Error>) -> Void) {
         guard let python = findPython() else {
-            completion(.failure(NSError(domain: "ClipmanServer", code: 1, userInfo: [NSLocalizedDescriptionKey: "Python 3 was not found."])))
+            completion(.failure(NSError(domain: "ClipVaultServer", code: 1, userInfo: [NSLocalizedDescriptionKey: "Python 3 was not found."])))
             return
         }
         DispatchQueue.global(qos: .userInitiated).async { [scriptURL, settingsURL, resourceURL] in
@@ -445,13 +445,13 @@ final class ServerController: NSObject, NSApplicationDelegate {
                 }
                 if process.isRunning {
                     process.terminate()
-                    throw NSError(domain: "ClipmanServer", code: 2, userInfo: [NSLocalizedDescriptionKey: "The operation did not finish before the time limit."])
+                    throw NSError(domain: "ClipVaultServer", code: 2, userInfo: [NSLocalizedDescriptionKey: "The operation did not finish before the time limit."])
                 }
                 let output = String(data: outputPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
                 let error = String(data: errorPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
                 let combined = [output, error].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: "\n")
                 guard process.terminationStatus == 0 else {
-                    throw NSError(domain: "ClipmanServer", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: combined.isEmpty ? "The operation failed." : combined])
+                    throw NSError(domain: "ClipVaultServer", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: combined.isEmpty ? "The operation failed." : combined])
                 }
                 DispatchQueue.main.async { completion(.success(combined.isEmpty ? "The operation completed." : combined)) }
             } catch {
@@ -467,7 +467,7 @@ final class ServerController: NSObject, NSApplicationDelegate {
                 self?.showAlert("Could not create the temporary setup link: \(error.localizedDescription)")
             case .success(let output):
                 guard let line = output.components(separatedBy: .newlines).first(where: { $0.hasPrefix("Setup URL: ") }) else {
-                    self?.showAlert("Clipman Server did not return a setup URL.")
+                    self?.showAlert("Paxclip Server did not return a setup URL.")
                     return
                 }
                 let address = String(line.dropFirst("Setup URL: ".count)).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -567,7 +567,7 @@ final class ServerController: NSObject, NSApplicationDelegate {
         let enabled = !isRunAtLoginEnabled()
         setRunAtLogin(enabled)
         refreshMenu()
-        showNotification(enabled ? "Clipman Server will run at login." : "Clipman Server login item removed.")
+        showNotification(enabled ? "Paxclip Server will run at login." : "Paxclip Server login item removed.")
     }
 
     @objc private func checkForUpdates() {
@@ -619,7 +619,7 @@ final class ServerController: NSObject, NSApplicationDelegate {
 
     private var launchAgentURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/LaunchAgents/com.andrelouis.clipman-server.plist")
+            .appendingPathComponent("Library/LaunchAgents/app.clipvault.server.plist")
     }
 
     private func isRunAtLoginEnabled() -> Bool {
@@ -634,10 +634,10 @@ final class ServerController: NSObject, NSApplicationDelegate {
             <plist version="1.0">
             <dict>
               <key>Label</key>
-              <string>com.andrelouis.clipman-server</string>
+              <string>app.clipvault.server</string>
               <key>ProgramArguments</key>
               <array>
-                <string>\(appBundle.bundlePath)/Contents/MacOS/Clipman Server</string>
+                <string>\(appBundle.bundlePath)/Contents/MacOS/ClipVault Server</string>
               </array>
               <key>RunAtLoad</key>
               <true/>
@@ -682,7 +682,7 @@ final class ServerController: NSObject, NSApplicationDelegate {
 
     private func showAlert(_ text: String) {
         let alert = NSAlert()
-        alert.messageText = "Clipman Server"
+        alert.messageText = "Paxclip Server"
         alert.informativeText = text
         alert.runModal()
     }
@@ -696,7 +696,7 @@ enum ServerUpdateService {
         let args = CommandLine.arguments.dropFirst()
         if args.contains("--help") || args.contains("-h") {
             showAlert("""
-            Clipman Server command line:
+            Paxclip Server command line:
             --version
             --check-updates
             --install-update [--silent]
@@ -729,18 +729,18 @@ enum ServerUpdateService {
                 let candidate = try latestServerAsset()
                 DispatchQueue.main.async {
                     guard let candidate else {
-                        if !silentInstall { showAlert("Could not find a Clipman Server release asset.") }
+                        if !silentInstall { showAlert("Could not find a Paxclip Server release asset.") }
                         return
                     }
                     guard compareVersions(candidate.version, currentVersion()) == .orderedDescending else {
-                        if !silentInstall { showAlert("Clipman Server is up to date. Current version: \(currentVersion()).") }
+                        if !silentInstall { showAlert("Paxclip Server is up to date. Current version: \(currentVersion()).") }
                         return
                     }
 
                     if !silentInstall {
                         let alert = NSAlert()
-                        alert.messageText = "Clipman Server \(candidate.version) is available."
-                        alert.informativeText = "Clipman Server will close, download the server ZIP, replace this Mac server app, and restart. Server settings and databases are kept in Application Support."
+                        alert.messageText = "Paxclip Server \(candidate.version) is available."
+                        alert.informativeText = "Paxclip Server will close, download the server ZIP, replace this Mac server app, and restart. Server settings and databases are kept in Application Support."
                         alert.addButton(withTitle: "Update")
                         alert.addButton(withTitle: "Later")
                         guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -750,7 +750,7 @@ enum ServerUpdateService {
             } catch {
                 DispatchQueue.main.async {
                     if !silentInstall {
-                        showAlert("Could not check for Clipman Server updates:\n\n\(error.localizedDescription)")
+                        showAlert("Could not check for Paxclip Server updates:\n\n\(error.localizedDescription)")
                     }
                 }
             }
@@ -760,18 +760,18 @@ enum ServerUpdateService {
     private static func checkForUpdatesSynchronously(silentInstall: Bool) {
         do {
             guard let candidate = try latestServerAsset() else {
-                if !silentInstall { showAlert("Could not find a Clipman Server release asset.") }
+                if !silentInstall { showAlert("Could not find a Paxclip Server release asset.") }
                 return
             }
             guard compareVersions(candidate.version, currentVersion()) == .orderedDescending else {
-                if !silentInstall { showAlert("Clipman Server is up to date. Current version: \(currentVersion()).") }
+                if !silentInstall { showAlert("Paxclip Server is up to date. Current version: \(currentVersion()).") }
                 return
             }
 
             if !silentInstall {
                 let alert = NSAlert()
-                alert.messageText = "Clipman Server \(candidate.version) is available."
-                alert.informativeText = "Clipman Server will close, download the server ZIP, replace this Mac server app, and restart. Server settings and databases are kept in Application Support."
+                alert.messageText = "Paxclip Server \(candidate.version) is available."
+                alert.informativeText = "Paxclip Server will close, download the server ZIP, replace this Mac server app, and restart. Server settings and databases are kept in Application Support."
                 alert.addButton(withTitle: "Update")
                 alert.addButton(withTitle: "Later")
                 guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -779,7 +779,7 @@ enum ServerUpdateService {
             startUpdate(downloadURL: candidate.downloadURL, expectedDigest: candidate.digest)
         } catch {
             if !silentInstall {
-                showAlert("Could not check for Clipman Server updates:\n\n\(error.localizedDescription)")
+                showAlert("Could not check for Paxclip Server updates:\n\n\(error.localizedDescription)")
             }
         }
     }
@@ -787,10 +787,10 @@ enum ServerUpdateService {
     private static func startUpdate(downloadURL: URL, expectedDigest: String) {
         let appPath = Bundle.main.bundlePath
         let executablePath = Bundle.main.executablePath ?? ""
-        let temp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ClipmanServerUpdater-\(UUID().uuidString)", isDirectory: true)
+        let temp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ClipVaultServerUpdater-\(UUID().uuidString)", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
-            let updater = temp.appendingPathComponent("Clipman Server Updater")
+            let updater = temp.appendingPathComponent("ClipVault Server Updater")
             try FileManager.default.copyItem(atPath: executablePath, toPath: updater.path)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: updater.path)
             let process = Process()
@@ -806,7 +806,7 @@ enum ServerUpdateService {
             try process.run()
             NSApp.terminate(nil)
         } catch {
-            showAlert("Could not start Clipman Server updater:\n\n\(error.localizedDescription)")
+            showAlert("Could not start ClipVault Server updater:\n\n\(error.localizedDescription)")
         }
     }
 
@@ -823,7 +823,7 @@ enum ServerUpdateService {
             waitForProcess(pid)
         }
 
-        let temp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ClipmanServerUpdate-\(UUID().uuidString)", isDirectory: true)
+        let temp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ClipVaultServerUpdate-\(UUID().uuidString)", isDirectory: true)
         let zip = temp.appendingPathComponent("server.zip")
         let stage = temp.appendingPathComponent("stage", isDirectory: true)
         do {
@@ -836,7 +836,7 @@ enum ServerUpdateService {
             try ReleaseSignature.verify(digest: expectedDigest.dropFirst(7).lowercased(), signature: signature)
             try run("/usr/bin/unzip", ["-q", zip.path, "-d", stage.path])
             guard let sourceApp = findMacServerApp(in: stage) else {
-                throw NSError(domain: "ClipmanServerUpdate", code: 1, userInfo: [NSLocalizedDescriptionKey: "The server update ZIP did not contain macOS/Clipman Server.app."])
+                throw NSError(domain: "ClipVaultServerUpdate", code: 1, userInfo: [NSLocalizedDescriptionKey: "The server update ZIP did not contain macOS/ClipVault Server.app."])
             }
             try ServerAppReplacement.replace(source: sourceApp, destination: URL(fileURLWithPath: appPath))
             try? FileManager.default.removeItem(at: temp)
@@ -844,7 +844,7 @@ enum ServerUpdateService {
         } catch {
             try? FileManager.default.removeItem(at: temp)
             NSWorkspace.shared.open(URL(fileURLWithPath: appPath))
-            showAlert("Clipman Server update failed:\n\n\(error.localizedDescription)")
+            showAlert("Paxclip Server update failed:\n\n\(error.localizedDescription)")
         }
     }
 
@@ -855,7 +855,7 @@ enum ServerUpdateService {
             guard (row["draft"] as? Bool) != true, (row["prerelease"] as? Bool) != true else { return nil }
             let tag = ((row["tag_name"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard let version = serverVersion(from: tag) else { return nil }
-            let expectedName = "ClipmanServer-\(version).zip"
+            let expectedName = "ClipVaultServer-\(version).zip"
             guard !version.isEmpty,
                   let assets = row["assets"] as? [[String: Any]],
                   let asset = assets.first(where: {
@@ -900,14 +900,14 @@ enum ServerUpdateService {
         let hash = output.split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? ""
         guard process.terminationStatus == 0,
               expected.caseInsensitiveCompare("sha256:\(hash)") == .orderedSame else {
-            throw NSError(domain: "ClipmanServerUpdate", code: 2, userInfo: [NSLocalizedDescriptionKey: "The downloaded server update failed its SHA-256 check."])
+            throw NSError(domain: "ClipVaultServerUpdate", code: 2, userInfo: [NSLocalizedDescriptionKey: "The downloaded server update failed its SHA-256 check."])
         }
     }
 
     private static func findMacServerApp(in folder: URL) -> URL? {
         let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)
         while let url = enumerator?.nextObject() as? URL {
-            if url.lastPathComponent == "Clipman Server.app" && url.path.contains("/macOS/") {
+            if url.lastPathComponent == "ClipVault Server.app" && url.path.contains("/macOS/") {
                 return url
             }
         }
@@ -951,13 +951,13 @@ enum ServerUpdateService {
         try process.run()
         process.waitUntilExit()
         if process.terminationStatus != 0 {
-            throw NSError(domain: "ClipmanServerUpdate", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: "\(executable) failed with exit code \(process.terminationStatus)."])
+            throw NSError(domain: "ClipVaultServerUpdate", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: "\(executable) failed with exit code \(process.terminationStatus)."])
         }
     }
 
     private static func showAlert(_ text: String) {
         let alert = NSAlert()
-        alert.messageText = "Clipman Server"
+        alert.messageText = "Paxclip Server"
         alert.informativeText = text
         alert.runModal()
     }

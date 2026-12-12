@@ -1,22 +1,22 @@
-# Clipman Agent Integration
+# Paxclip Agent Integration
 
 This optional desktop CLI interface searches server-backed plain-text and link
-history. It needs no Clipman Server change. The package includes the optional
-`skills/clipman-history` agent skill. Neither this guidance nor the skill is a
+history. It needs no Paxclip Server change. The package includes the optional
+`skills/Paxclip-history` agent skill. Neither this guidance nor the skill is a
 security policy enforced by the model.
 
 ## Optional Agent Skill
 
-Copy the complete `skills/clipman-history` folder into your agent host's local
+Copy the complete `skills/Paxclip-history` folder into your agent host's local
 skill directory. For current Codex installations, the user-level location is
-`~/.agents/skills/clipman-history`; a repository-specific installation can use
-`.agents/skills/clipman-history`. Other hosts may use different locations.
+`~/.agents/skills/Paxclip-history`; a repository-specific installation can use
+`.agents/skills/Paxclip-history`. Other hosts may use different locations.
 See the [official skill documentation](https://learn.chatgpt.com/docs/build-skills).
 
 Give the host the approved CLI executable and fixed profile path, not its
 credentials. The skill does not install the CLI, create a profile, grant reading
 or start background monitoring. For example, after you have configured and
-approved access: "Use $clipman-history to find clips mentioning hister today
+approved access: "Use $Paxclip-history to find clips mentioning hister today
 and draft a deployment note." Verify that your agent host can invoke the CLI
 with argument arrays and preserve its exit status and JSON output.
 
@@ -84,7 +84,7 @@ templates, file history and Secrets.
   `preview_truncated` and `metadata_truncated` identify omissions. A zero-match
   result describes only the selected scope and subscribed channels.
 - Exact-ID retrieval emits complete plain text or fails; it does not silently
-  shorten content. Large entries must be viewed in Clipman itself.
+  shorten content. Large entries must be viewed in Paxclip itself.
 - Reads do not retry pending uploads, repair missing rules, persist new rules,
   change timestamps, modify the clipboard or write server history.
 - Failures return a nonzero exit status, with a diagnostic on standard error

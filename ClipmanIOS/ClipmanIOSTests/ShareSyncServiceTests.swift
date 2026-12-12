@@ -1,5 +1,5 @@
 import XCTest
-@testable import Clipman
+@testable import ClipVault
 
 final class ShareSyncServiceTests: XCTestCase {
     func testSharedConfigurationContainsNoSecrets() throws {
@@ -208,7 +208,7 @@ final class ShareSyncServiceTests: XCTestCase {
     }
 }
 
-/// A Clipman Server bucket that exists only in memory, so the Share extension's
+/// A Paxclip Server bucket that exists only in memory, so the Share extension's
 /// routing and upload path can be exercised without a server.
 private actor FakeShareBucket: ShareSyncBucket {
     nonisolated let databaseID: String

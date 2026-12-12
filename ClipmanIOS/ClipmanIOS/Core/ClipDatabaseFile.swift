@@ -13,17 +13,17 @@ enum ClipDatabaseError: Error, LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .passwordRequired:
-            "This Clipman database is encrypted and needs its history password."
+            "This Paxclip database is encrypted and needs its history password."
         case .incorrectPassword:
-            "The Clipman database password is incorrect."
+            "The Paxclip database password is incorrect."
         case .incompleteEncryptedDatabase:
-            "The encrypted Clipman database is incomplete."
+            "The encrypted Paxclip database is incomplete."
         case .unsupportedEncryptedVersion:
-            "This encrypted Clipman database uses an unsupported format."
+            "This encrypted Paxclip database uses an unsupported format."
         case .databaseFileTooLarge:
-            "The Clipman database exceeds the 272 MiB container safety limit."
+            "The Paxclip database exceeds the 272 MiB container safety limit."
         case .encodedDatabaseTooLarge:
-            "The Clipman database exceeds the 256 MiB decoded safety limit."
+            "The Paxclip database exceeds the 256 MiB decoded safety limit."
         case .unsupportedFormat(let message):
             message
         }
@@ -47,7 +47,7 @@ enum ClipDatabaseFile {
         private var order: [Data] = []
         private var values: [Data: DerivedKeys] = [:]
         private let capacity = 8
-        private let keychainService = "me.onj.clipman.ios.database-derived-keys"
+        private let keychainService = "app.clipvault.ios.database-derived-keys"
         private let keychainAccount = "cache-v1"
 
         init() {

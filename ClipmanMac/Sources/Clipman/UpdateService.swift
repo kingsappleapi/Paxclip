@@ -112,7 +112,7 @@ final class UpdateService {
         let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            throw NSError(domain: "ClipmanUpdate", code: 2, userInfo: [
+            throw NSError(domain: "ClipVaultUpdate", code: 2, userInfo: [
                 NSLocalizedDescriptionKey: "GitHub could not provide the release assets. Try again later."
             ])
         }
@@ -121,8 +121,8 @@ final class UpdateService {
 
     private func promptForUpdate(_ candidate: UpdateCandidate) {
         let alert = NSAlert()
-        alert.messageText = "Clipman \(candidate.version) Is Available"
-        alert.informativeText = "Download and install \(candidate.assetName), then relaunch Clipman?"
+        alert.messageText = "Paxclip \(candidate.version) Is Available"
+        alert.informativeText = "Download and install \(candidate.assetName), then relaunch Paxclip?"
         alert.addButton(withTitle: "Install")
         alert.addButton(withTitle: "Version History")
         alert.addButton(withTitle: "Cancel")
@@ -138,7 +138,7 @@ final class UpdateService {
 
     private func showUpdateAvailable(_ candidate: UpdateCandidate) {
         let alert = NSAlert()
-        alert.messageText = "Clipman \(candidate.version) Is Available"
+        alert.messageText = "Paxclip \(candidate.version) Is Available"
         alert.informativeText = "Open Version History to download it, or enable silent installs in Preferences."
         alert.addButton(withTitle: "Version History")
         alert.addButton(withTitle: "Later")
@@ -149,7 +149,7 @@ final class UpdateService {
 
     private func showNoUpdate(currentVersion: String) {
         let alert = NSAlert()
-        alert.messageText = "Clipman Is Up to Date"
+        alert.messageText = "Paxclip Is Up to Date"
         alert.informativeText = "Installed version: \(currentVersion)"
         alert.runModal()
     }
@@ -178,7 +178,7 @@ final class UpdateService {
 
     private func stageAndInstall(zipURL: URL, version: String) throws {
         let fileManager = FileManager.default
-        let staging = fileManager.temporaryDirectory.appendingPathComponent("ClipmanMacUpdate-\(UUID().uuidString)", isDirectory: true)
+        let staging = fileManager.temporaryDirectory.appendingPathComponent("ClipVaultMacUpdate-\(UUID().uuidString)", isDirectory: true)
         var installerStarted = false
         defer {
             if !installerStarted { try? fileManager.removeItem(at: staging) }
@@ -186,24 +186,24 @@ final class UpdateService {
         let extract = staging.appendingPathComponent("extract", isDirectory: true)
         try fileManager.createDirectory(at: extract, withIntermediateDirectories: true)
 
-        let copiedZip = staging.appendingPathComponent("ClipmanMac-\(version).zip")
+        let copiedZip = staging.appendingPathComponent("ClipVaultMac-\(version).zip")
         if fileManager.fileExists(atPath: copiedZip.path) {
             try fileManager.removeItem(at: copiedZip)
         }
         try fileManager.copyItem(at: zipURL, to: copiedZip)
         try run("/usr/bin/ditto", arguments: ["-x", "-k", copiedZip.path, extract.path])
 
-        let stagedApp = findClipmanApp(in: extract)
+        let stagedApp = findClipVaultApp(in: extract)
         guard let stagedApp else {
-            throw NSError(domain: "ClipmanUpdate", code: 1, userInfo: [NSLocalizedDescriptionKey: "The update ZIP did not contain Clipman.app."])
+            throw NSError(domain: "ClipVaultUpdate", code: 1, userInfo: [NSLocalizedDescriptionKey: "The update ZIP did not contain ClipVault.app."])
         }
 
         try validateUpdate(of: stagedApp, architecture: .current)
 
         let targetApp = Bundle.main.bundleURL.path.hasPrefix("/Applications/")
             ? Bundle.main.bundleURL
-            : URL(fileURLWithPath: "/Applications/Clipman.app")
-        let scriptURL = staging.appendingPathComponent("install-clipman-update.zsh")
+            : URL(fileURLWithPath: "/Applications/ClipVault.app")
+        let scriptURL = staging.appendingPathComponent("install-clipvault-update.zsh")
         let script = installationScript(stagedApp: stagedApp, targetApp: targetApp, staging: staging,
                                         processID: ProcessInfo.processInfo.processIdentifier)
         try script.write(to: scriptURL, atomically: true, encoding: .utf8)
@@ -224,7 +224,7 @@ final class UpdateService {
           sleep 0.2
         done
         if kill -0 \(processID) 2>/dev/null; then
-          print -r -- 'Clipman did not exit within 30 seconds; the installed app was not changed.'
+          print -r -- 'Paxclip did not exit within 30 seconds; the installed app was not changed.'
           exit 1
         fi
         """ : ""
@@ -264,8 +264,8 @@ final class UpdateService {
         // Foundation reads Mach-O architecture metadata without developer tools
         // or executing the downloaded app (including Intel apps on Apple Silicon).
         guard let supported = Bundle(url: appURL)?.executableArchitectures, !supported.isEmpty else {
-            throw NSError(domain: "ClipmanUpdate", code: 3, userInfo: [
-                NSLocalizedDescriptionKey: "The update does not contain a readable Mac executable. The installed Clipman app has not been changed."
+            throw NSError(domain: "ClipVaultUpdate", code: 3, userInfo: [
+                NSLocalizedDescriptionKey: "The update does not contain a readable Mac executable. The installed Paxclip app has not been changed."
             ])
         }
         let required: Int
@@ -274,25 +274,25 @@ final class UpdateService {
         case .intel: required = NSBundleExecutableArchitectureX86_64
         }
         guard supported.contains(where: { $0.intValue == required }) else {
-            throw NSError(domain: "ClipmanUpdate", code: 4, userInfo: [
-                NSLocalizedDescriptionKey: "The update does not support this Mac's processor (\(architecture.machOName)). The installed Clipman app has not been changed. Download the matching Mac package from Version History."
+            throw NSError(domain: "ClipVaultUpdate", code: 4, userInfo: [
+                NSLocalizedDescriptionKey: "The update does not support this Mac's processor (\(architecture.machOName)). The installed Paxclip app has not been changed. Download the matching Mac package from Version History."
             ])
         }
     }
 
     private func verifyReleaseSignature(of appURL: URL) throws {
-        let requirement = "anchor apple generic and certificate leaf[subject.OU] = \"83NN3HS237\" and identifier \"com.andrelouis.clipman\""
+        let requirement = "anchor apple generic and certificate leaf[subject.OU] = \"83NN3HS237\" and identifier \"app.clipvault.mac\""
         try run(
             "/usr/bin/codesign",
             arguments: ["--verify", "--deep", "--strict", "--test-requirement", "=" + requirement, appURL.path]
         )
     }
 
-    private func findClipmanApp(in folder: URL) -> URL? {
+    private func findClipVaultApp(in folder: URL) -> URL? {
         guard let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey]) else {
             return nil
         }
-        for case let url as URL in enumerator where url.lastPathComponent == "Clipman.app" {
+        for case let url as URL in enumerator where url.lastPathComponent == "ClipVault.app" {
             return url
         }
         return nil
@@ -305,7 +305,7 @@ final class UpdateService {
         try process.run()
         process.waitUntilExit()
         guard process.terminationStatus == 0 else {
-            throw NSError(domain: "ClipmanUpdate", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: "\(executable) failed with exit code \(process.terminationStatus)."])
+            throw NSError(domain: "ClipVaultUpdate", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: "\(executable) failed with exit code \(process.terminationStatus)."])
         }
     }
 

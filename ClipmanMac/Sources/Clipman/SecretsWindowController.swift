@@ -24,7 +24,7 @@ final class SecretsWindowController: NSWindowController, NSTableViewDataSource, 
             backing: .buffered,
             defer: false
         )
-        window.title = "Clipman Secrets"
+        window.title = "Paxclip Secrets"
         window.center()
         super.init(window: window)
         buildUI()
@@ -285,7 +285,7 @@ final class SecretsWindowController: NSWindowController, NSTableViewDataSource, 
 
     private func showError(_ message: String, error: Error? = nil) {
         let alert = NSAlert()
-        alert.messageText = "Clipman Secrets"
+        alert.messageText = "Paxclip Secrets"
         alert.informativeText = error == nil ? message : "\(message)\n\n\(error!.localizedDescription)"
         alert.addButton(withTitle: "OK")
         alert.runModal()

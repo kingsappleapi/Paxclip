@@ -1,5 +1,5 @@
 import XCTest
-@testable import Clipman
+@testable import ClipVault
 
 final class SharedFolderStorageClientTests: XCTestCase {
     private let password = "shared-folder-test-password"
@@ -37,7 +37,7 @@ final class SharedFolderStorageClientTests: XCTestCase {
             createOnly: true
         )
         let external = try encodedDatabase(text: "External")
-        try external.write(to: directory.appendingPathComponent("clipman-history.clipdb"), options: .atomic)
+        try external.write(to: directory.appendingPathComponent("clipvault-history.clipdb"), options: .atomic)
 
         do {
             _ = try await client.upload(
@@ -55,7 +55,7 @@ final class SharedFolderStorageClientTests: XCTestCase {
     func testUnreadableExistingHistoryIsNotTreatedAsMissing() async throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let target = directory.appendingPathComponent("clipman-history.clipdb", isDirectory: true)
+        let target = directory.appendingPathComponent("clipvault-history.clipdb", isDirectory: true)
         try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false)
         let client = SharedFolderStorageClient(directory: directory, password: password)
 
@@ -83,8 +83,8 @@ final class SharedFolderStorageClientTests: XCTestCase {
     func testConflictSiblingIsMergedBeforeReplacement() async throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let canonical = directory.appendingPathComponent("clipman-history.clipdb")
-        let conflict = directory.appendingPathComponent("clipman-history (Other conflicted copy).clipdb")
+        let canonical = directory.appendingPathComponent("clipvault-history.clipdb")
+        let conflict = directory.appendingPathComponent("clipvault-history (Other conflicted copy).clipdb")
         try encodedDatabase(id: "one", text: "From iPhone").write(to: canonical)
         try encodedDatabase(id: "two", text: "From Mac").write(to: conflict)
         let client = SharedFolderStorageClient(directory: directory, password: password)
@@ -106,8 +106,8 @@ final class SharedFolderStorageClientTests: XCTestCase {
     func testConflictSiblingDeletionDoesNotResurrectAnEntry() async throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let canonical = directory.appendingPathComponent("clipman-history.clipdb")
-        let conflict = directory.appendingPathComponent("clipman-history (iPad conflicted copy).clipdb")
+        let canonical = directory.appendingPathComponent("clipvault-history.clipdb")
+        let conflict = directory.appendingPathComponent("clipvault-history (iPad conflicted copy).clipdb")
         let now = TimeUtil.nowUnixMs()
         let entry = ClipEntry(
             Id: "deleted-entry",
@@ -144,7 +144,7 @@ final class SharedFolderStorageClientTests: XCTestCase {
         let cleared = ClipDatabase(DeletedEntries: staleEntries.map { entry in
             DeletedClipEntry(Id: entry.Id, TextHash: SyncConflictResolver.textHash(entry.Text), DeletedUnixMs: now, SourceMachine: "Desktop fixture")
         })
-        let sharedFile = directory.appendingPathComponent("clipman-history.clipdb")
+        let sharedFile = directory.appendingPathComponent("clipvault-history.clipdb")
         try ClipDatabaseFile.save(cleared, password: password).write(to: sharedFile)
         let downloaded = try await client.download()
         let remote = try ClipDatabaseFile.load(downloaded.data, password: password)
@@ -184,7 +184,7 @@ final class SharedFolderStorageClientTests: XCTestCase {
 
     private func temporaryDirectory() throws -> URL {
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ClipmanSharedFolderTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("ClipVaultSharedFolderTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory
     }

@@ -431,7 +431,7 @@ class SyncRulesTest {
         val original = requireNotNull(SyncRuleEngine.parse(specExample))
         val encoded = SyncRuleEngine.serialize(original)
 
-        assertTrue(encoded.contains("\"Clipman\":\"sync-rules\""))
+        assertTrue(encoded.contains("\"Paxclip\":\"sync-rules\""))
         assertTrue(encoded.contains("\"SourceDevices\""))
         assertEquals(original, SyncRuleEngine.parse(encoded))
     }

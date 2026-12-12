@@ -20,7 +20,7 @@ struct ServerCertificateAuthority: Equatable, Sendable {
 
 extension UTType {
     static let clipmanServerConnection = UTType(
-        exportedAs: "me.onj.clipman.server-connection",
+        exportedAs: "app.clipvault.server-connection",
         conformingTo: .json
     )
 }
@@ -295,8 +295,8 @@ enum ConnectionConfigError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .invalidAddress: return "Enter a valid server address, port, and token before exporting."
-        case .invalidFile: return "This is not a Clipman Server connection file."
-        case .unsupportedVersion: return "This Clipman Server connection-file version is not supported."
+        case .invalidFile: return "This is not a Paxclip Server connection file."
+        case .unsupportedVersion: return "This Paxclip Server connection-file version is not supported."
         case .missingDetails: return "The connection file does not contain both a server address and token."
         case .fileTooLarge: return "This connection file is too large."
         case .authorityTooLarge: return "The private certificate authority exceeds the 32 KiB limit."

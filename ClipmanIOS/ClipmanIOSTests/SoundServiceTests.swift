@@ -1,6 +1,6 @@
 import AVFoundation
 import XCTest
-@testable import Clipman
+@testable import ClipVault
 
 final class SoundServiceTests: XCTestCase {
     @MainActor

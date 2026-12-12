@@ -31,7 +31,7 @@ func defaultConfigDir() (string, error) {
 	if root == "" {
 		return "", errors.New("LOCALAPPDATA is unavailable")
 	}
-	return filepath.Join(root, "Clipman Linux Backend"), nil
+	return filepath.Join(root, "Paxclip Linux Backend"), nil
 }
 func hardenDirectory(path string) error          { return nil }
 func hardenFile(path string) error               { return nil }

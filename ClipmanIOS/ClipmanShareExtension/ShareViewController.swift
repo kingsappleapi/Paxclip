@@ -33,7 +33,7 @@ final class ShareViewController: UIViewController {
     private let cancelButton = UIButton(type: .system)
     private var isAdding = false
     private var hasStarted = false
-    private let logger = Logger(subsystem: "me.onj.clipman.ios.share", category: "ShareImport")
+    private let logger = Logger(subsystem: "app.clipvault.ios.share", category: "ShareImport")
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -41,13 +41,13 @@ final class ShareViewController: UIViewController {
         preferredContentSize = CGSize(width: 360, height: 220)
 
         let titleLabel = UILabel()
-        titleLabel.text = "Share to Clipman"
+        titleLabel.text = "Share to Paxclip"
         titleLabel.font = .preferredFont(forTextStyle: .title2)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.accessibilityTraits = .header
 
         let noun = sharedItem()?.noun ?? "item"
-        statusLabel.text = "Preparing \(noun) for Clipman."
+        statusLabel.text = "Preparing \(noun) for Paxclip."
         statusLabel.font = .preferredFont(forTextStyle: .body)
         statusLabel.adjustsFontForContentSizeCategory = true
         statusLabel.numberOfLines = 0
@@ -97,13 +97,13 @@ final class ShareViewController: UIViewController {
         retryButton.isHidden = true
         retryButton.isEnabled = false
         cancelButton.isEnabled = false
-        statusLabel.text = "Preparing \(item.noun) for Clipman."
+        statusLabel.text = "Preparing \(item.noun) for Paxclip."
         UIAccessibility.post(notification: .announcement, argument: statusLabel.text)
         Task { @MainActor [weak self] in
             guard let self else { return }
             do {
                 let queued = try await enqueue(item)
-                logger.notice("Queued one shared \(item.noun, privacy: .public) for Clipman")
+                logger.notice("Queued one shared \(item.noun, privacy: .public) for Paxclip")
                 statusLabel.text = "Adding and syncing \(item.noun)."
                 UIAccessibility.post(notification: .announcement, argument: statusLabel.text)
                 do {
@@ -114,7 +114,7 @@ final class ShareViewController: UIViewController {
                         : "\(item.noun.capitalized) added and synced."
                     logger.notice("Synced one shared \(item.noun, privacy: .public)")
                 } catch {
-                    statusLabel.text = "\(item.noun.capitalized) saved for Clipman. Open Clipman to finish syncing it."
+                    statusLabel.text = "\(item.noun.capitalized) saved for Paxclip. Open Paxclip to finish syncing it."
                     logger.notice("Deferred shared \(item.noun, privacy: .public) sync: \(error.localizedDescription, privacy: .public)")
                 }
                 UIAccessibility.post(notification: .announcement, argument: statusLabel.text)

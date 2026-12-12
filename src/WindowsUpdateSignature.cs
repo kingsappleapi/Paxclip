@@ -9,7 +9,7 @@ namespace Clipman
     {
         internal const int SignatureBytes = 384;
         internal const string SignatureSuffix = ".sig";
-        private const string PackagePrefix = "Clipman-Windows-x64-";
+        private const string PackagePrefix = "ClipVault-Windows-x64-";
         private const string PublisherKey = "<RSAKeyValue><Modulus>vBj6wQnvb2sxygX30URel/RMZSfIrqWbhXitfs00toVifdUMHsSFibHwLKlTMcojGcPm2B+Y9OJHS/zMbKuH6gAE3YUZx6fM1E8pOrUbkD5Ojgf/e7kYi0xc13Uvi9iefE9pr4IPTz8uy//8XwkgOxdU0FWAGBsx4sc8vYF6i8VrHyDTkC7CNQLwaFypni7XbGTwq5dg1K5D70lx8cf5riw4wCQt3ilUd38EZNkl6AN6Iuax8ku8EEzoUz/fb6tKc2m+On8Fm47dO76o/DCxJeGoITD/DDcZVuAouQqsbFDWr2v2XNGYfZ/KpS3KRdnAoFkefiSfQExkk46Kcwx+MkCSBDPXT5QyN0YyIYMxuVSrsa4sA59HZ1BvKzpX34FlwXW4ltOV076iF0WO5bQJKnmh65JwbDvKAOXkXffmOchReNLRm4l7BZjPABAT+d3HJscbN3qRoTtnZMJLyVqpzlysf9jAUxUSdMmgR/1A+Jp8hkTvzetrHJqAXrVhO1ud</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>";
 
         internal static string PackageName(Version version)
@@ -53,7 +53,7 @@ namespace Clipman
             }
 
             // Include product, platform and version so another signed asset cannot be replayed as this update.
-            var message = Encoding.ASCII.GetBytes("Clipman Windows x64 ZIP\n" + version.ToString(3) + "\n" + digest + "\n");
+            var message = Encoding.ASCII.GetBytes("ClipVault Windows x64 ZIP\n" + version.ToString(3) + "\n" + digest + "\n");
             using (var rsa = new RSACryptoServiceProvider(new CspParameters(24) { Flags = CspProviderFlags.CreateEphemeralKey }))
             {
                 rsa.FromXmlString(publicKey);

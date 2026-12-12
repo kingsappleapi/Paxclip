@@ -5,9 +5,9 @@ import UIKit
 @MainActor
 final class TipJarStore: ObservableObject {
     static let productIDs = [
-        "me.onj.clipman.ios.tip.small",
-        "me.onj.clipman.ios.tip.medium",
-        "me.onj.clipman.ios.tip.large"
+        "app.clipvault.ios.tip.small",
+        "app.clipvault.ios.tip.medium",
+        "app.clipvault.ios.tip.large"
     ]
 
     @Published private(set) var products: [Product] = []
@@ -55,7 +55,7 @@ final class TipJarStore: ObservableObject {
                 switch verification {
                 case .verified(let transaction):
                     await transaction.finish()
-                    message = "Thank you for supporting Clipman."
+                    message = "Thank you for supporting Paxclip."
                 case .unverified:
                     message = "The purchase could not be verified."
                 }

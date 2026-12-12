@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Behavior tests for the Linux Clipman Server service installers."""
+"""Behavior tests for the Linux ClipVault Server service installers."""
 
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ class LinuxInstallerTests(unittest.TestCase):
             #!/usr/bin/env sh
             printf 'systemctl %s\n' "$*" >> "$COMMAND_LOG"
             case "$*" in
-              *list-unit-files*) printf 'clipman-server.service enabled\n' ;;
+              *list-unit-files*) printf 'clipvault-server.service enabled\n' ;;
             esac
             exit 0
             """,
@@ -174,9 +174,9 @@ class LinuxInstallerTests(unittest.TestCase):
         installer = self.linux / "install-clipman-server.sh"
         self._run(["sh", str(installer)], environment)
 
-        server_service = service_root / "clipman-server"
-        update_service = service_root / "clipman-server-update"
-        helper = Path(environment["CLIPMAN_SERVER_BIN_DIR"]) / "clipmanserver"
+        server_service = service_root / "clipvault-server"
+        update_service = service_root / "clipvault-server-update"
+        helper = Path(environment["CLIPMAN_SERVER_BIN_DIR"]) / "clipvaultserver"
         self.assertTrue((server_service / "run").is_file())
         self.assertTrue((server_service / "down").is_file())
         self.assertTrue((update_service / "run").is_file())
@@ -232,9 +232,9 @@ class LinuxInstallerTests(unittest.TestCase):
         )
         self._run(["sh", str(self.linux / "install-clipman-server.sh")], environment)
 
-        service = service_root / "clipman-server.service"
-        timer = service_root / "clipman-server-update.timer"
-        helper = Path(environment["CLIPMAN_SERVER_BIN_DIR"]) / "clipmanserver"
+        service = service_root / "clipvault-server.service"
+        timer = service_root / "clipvault-server-update.timer"
+        helper = Path(environment["CLIPMAN_SERVER_BIN_DIR"]) / "clipvaultserver"
         self.assertTrue(service.is_file())
         self.assertTrue(timer.is_file())
         self.assertIn('ExecStart="' + environment["CLIPMAN_SERVER_BIN_DIR"], service.read_text(encoding="utf-8"))
@@ -265,7 +265,7 @@ class LinuxInstallerTests(unittest.TestCase):
         self.assertIn("sudo loginctl enable-linger", installed.stdout)
         self.assertFalse(Path(environment["LINGER_MARKER"]).exists())
 
-        helper = Path(environment["CLIPMAN_SERVER_BIN_DIR"]) / "clipmanserver"
+        helper = Path(environment["CLIPMAN_SERVER_BIN_DIR"]) / "clipvaultserver"
         status = self._run([str(helper), "status"], environment)
         self.assertIn("Start at boot without login: disabled", status.stdout)
 
@@ -282,8 +282,8 @@ class LinuxInstallerTests(unittest.TestCase):
         service_root = self.root / "system" / "sv"
         active_root = self.root / "system" / "active"
         service = service_root / "clipman-public"
-        helper = self.root / "system" / "sbin" / "clipmanserver"
-        launcher = self.root / "system" / "libexec" / "clipman-server-managed"
+        helper = self.root / "system" / "sbin" / "clipvaultserver"
+        launcher = self.root / "system" / "libexec" / "clipvault-server-managed"
         manager = self.root / "system" / "manager.conf"
         app.mkdir(parents=True)
         config.parent.mkdir(parents=True)

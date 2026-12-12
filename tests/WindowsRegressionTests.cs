@@ -129,6 +129,11 @@ namespace Clipman.Tests
             Run("removing a channel this device cannot see is refused", RemovingAChannelThisDeviceCannotSeeIsRefused);
             Run("a folded-storage-name collision loads but cannot be saved", FoldedStorageNameCollisionLoadsButCannotBeSaved);
             Run("sync rule summary text is stable", SyncRuleSummaryTextIsStable);
+            FileTransferTests.RunAll(delegate(string name, Action test) { Run(name, test); });
+            FileTransferCacheTests.RunAll(delegate(string name, Action test) { Run(name, test); });
+            FileTransferTransportTests.RunAll(delegate(string name, Action test) { Run(name, test); });
+            FileTransferDnsTests.RunAll(delegate(string name, Action test) { Run(name, test); });
+            LocalizationTests.RunAll(delegate(string name, Action test) { Run(name, test); });
 
             Console.WriteLine(failures == 0 ? "All Windows regression tests passed." : failures + " Windows regression test(s) failed.");
             return failures == 0 ? 0 : 1;
@@ -137,7 +142,7 @@ namespace Clipman.Tests
         private static void MultiCopyMarksEntriesWithOneSave()
         {
             const string password = "synthetic multi-copy password";
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanMultiCopy-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultMultiCopy-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -295,7 +300,7 @@ namespace Clipman.Tests
         {
             WithCustomDataFolder((settings, folder) =>
             {
-                var path = Path.Combine(folder, "clipman-history.clipdb");
+                var path = Path.Combine(folder, "clipvault-history.clipdb");
                 var password = StartupUnlockFixture.Password;
                 var now = TimeUtil.NowUnixMs();
                 var removedEarlier = new DeletedClipEntry { Id = "previously-deleted", DeletedUnixMs = now };
@@ -313,7 +318,7 @@ namespace Clipman.Tests
                     DeletedEntries = new List<DeletedClipEntry> { removedEarlier }
                 };
                 ClipDatabaseFile.SaveAtomic(path, stale, password);
-                var backup = Path.Combine(folder, "clipman-history.before-clear-history-fixture.clipdb");
+                var backup = Path.Combine(folder, "clipvault-history.before-clear-history-fixture.clipdb");
                 File.Copy(path, backup);
                 using (var store = new ClipStore(path, password, "Desktop fixture"))
                 {
@@ -334,7 +339,7 @@ namespace Clipman.Tests
                 Assert(cleared.Entries.Count == 1 && cleared.Entries[0].Id == newCopy.Id,
                     "The stale snapshot restored cleared entries or the clear blocked a genuinely new copy.");
 
-                var conflict = Path.Combine(folder, "clipman-history (Phone conflicted copy).clipdb");
+                var conflict = Path.Combine(folder, "clipvault-history (Phone conflicted copy).clipdb");
                 File.Copy(backup, conflict);
                 using (var reopened = new ClipStore(path, password, "Desktop fixture"))
                     Assert(reopened.GetEntries().Count == 0, "A stale provider conflict file restored cleared entries.");
@@ -464,12 +469,12 @@ namespace Clipman.Tests
             {
                 var parser = typeof(PreferencesForm).GetMethod("DatabasePathFromFolderOrFile", BindingFlags.NonPublic | BindingFlags.Static);
                 Func<string, string> parse = value => (string)parser.Invoke(null, new object[] { value });
-                var database = Path.Combine(folder, "clipman-history.clipdb");
+                var database = Path.Combine(folder, "clipvault-history.clipdb");
                 Assert(parse(" \"" + folder + "\\\" ") == database, "Quoted folder with a trailing separator did not resolve.");
                 var explicitFile = Path.Combine(folder, "named history.clipdb");
                 Assert(parse("\"" + explicitFile + "\"") == explicitFile, "Quoted explicit file did not resolve.");
                 var driveRoot = Path.GetPathRoot(folder);
-                Assert(parse("\"" + driveRoot + "\"") == Path.Combine(driveRoot, "clipman-history.clipdb"), "Quoted drive root became drive-relative.");
+                Assert(parse("\"" + driveRoot + "\"") == Path.Combine(driveRoot, "clipvault-history.clipdb"), "Quoted drive root became drive-relative.");
                 Assert(parse("\"" + folder) == string.Empty, "An unmatched quote was accepted as a path.");
                 var settings = new AppSettings
                 {
@@ -491,10 +496,10 @@ namespace Clipman.Tests
         {
             WithCustomDataFolder((store, folder) =>
             {
-                var database = Path.Combine(folder, "clipman-history.clipdb");
+                var database = Path.Combine(folder, "clipvault-history.clipdb");
                 store.Save(new AppSettings { DatabasePath = database, UseDefaultDatabasePath = false });
                 Assert(!store.IsCurrentDefaultDatabasePath(database), "Startup recovery would mark the selected custom folder as portable.");
-                Assert(store.IsCurrentDefaultDatabasePath(Path.Combine(store.AppSettingsDirectory, "clipman-history.clipdb")),
+                Assert(store.IsCurrentDefaultDatabasePath(Path.Combine(store.AppSettingsDirectory, "clipvault-history.clipdb")),
                     "Startup recovery did not recognize the actual portable default.");
             });
         }
@@ -503,7 +508,7 @@ namespace Clipman.Tests
         {
             WithCustomDataFolder((store, folder) =>
             {
-                var database = Path.Combine(folder, "clipman-history.clipdb");
+                var database = Path.Combine(folder, "clipvault-history.clipdb");
                 ClipDatabaseFile.SaveAtomic(database, new ClipDatabase(), StartupUnlockFixture.Password);
                 store.Save(new AppSettings
                 {
@@ -540,7 +545,7 @@ namespace Clipman.Tests
 
         private static void WithCustomDataFolder(Action<SettingsStore, string> action)
         {
-            var root = Path.Combine(Path.GetTempPath(), "ClipmanCustomSettings-" + Guid.NewGuid().ToString("N"));
+            var root = Path.Combine(Path.GetTempPath(), "ClipVaultCustomSettings-" + Guid.NewGuid().ToString("N"));
             var folder = Path.Combine(root, "Shared data", "Settings");
             Directory.CreateDirectory(folder);
             try { action(new SettingsStore(Path.Combine(root, "Portable")), folder); }
@@ -560,7 +565,7 @@ namespace Clipman.Tests
 
             internal StartupUnlockFixture()
             {
-                root = Path.Combine(Path.GetTempPath(), "ClipmanStartupUnlock-" + Guid.NewGuid().ToString("N"));
+                root = Path.Combine(Path.GetTempPath(), "ClipVaultStartupUnlock-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(root);
                 Store = new SettingsStore(root);
                 Settings = new AppSettings { StorageMode = "Server", DatabasePath = Store.DefaultDatabasePath(), UseDefaultDatabasePath = true };
@@ -709,7 +714,7 @@ namespace Clipman.Tests
 
         private static void QuickClipRestoresOneExistingDraft()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -786,7 +791,7 @@ namespace Clipman.Tests
 
         private static void QuickClipSavesAndCancelsDraft()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -871,7 +876,7 @@ namespace Clipman.Tests
 
         private static void EncryptedDatabaseRoundTrip()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -916,7 +921,7 @@ namespace Clipman.Tests
             Assert(!LinkPresentation.TryGetWebUri(new ClipEntry { Text = "Read https://example.com/article" }, out uri),
                 "Ordinary prose containing an URL must not be opened as a link.");
             Assert(!LinkPresentation.TryGetWebUri(new ClipEntry { Text = "clipman://example.com/setup" }, out uri),
-                "Clipman configuration links must not be opened by the browser shortcut.");
+                "Paxclip configuration links must not be opened by the browser shortcut.");
         }
 
         private static void EntryPreviewHandlesSelectionShortcuts()
@@ -1023,7 +1028,7 @@ namespace Clipman.Tests
                 PreferredFormat = "Rtf"
             };
             using (var preview = new TextViewerForm(text))
-            using (var richPreview = new TextViewerForm("Clipman Entry Text", text, "Clipboard entry text", "", false, null, richText))
+            using (var richPreview = new TextViewerForm("Paxclip Entry Text", text, "Clipboard entry text", "", false, null, richText))
             using (var properties = new EntryPropertiesForm(new ClipEntry { Text = text }, false, null, null, false))
             {
                 var plainField = preview.Controls.OfType<TableLayoutPanel>().Single().Controls.OfType<TextBox>().Single();
@@ -1117,7 +1122,7 @@ namespace Clipman.Tests
 
         private static void EmbeddedImageClipboardIncludesExplorerFileDrop()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             var capturedUtc = new DateTime(2026, 8, 2, 13, 5, 6, DateTimeKind.Utc);
             byte[] png;
@@ -1152,7 +1157,7 @@ namespace Clipman.Tests
                 Assert(files.Count == 1, "CF_HDROP did not expose exactly one managed image path.");
                 var path = files[0];
                 Assert(File.ReadAllBytes(path).SequenceEqual(png), "The Explorer file representation did not preserve the stored PNG bytes.");
-                Assert(Path.GetFileName(path) == "Clipman image 2026-08-02 14-05-06 - StudioPC.png",
+                Assert(Path.GetFileName(path) == "Paxclip image 2026-08-02 14-05-06 - StudioPC.png",
                     "The Explorer filename was not stable and sanitized: " + Path.GetFileName(path));
                 Assert(Math.Abs((File.GetLastWriteTimeUtc(path) - capturedUtc).TotalSeconds) < 2,
                     "The Explorer file representation did not preserve the clip's original date.");
@@ -1165,7 +1170,7 @@ namespace Clipman.Tests
 
         private static void EmbeddedImageFileDropCacheCleanupIsBounded()
         {
-            var root = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var root = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
             var now = new DateTime(2026, 8, 2, 14, 5, 6, DateTimeKind.Utc);
             try
@@ -1199,7 +1204,7 @@ namespace Clipman.Tests
 
         private static void CopiedImageFilesUseBoundedRichTextPath()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             var pngPath = Path.Combine(directory, "Holiday photo.png");
             var mismatchedPath = Path.Combine(directory, "not-really-jpeg.jpg");
@@ -1248,7 +1253,7 @@ namespace Clipman.Tests
 
         private static void StorageRecoveryPublishesAvailabilityTransitions()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanStorageState-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultStorageState-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -1282,7 +1287,7 @@ namespace Clipman.Tests
         private static void FailedServerUploadsRecoverAndRefreshStorageState()
         {
             const string password = "server recovery test password";
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanServerRecovery-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultServerRecovery-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -1373,7 +1378,7 @@ namespace Clipman.Tests
 
         private static void CommandLineHistoryOperationsUseActiveStorageDatabase()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -1387,7 +1392,7 @@ namespace Clipman.Tests
                 var serverPath = settingsStore.EffectiveTextHistoryDatabasePath(settings);
                 Assert(!string.Equals(serverPath, configuredPath, StringComparison.OrdinalIgnoreCase),
                     "Server storage incorrectly selected the configured file-storage database.");
-                Assert(serverPath.EndsWith(Path.Combine("ServerCache", Environment.MachineName, "clipman-history.clipdb"), StringComparison.OrdinalIgnoreCase),
+                Assert(serverPath.EndsWith(Path.Combine("ServerCache", Environment.MachineName, "clipvault-history.clipdb"), StringComparison.OrdinalIgnoreCase),
                     "Server storage selected an unexpected cache database path: " + serverPath);
             }
             finally
@@ -1404,7 +1409,7 @@ namespace Clipman.Tests
             Assert(!Program.IsSupportedTextFile("unknown-extensionless-file"),
                 "An arbitrary extensionless file should not be assumed to contain text.");
 
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -1443,7 +1448,7 @@ namespace Clipman.Tests
 
         private static void RunningHistoryReloadsExplicitExternalChanges()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -1470,7 +1475,7 @@ namespace Clipman.Tests
 
         private static void CommandLineEntriesRetainConfiguredDeviceIdentity()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -1494,7 +1499,7 @@ namespace Clipman.Tests
 
         private static void CommandLineClipboardHandoffIsBounded()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -1768,7 +1773,7 @@ namespace Clipman.Tests
             var json = JsonUtil.SerializePretty(doc);
             var restored = JsonUtil.Deserialize<SyncRulesDocument>(json);
 
-            Assert(restored.Clipman == "sync-rules", "The Clipman marker did not survive a JSON round trip.");
+            Assert(restored.Clipman == "sync-rules", "The Clipman sync-rules marker did not survive a JSON round trip.");
             Assert(restored.Version == 1, "The Version field did not survive a JSON round trip.");
             Assert(restored.Enabled, "The Enabled field did not survive a JSON round trip.");
             Assert(restored.UpdatedUnixMs == 1757200000000, "The UpdatedUnixMs field did not survive a JSON round trip.");
@@ -1830,7 +1835,7 @@ namespace Clipman.Tests
 
         private static string NewRegressionDirectory()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             return directory;
         }
@@ -1848,7 +1853,7 @@ namespace Clipman.Tests
             var directory = NewRegressionDirectory();
             try
             {
-                var databasePath = Path.Combine(directory, "clipman-history.clipdb");
+                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
                 var channelPath = Path.Combine(directory, "clipman-channel-work.clipdb");
                 using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
                 {
@@ -1882,7 +1887,7 @@ namespace Clipman.Tests
             var directory = NewRegressionDirectory();
             try
             {
-                var databasePath = Path.Combine(directory, "clipman-history.clipdb");
+                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
                 using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
                 {
                     store.AddText("Plain note", "MoveToTop", 100, 0);
@@ -1894,7 +1899,7 @@ namespace Clipman.Tests
                 }
 
                 var files = Directory.GetFiles(directory).Select(Path.GetFileName).OrderBy(name => name, StringComparer.Ordinal).ToList();
-                Assert(files.Count == 1 && files[0] == "clipman-history.clipdb",
+                Assert(files.Count == 1 && files[0] == "clipvault-history.clipdb",
                     "Sync rules disabled must leave exactly the legacy history file, found: " + string.Join(", ", files.ToArray()));
             }
             finally
@@ -1908,7 +1913,7 @@ namespace Clipman.Tests
             var directory = NewRegressionDirectory();
             try
             {
-                var databasePath = Path.Combine(directory, "clipman-history.clipdb");
+                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
                 var channelPath = Path.Combine(directory, "clipman-channel-work.clipdb");
                 using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
                 {
@@ -1975,7 +1980,7 @@ namespace Clipman.Tests
             var directory = NewRegressionDirectory();
             try
             {
-                var databasePath = Path.Combine(directory, "clipman-history.clipdb");
+                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
                 var channelPath = Path.Combine(directory, "clipman-channel-work.clipdb");
                 var rulesPath = Path.Combine(directory, "clipman-sync-rules.clipdb");
                 ClipDatabaseFile.SaveAtomic(rulesPath, WorkChannelRules("Desktop"), string.Empty);
@@ -2039,7 +2044,7 @@ namespace Clipman.Tests
             var directory = NewRegressionDirectory();
             try
             {
-                var databasePath = Path.Combine(directory, "clipman-history.clipdb");
+                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
                 var doc = new SyncRulesDocument { Enabled = true };
                 doc.Channels.Add(new SyncChannel { Name = "Work", Route = new SyncRoute { Groups = new List<string> { "Work" } } });
                 doc.Channels.Add(new SyncChannel { Name = "Images", Route = new SyncRoute { Kind = "RichTextImages" } });
@@ -2085,7 +2090,7 @@ namespace Clipman.Tests
             var directory = NewRegressionDirectory();
             try
             {
-                var databasePath = Path.Combine(directory, "clipman-history.clipdb");
+                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
                 var channelPath = Path.Combine(directory, "clipman-channel-work.clipdb");
                 using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
                 {
@@ -2118,7 +2123,7 @@ namespace Clipman.Tests
             var directory = NewRegressionDirectory();
             try
             {
-                var databasePath = Path.Combine(directory, "clipman-history.clipdb");
+                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
                 using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
                 {
                     Assert(store.SetSyncRules(WorkChannelRules("Desktop")) == null, "Enabling sync rules should succeed.");
@@ -2145,7 +2150,7 @@ namespace Clipman.Tests
             var directory = NewRegressionDirectory();
             try
             {
-                var databasePath = Path.Combine(directory, "clipman-history.clipdb");
+                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
                 var rulesPath = Path.Combine(directory, "clipman-sync-rules.clipdb");
                 using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
                 {
@@ -2230,7 +2235,7 @@ namespace Clipman.Tests
             var directory = NewRegressionDirectory();
             try
             {
-                var databasePath = Path.Combine(directory, "clipman-history.clipdb");
+                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
                 var workPath = Path.Combine(directory, "clipman-channel-work.clipdb");
                 var archivePath = Path.Combine(directory, "clipman-channel-archive.clipdb");
                 var rulesPath = Path.Combine(directory, "clipman-sync-rules.clipdb");
@@ -2303,7 +2308,7 @@ namespace Clipman.Tests
             var directory = NewRegressionDirectory();
             try
             {
-                var databasePath = Path.Combine(directory, "clipman-history.clipdb");
+                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
                 var conflictPath = Path.Combine(directory, "clipman-channel-work-OTHER-PC.clipdb");
                 using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
                 {
@@ -2335,7 +2340,7 @@ namespace Clipman.Tests
             var directory = NewRegressionDirectory();
             try
             {
-                var databasePath = Path.Combine(directory, "clipman-history.clipdb");
+                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
                 var workPath = Path.Combine(directory, "clipman-channel-work.clipdb");
                 var workPcPath = Path.Combine(directory, "clipman-channel-work-pc.clipdb");
 
@@ -2371,7 +2376,7 @@ namespace Clipman.Tests
             var directory = NewRegressionDirectory();
             try
             {
-                var databasePath = Path.Combine(directory, "clipman-history.clipdb");
+                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
                 var channelPath = Path.Combine(directory, "clipman-channel-work.clipdb");
                 using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
                 {
@@ -2409,7 +2414,7 @@ namespace Clipman.Tests
             var directory = NewRegressionDirectory();
             try
             {
-                var databasePath = Path.Combine(directory, "clipman-history.clipdb");
+                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
                 var doc = new SyncRulesDocument { Enabled = true };
                 doc.Channels.Add(new SyncChannel { Name = "Work", Route = new SyncRoute { Groups = new List<string> { "Work" } } });
                 doc.Channels.Add(new SyncChannel { Name = "Images", Route = new SyncRoute { Kind = "RichTextImages" } });
@@ -2447,7 +2452,7 @@ namespace Clipman.Tests
             var directory = NewRegressionDirectory();
             try
             {
-                var databasePath = Path.Combine(directory, "clipman-history.clipdb");
+                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
                 var rulesPath = Path.Combine(directory, "clipman-sync-rules.clipdb");
 
                 var doc = new SyncRulesDocument { Enabled = true };
@@ -2538,7 +2543,7 @@ namespace Clipman.Tests
 
         private static void HistoryStatusRespectsTransientServerGrace()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanPollStatus-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultPollStatus-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -2581,7 +2586,7 @@ namespace Clipman.Tests
 
         private static void MetadataSuccessCannotMaskFailedDownloads()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanPollDownload-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultPollDownload-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -2627,7 +2632,7 @@ namespace Clipman.Tests
 
         private static void RuntimeLogsRotateWithBoundedGenerations()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanLogRotation-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultLogRotation-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -2655,7 +2660,7 @@ namespace Clipman.Tests
 
         private static void EmbeddedImagePropertiesPreserveImageContent()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -2741,9 +2746,9 @@ namespace Clipman.Tests
             var assets = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(assetType));
             foreach (var name in new[]
             {
-                "Clipman-3.1.15-Source.zip",
-                "Clipman-3.1.15.zip", "Clipman-Windows-x64-3.1.15.zip", "Clipman-Windows-x64-3.1.15.zip.sig",
-                "Clipman-macOS-3.1.15.zip"
+                "ClipVault-3.1.15-Source.zip",
+                "ClipVault-3.1.15.zip", "ClipVault-Windows-x64-3.1.15.zip", "ClipVault-Windows-x64-3.1.15.zip.sig",
+                "ClipVault-macOS-3.1.15.zip"
             })
             {
                 var asset = Activator.CreateInstance(assetType);
@@ -2755,7 +2760,7 @@ namespace Clipman.Tests
 
             var selected = selector.Invoke(null, new[] { release });
             var selectedName = selected == null ? string.Empty : (string)assetType.GetProperty("Name").GetValue(selected, null);
-            Assert(selectedName == "Clipman-Windows-x64-3.1.15.zip",
+            Assert(selectedName == "ClipVault-Windows-x64-3.1.15.zip",
                 "The updater selected '" + selectedName + "' instead of the Windows program ZIP.");
         }
 
@@ -2771,9 +2776,9 @@ namespace Clipman.Tests
             var releases = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(releaseType));
             foreach (var fixture in new[]
             {
-                new { Tag = "v3.1.17", Assets = new[] { "Clipman-Windows-x64-3.1.17.zip" } },
-                new { Tag = "v3.1.16", Assets = new[] { "Clipman-3.1.16.zip", "Clipman-Android-3.1.16.apk" } },
-                new { Tag = "v3.1.15", Assets = new[] { "Clipman-Windows-x64-3.1.15.zip", "Clipman-Windows-x64-3.1.15.zip.sig" } }
+                new { Tag = "v3.1.17", Assets = new[] { "ClipVault-Windows-x64-3.1.17.zip" } },
+                new { Tag = "v3.1.16", Assets = new[] { "ClipVault-3.1.16.zip", "ClipVault-Android-3.1.16.apk" } },
+                new { Tag = "v3.1.15", Assets = new[] { "ClipVault-Windows-x64-3.1.15.zip", "ClipVault-Windows-x64-3.1.15.zip.sig" } }
             })
             {
                 var release = Activator.CreateInstance(releaseType);
@@ -2800,7 +2805,7 @@ namespace Clipman.Tests
         {
             var package = Encoding.ASCII.GetBytes("exact package bytes");
             var version = new Version(3, 1, 15);
-            var url = "https://github.com/OnjLouis/Clipman/releases/download/v3.1.15/Clipman-Windows-x64-3.1.15.zip";
+            var url = "https://github.com/OnjLouis/Clipman/releases/download/v3.1.15/ClipVault-Windows-x64-3.1.15.zip";
             Assert(WindowsUpdateSignature.DownloadVersion(url) == version, "A current Windows release must resolve to its exact version.");
             foreach (var badUrl in new[]
             {
@@ -2815,7 +2820,7 @@ namespace Clipman.Tests
             {
                 var algorithm = CryptoConfig.MapNameToOID("SHA256");
                 var digest = BitConverter.ToString(hash.ComputeHash(package)).Replace("-", "").ToLowerInvariant();
-                var message = Encoding.ASCII.GetBytes("Clipman Windows x64 ZIP\n3.1.15\n" + digest + "\n");
+                var message = Encoding.ASCII.GetBytes("ClipVault Windows x64 ZIP\n3.1.15\n" + digest + "\n");
                 var signature = rsa.SignData(message, algorithm);
                 var publicKey = rsa.ToXmlString(false);
                 using (var input = new MemoryStream(package))
@@ -2850,16 +2855,16 @@ namespace Clipman.Tests
 
         private static void WindowsUpdateRestoresPreviousFiles()
         {
-            var root = Path.Combine(Path.GetTempPath(), "ClipmanUpdateTest-" + Guid.NewGuid().ToString("N"));
+            var root = Path.Combine(Path.GetTempPath(), "ClipVaultUpdateTest-" + Guid.NewGuid().ToString("N"));
             var target = Path.Combine(root, "install");
             var stage = Path.Combine(root, "stage");
             try
             {
                 Directory.CreateDirectory(Path.Combine(target, "Settings"));
                 Directory.CreateDirectory(Path.Combine(stage, "sounds"));
-                var original = Path.Combine(target, "clipman.exe");
+                var original = Path.Combine(target, "clipvault.exe");
                 File.Copy(typeof(Program).Assembly.Location, original);
-                File.Copy(original, Path.Combine(stage, "clipman.exe"));
+                File.Copy(original, Path.Combine(stage, "clipvault.exe"));
                 File.WriteAllText(Path.Combine(target, "Manual.html"), "old manual");
                 File.WriteAllText(Path.Combine(target, "Settings", "sentinel"), "existing settings and history");
                 File.WriteAllText(Path.Combine(stage, "Manual.html"), "new manual");
@@ -2877,11 +2882,11 @@ namespace Clipman.Tests
                 Assert(rejected, "The open executable should prevent installation.");
                 Assert(File.ReadAllText(Path.Combine(target, "Manual.html")) == "old manual", "The existing manual was not restored.");
                 Assert(!File.Exists(Path.Combine(target, "LICENSE.txt")) && !Directory.Exists(Path.Combine(target, "sounds")), "Rollback left staged files behind.");
-                Assert(!Directory.GetFileSystemEntries(target, ".clipman-update*").Any(), "Rollback left a temporary file behind.");
+                Assert(!Directory.GetFileSystemEntries(target, ".clipvault-update*").Any(), "Rollback left a temporary file behind.");
                 Program.InstallWindowsUpdate(stage, target, current);
                 Assert(File.ReadAllText(Path.Combine(target, "Manual.html")) == "new manual", "The verified update did not replace the manual.");
                 Assert(File.ReadAllText(Path.Combine(target, "Settings", "sentinel")) == "existing settings and history", "The update changed live data.");
-                Assert(!Directory.GetFileSystemEntries(target, ".clipman-update*").Any(), "Successful replacement left a temporary file behind.");
+                Assert(!Directory.GetFileSystemEntries(target, ".clipvault-update*").Any(), "Successful replacement left a temporary file behind.");
             }
             finally
             {
@@ -2911,7 +2916,7 @@ namespace Clipman.Tests
             Assert(restored.QuickClipHotkey == "Ctrl+Shift+N",
                 "The Quick Clip global hotkey did not survive settings serialization.");
 
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -2955,7 +2960,7 @@ namespace Clipman.Tests
 
         private static void FilteredPinnedLinksMoveWithinVisibleSection()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -3064,7 +3069,7 @@ namespace Clipman.Tests
             var directory = NewRegressionDirectory();
             try
             {
-                var databasePath = Path.Combine(directory, "clipman-history.clipdb");
+                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
                 var channelPath = Path.Combine(directory, "clipman-channel-work.clipdb");
                 ClipDatabaseFile.SaveAtomic(Path.Combine(directory, "clipman-sync-rules.clipdb"), WorkChannelRules("Desktop"), string.Empty);
 
@@ -3092,7 +3097,7 @@ namespace Clipman.Tests
 
         private static void HistoryWindowConstructsWithoutSelection()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -3359,7 +3364,7 @@ namespace Clipman.Tests
             var state = new ClipboardNotificationState();
             state.Ignore(2100);
             Assert(!state.ShouldProcess(2100, false),
-                "Clipman's own clipboard sequence was not suppressed.");
+                "Paxclip's own clipboard sequence was not suppressed.");
 
             state.Ignore(2110);
             Assert(state.ShouldProcess(2111, false),
@@ -3462,7 +3467,7 @@ namespace Clipman.Tests
             Assert(detector.Observe(mozillaDeliberateRepeat, 2800, true, 1000, false).ShouldMerge,
                 "A later deliberate Mozilla copy remained blocked after the fixed duplicate guard expired.");
 
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanCutMerge-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultCutMerge-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -3513,11 +3518,11 @@ namespace Clipman.Tests
 
         private static void SharedExecutableUpdatesRequireInstallLocalSettings()
         {
-            var root = Path.Combine(Path.GetTempPath(), "ClipmanSharedUpdate-" + Guid.NewGuid().ToString("N"));
-            var appDirectory = Path.Combine(root, "Clipman");
-            var executablePath = Path.Combine(appDirectory, "clipman.exe");
+            var root = Path.Combine(Path.GetTempPath(), "ClipVaultSharedUpdate-" + Guid.NewGuid().ToString("N"));
+            var appDirectory = Path.Combine(root, "ClipVault");
+            var executablePath = Path.Combine(appDirectory, "clipvault.exe");
             var localSettings = Path.Combine(appDirectory, "Settings");
-            var externalSettings = Path.Combine(root, "Syncthing", "Clipman");
+            var externalSettings = Path.Combine(root, "Syncthing", "ClipVault");
             Directory.CreateDirectory(appDirectory);
             Directory.CreateDirectory(localSettings);
             Directory.CreateDirectory(externalSettings);
@@ -3559,7 +3564,7 @@ namespace Clipman.Tests
                 Assert(SharedUpdateStateStore.ShouldRestartForState(localSettings, executablePath, out newerState, out newerReason),
                     "Install-local newer state no longer requests a restart.");
 
-                var syncthingConflict = Path.Combine(localSettings, "clipman-shared-state.sync-conflict-20260806-120000-OTHER.json");
+                var syncthingConflict = Path.Combine(localSettings, "clipvault-shared-state.sync-conflict-20260806-120000-OTHER.json");
                 JsonUtil.SaveAtomic(syncthingConflict, new SharedUpdateState
                 {
                     BuildStampUtcMs = BuildInfo.BuildStampUtcMs + 2000,
@@ -3583,7 +3588,7 @@ namespace Clipman.Tests
 
         private static void ClipMergePreservesPinnedEntriesAndRemovesPartials()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -3608,7 +3613,7 @@ namespace Clipman.Tests
 
         private static void ClipMergeCombinesFileEvents()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipmanWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -3749,7 +3754,7 @@ namespace Clipman.Tests
                 listener = new HttpListener();
                 listener.Prefixes.Add(Url);
                 listener.Start();
-                thread = new Thread(Listen) { IsBackground = true, Name = "Clipman regression HTTP server" };
+                thread = new Thread(Listen) { IsBackground = true, Name = "ClipVault regression HTTP server" };
                 thread.Start();
             }
 
@@ -3894,7 +3899,7 @@ namespace Clipman.Tests
                 listener.Close();
                 if (!thread.Join(3000))
                 {
-                    throw new InvalidOperationException("The disposable Clipman server did not stop.");
+                    throw new InvalidOperationException("The disposable Paxclip server did not stop.");
                 }
                 downloadResume.Dispose();
             }

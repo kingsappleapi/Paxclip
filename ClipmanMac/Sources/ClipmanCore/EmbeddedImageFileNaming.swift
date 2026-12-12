@@ -19,7 +19,7 @@ public enum EmbeddedImageFileNaming {
         let safeDevice = sanitizedComponent(device, maximumLength: 64)
         let deviceSuffix = safeDevice.isEmpty ? "" : " - \(safeDevice)"
         let fileExtension = mimeType.caseInsensitiveCompare("image/png") == .orderedSame ? "png" : "jpg"
-        return "Clipman image \(formatter.string(from: capturedDate))\(deviceSuffix).\(fileExtension)"
+        return "Paxclip image \(formatter.string(from: capturedDate))\(deviceSuffix).\(fileExtension)"
     }
 
     private static func sanitizedComponent(_ value: String, maximumLength: Int) -> String {

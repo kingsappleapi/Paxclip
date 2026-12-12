@@ -2,7 +2,7 @@ import AppIntents
 
 struct CreateQuickClipIntent: AppIntent {
     static let title: LocalizedStringResource = "Create Quick Clip"
-    static let description = IntentDescription("Opens Clipman to type and save a new clipboard entry.")
+    static let description = IntentDescription("Opens Paxclip to type and save a new clipboard entry.")
     static let openAppWhenRun = true
 
     @MainActor
@@ -12,31 +12,31 @@ struct CreateQuickClipIntent: AppIntent {
     }
 }
 
-struct AddClipboardToClipmanIntent: AppIntent {
-    static let title: LocalizedStringResource = "Add Clipboard to Clipman"
-    static let description = IntentDescription("Adds the current iOS clipboard text to Clipman history.")
+struct AddClipboardToClipVaultIntent: AppIntent {
+    static let title: LocalizedStringResource = "Add Clipboard to Paxclip"
+    static let description = IntentDescription("Adds the current iOS clipboard text to Paxclip history.")
     static let openAppWhenRun = true
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         ClipmanQuickActionCenter.shared.request(.addClipboard)
-        return .result(dialog: "Opening Clipman to add the clipboard.")
+        return .result(dialog: "Opening Paxclip to add the clipboard.")
     }
 }
 
-struct CopyLatestClipmanEntryIntent: AppIntent {
+struct CopyLatestClipVaultEntryIntent: AppIntent {
     static let title: LocalizedStringResource = "Copy Latest Clip"
-    static let description = IntentDescription("Copies the newest Clipman history entry to the iOS clipboard.")
+    static let description = IntentDescription("Copies the newest Paxclip history entry to the iOS clipboard.")
     static let openAppWhenRun = true
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         ClipmanQuickActionCenter.shared.request(.copyLatest)
-        return .result(dialog: "Opening Clipman to copy the latest entry.")
+        return .result(dialog: "Opening Paxclip to copy the latest entry.")
     }
 }
 
-struct ClipmanAppShortcuts: AppShortcutsProvider {
+struct ClipVaultAppShortcuts: AppShortcutsProvider {
     @AppShortcutsBuilder
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
@@ -49,7 +49,7 @@ struct ClipmanAppShortcuts: AppShortcutsProvider {
             systemImageName: "square.and.pencil"
         )
         AppShortcut(
-            intent: AddClipboardToClipmanIntent(),
+            intent: AddClipboardToClipVaultIntent(),
             phrases: [
                 "Add clipboard to \(.applicationName)",
                 "Save clipboard in \(.applicationName)",
@@ -59,7 +59,7 @@ struct ClipmanAppShortcuts: AppShortcutsProvider {
             systemImageName: "clipboard.badge.plus"
         )
         AppShortcut(
-            intent: CopyLatestClipmanEntryIntent(),
+            intent: CopyLatestClipVaultEntryIntent(),
             phrases: [
                 "Copy latest from \(.applicationName)",
                 "Get latest clip from \(.applicationName)"

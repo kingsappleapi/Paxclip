@@ -111,7 +111,7 @@ class LinkLabelTests(unittest.TestCase):
         self.assertEqual(clipman.decode_multiple_entry_separator("custom", "\\n--\\t"), "\n--\t")
 
     def test_desktop_status_combines_connection_state_and_active_count(self):
-        app = clipman.ClipmanApplication.__new__(clipman.ClipmanApplication)
+        app = clipman.ClipVaultApplication.__new__(clipman.ClipVaultApplication)
         app.section = "links"
         app.entries = [
             {"section": "links", "rich_text": None},
@@ -174,7 +174,7 @@ class LinkLabelTests(unittest.TestCase):
     def test_numbered_resource_and_root_labels_are_concise(self):
         self.assertEqual(
             clipman.link_row_text("https://github.com/OnjLouis/Clipman/issues/50"),
-            "Issues 50; github.com/OnjLouis/Clipman/issues/50",
+            "Issues 50; github.com/OnjLouis/ClipVault/issues/50",
         )
         self.assertEqual(
             clipman.link_row_text("https://example.com/2024/03/how-to-fix-the-thing"),
@@ -195,8 +195,8 @@ class LinkLabelTests(unittest.TestCase):
     def test_website_title_disclosure_names_the_sent_request(self):
         self.assertEqual(
             clipman.website_title_disclosure("example.com"),
-            "Clipman will contact example.com once to read the page title. "
-            "The website can see that it was contacted. Clipman sends the selected link request, "
+            "ClipVault will contact example.com once to read the page title. "
+            "The website can see that it was contacted. ClipVault sends the selected link request, "
             "but no cookies, credentials or other clipboard content.",
         )
 
@@ -211,7 +211,7 @@ class LinkLabelTests(unittest.TestCase):
             }
             self.assertEqual(
                 clipman.entry_display_text(entry),
-                "Issues 50; github.com/OnjLouis/Clipman/issues/50",
+                "Issues 50; github.com/OnjLouis/ClipVault/issues/50",
             )
             searchable = clipman.entry_search_text(entry)
             self.assertIn("Issues 50", searchable)
@@ -294,7 +294,7 @@ class FileClipboardURLTests(unittest.TestCase):
             stream = mock.Mock()
             stream.read_bytes_finish.return_value.get_data.return_value = payload.encode("utf-8")
             clipboard = object()
-            clipman.ClipmanApplication._clipboard_file_payload_read(
+            clipman.ClipVaultApplication._clipboard_file_payload_read(
                 app, stream, None, (clipboard, "text/uri-list", force)
             )
             return app, clipboard
@@ -412,7 +412,7 @@ class EmbeddedImageTests(unittest.TestCase):
 
     def test_clipboard_image_cache_preserves_bytes_and_removes_previous_file(self):
         with tempfile.TemporaryDirectory() as folder:
-            stale_directory = pathlib.Path(folder) / "clipman-linux" / "clipboard-images"
+            stale_directory = pathlib.Path(folder) / "clipvault-linux" / "clipboard-images"
             stale_directory.mkdir(parents=True)
             stale_file = stale_directory / "stale.png"
             stale_file.write_bytes(b"stale")
@@ -573,7 +573,7 @@ class PreferenceTests(unittest.TestCase):
 
     def test_image_capture_is_cleared_when_rich_text_is_disabled(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": folder}):
-            settings = os.path.join(folder, "clipman-linux", "settings.json")
+            settings = os.path.join(folder, "clipvault-linux", "settings.json")
             os.makedirs(os.path.dirname(settings))
             with open(settings, "w", encoding="utf-8") as stream:
                 json.dump({"rich_text_history_enabled": False, "include_images_in_rich_text_history": True}, stream)
@@ -586,7 +586,7 @@ class PreferenceTests(unittest.TestCase):
 
     def test_copied_image_file_preference_persists_only_with_both_parents(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": folder}):
-            settings = pathlib.Path(folder) / "clipman-linux" / "settings.json"
+            settings = pathlib.Path(folder) / "clipvault-linux" / "settings.json"
             settings.parent.mkdir(parents=True)
             settings.write_text(json.dumps({
                 "rich_text_history_enabled": True,

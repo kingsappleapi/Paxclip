@@ -15,7 +15,7 @@ func defaultConfigDir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".clipman"), nil
+	return filepath.Join(home, ".clipvault"), nil
 }
 func hardenDirectory(path string) error {
 	if err := validateOwner(path, true); err != nil {

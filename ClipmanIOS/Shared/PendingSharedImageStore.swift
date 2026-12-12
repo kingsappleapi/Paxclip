@@ -17,13 +17,13 @@ enum PendingSharedImageError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .appGroupUnavailable:
-            return "Clipman's shared photo storage is unavailable."
+            return "Paxclip's shared photo storage is unavailable."
         case .emptyImage:
             return "The selected photo is empty."
         case .imageTooLarge:
-            return "The selected photo exceeds Clipman's 16 MiB input limit."
+            return "The selected photo exceeds Paxclip's 16 MiB input limit."
         case .queueFull:
-            return "Clipman already has four photos waiting to be added. Open Clipman before sharing another."
+            return "Paxclip already has four photos waiting to be added. Open Paxclip before sharing another."
         case .invalidQueueItem:
             return "A pending shared photo is incomplete."
         }
@@ -31,7 +31,7 @@ enum PendingSharedImageError: LocalizedError, Equatable {
 }
 
 struct PendingSharedImageStore: Sendable {
-    static let appGroupIdentifier = "group.me.onj.clipman.ios"
+    static let appGroupIdentifier = "group.app.clipvault.ios"
     static let maximumInputBytes = 16 * 1024 * 1024
     static let maximumPendingItems = 4
 

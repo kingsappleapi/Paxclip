@@ -8,7 +8,7 @@ import kotlinx.serialization.json.Json
  * The sync rules document of sync-rules-spec.md section 4: the channels, their
  * routes, and the per-device subscriptions. It lives in its own bucket, never
  * inside the history database, and its JSON field names are the PascalCase
- * names every Clipman client shares.
+ * names every Paxclip client shares.
  */
 @Serializable
 data class SyncRulesDocument(
@@ -283,7 +283,7 @@ object SyncRuleEngine {
         when {
             route.Kind == richTextImagesKind -> conditions.add("the entry contains a Rich Text image")
             route.Kind.isNotEmpty() ->
-                conditions.add("a condition this version of Clipman does not understand, so nothing matches")
+                conditions.add("a condition this version of Paxclip does not understand, so nothing matches")
         }
         if (conditions.isEmpty()) return "No routing condition."
         return conditions.joinToString(" and ") + "."

@@ -1,5 +1,5 @@
 param(
-    [string]$OutputPath = $(Join-Path ([IO.Path]::GetTempPath()) 'Clipman-portable\clipman.exe'),
+    [string]$OutputPath = $(Join-Path ([IO.Path]::GetTempPath()) 'ClipVault-portable\clipvault.exe'),
     [switch]$DesktopOnly,
     [switch]$PreserveBuildStamp
 )
@@ -52,9 +52,9 @@ function Assert-VersionCanBuild {
 function Assert-PortableShape {
     $forbiddenFiles = @(
         'README.md',
-        'clipman-history.clipdb',
-        'clipman-history.json',
-        'clipman-settings.json'
+        'clipvault-history.clipdb',
+        'clipvault-history.json',
+        'clipvault-settings.json'
     )
     foreach ($fileName in $forbiddenFiles) {
         $path = Join-Path $portable $fileName
@@ -80,7 +80,11 @@ function Assert-PortableShape {
 
 Assert-VersionCanBuild
 
-$manifest = Join-Path $PSScriptRoot 'src\clipman.exe.manifest'
+$manifest = Join-Path $PSScriptRoot 'src\clipvault.exe.manifest'
+$appIcon = Join-Path $PSScriptRoot 'Assets\icons\clipvault.ico'
+if (-not (Test-Path -LiteralPath $appIcon)) {
+    throw "Application icon was not found at $appIcon"
+}
 $references = @(
     'System.dll',
     'System.Core.dll',
@@ -149,7 +153,7 @@ finally {
 
 $sources = Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src') -Filter '*.cs' | Sort-Object Name | ForEach-Object { $_.FullName }
 
-& $csc /nologo /target:winexe /platform:x64 /win32manifest:$manifest /out:$OutputPath /reference:$references $sources
+& $csc /nologo /target:winexe /platform:x64 /win32icon:$appIcon /win32manifest:$manifest /out:$OutputPath /reference:$references $sources
 if ($LASTEXITCODE -ne 0) {
     throw "Build failed with exit code $LASTEXITCODE"
 }
@@ -164,6 +168,17 @@ if (Test-Path -LiteralPath $soundSource) {
         New-Item -ItemType Directory -Force -Path $soundTarget | Out-Null
     }
     Copy-Item -LiteralPath (Get-ChildItem -LiteralPath $soundSource -File).FullName -Destination $soundTarget -Force
+
+$localeSource = Join-Path $PSScriptRoot 'locales'
+if (Test-Path -LiteralPath $localeSource) {
+    $localeTarget = Join-Path (Split-Path -Parent $OutputPath) 'locales'
+    if (Test-Path -LiteralPath $localeTarget) {
+        Get-ChildItem -LiteralPath $localeTarget -Force | Remove-Item -Recurse -Force
+    } else {
+        New-Item -ItemType Directory -Force -Path $localeTarget | Out-Null
+    }
+    Copy-Item -LiteralPath (Get-ChildItem -LiteralPath $localeSource -File).FullName -Destination $localeTarget -Force
+}
 }
 
 $sqliteSource = Join-Path $PSScriptRoot 'Assets\sqlite\sqlite3.dll'
@@ -179,14 +194,14 @@ foreach ($doc in @('Manual.html', 'LICENSE.txt')) {
 }
 
 Remove-Item -LiteralPath (Join-Path $portable 'README.md') -Force -ErrorAction SilentlyContinue
-Remove-Item -LiteralPath (Join-Path $portable 'clipman-history.clipdb') -Force -ErrorAction SilentlyContinue
-Remove-Item -LiteralPath (Join-Path $portable 'clipman-history.json') -Force -ErrorAction SilentlyContinue
-Remove-Item -LiteralPath (Join-Path $portable 'clipman-settings.json') -Force -ErrorAction SilentlyContinue
-Remove-Item -LiteralPath (Join-Path $portable 'ClipmanServer.exe') -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath (Join-Path $portable 'clipvault-history.clipdb') -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath (Join-Path $portable 'clipvault-history.json') -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath (Join-Path $portable 'clipvault-settings.json') -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath (Join-Path $portable 'ClipVaultServer.exe') -Force -ErrorAction SilentlyContinue
 foreach ($folderName in @('Settings', 'Logs', 'Reports', 'Backups')) {
     Remove-Item -LiteralPath (Join-Path $portable $folderName) -Recurse -Force -ErrorAction SilentlyContinue
 }
-Remove-Item -LiteralPath (Join-Path $portable 'ClipmanServerLinux') -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath (Join-Path $portable 'ClipVaultServerLinux') -Recurse -Force -ErrorAction SilentlyContinue
 
 Assert-PortableShape
 

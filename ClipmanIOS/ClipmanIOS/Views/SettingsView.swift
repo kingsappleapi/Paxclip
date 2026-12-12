@@ -80,7 +80,7 @@ struct SettingsView: View {
                     Toggle("Copy link names by default", isOn: $draft.copyLinkNamesByDefault)
                         .accessibilityHint("When a link has a name, ordinary copy puts the name on the first line and the link on the second. The opposite copy format remains available as a separate action.")
                     Toggle("Require biometric or device authentication", isOn: $draft.requireAuthentication)
-                        .accessibilityHint("When enabled, Clipman asks for Face ID, Touch ID, or the device passcode whenever the app returns to the foreground.")
+                        .accessibilityHint("When enabled, Paxclip asks for Face ID, Touch ID, or the device passcode whenever the app returns to the foreground.")
                 }
 
                 serverConnectionSection
@@ -122,7 +122,7 @@ struct SettingsView: View {
                             }
                         }
                         guard draft.storageMode != .server || !draft.historyPassword.isEmpty else {
-                            settingsValidationError = "Clipman Server requires a unique history password. Enter one before saving this connection."
+                            settingsValidationError = "Paxclip Server requires a unique history password. Enter one before saving this connection."
                             showServerConnection = true
                             return
                         }
@@ -197,7 +197,7 @@ struct SettingsView: View {
                 isPresented: $showConnectionExporter,
                 document: connectionDocument,
                 contentType: .clipmanServerConnection,
-                defaultFilename: "Clipman Server.clpconf"
+                defaultFilename: "ClipVault Server.clpconf"
             ) { result in
                 if case .failure(let error) = result,
                    (error as NSError).code != NSUserCancelledError {
@@ -219,7 +219,7 @@ struct SettingsView: View {
             } message: {
                 Text("This file contains the private server token. Store and share it securely, and never place it beside an exported clipboard history.")
             }
-            .alert("Import Clipman Server connection?", isPresented: Binding(
+            .alert("Import Paxclip Server connection?", isPresented: Binding(
                 get: { pendingConnection != nil },
                 set: { if !$0 { pendingConnection = nil } }
             )) {
@@ -303,9 +303,9 @@ struct SettingsView: View {
         case .local:
             "History is stored privately on this iPhone. Server and shared-folder details remain saved for later."
         case .server:
-            "History is cached on this iPhone and merged with Clipman Server. Offline changes retry automatically."
+            "History is cached on this iPhone and merged with Paxclip Server. Offline changes retry automatically."
         case .sharedFolder:
-            "History is cached on this iPhone and merged through a folder selected in Files. This may be in iCloud Drive, a supported storage provider, or a configured network location. Clipman syncs while the app is open."
+            "History is cached on this iPhone and merged through a folder selected in Files. This may be in iCloud Drive, a supported storage provider, or a configured network location. Paxclip syncs while the app is open."
         }
     }
 
@@ -321,7 +321,7 @@ struct SettingsView: View {
             Button(draft.sharedFolderBookmark.isEmpty ? "Choose shared folder" : "Change shared folder") {
                 showSharedFolderPicker = true
             }
-            Text("Choose the same folder and history password on each device. The location must remain available through Files and allow reading and writing. Clipman receives access only to the folder you choose, and merges encrypted entries, edits, pins, groups, and deletions; server credentials and settings are not shared.")
+            Text("Choose the same folder and history password on each device. The location must remain available through Files and allow reading and writing. Paxclip receives access only to the folder you choose, and merges encrypted entries, edits, pins, groups, and deletions; server credentials and settings are not shared.")
                 .font(.footnote)
         }
     }
@@ -353,7 +353,7 @@ struct SettingsView: View {
             Button("Restore and merge history backup") {
                 beginFileImport(.historyBackup)
             }
-            Text("Clipman writes one encrypted history file after successful changes. Restoring merges entries and deletions; it does not replace newer history. Server details, tokens, settings, and passwords are never included.")
+            Text("Paxclip writes one encrypted history file after successful changes. Restoring merges entries and deletions; it does not replace newer history. Server details, tokens, settings, and passwords are never included.")
                 .font(.footnote)
             if !backupMessage.isEmpty {
                 Text(backupMessage)
@@ -372,7 +372,7 @@ struct SettingsView: View {
             Button("Import server connection file") {
                 beginFileImport(.serverConnection)
             }
-            .accessibilityHint("Choose a Clipman Server connection file, review its address, then save settings.")
+            .accessibilityHint("Choose a Paxclip Server connection file, review its address, then save settings.")
             Button("Export server connection file") {
                 do {
                     connectionDocument = ServerConnectionDocument(data: try ServerSettingsSanitizer.connectionConfigData(
@@ -386,7 +386,7 @@ struct SettingsView: View {
                     connectionExportError = error.localizedDescription
                 }
             }
-            .accessibilityHint("Save the current server address and private access token to a Clipman Server connection file.")
+            .accessibilityHint("Save the current server address and private access token to a Paxclip Server connection file.")
             Button("Import private authority") {
                 beginFileImport(.privateAuthority)
             }
@@ -427,7 +427,7 @@ struct SettingsView: View {
 
     private func authorityImportSummary(_ authority: ServerCertificateAuthority?) -> String {
         guard let authority else { return "" }
-        return "Host: \(authority.host)\nSubject: \(authority.subject)\nExpires: \(authority.expires.formatted(date: .long, time: .omitted))\nSHA-256 fingerprint: \(authority.fingerprint)\n\nClipman will trust this authority only for the displayed server host."
+        return "Host: \(authority.host)\nSubject: \(authority.subject)\nExpires: \(authority.expires.formatted(date: .long, time: .omitted))\nSHA-256 fingerprint: \(authority.fingerprint)\n\nPaxclip will trust this authority only for the displayed server host."
     }
 
     private var serverConnectionFields: some View {
@@ -436,17 +436,17 @@ struct SettingsView: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .accessibilityLabel("Server address")
-                .accessibilityHint("Enter the Clipman Server address and port.")
+                .accessibilityHint("Enter the Paxclip Server address and port.")
             SecureField("Server token", text: $draft.serverToken)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .disabled(draft.storageMode == .local)
                 .accessibilityLabel("Server token")
-                .accessibilityHint("Enter the access token supplied by Clipman Server.")
+                .accessibilityHint("Enter the access token supplied by Paxclip Server.")
             SecureField("History password", text: $draft.historyPassword)
                 .accessibilityLabel("History password")
                 .accessibilityHint("Enter the password used to encrypt this clipboard history.")
-            Text("You can paste a full token line or a clipman:// server address; Clipman will clean it when saving.")
+            Text("You can paste a full token line or a clipman:// server address; Paxclip will clean it when saving.")
                 .font(.footnote)
         }
     }
@@ -577,13 +577,13 @@ private struct SyncRulesSettingsSection: View {
 
     var body: some View {
         Section("Sync channels") {
-            Text("Enable sync rules only after every device runs a Clipman version that supports them. Older devices will continue to sync the main history only.")
+            Text("Enable sync rules only after every device runs a Paxclip version that supports them. Older devices will continue to sync the main history only.")
                 .font(.footnote)
             if !app.syncRules.available {
-                Text("Sync channels become available when this device stores history on Clipman Server.")
+                Text("Sync channels become available when this device stores history on Paxclip Server.")
                     .font(.footnote)
             } else if !app.syncRules.isEnabled {
-                Text("Sync rules are off for this history. Use Clipman on a desktop computer or the command line to create channels and turn them on.")
+                Text("Sync rules are off for this history. Use Paxclip on a desktop computer or the command line to create channels and turn them on.")
                     .font(.footnote)
             } else {
                 subscriptionControls
@@ -604,7 +604,7 @@ private struct SyncRulesSettingsSection: View {
         Text("Channels are created on desktop. This screen changes only what this device downloads. The main history is always downloaded.")
             .font(.footnote)
         if app.syncRules.isReadOnly {
-            Text("These sync rules were written by a newer version of Clipman, so this device can read them but not change them. Update Clipman here to edit them.")
+            Text("These sync rules were written by a newer version of Paxclip, so this device can read them but not change them. Update Paxclip here to edit them.")
                 .font(.footnote)
         }
         Toggle("Download every channel", isOn: $subscribeToAll)
@@ -644,7 +644,7 @@ private struct SyncRulesSettingsSection: View {
             .accessibilityLabel("Device \(device.Name) downloads \(subscriptionSummary(device))")
         }
         if !app.syncRules.deviceIsListed {
-            Text("This device is not listed in the sync rules yet, so it downloads every channel. Clipman adds it on the next successful sync.")
+            Text("This device is not listed in the sync rules yet, so it downloads every channel. Paxclip adds it on the next successful sync.")
                 .font(.footnote)
         }
     }
@@ -727,7 +727,7 @@ private struct TipJarSettingsSection: View {
 
     var body: some View {
         Section {
-            DisclosureGroup("Support Clipman", isExpanded: $isExpanded) {
+            DisclosureGroup("Support Paxclip", isExpanded: $isExpanded) {
                 Text("Tips are optional in-app purchases and do not unlock features or content.")
                     .font(.footnote)
                 if tipJar.isLoading || !tipJar.hasLoaded {

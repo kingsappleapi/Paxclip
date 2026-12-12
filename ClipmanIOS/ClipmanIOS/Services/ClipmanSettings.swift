@@ -19,7 +19,7 @@ enum MobileStorageMode: String, CaseIterable, Identifiable, Sendable {
     var syncName: String {
         switch self {
         case .local: "local history"
-        case .server: "Clipman Server"
+        case .server: "Paxclip Server"
         case .sharedFolder: "shared folder"
         }
     }

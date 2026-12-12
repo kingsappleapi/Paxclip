@@ -564,7 +564,7 @@ final class ClipmanAppModel: ObservableObject {
                 return $0.CreatedUnixMs < $1.CreatedUnixMs
             }
         if latest == nil {
-            setTransientStatus("Clipman history is empty.")
+            setTransientStatus("Paxclip history is empty.")
         }
         return latest
     }
@@ -589,7 +589,7 @@ final class ClipmanAppModel: ObservableObject {
         statusResetTask?.cancel()
         statusResetTask = nil
         transientStatusActive = false
-        status = "Clipman is locked."
+        status = "Paxclip is locked."
     }
 
     func settingsClosed() {
@@ -731,9 +731,9 @@ final class ClipmanAppModel: ObservableObject {
                 if !settingsSnapshot.serverURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                    !settingsSnapshot.serverToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                    settingsSnapshot.historyPassword.isEmpty {
-                    setSteadyStatus("Clipman Server requires a unique history password. Your local cached history is unchanged.")
+                    setSteadyStatus("Paxclip Server requires a unique history password. Your local cached history is unchanged.")
                 } else {
-                    setSteadyStatus("Open Settings to configure Clipman Server.")
+                    setSteadyStatus("Open Settings to configure Paxclip Server.")
                 }
             }
             showingSettings = true
@@ -843,7 +843,7 @@ final class ClipmanAppModel: ObservableObject {
             setTransientStatus(message)
             announceStatus(message)
         } else if !sync.pendingChannelNames.isEmpty {
-            let message = "\(sync.pendingChannelNames.joined(separator: ", ")) could not be reached. Clipman will retry after the next sync."
+            let message = "\(sync.pendingChannelNames.joined(separator: ", ")) could not be reached. Paxclip will retry after the next sync."
             setTransientStatus(message)
             announceStatus(message)
         }
@@ -926,7 +926,7 @@ final class ClipmanAppModel: ObservableObject {
                 .flatMap { EmbeddedImageCodec.recognize($0.RichText)?.data.count } ?? 0
             let projectedBytes = EmbeddedImageCodec.totalStoredBytes(in: database) - existingBytes + image.data.count
             guard projectedBytes <= EmbeddedImageCodec.totalDatabaseBudget else {
-                setTransientStatus("Image not added. Embedded images have reached Clipman's 8 MiB history limit.")
+                setTransientStatus("Image not added. Embedded images have reached Paxclip's 8 MiB history limit.")
                 soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
                 return false
             }
@@ -1490,7 +1490,7 @@ final class ClipmanAppModel: ObservableObject {
     private func beginBackgroundSyncIfNeeded(for settingsSnapshot: ClipmanSettings) -> UIBackgroundTaskIdentifier {
         guard settingsSnapshot.storageMode.isSynchronized else { return .invalid }
         endBackgroundSync(backgroundSyncIdentifier)
-        let identifier = UIApplication.shared.beginBackgroundTask(withName: "Finish Clipman history sync") { [weak self] in
+        let identifier = UIApplication.shared.beginBackgroundTask(withName: "Finish Paxclip history sync") { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 uploadTask?.cancel()

@@ -14,13 +14,13 @@ enum ShareSyncError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .databaseTooLargeForExtension:
-            "The history is too large to merge safely in the Share sheet. Open Clipman to finish adding it."
+            "The history is too large to merge safely in the Share sheet. Open Paxclip to finish adding it."
         case .imageHistoryDisabled:
-            "Enable Rich Text history and Include images in Clipman before sharing a photo."
+            "Enable Rich Text history and Include images in Paxclip before sharing a photo."
         case .imageBudgetExceeded:
-            "The photo was not added because embedded images have reached Clipman's 8 MiB history limit."
+            "The photo was not added because embedded images have reached Paxclip's 8 MiB history limit."
         case .repeatedConflict:
-            "Another device kept changing history. Open Clipman to finish adding the shared item."
+            "Another device kept changing history. Open Paxclip to finish adding the shared item."
         }
     }
 }

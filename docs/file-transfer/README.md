@@ -1,0 +1,30 @@
+# 跨设备文件剪贴板文档索引
+
+| 文件 | 内容 |
+| --- | --- |
+| `00-phase0-audit-and-plan.md` | Phase 0 代码审计报告与增量开发计划（架构、风险、顺序、决策记录） |
+| `01-protocol.md` | `file-transfer/1` 协议：发现、身份与配对、TLS、分帧、Manifest、分块续传、状态机 |
+| `02-design-and-platforms.md` | 技术设计：模块映射、Windows 接缝、数据布局、线程模型、各平台状态、安全模型 |
+| `03-usage.md` | 构建、启用、配对、日常使用、设置项、故障排查、清理 |
+| `04-test-report.md` | 测试结果、性能数字、安全用例矩阵、已知限制、Phase 报告、变更清单 |
+| `05-localization.md` | 界面多语言：语言包格式、如何新增语言、已知约束 |
+
+共享测试向量：`tools/file-transfer-vectors/`（C# 与 Go 实现均已通过）。
+
+其它工具：
+
+- `tools/check-localization.py`：审计语言包覆盖率（`--strict` 在缺失时报错退出）。
+- `locales/zh-CN.json`：简体中文语言包，随程序目录发布。
+
+内容由AI生成
+
+---
+AIGC:
+  Label: "1"
+  ContentProducer: 001191340100MA8QP9WJ5400000
+  ProduceID: 9058b363-44c5-41fd-8f36-67a1ac4cfce2:cf72ea6c-0637-4072-9cae-32082dcc9242
+  ReservedCode1: ""
+  ContentPropagator: 001191340100MA8QP9WJ5400000
+  PropagateID: 9058b363-44c5-41fd-8f36-67a1ac4cfce2:cf72ea6c-0637-4072-9cae-32082dcc9242
+  ReservedCode2: ""
+---

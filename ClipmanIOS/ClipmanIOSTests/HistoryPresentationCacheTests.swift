@@ -1,6 +1,6 @@
 import XCTest
 import UIKit
-@testable import Clipman
+@testable import ClipVault
 
 final class HistoryPresentationCacheTests: XCTestCase {
     @MainActor

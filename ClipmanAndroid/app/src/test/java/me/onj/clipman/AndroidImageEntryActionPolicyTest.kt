@@ -24,7 +24,7 @@ class AndroidImageEntryActionPolicyTest {
     fun genericFilenameIncludesDateAndSanitizedDevice() {
         val image = EmbeddedImageData("Clipboard image.png", "Image", "image/png", onePixelPng, 1, 1, true)
         val filename = AndroidImageEntryActionPolicy.exportFilename(image, "Andre's/Phone", 1_754_041_506_000)
-        assertTrue(filename.startsWith("Clipman image "))
+        assertTrue(filename.startsWith("Paxclip image "))
         assertTrue(filename.contains("Andre_s_Phone"))
         assertTrue(filename.endsWith(".png"))
         assertTrue('/' !in filename)

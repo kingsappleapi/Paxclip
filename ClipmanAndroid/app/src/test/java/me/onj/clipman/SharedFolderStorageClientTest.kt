@@ -45,7 +45,7 @@ class SharedFolderStorageClientTest {
         val backend = FakeSharedFolderBackend(
             mutableMapOf(
                 LocalHistoryStore.coreFileName to encoded("one", "Phone"),
-                "clipman-history (conflicted copy).clipdb" to encoded("two", "Tablet")
+                "clipvault-history (conflicted copy).clipdb" to encoded("two", "Tablet")
             )
         )
         val client = SharedFolderStorageClient(backend, password)
@@ -58,7 +58,7 @@ class SharedFolderStorageClientTest {
     @Test
     fun providerCaseChangesDoNotHideCanonicalHistory() {
         val backend = FakeSharedFolderBackend(
-            mutableMapOf("CLIPMAN-HISTORY.CLIPDB" to encoded("one", "Case changed"))
+            mutableMapOf("CLIPVAULT-HISTORY.CLIPDB" to encoded("one", "Case changed"))
         )
 
         val downloaded = SharedFolderStorageClient(backend, password).download()
@@ -81,13 +81,13 @@ class SharedFolderStorageClientTest {
     fun conflictMatcherDoesNotTreatArbitraryFilesAsHistory() {
         assertTrue(
             SharedFolderStorageClient.isConflictSibling(
-                "clipman-history (Pixel conflict).clipdb",
+                "clipvault-history (Pixel conflict).clipdb",
                 LocalHistoryStore.coreFileName
             )
         )
         assertFalse(
             SharedFolderStorageClient.isConflictSibling(
-                "clipman-history-backup.clipdb",
+                "clipvault-history-backup.clipdb",
                 LocalHistoryStore.coreFileName
             )
         )

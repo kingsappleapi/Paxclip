@@ -1,6 +1,6 @@
 import Darwin
 import XCTest
-@testable import Clipman
+@testable import ClipVault
 
 final class LinkDisplayTests: XCTestCase {
     func testGeneratedLabelUsesLastMeaningfulDecodedSegmentWithoutDuplicatingHost() throws {
@@ -22,14 +22,14 @@ final class LinkDisplayTests: XCTestCase {
 
     func testExactCrossPlatformRowContract() throws {
         let issue = try XCTUnwrap(URL(string: "https://github.com/OnjLouis/Clipman/issues/50"))
-        XCTAssertEqual(LinkDisplay.rowText(for: issue, name: ""), "Issues 50; github.com/OnjLouis/Clipman/issues/50")
+        XCTAssertEqual(LinkDisplay.rowText(for: issue, name: ""), "Issues 50; github.com/OnjLouis/Paxclip/issues/50")
 
         let dated = try XCTUnwrap(URL(string: "https://example.com/2024/03/how-to-fix-the-thing"))
         XCTAssertEqual(LinkDisplay.rowText(for: dated, name: ""), "How to fix the thing; example.com/2024/03/how-to-fix-the-thing")
 
         let root = try XCTUnwrap(URL(string: "https://www.example.com/"))
         XCTAssertEqual(LinkDisplay.rowText(for: root, name: ""), "example.com")
-        XCTAssertEqual(LinkDisplay.rowText(for: issue, name: " Doug proposal "), "Doug proposal; github.com/OnjLouis/Clipman/issues/50")
+        XCTAssertEqual(LinkDisplay.rowText(for: issue, name: " Doug proposal "), "Doug proposal; github.com/OnjLouis/Paxclip/issues/50")
     }
 
     func testWebsiteTitleTargetRequiresTheEntireEntryToMatchOneSelectedLink() throws {

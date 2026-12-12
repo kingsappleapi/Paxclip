@@ -10,7 +10,7 @@ protocol FileHistoryStoreDelegate: AnyObject {
 final class FileHistoryStore: @unchecked Sendable {
     weak var delegate: FileHistoryStoreDelegate?
 
-    private let queue = DispatchQueue(label: "Clipman.FileHistoryStore")
+    private let queue = DispatchQueue(label: "ClipVault.FileHistoryStore")
     private var database = FileClipboardDatabase()
     private var password = ""
     private var passwordLocked = false

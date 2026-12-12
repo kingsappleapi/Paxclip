@@ -32,7 +32,7 @@ object ClipDatabaseFile {
     }
 
     /**
-     * Reads the plaintext payload of a Clipman container without assuming it
+     * Reads the plaintext payload of a Paxclip container without assuming it
      * is a history database. The sync rules document of sync-rules-spec.md
      * section 4 uses the identical container with a different payload.
      */
@@ -94,18 +94,18 @@ object ClipDatabaseFile {
                 var offset = 0
                 while (offset < decoded.size) {
                     val count = gzip.read(decoded, offset, decoded.size - offset)
-                    if (count < 0) throw IllegalArgumentException("The compressed Clipman database ended unexpectedly.")
+                    if (count < 0) throw IllegalArgumentException("The compressed Paxclip database ended unexpectedly.")
                     offset += count
                 }
                 if (gzip.read() != -1) {
-                    throw IllegalArgumentException("The Clipman database changed while it was being decompressed.")
+                    throw IllegalArgumentException("The Paxclip database changed while it was being decompressed.")
                 }
             }
             return decoded.toString(Charsets.UTF_8)
         } catch (error: DatabaseExpansionLimitException) {
             throw error
         } catch (error: IOException) {
-            throw IllegalArgumentException("The Clipman database could not be decompressed.", error)
+            throw IllegalArgumentException("The Paxclip database could not be decompressed.", error)
         }
     }
 
@@ -119,7 +119,7 @@ object ClipDatabaseFile {
                 total += count
                 if (total > maxDecompressedDatabaseBytes) {
                     throw DatabaseExpansionLimitException(
-                        "The Clipman database exceeds the 256 MiB decompressed size limit."
+                        "The Paxclip database exceeds the 256 MiB decompressed size limit."
                     )
                 }
             }
@@ -129,16 +129,16 @@ object ClipDatabaseFile {
 
     private fun readEncryptedText(bytes: ByteArray, password: String): String {
         if (password.isEmpty()) {
-            throw DatabasePasswordRequiredException("This Clipman database is encrypted and needs its history password.")
+            throw DatabasePasswordRequiredException("This Paxclip database is encrypted and needs its history password.")
         }
         if (bytes.size < encryptedMagic.size + 1 + 16 + 16 + 32) {
-            throw IllegalArgumentException("The encrypted Clipman database is incomplete.")
+            throw IllegalArgumentException("The encrypted Paxclip database is incomplete.")
         }
 
         var offset = encryptedMagic.size
         val version = bytes[offset++].toInt() and 0xff
         if (version != 1) {
-            throw IllegalArgumentException("This encrypted Clipman database uses an unsupported format.")
+            throw IllegalArgumentException("This encrypted Paxclip database uses an unsupported format.")
         }
 
         val salt = bytes.copyOfRange(offset, offset + 16)
@@ -151,7 +151,7 @@ object ClipDatabaseFile {
         val keys = deriveKeys(password, salt)
         val expected = hmacSha256(keys.macKey, signed)
         if (!MessageDigest.isEqual(expected, hmac)) {
-            throw DatabasePasswordRequiredException("The Clipman database password is incorrect.")
+            throw DatabasePasswordRequiredException("The Paxclip database password is incorrect.")
         }
 
         val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
@@ -200,14 +200,14 @@ object ClipDatabaseFile {
 
     internal fun requireDatabaseBlobSize(byteCount: Long) {
         if (byteCount > maxDatabaseBlobBytes) {
-            throw DatabaseSizeLimitException("The Clipman database exceeds the 272 MiB container size limit.")
+            throw DatabaseSizeLimitException("The Paxclip database exceeds the 272 MiB container size limit.")
         }
     }
 
     internal fun requireSerializedJsonSize(byteCount: Long) {
         if (byteCount > maxDecompressedDatabaseBytes) {
             throw DatabaseExpansionLimitException(
-                "The Clipman database exceeds the 256 MiB decompressed size limit."
+                "The Paxclip database exceeds the 256 MiB decompressed size limit."
             )
         }
     }
@@ -219,7 +219,7 @@ object ClipDatabaseFile {
     ): ByteArray {
         require(maximumBytes >= 0) { "The database read limit cannot be negative." }
         if (declaredLength > maximumBytes.toLong()) {
-            throw DatabaseSizeLimitException("The Clipman database exceeds the 272 MiB container size limit.")
+            throw DatabaseSizeLimitException("The Paxclip database exceeds the 272 MiB container size limit.")
         }
 
         val initialCapacity = when {
@@ -235,7 +235,7 @@ object ClipDatabaseFile {
             if (count == 0) continue
             total += count.toLong()
             if (total > maximumBytes.toLong()) {
-                throw DatabaseSizeLimitException("The Clipman database exceeds the 272 MiB container size limit.")
+                throw DatabaseSizeLimitException("The Paxclip database exceeds the 272 MiB container size limit.")
             }
             output.write(buffer, 0, count)
         }
@@ -312,7 +312,7 @@ object ClipDatabaseFile {
 
         private fun requireCapacity(additionalBytes: Int) {
             if (count.toLong() + additionalBytes > maximumBytes) {
-                throw DatabaseSizeLimitException("The Clipman database exceeds the 272 MiB container size limit.")
+                throw DatabaseSizeLimitException("The Paxclip database exceeds the 272 MiB container size limit.")
             }
         }
     }

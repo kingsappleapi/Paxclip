@@ -2,7 +2,7 @@ import AppKit
 import Carbon
 import XCTest
 import ClipmanCore
-@testable import Clipman
+@testable import ClipVault
 
 final class ContextHelpTests: XCTestCase {
     @MainActor func testPreviewDetailsHelpFollowsSelectedProperty() {
@@ -225,7 +225,7 @@ final class ContextHelpTests: XCTestCase {
     }
 
     @MainActor func testAdvancedDialogControlsHaveTailoredHelp() {
-        for title in ["History status", "Selected entry group", "Clipman diagnostics report", "Current history password",
+        for title in ["History status", "Selected entry group", "Paxclip diagnostics report", "Current history password",
                       "Import file history password", "Export password choice", "New export password",
                       "Confirm new export password", "Continue", "Unlock"] {
             XCTAssertFalse(ContextHelp.description(title: title, hint: nil).hasPrefix("Use the focused control"), title)

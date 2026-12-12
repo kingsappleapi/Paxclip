@@ -25,19 +25,19 @@ class AndroidImageShareTest {
             AndroidImageSharePolicy.rejectionMessage(AndroidImageSharePolicy.actionSend, "image/png", 0)
         )
         assertEquals(
-            "Clipman can add one shared photo at a time.",
+            "Paxclip can add one shared photo at a time.",
             AndroidImageSharePolicy.rejectionMessage(AndroidImageSharePolicy.actionSend, "image/png", 2)
         )
         assertEquals(
-            "Clipman can add one shared photo at a time.",
+            "Paxclip can add one shared photo at a time.",
             AndroidImageSharePolicy.rejectionMessage(AndroidImageSharePolicy.actionSendMultiple, "image/png", 1)
         )
         assertEquals(
-            "Share a photo in PNG or JPEG format to Clipman.",
+            "Share a photo in PNG or JPEG format to Paxclip.",
             AndroidImageSharePolicy.rejectionMessage(AndroidImageSharePolicy.actionSend, "text/plain", 1)
         )
         assertEquals(
-            "This share action is not supported by Clipman.",
+            "This share action is not supported by Paxclip.",
             AndroidImageSharePolicy.rejectionMessage("android.intent.action.VIEW", "image/png", 1)
         )
     }

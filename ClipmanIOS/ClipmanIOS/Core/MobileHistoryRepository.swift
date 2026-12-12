@@ -59,9 +59,9 @@ enum MobileSyncRulesError: Error, LocalizedError, Sendable {
         case .notConfigured:
             "Synchronized history is not configured."
         case .notAvailable:
-            "Sync rules are not set up in synchronized storage yet. Use Clipman on a desktop to create them."
+            "Sync rules are not set up in synchronized storage yet. Use Paxclip on a desktop to create them."
         case .readOnlyDocument:
-            "These sync rules were written by a newer version of Clipman. Update Clipman on this device to change them."
+            "These sync rules were written by a newer version of Paxclip. Update Paxclip on this device to change them."
         case .invalid(let reason):
             reason
         }
@@ -348,7 +348,7 @@ actor MobileHistoryRepository: MobileHistoryRepositoryProtocol {
         )
     }
 
-    /// The single-bucket synchronization Clipman has always performed. It stays
+    /// The single-bucket synchronization Paxclip has always performed. It stays
     /// exactly as it was: with rules absent or disabled, this device behaves like
     /// a client without the feature (spec section 7).
     private func legacySynchronize(
@@ -849,7 +849,7 @@ actor MobileHistoryRepository: MobileHistoryRepositoryProtocol {
         guard let channelClient = client.historyChannel(key, password: password) else {
             throw MobileMutationError(
                 localSaved: true,
-                message: "Clipman cannot address the \(key) channel in \(client.storageName). Check the synchronized storage and history password."
+                message: "Paxclip cannot address the \(key) channel in \(client.storageName). Check the synchronized storage and history password."
             )
         }
         var state = try await downloadChannel(
@@ -1257,7 +1257,7 @@ actor MobileHistoryRepository: MobileHistoryRepositoryProtocol {
             appropriateFor: nil,
             create: createDirectory
         )
-        let directory = base.appendingPathComponent("Clipman", isDirectory: true)
+        let directory = base.appendingPathComponent("ClipVault", isDirectory: true)
         if createDirectory {
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         }
@@ -1270,7 +1270,7 @@ actor MobileHistoryRepository: MobileHistoryRepositoryProtocol {
     }
 
     private func localDatabaseURL(createDirectory: Bool) throws -> URL {
-        try clipmanFileURL(named: "clipman-history.clipdb", createDirectory: createDirectory)
+        try clipmanFileURL(named: "clipvault-history.clipdb", createDirectory: createDirectory)
     }
 
     private func channelCacheURL(key: String, createDirectory: Bool) throws -> URL {

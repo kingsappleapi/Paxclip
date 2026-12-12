@@ -1,0 +1,1212 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Text;
+using System.Threading;
+
+namespace Clipman
+{
+    internal sealed class FileTransferActivity
+    {
+        public string TransferId;
+        public string Direction;
+        public string PeerName;
+        public string State;
+        public string CurrentEntry;
+        public string Summary;
+        public string ErrorMessage;
+        public long BytesTransferred;
+        public long TotalBytes;
+        public long BytesPerSecond;
+        public int EntriesCompleted;
+        public int TotalEntries;
+        public DateTime StartedUtc;
+        public DateTime UpdatedUtc;
+
+        public FileTransferActivity()
+        {
+            TransferId = string.Empty;
+            Direction = FileTransferTaskRecord.DirectionSend;
+            PeerName = string.Empty;
+            State = FileTransferStates.Created;
+            CurrentEntry = string.Empty;
+            Summary = string.Empty;
+            ErrorMessage = string.Empty;
+            StartedUtc = DateTime.UtcNow;
+            UpdatedUtc = StartedUtc;
+        }
+
+        public bool IsFinished
+        {
+            get
+            {
+                return State == FileTransferStates.Completed ||
+                       State == FileTransferStates.ClipboardReady ||
+                       State == FileTransferStates.Failed ||
+                       State == FileTransferStates.Cancelled ||
+                       State == FileTransferStates.Expired;
+            }
+        }
+
+        public string StateLabel
+        {
+            get
+            {
+                switch ((State ?? string.Empty).ToUpperInvariant())
+                {
+                    case FileTransferStates.Created: return Localization.T("Waiting");
+                    case FileTransferStates.ManifestSent: return Localization.T("Contacting device");
+                    case FileTransferStates.Accepted: return Localization.T("Accepted");
+                    case FileTransferStates.Transferring: return Localization.T("Transferring");
+                    case FileTransferStates.Verifying: return Localization.T("Checking files");
+                    case FileTransferStates.Completed: return Localization.T("Completed");
+                    case FileTransferStates.ClipboardReady: return Localization.T("On the clipboard");
+                    case FileTransferStates.Failed: return Localization.T("Failed");
+                    case FileTransferStates.Cancelled: return Localization.T("Cancelled");
+                    case FileTransferStates.Paused: return Localization.T("Interrupted");
+                    case FileTransferStates.Expired: return Localization.T("Expired");
+                    default: return State ?? string.Empty;
+                }
+            }
+        }
+    }
+
+    /// <summary>One queued send: either a set of paths from a file manager, or plain clipboard text.</summary>
+    internal sealed class FileTransferJob
+    {
+        public string TransferId;
+        public List<string> Paths;
+        public string Text;
+
+        public bool IsText
+        {
+            get { return Text != null; }
+        }
+    }
+
+    /// <summary>
+    /// Wires the clipboard, the LAN endpoint and the cache together. Copying files queues a transfer
+    /// to the paired device; receiving publishes the verified files to the clipboard. Everything is
+    /// opt-in and inert while <see cref="AppSettings.FileTransferEnabled"/> is off.
+    /// </summary>
+    internal sealed class FileTransferService : IDisposable
+    {
+        private readonly object sync = new object();
+        private readonly AppSettings settings;
+        private readonly string dataDirectory;
+        private readonly Func<IList<string>, bool> publishClipboard;
+        private readonly Action<string, Exception> log;
+        private readonly Func<string> deviceNameProvider;
+        private readonly Dictionary<string, FileTransferActivity> activities = new Dictionary<string, FileTransferActivity>(StringComparer.Ordinal);
+        private readonly Queue<FileTransferJob> pending = new Queue<FileTransferJob>();
+        private readonly Timer maintenanceTimer;
+
+        private FileTransferIdentity identity;
+        private FileTransferTrustStore trust;
+        private FileTransferCache cache;
+        private FileTransferHistoryStore history;
+        private FileTransferEndpoint endpoint;
+        private FileTransferDiscovery discovery;
+        private Thread worker;
+        private bool stopping;
+        private int runningSends;
+        private List<string> lastPublishedPaths = new List<string>();
+        private DateTime lastPublishedUtc = DateTime.MinValue;
+        private string lastPublishedText = string.Empty;
+        private DateTime lastPublishedTextUtc = DateTime.MinValue;
+
+        public string LastError { get; private set; }
+        public bool Running { get; private set; }
+
+        /// <summary>Publishes received clipboard text. Supplied by the application once the UI exists.</summary>
+        public Func<string, bool> PublishTextClipboard { get; set; }
+
+        /// <summary>
+        /// Called on a background thread when another device asks to pair. The application shows the
+        /// prompt on its UI thread and returns the user's answer.
+        /// </summary>
+        public Func<FileTransferPairRequest, bool> PairRequestApprover { get; set; }
+
+        public event EventHandler Changed;
+
+        public FileTransferService(AppSettings settings, string dataDirectory,
+            Func<IList<string>, bool> publishClipboard, Action<string, Exception> logBuilder, Func<string> deviceNameProvider)
+        {
+            if (settings == null) throw new ArgumentNullException("settings");
+            this.settings = settings;
+            this.dataDirectory = dataDirectory;
+            this.publishClipboard = publishClipboard;
+            this.log = logBuilder;
+            this.deviceNameProvider = deviceNameProvider;
+            LastError = string.Empty;
+            maintenanceTimer = new Timer(delegate { Maintain(); }, null, 600000, 600000);
+        }
+
+        public bool Enabled
+        {
+            get { return settings.FileTransferEnabled; }
+        }
+
+        public int ListenPort
+        {
+            get
+            {
+                var local = endpoint;
+                return local == null ? 0 : local.Port;
+            }
+        }
+
+        public bool PairingOpen
+        {
+            get
+            {
+                var local = endpoint;
+                return local != null && local.PairingOpen;
+            }
+        }
+
+        public string LocalDeviceId
+        {
+            get
+            {
+                var local = identity;
+                return local == null ? string.Empty : local.DeviceId;
+            }
+        }
+
+        public string LocalDeviceName
+        {
+            get
+            {
+                var local = identity;
+                return local == null ? (deviceNameProvider == null ? string.Empty : deviceNameProvider()) : local.Name;
+            }
+        }
+
+        /// <summary>Starts or stops the listener to match the current settings.</summary>
+        public void ApplySettings()
+        {
+            lock (sync)
+            {
+                if (!settings.FileTransferEnabled)
+                {
+                    StopLocked();
+                    OnChanged();
+                    return;
+                }
+                try
+                {
+                    EnsureInfrastructureLocked();
+                    if (endpoint == null)
+                    {
+                        var limits = LimitsFor(settings);
+                        var local = new FileTransferEndpoint(identity, trust, cache, limits,
+                            delegate { return settings.FileTransferAutoReceive; }, log);
+                        local.Completed += EndpointCompleted;
+                        local.Paired += EndpointPaired;
+                        local.PairRequestApprover = ApprovePairRequest;
+                        StartEndpointLocked(local);
+                        endpoint = local;
+                        Running = true;
+                        LastError = string.Empty;
+                    }
+                    if (settings.FileTransferDiscoveryEnabled) EnsureDiscoveryLocked();
+                    else StopDiscoveryLocked();
+                    cache.MaximumBytes = settings.FileTransferCacheMaxBytes;
+                    cache.Retention = TimeSpan.FromHours(Math.Max(1, settings.FileTransferRetentionHours));
+                    EnsureWorkerLocked();
+                }
+                catch (Exception ex)
+                {
+                    if (!(ex is IOException || ex is UnauthorizedAccessException || ex is System.Net.Sockets.SocketException ||
+                          ex is System.Security.Cryptography.CryptographicException || ex is InvalidOperationException))
+                    {
+                        throw;
+                    }
+                    Running = false;
+                    LastError = "File transfer could not start: " + ex.Message;
+                    if (log != null) log("Paxclip could not start the file-transfer listener.", ex);
+                }
+                OnChanged();
+            }
+        }
+
+        /// <summary>
+        /// Called for every captured file event. Only deliberate copies are sent, and an echo of the
+        /// paths Paxclip itself just published is ignored.
+        /// </summary>
+        public void QueueClipboardCopy(IList<string> paths, string operation)
+        {
+            if (!settings.FileTransferEnabled) return;
+            if (paths == null || paths.Count == 0) return;
+            if (!IsCopyOperation(operation)) return;
+            if (IsOwnClipboardWrite(paths)) return;
+            var targets = TargetDevices();
+            if (targets.Count == 0)
+            {
+                LastError = "No paired device is available yet. Pair a device in File transfer settings.";
+                OnChanged();
+                return;
+            }
+            var copy = paths.Where(path => !string.IsNullOrWhiteSpace(path)).Select(path => path.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (copy.Count == 0) return;
+
+            lock (sync)
+            {
+                pending.Enqueue(new FileTransferJob { TransferId = FileTransferManifest.NewTransferId(), Paths = copy });
+                Monitor.PulseAll(sync);
+                EnsureWorkerLocked();
+            }
+            OnChanged();
+        }
+
+        /// <summary>
+        /// Called for every captured text event, so plain text reaches the paired device the same way
+        /// copied files do. Turned off with <see cref="AppSettings.FileTransferSyncText"/>.
+        /// </summary>
+        public void QueueTextCopy(string text)
+        {
+            if (!settings.FileTransferEnabled) return;
+            if (!settings.FileTransferSyncText) return;
+            if (string.IsNullOrEmpty(text)) return;
+            if (IsOwnTextWrite(text)) return;
+
+            var limits = LimitsFor(settings);
+            var bytes = Encoding.UTF8.GetByteCount(text);
+            if (limits.MaximumFileBytes > 0 && bytes > limits.MaximumFileBytes)
+            {
+                LastError = "This text is too large to share with another device.";
+                OnChanged();
+                return;
+            }
+
+            var targets = TargetDevices();
+            if (targets.Count == 0)
+            {
+                LastError = "No paired device is available yet. Pair a device in File transfer settings.";
+                OnChanged();
+                return;
+            }
+
+            lock (sync)
+            {
+                pending.Enqueue(new FileTransferJob
+                {
+                    TransferId = FileTransferManifest.NewTransferId(),
+                    Text = text
+                });
+                Monitor.PulseAll(sync);
+                EnsureWorkerLocked();
+            }
+            OnChanged();
+        }
+
+        /// <summary>True while the text on the clipboard is the one this device just published.</summary>
+        public bool IsOwnTextWrite(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            lock (sync)
+            {
+                if ((DateTime.UtcNow - lastPublishedTextUtc).TotalSeconds > 10) return false;
+                return string.Equals(lastPublishedText, text, StringComparison.Ordinal);
+            }
+        }
+
+        public static bool IsCopyOperation(string operation)
+        {
+            var value = (operation ?? string.Empty).Trim();
+            if (value.Length == 0) return true;
+            if (value.IndexOf("Move", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+            return value.IndexOf("Copy", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        public bool IsOwnClipboardWrite(IList<string> paths)
+        {
+            if (paths == null || paths.Count == 0) return false;
+            lock (sync)
+            {
+                if ((DateTime.UtcNow - lastPublishedUtc).TotalSeconds > 10) return false;
+                if (lastPublishedPaths.Count != paths.Count) return false;
+                var expected = new HashSet<string>(lastPublishedPaths, StringComparer.OrdinalIgnoreCase);
+                foreach (var path in paths)
+                {
+                    if (!expected.Contains((path ?? string.Empty).Trim())) return false;
+                }
+                return true;
+            }
+        }
+
+        public List<FileTransferDiscoveredPeer> DiscoveredPeers()
+        {
+            var local = discovery;
+            return local == null ? new List<FileTransferDiscoveredPeer>() : local.Peers();
+        }
+
+        /// <summary>
+        /// Copies an address found by discovery into the trust store so a paired device becomes
+        /// reachable without the user re-entering it after a network change.
+        /// </summary>
+        private void DiscoveryChanged(object sender, EventArgs args)
+        {
+            var local = discovery;
+            var store = trust;
+            if (local == null || store == null) return;
+            var found = local.Peers();
+            var known = store.Snapshot();
+            var updated = false;
+            foreach (var peer in found)
+            {
+                foreach (var device in known)
+                {
+                    if (!string.Equals(device.DeviceId, peer.DeviceId, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (string.Equals(device.Address, peer.Address, StringComparison.Ordinal) && device.Port == peer.Port) continue;
+                    store.NoteAddress(device.DeviceId, peer.Address, peer.Port);
+                    updated = true;
+                }
+            }
+            if (updated) OnChanged();
+        }
+
+        public List<FileTransferPairedDevice> Devices()
+        {
+            return trust == null ? new List<FileTransferPairedDevice>() : trust.Snapshot();
+        }
+
+        public void RemoveDevice(string deviceId)
+        {
+            if (trust == null || string.IsNullOrEmpty(deviceId)) return;
+            trust.Remove(deviceId);
+            OnChanged();
+        }
+
+        public void SetPreferred(string deviceId)
+        {
+            if (trust == null || string.IsNullOrEmpty(deviceId)) return;
+            trust.SetPreferred(deviceId);
+            OnChanged();
+        }
+
+        /// <summary>
+        /// Starts the listener so a device can be paired even while automatic file transfer is
+        /// off. This endpoint never accepts files while the feature is off, because the acceptance
+        /// callback also checks FileTransferEnabled. Discovery starts here too, whatever the
+        /// setting says, because the pairing dialog only works by listing nearby devices; the
+        /// preferences page reconciles both again when the dialog closes. Calling it again is
+        /// harmless.
+        /// </summary>
+        public bool EnsureRunningForPairing()
+        {
+            lock (sync)
+            {
+                if (endpoint != null)
+                {
+                    EnsureDiscoveryLocked();
+                    return true;
+                }
+                try
+                {
+                    EnsureInfrastructureLocked();
+                    var local = new FileTransferEndpoint(identity, trust, cache, LimitsFor(settings),
+                        delegate { return settings.FileTransferEnabled && settings.FileTransferAutoReceive; },
+                        log);
+                    local.Completed += EndpointCompleted;
+                    local.Paired += EndpointPaired;
+                    local.PairRequestApprover = ApprovePairRequest;
+                    StartEndpointLocked(local);
+                    endpoint = local;
+                    Running = true;
+                    LastError = string.Empty;
+                    EnsureDiscoveryLocked();
+                    OnChanged();
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    Running = false;
+                    LastError = "File transfer could not start: " + ex.Message;
+                    if (log != null) log("Paxclip could not start the file-transfer listener for pairing.", ex);
+                    OnChanged();
+                    return false;
+                }
+            }
+        }
+
+        public string BeginPairing()
+        {
+            var local = endpoint;
+            if (local == null)
+            {
+                LastError = "Turn on cross-device file clipboard before pairing.";
+                OnChanged();
+                return string.Empty;
+            }
+            var code = local.BeginPairing();
+            OnChanged();
+            return code;
+        }
+
+        public void EndPairing()
+        {
+            var local = endpoint;
+            if (local != null) local.EndPairing();
+            OnChanged();
+        }
+
+        public FileTransferPairingResult PairWith(string address, int port, string code)
+        {
+            var localIdentity = identity;
+            if (localIdentity == null)
+            {
+                var missing = new FileTransferPairingResult
+                {
+                    Reason = "not_enabled",
+                    Message = "Turn on cross-device file clipboard before pairing."
+                };
+                return missing;
+            }
+            var result = FileTransferPairingSession.Initiate(localIdentity, address, port, code, log);
+            if (result.Succeeded && trust != null)
+            {
+                trust.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, address, port);
+                OnChanged();
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Asks a device found on the network to pair. The other person approves the prompt there;
+        /// <paramref name="status"/> is called with "prompting" once the request is waiting for them.
+        /// </summary>
+        public FileTransferPairingResult PairWithAddress(string address, int port, string expectedDeviceId,
+            Action<string> status)
+        {
+            var localIdentity = identity;
+            if (localIdentity == null)
+            {
+                var missing = new FileTransferPairingResult
+                {
+                    Reason = "not_enabled",
+                    Message = "Turn on cross-device file clipboard before pairing."
+                };
+                return missing;
+            }
+
+            var store = trust;
+            var expectedPin = string.Empty;
+            if (store != null && !string.IsNullOrEmpty(expectedDeviceId))
+            {
+                var known = store.FindById(expectedDeviceId);
+                if (known != null) expectedPin = known.CertificatePin;
+            }
+
+            var result = FileTransferPairingSession.Request(localIdentity, address, port, expectedDeviceId,
+                expectedPin, ListenPort, status, log);
+            if (result.Succeeded && store != null)
+            {
+                store.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, address,
+                    result.PeerPort > 0 ? result.PeerPort : port);
+                OnChanged();
+            }
+            return result;
+        }
+
+        private bool ApprovePairRequest(FileTransferPairRequest request)
+        {
+            var approver = PairRequestApprover;
+            return approver != null && approver(request);
+        }
+
+        public List<FileTransferActivity> Activities(int maximum)
+        {
+            lock (sync)
+            {
+                var items = activities.Values.ToList();
+                items.Sort(delegate(FileTransferActivity left, FileTransferActivity right)
+                {
+                    return right.UpdatedUtc.CompareTo(left.UpdatedUtc);
+                });
+                return maximum > 0 && items.Count > maximum ? items.GetRange(0, maximum) : items;
+            }
+        }
+
+        public List<FileTransferHistoryEntry> RecentTransfers(int maximum)
+        {
+            return history == null ? new List<FileTransferHistoryEntry>() : history.Recent(maximum);
+        }
+
+        public long CacheBytes()
+        {
+            var local = cache;
+            return local == null ? 0 : local.TotalBytes();
+        }
+
+        public int ClearCache()
+        {
+            var local = cache;
+            if (local == null) return 0;
+            if (endpoint == null || !settings.FileTransferEnabled) return 0;
+            var removed = local.ClearFinished(new HashSet<string>(ActiveTransferIds(), StringComparer.Ordinal));
+            OnChanged();
+            return removed;
+        }
+
+        public int ClearHistory()
+        {
+            return history == null ? 0 : history.Clear();
+        }
+
+        public static FileTransferLimits LimitsFor(AppSettings settings)
+        {
+            // Chunk size stays at the protocol default; a receiver may always lower it.
+            return FileTransferLimits.Default();
+        }
+
+        /// <summary>
+        /// The port to listen on. A paired device reaches this machine through its saved address, so
+        /// the port has to survive a restart; deriving it from the device id keeps it stable without
+        /// writing settings. A busy port falls back to a system-assigned one.
+        /// </summary>
+        private int PreferredListenPort()
+        {
+            if (settings.FileTransferListenPort > 0) return settings.FileTransferListenPort;
+            if (identity == null || string.IsNullOrEmpty(identity.DeviceId)) return 0;
+            var hash = 0;
+            var id = identity.DeviceId;
+            for (var index = 0; index < id.Length; index++)
+            {
+                hash = (hash * 31 + id[index]) & 0x7FFFFFFF;
+            }
+            return 33000 + (hash % 2000);
+        }
+
+        private void StartEndpointLocked(FileTransferEndpoint endpoint)
+        {
+            var preferred = PreferredListenPort();
+            if (preferred <= 0)
+            {
+                endpoint.Start(IPAddress.Any, 0);
+                return;
+            }
+            try
+            {
+                endpoint.Start(IPAddress.Any, preferred);
+            }
+            catch (System.Net.Sockets.SocketException ex)
+            {
+                if (log != null)
+                {
+                    log("Paxclip could not bind its stable listening port " + preferred +
+                        "; falling back to a system-assigned port.", ex);
+                }
+                endpoint.Start(IPAddress.Any, 0);
+            }
+        }
+
+        private void EnsureInfrastructureLocked()
+        {
+            if (identity == null)
+            {
+                identity = FileTransferIdentity.LoadOrCreate(Path.Combine(dataDirectory, "Identity"),
+                    deviceNameProvider == null ? Environment.MachineName : deviceNameProvider());
+            }
+            if (trust == null) trust = new FileTransferTrustStore(dataDirectory);
+            if (cache == null)
+            {
+                cache = new FileTransferCache(string.IsNullOrWhiteSpace(settings.FileTransferCacheDirectory)
+                        ? Path.Combine(dataDirectory, "FileTransferCache")
+                        : settings.FileTransferCacheDirectory,
+                    settings.FileTransferCacheMaxBytes,
+                    TimeSpan.FromHours(Math.Max(1, settings.FileTransferRetentionHours)));
+            }
+            if (history == null) history = new FileTransferHistoryStore(dataDirectory);
+        }
+
+        private void EnsureWorkerLocked()
+        {
+            if (worker != null) return;
+            stopping = false;
+            worker = new Thread(WorkerLoop) { IsBackground = true, Name = "ClipVault file transfer sender" };
+            worker.Start();
+        }
+
+        private void StopLocked()
+        {
+            stopping = true;
+            StopDiscoveryLocked();
+            if (endpoint != null)
+            {
+                try { endpoint.Dispose(); } catch { }
+                endpoint = null;
+            }
+            Monitor.PulseAll(sync);
+            worker = null;
+            runningSends = 0;
+            Running = false;
+            pending.Clear();
+        }
+
+        private void EnsureDiscoveryLocked()
+        {
+            if (discovery != null || endpoint == null || identity == null) return;
+            var local = new FileTransferDiscovery(log);
+            local.Changed += DiscoveryChanged;
+            local.Start(endpoint.Port, identity.DeviceId, identity.Name);
+            discovery = local;
+            if (!local.Running && log != null && !string.IsNullOrEmpty(local.LastError))
+            {
+                log(local.LastError, null);
+            }
+        }
+
+        private void StopDiscoveryLocked()
+        {
+            if (discovery == null) return;
+            try
+            {
+                discovery.Changed -= DiscoveryChanged;
+                discovery.Dispose();
+            }
+            catch { }
+            discovery = null;
+        }
+
+        private void WorkerLoop()
+        {
+            while (true)
+            {
+                FileTransferJob next;
+                lock (sync)
+                {
+                    if (stopping) return;
+                    while (!stopping && (pending.Count == 0 || runningSends >= Math.Max(1, settings.FileTransferMaxConcurrentTransfers)))
+                    {
+                        Monitor.Wait(sync, 1000);
+                        if (stopping) return;
+                    }
+                    next = pending.Dequeue();
+                    runningSends++;
+                }
+                ThreadPool.QueueUserWorkItem(delegate(object state)
+                {
+                    var job = (FileTransferJob)state;
+                    try
+                    {
+                        ExecuteSend(job);
+                    }
+                    catch (Exception ex)
+                    {
+                        if (log != null) log("Paxclip file transfer failed unexpectedly.", ex);
+                        LastError = "A file transfer failed unexpectedly: " + ex.Message;
+                    }
+                    finally
+                    {
+                        lock (sync)
+                        {
+                            runningSends--;
+                            Monitor.PulseAll(sync);
+                        }
+                        OnChanged();
+                    }
+                }, next);
+            }
+        }
+
+        private List<FileTransferPairedDevice> TargetDevices()
+        {
+            var devices = Devices();
+            var local = discovery;
+            if (local != null)
+            {
+                foreach (var device in devices)
+                {
+                    // A paired device may still be missing an address, or have a stale port from an
+                    // older build that recorded its own listener. Discovery knows the current one.
+                    if (!string.IsNullOrEmpty(device.Address) && device.Port > 0) continue;
+                    var found = local.FindByDeviceId(device.DeviceId);
+                    if (found != null && found.Address.Length > 0 && found.Port > 0)
+                    {
+                        device.Address = found.Address;
+                        device.Port = found.Port;
+                        trust.NoteAddress(device.DeviceId, found.Address, found.Port);
+                    }
+                }
+            }
+            var all = devices.Where(device => !string.IsNullOrEmpty(device.Address) && device.Port > 0).ToList();
+            if (all.Count == 0) return all;
+            if (settings.FileTransferBroadcastToAll) return all;
+            var preferred = all.FirstOrDefault(device => device.Preferred);
+            if (preferred != null) return new List<FileTransferPairedDevice> { preferred };
+            return new List<FileTransferPairedDevice> { all[0] };
+        }
+
+        /// <summary>
+        /// Text travels as a one-file transfer of a temporary UTF-8 file, so the checksum, resume and
+        /// cache code stay exactly the same. The manifest marks it as text, and the receiver puts the
+        /// content on the clipboard instead of leaving a file behind.
+        /// </summary>
+        private void ExecuteSend(FileTransferJob job)
+        {
+            string temporaryPath = null;
+            try
+            {
+                var paths = job.Paths;
+                if (job.IsText)
+                {
+                    temporaryPath = Path.Combine(Path.GetTempPath(), "clipvault-text-" + job.TransferId + ".txt");
+                    File.WriteAllText(temporaryPath, job.Text, new UTF8Encoding(false));
+                    paths = new List<string> { temporaryPath };
+                }
+                if (paths == null || paths.Count == 0) return;
+                ExecuteSendCore(job.TransferId, paths, job.IsText, job.Text);
+            }
+            finally
+            {
+                if (temporaryPath != null)
+                {
+                    try { File.Delete(temporaryPath); } catch { }
+                }
+            }
+        }
+
+        private void ExecuteSendCore(string transferId, List<string> paths, bool isText, string text)
+        {
+            var localIdentity = identity;
+            var targets = TargetDevices();
+            var activity = new FileTransferActivity
+            {
+                TransferId = transferId,
+                Direction = FileTransferTaskRecord.DirectionSend,
+                PeerName = targets.Count == 1 ? targets[0].Name : targets.Count + " devices",
+                State = FileTransferStates.Created,
+                TotalEntries = paths.Count
+            };
+            lock (sync) activities[transferId] = activity;
+
+            if (targets.Count == 0)
+            {
+                LastError = "No paired device is reachable. Pair a device in File transfer settings.";
+                activity.State = FileTransferStates.Failed;
+                activity.ErrorMessage = LastError;
+                RecordHistory(activity, targets);
+                return;
+            }
+
+            var options = new FileTransferScanner.ScanOptions
+            {
+                Limits = LimitsFor(settings),
+                SourceDeviceId = localIdentity == null ? string.Empty : localIdentity.DeviceId,
+                SourceDeviceName = localIdentity == null ? string.Empty : localIdentity.Name,
+                LifetimeMilliseconds = Math.Max(1, settings.FileTransferRetentionHours) * 60L * 60L * 1000L,
+                ChunkSize = FileTransferProtocol.DefaultChunkSize
+            };
+            var scan = FileTransferScanner.Scan(paths, options);
+            if (!scan.Succeeded)
+            {
+                LastError = scan.ErrorMessage;
+                activity.State = FileTransferStates.Failed;
+                activity.ErrorMessage = scan.ErrorMessage;
+                RecordHistory(activity, targets);
+                return;
+            }
+            var manifest = scan.Manifest;
+            manifest.TransferId = transferId;
+            if (isText)
+            {
+                manifest.Payload = FileTransferProtocol.PayloadText;
+                manifest.RootName = "Clipboard-text.txt";
+            }
+            activity.TotalBytes = manifest.TotalBytes;
+            activity.TotalEntries = manifest.Entries.Count;
+            activity.Summary = isText ? DescribeText(text) : manifest.DescribeSummary();
+            activity.CurrentEntry = manifest.RootName;
+            if (scan.Skipped.Count > 0)
+            {
+                activity.ErrorMessage = scan.Skipped.Count + " item(s) were skipped, such as links or special files.";
+            }
+
+            var source = FileTransferSourceSet.FromScan(scan);
+            var report = new Action<FileTransferProgress>(delegate(FileTransferProgress progress)
+            {
+                lock (sync)
+                {
+                    activity.BytesTransferred = progress.BytesTransferred;
+                    activity.TotalBytes = progress.TotalBytes;
+                    activity.EntriesCompleted = progress.EntriesCompleted;
+                    activity.CurrentEntry = progress.CurrentEntry;
+                    activity.UpdatedUtc = DateTime.UtcNow;
+                    if (progress.BytesTransferred > 0 && activity.StartedUtc != default(DateTime))
+                    {
+                        var seconds = Math.Max(0.001, (DateTime.UtcNow - activity.StartedUtc).TotalSeconds);
+                        activity.BytesPerSecond = (long)(progress.BytesTransferred / seconds);
+                    }
+                }
+            });
+
+            foreach (var target in targets)
+            {
+                activity.PeerName = target.Name;
+                activity.State = FileTransferStates.Transferring;
+                activity.UpdatedUtc = DateTime.UtcNow;
+                OnChanged();
+
+                var result = FileTransferSession.Send(identity, trust, target, source, LimitsFor(settings), null,
+                    report);
+
+                // A device that restarted, or was paired by an older build, can have a stale saved
+                // port. Discovery sees the live one, so one retry is worth it before reporting a fail.
+                if (!result.Succeeded && !result.Cancelled && IsAddressFailure(result.Reason) &&
+                    RefreshTargetFromDiscovery(target))
+                {
+                    activity.State = FileTransferStates.Transferring;
+                    activity.UpdatedUtc = DateTime.UtcNow;
+                    OnChanged();
+                    result = FileTransferSession.Send(identity, trust, target, source, LimitsFor(settings), null,
+                        report);
+                }
+
+                activity.State = FileTransferStates.ToWire(result.State);
+                if (!result.Succeeded)
+                {
+                    activity.ErrorMessage = result.Message;
+                    LastError = result.Message;
+                }
+                else
+                {
+                    activity.BytesTransferred = manifest.TotalBytes;
+                    activity.State = FileTransferStates.Completed;
+                    LastError = string.Empty;
+                    trust.NoteAddress(target.DeviceId, target.Address, target.Port);
+                }
+                activity.UpdatedUtc = DateTime.UtcNow;
+                RecordHistory(activity, new List<FileTransferPairedDevice> { target });
+                OnChanged();
+            }
+        }
+
+        private static string DescribeText(string text)
+        {
+            var characters = text == null ? 0 : text.Length;
+            return "Clipboard text (" + characters.ToString() + " characters)";
+        }
+
+        private static bool IsAddressFailure(string reason)
+        {
+            return string.Equals(reason, "peer_unavailable", StringComparison.Ordinal) ||
+                   string.Equals(reason, "connection_failed", StringComparison.Ordinal);
+        }
+
+        /// <summary>Replaces a saved address with the live one, and reports whether anything changed.</summary>
+        private bool RefreshTargetFromDiscovery(FileTransferPairedDevice target)
+        {
+            var local = discovery;
+            if (local == null || target == null) return false;
+            var found = local.FindByDeviceId(target.DeviceId);
+            if (found == null || string.IsNullOrEmpty(found.Address) || found.Port <= 0) return false;
+            if (string.Equals(target.Address, found.Address, StringComparison.Ordinal) &&
+                target.Port == found.Port)
+            {
+                return false;
+            }
+            target.Address = found.Address;
+            target.Port = found.Port;
+            if (trust != null) trust.NoteAddress(target.DeviceId, found.Address, found.Port);
+            if (log != null)
+            {
+                log("Paxclip switched " + target.Name + " to its discovered address " + found.Address + ":" +
+                    found.Port + ".", null);
+            }
+            return true;
+        }
+
+        private void RecordHistory(FileTransferActivity activity, List<FileTransferPairedDevice> targets)
+        {
+            var store = history;
+            if (store == null) return;
+            var entry = new FileTransferHistoryEntry();
+            entry.Id = activity.TransferId;
+            entry.Direction = activity.Direction;
+            entry.PeerName = activity.PeerName;
+            entry.PeerDeviceId = targets.Count == 1 ? targets[0].DeviceId : string.Empty;
+            entry.Summary = string.IsNullOrEmpty(activity.Summary) ? activity.CurrentEntry : activity.Summary;
+            entry.FileCount = activity.EntriesCompleted;
+            entry.TotalBytes = activity.TotalBytes;
+            entry.State = activity.State;
+            entry.ErrorMessage = activity.ErrorMessage;
+            entry.StartedUtc = activity.StartedUtc;
+            entry.FinishedUtc = activity.UpdatedUtc;
+            try
+            {
+                store.Add(entry);
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                if (log != null) log("Paxclip could not save a file-transfer history record.", ex);
+            }
+        }
+
+        private void EndpointCompleted(object sender, FileTransferCompletedEventArgs args)
+        {
+            var result = args.Result;
+            if (result == null || result.Receiver == null) return;
+            var local = cache;
+            var store = history;
+            var activity = new FileTransferActivity
+            {
+                TransferId = result.Manifest.TransferId,
+                Direction = FileTransferTaskRecord.DirectionReceive,
+                PeerName = result.PeerName,
+                State = FileTransferStates.Completed,
+                TotalBytes = result.Manifest.TotalBytes,
+                BytesTransferred = result.Manifest.TotalBytes,
+                TotalEntries = result.Manifest.Entries.Count,
+                EntriesCompleted = result.Manifest.TotalFiles,
+                CurrentEntry = result.Manifest.RootName
+            };
+            lock (sync) activities[activity.TransferId] = activity;
+
+            if (!settings.FileTransferAutoReceive)
+            {
+                activity.State = FileTransferStates.Failed;
+                activity.ErrorMessage = "Automatic receive is off, so these files were not put on the clipboard.";
+                RecordHistory(activity, new List<FileTransferPairedDevice>());
+                OnChanged();
+                return;
+            }
+            if (string.Equals(result.Manifest.Payload, FileTransferProtocol.PayloadText, StringComparison.Ordinal))
+            {
+                FinishTextReceive(result, activity, store);
+                OnChanged();
+                return;
+            }
+            if (publishClipboard == null || result.PublishPaths.Count == 0)
+            {
+                activity.State = FileTransferStates.Failed;
+                activity.ErrorMessage = "The files arrived but the clipboard was not available.";
+                RecordHistory(activity, new List<FileTransferPairedDevice>());
+                OnChanged();
+                return;
+            }
+
+            var published = false;
+            for (var attempt = 0; attempt < 3 && !published; attempt++)
+            {
+                try
+                {
+                    published = publishClipboard(result.PublishPaths);
+                }
+                catch (Exception ex)
+                {
+                    if (log != null) log("Paxclip could not publish received files to the clipboard.", ex);
+                    published = false;
+                }
+                if (!published) Thread.Sleep(200);
+            }
+
+            if (published)
+            {
+                result.Receiver.MarkClipboardReady();
+                activity.State = FileTransferStates.ClipboardReady;
+                var until = DateTime.UtcNow.AddHours(Math.Max(1, settings.FileTransferRetentionHours));
+                if (local != null) local.ProtectAll(result.PublishPaths, until);
+                lock (sync)
+                {
+                    lastPublishedPaths = result.PublishPaths.ToList();
+                    lastPublishedUtc = DateTime.UtcNow;
+                }
+            }
+            else
+            {
+                activity.State = FileTransferStates.Completed;
+                activity.ErrorMessage = "The files were received, but another program was holding the clipboard.";
+            }
+            if (store != null)
+            {
+                var entry = new FileTransferHistoryEntry();
+                entry.Id = activity.TransferId;
+                entry.Direction = activity.Direction;
+                entry.PeerName = activity.PeerName;
+                entry.PeerDeviceId = result.PeerDeviceId;
+                entry.Summary = result.Manifest.DescribeSummary();
+                entry.FileCount = result.Manifest.TotalFiles;
+                entry.TotalBytes = result.Manifest.TotalBytes;
+                entry.State = activity.State;
+                entry.ErrorMessage = activity.ErrorMessage;
+                entry.StartedUtc = activity.StartedUtc;
+                entry.FinishedUtc = DateTime.UtcNow;
+                try
+                {
+                    store.Add(entry);
+                }
+                catch (Exception ex)
+                {
+                    if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                }
+            }
+            OnChanged();
+        }
+
+        /// <summary>
+        /// A received text manifest is one file in the cache. Read it straight to the clipboard, then
+        /// delete it: the user asked for text to paste, not for a file to keep.
+        /// </summary>
+        private void FinishTextReceive(FileTransferSessionResult result, FileTransferActivity activity,
+            FileTransferHistoryStore store)
+        {
+            var text = string.Empty;
+            try
+            {
+                if (result.PublishPaths.Count > 0 && File.Exists(result.PublishPaths[0]))
+                {
+                    text = File.ReadAllText(result.PublishPaths[0], Encoding.UTF8);
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                if (log != null) log("Paxclip could not read received clipboard text.", ex);
+            }
+
+            var published = false;
+            var publisher = PublishTextClipboard;
+            if (publisher != null && text.Length > 0)
+            {
+                for (var attempt = 0; attempt < 3 && !published; attempt++)
+                {
+                    try
+                    {
+                        published = publisher(text);
+                    }
+                    catch (Exception ex)
+                    {
+                        if (log != null) log("Paxclip could not put received text on the clipboard.", ex);
+                        published = false;
+                    }
+                    if (!published) Thread.Sleep(200);
+                }
+            }
+
+            if (published)
+            {
+                result.Receiver.MarkClipboardReady();
+                activity.State = FileTransferStates.ClipboardReady;
+                lock (sync)
+                {
+                    lastPublishedText = text;
+                    lastPublishedTextUtc = DateTime.UtcNow;
+                }
+            }
+            else
+            {
+                activity.State = FileTransferStates.Completed;
+                activity.ErrorMessage = "The text arrived, but another program was holding the clipboard.";
+            }
+
+            activity.Summary = DescribeText(text);
+            activity.CurrentEntry = DescribeText(text);
+            activity.TotalBytes = Encoding.UTF8.GetByteCount(text);
+            activity.BytesTransferred = activity.TotalBytes;
+            activity.UpdatedUtc = DateTime.UtcNow;
+
+            for (var index = 0; index < result.PublishPaths.Count; index++)
+            {
+                try { File.Delete(result.PublishPaths[index]); } catch { }
+            }
+
+            if (store != null)
+            {
+                var entry = new FileTransferHistoryEntry();
+                entry.Id = activity.TransferId;
+                entry.Direction = activity.Direction;
+                entry.PeerName = activity.PeerName;
+                entry.PeerDeviceId = result.PeerDeviceId;
+                entry.Summary = activity.Summary;
+                entry.FileCount = 1;
+                entry.TotalBytes = activity.TotalBytes;
+                entry.State = activity.State;
+                entry.ErrorMessage = activity.ErrorMessage;
+                entry.StartedUtc = activity.StartedUtc;
+                entry.FinishedUtc = DateTime.UtcNow;
+                try
+                {
+                    store.Add(entry);
+                }
+                catch (Exception ex)
+                {
+                    if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                }
+            }
+        }
+
+        private void EndpointPaired(object sender, FileTransferPairedEventArgs args)
+        {
+            if (log != null)
+            {
+                log("Paxclip paired with " + args.Name + ".", null);
+            }
+            OnChanged();
+        }
+
+        private void Maintain()
+        {
+            if (!settings.FileTransferEnabled) return;
+            var local = cache;
+            if (local == null) return;
+            try
+            {
+                var active = new HashSet<string>(ActiveTransferIds(), StringComparer.Ordinal);
+                local.CleanupExpired(active);
+                local.EnforceQuota(active);
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                if (log != null) log("Paxclip could not clean up the file-transfer cache.", ex);
+            }
+            OnChanged();
+        }
+
+        private List<string> ActiveTransferIds()
+        {
+            lock (sync)
+            {
+                return activities.Values.Where(activity => !activity.IsFinished)
+                    .Select(activity => FileTransferCache.SafeTransferId(activity.TransferId)).ToList();
+            }
+        }
+
+        private void OnChanged()
+        {
+            var handler = Changed;
+            if (handler == null) return;
+            try
+            {
+                handler(this, EventArgs.Empty);
+            }
+            catch
+            {
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (sync)
+            {
+                StopLocked();
+            }
+            maintenanceTimer.Dispose();
+            if (discovery != null)
+            {
+                try { discovery.Dispose(); } catch { }
+                discovery = null;
+            }
+            if (identity != null)
+            {
+                identity.Dispose();
+                identity = null;
+            }
+        }
+    }
+}

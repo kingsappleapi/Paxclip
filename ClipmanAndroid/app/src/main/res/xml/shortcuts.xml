@@ -3,12 +3,12 @@
     <shortcut
         android:shortcutId="quick_clip"
         android:enabled="true"
-        android:icon="@drawable/clipman_app_icon"
+        android:icon="@drawable/clipvault_app_icon"
         android:shortcutShortLabel="@string/quick_clip_short_label"
         android:shortcutLongLabel="@string/quick_clip_long_label">
         <intent
-            android:action="me.onj.clipman.action.QUICK_CLIP"
-            android:targetPackage="me.onj.clipman"
+            android:action="app.clipvault.action.QUICK_CLIP"
+            android:targetPackage="app.clipvault"
             android:targetClass="me.onj.clipman.MainActivity" />
     </shortcut>
 </shortcuts>

@@ -28,8 +28,8 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
     def test_runit_service_backup_excludes_live_supervision_state(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            service = root / "service" / "clipman-server"
-            backup = root / "backup" / "clipman-server"
+            service = root / "service" / "clipvault-server"
+            backup = root / "backup" / "clipvault-server"
             supervise = service / "supervise"
             supervise.mkdir(parents=True)
             (service / "run").write_text("persistent service definition", encoding="utf-8")
@@ -50,18 +50,18 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             app = root / "app"
-            helper = root / "bin" / "clipmanserver"
-            launcher = root / "bin" / "clipman-server"
-            service = root / "service" / "clipman-server"
+            helper = root / "bin" / "clipvaultserver"
+            launcher = root / "bin" / "clipvault-server"
+            service = root / "service" / "clipvault-server"
             backup = root / "backup"
-            update_service = service.parent / "clipman-server-update"
+            update_service = service.parent / "clipvault-server-update"
             for path in (
                 app,
                 service,
                 update_service,
                 backup / "app",
-                backup / "services" / "clipman-server",
-                backup / "services" / "clipman-server-update",
+                backup / "services" / "clipvault-server",
+                backup / "services" / "clipvault-server-update",
             ):
                 path.mkdir(parents=True)
             helper.parent.mkdir(parents=True, exist_ok=True)
@@ -76,14 +76,14 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
             (update_service / "supervise").mkdir()
             (update_service / "supervise" / "status").write_text("live updater state", encoding="utf-8")
             (backup / "app" / "clipman_server.py").write_text("original", encoding="utf-8")
-            (backup / "clipmanserver").write_text("original helper", encoding="utf-8")
-            (backup / "clipman-server").write_text("original launcher", encoding="utf-8")
-            (backup / "services" / "clipman-server" / "run").write_text("original run", encoding="utf-8")
-            (backup / "services" / "clipman-server" / "down").touch()
-            (backup / "services" / "clipman-server-update" / "run").write_text(
+            (backup / "clipvaultserver").write_text("original helper", encoding="utf-8")
+            (backup / "clipvault-server").write_text("original launcher", encoding="utf-8")
+            (backup / "services" / "clipvault-server" / "run").write_text("original run", encoding="utf-8")
+            (backup / "services" / "clipvault-server" / "down").touch()
+            (backup / "services" / "clipvault-server-update" / "run").write_text(
                 "original update run", encoding="utf-8"
             )
-            (backup / "services" / "clipman-server-update" / "down").touch()
+            (backup / "services" / "clipvault-server-update" / "down").touch()
 
             updater.restore_program_files(app, helper, launcher, service, backup, "runit")
 
@@ -253,15 +253,15 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
                 "KeyFile": "",
             }
             config.write_text(json.dumps(settings), encoding="utf-8")
-            connection_text = config.parent / "clipman-server-connection.txt"
-            connection_config = config.parent / "clipman-server-connection.clpconf"
+            connection_text = config.parent / "clipvault-server-connection.txt"
+            connection_config = config.parent / "clipvault-server-connection.clpconf"
             connection_text.write_text("old text", encoding="utf-8")
             connection_config.write_text("old config", encoding="utf-8")
             commands = []
 
             def fake_run(command, **_kwargs):
                 commands.append(command)
-                if command[0] == str(bin_dir / "clipman-server"):
+                if command[0] == str(bin_dir / "clipvault-server"):
                     updated = json.loads(config.read_text(encoding="utf-8"))
                     updated["Host"] = command[command.index("--host") + 1]
                     if "--advertise-host" in command:
@@ -280,9 +280,9 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
             self.assertEqual("100.64.0.10", updated["Host"])
             self.assertEqual("100.64.0.10", updated["AdvertiseHost"])
             self.assertEqual("new text", connection_text.read_text(encoding="utf-8"))
-            self.assertEqual([str(bin_dir / "clipmanserver"), "stop"], commands[0])
+            self.assertEqual([str(bin_dir / "clipvaultserver"), "stop"], commands[0])
             self.assertIn("--write-connection-info", commands[1])
-            self.assertEqual([str(bin_dir / "clipmanserver"), "start"], commands[2])
+            self.assertEqual([str(bin_dir / "clipvaultserver"), "start"], commands[2])
 
     def test_failed_listen_host_change_restores_settings_and_connection_files(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -299,8 +299,8 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
                 "KeyFile": "",
             }).encode("utf-8")
             config.write_bytes(original)
-            connection_text = config.parent / "clipman-server-connection.txt"
-            connection_config = config.parent / "clipman-server-connection.clpconf"
+            connection_text = config.parent / "clipvault-server-connection.txt"
+            connection_config = config.parent / "clipvault-server-connection.clpconf"
             connection_text.write_bytes(b"old text")
             connection_config.write_bytes(b"old config")
             config.chmod(0o600)
@@ -310,7 +310,7 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
 
             def fake_run(command, **_kwargs):
                 commands.append(command)
-                if command[0] == str(bin_dir / "clipman-server"):
+                if command[0] == str(bin_dir / "clipvault-server"):
                     updated = json.loads(config.read_text(encoding="utf-8"))
                     updated["Host"] = command[command.index("--host") + 1]
                     config.write_text(json.dumps(updated), encoding="utf-8")
@@ -332,8 +332,8 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
                 self.assertEqual(0o600, config.stat().st_mode & 0o777)
                 self.assertEqual(0o600, connection_text.stat().st_mode & 0o777)
                 self.assertEqual(0o600, connection_config.stat().st_mode & 0o777)
-            self.assertEqual(2, commands.count([str(bin_dir / "clipmanserver"), "stop"]))
-            self.assertEqual(2, commands.count([str(bin_dir / "clipmanserver"), "start"]))
+            self.assertEqual(2, commands.count([str(bin_dir / "clipvaultserver"), "stop"]))
+            self.assertEqual(2, commands.count([str(bin_dir / "clipvaultserver"), "start"]))
 
     def test_failed_health_check_restores_previous_program(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -341,14 +341,14 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
             app = root / "app"
             bin_dir = root / "bin"
             config = root / "config" / "settings.json"
-            service = root / "systemd" / "clipman-server.service"
+            service = root / "systemd" / "clipvault-server.service"
             app.mkdir(parents=True)
             bin_dir.mkdir(parents=True)
             config.parent.mkdir(parents=True)
             service.parent.mkdir(parents=True)
             (app / "old.txt").write_text("old", encoding="utf-8")
-            helper = bin_dir / "clipmanserver"
-            launcher = bin_dir / "clipman-server"
+            helper = bin_dir / "clipvaultserver"
+            launcher = bin_dir / "clipvault-server"
             helper.write_text("old helper", encoding="utf-8")
             launcher.write_text("old launcher", encoding="utf-8")
             service.write_text("old service", encoding="utf-8")
@@ -358,7 +358,7 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
                 package = destination / "ClipmanServer"
                 (package / "Linux").mkdir(parents=True)
                 (package / "manifest.json").write_text(
-                    json.dumps({"Name": "Clipman Server", "Version": "2.1.1"}), encoding="utf-8"
+                    json.dumps({"Name": "ClipVault Server", "Version": "2.1.1"}), encoding="utf-8"
                 )
                 (package / "clipman_server.py").write_text("new", encoding="utf-8")
                 (package / "clipman_server_updater.py").write_text("new", encoding="utf-8")
@@ -402,14 +402,14 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
             app = root / "app"
             bin_dir = root / "bin"
             config = root / "config" / "settings.json"
-            service = root / "systemd" / "clipman-server.service"
+            service = root / "systemd" / "clipvault-server.service"
             app.mkdir(parents=True)
             bin_dir.mkdir(parents=True)
             config.parent.mkdir(parents=True)
             service.parent.mkdir(parents=True)
             (app / "program.txt").write_text("old", encoding="utf-8")
-            helper = bin_dir / "clipmanserver"
-            launcher = bin_dir / "clipman-server"
+            helper = bin_dir / "clipvaultserver"
+            launcher = bin_dir / "clipvault-server"
             helper.write_text("old helper", encoding="utf-8")
             launcher.write_text("old launcher", encoding="utf-8")
             service.write_text("old service", encoding="utf-8")
@@ -419,7 +419,7 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
                 package = destination / "ClipmanServer"
                 (package / "Linux").mkdir(parents=True)
                 (package / "manifest.json").write_text(
-                    json.dumps({"Name": "Clipman Server", "Version": "2.1.1"}), encoding="utf-8"
+                    json.dumps({"Name": "ClipVault Server", "Version": "2.1.1"}), encoding="utf-8"
                 )
                 (package / "clipman_server.py").write_text("new", encoding="utf-8")
                 (package / "clipman_server_updater.py").write_text("new", encoding="utf-8")
@@ -484,7 +484,7 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
             service.parent.mkdir(parents=True)
             (app / "clipman_server.py").write_text("old server", encoding="utf-8")
             (app / "clipman_server_updater.py").write_text("old updater", encoding="utf-8")
-            helper = bin_dir / "clipmanserver"
+            helper = bin_dir / "clipvaultserver"
             helper.write_text("managed helper", encoding="utf-8")
             service.write_text("hardened service", encoding="utf-8")
             config.write_text('{"Host":"127.0.0.1","Port":60000,"Token":"keep-me"}', encoding="utf-8")
@@ -493,7 +493,7 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
                 package = destination / "ClipmanServer"
                 (package / "Linux").mkdir(parents=True)
                 (package / "manifest.json").write_text(
-                    json.dumps({"Name": "Clipman Server", "Version": "2.4.3"}), encoding="utf-8"
+                    json.dumps({"Name": "ClipVault Server", "Version": "2.4.3"}), encoding="utf-8"
                 )
                 (package / "clipman_server.py").write_text("new server", encoding="utf-8")
                 (package / "clipman_server_updater.py").write_text("new updater", encoding="utf-8")
@@ -539,7 +539,7 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
             server.write_text("old server", encoding="utf-8")
             updater_file = app / "clipman_server_updater.py"
             updater_file.write_text("old updater", encoding="utf-8")
-            helper = bin_dir / "clipmanserver"
+            helper = bin_dir / "clipvaultserver"
             helper.write_text("managed helper", encoding="utf-8")
             service.write_text("hardened service", encoding="utf-8")
             config.write_text('{"Host":"127.0.0.1","Port":60000,"Token":"keep-me"}', encoding="utf-8")
@@ -551,7 +551,7 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
                 package = destination / "ClipmanServer"
                 (package / "Linux").mkdir(parents=True)
                 (package / "manifest.json").write_text(
-                    json.dumps({"Name": "Clipman Server", "Version": "2.4.3"}), encoding="utf-8"
+                    json.dumps({"Name": "ClipVault Server", "Version": "2.4.3"}), encoding="utf-8"
                 )
                 (package / "clipman_server.py").write_text("broken server", encoding="utf-8")
                 (package / "clipman_server_updater.py").write_text("new updater", encoding="utf-8")

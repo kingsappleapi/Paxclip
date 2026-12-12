@@ -39,16 +39,16 @@ object EmbeddedImageRichText {
 
     fun wrap(filename: String, altText: String, mimeType: String, bytes: ByteArray): String {
         require(mimeType == "image/jpeg" || mimeType == "image/png") { "Only PNG and JPEG images are supported." }
-        require(bytes.isNotEmpty() && bytes.size <= maxStoredImageBytes) { "The stored image exceeds Clipman's image limit." }
+        require(bytes.isNotEmpty() && bytes.size <= maxStoredImageBytes) { "The stored image exceeds Paxclip's image limit." }
         val info = EncodedImageInspector.inspect(bytes) ?: error("The stored image is not a valid PNG or JPEG image.")
         require(info.mimeType == mimeType && !info.animated) { "The stored image format is not supported." }
-        require(info.width <= maxStoredDimension && info.height <= maxStoredDimension) { "The stored image dimensions exceed Clipman's limit." }
+        require(info.width <= maxStoredDimension && info.height <= maxStoredDimension) { "The stored image dimensions exceed Paxclip's limit." }
         val cleanFilename = normalizeFilename(filename, mimeType)
         val expectedAlt = "Image: $cleanFilename"
         val cleanAlt = cleanAttributeText(altText, maxAltCharacters, expectedAlt)
         require(cleanAlt == expectedAlt) { "The embedded image accessibility label is not canonical." }
         val html = "<img data-clipman-image=\"1\" data-clipman-filename=\"${escape(cleanFilename)}\" alt=\"${escape(cleanAlt)}\" src=\"data:$mimeType;base64,${Base64.getEncoder().encodeToString(bytes)}\">"
-        require(html.toByteArray(StandardCharsets.UTF_8).size <= maxHtmlBytes) { "The encoded image exceeds Clipman's rich-text limit." }
+        require(html.toByteArray(StandardCharsets.UTF_8).size <= maxHtmlBytes) { "The encoded image exceeds Paxclip's rich-text limit." }
         return html
     }
 

@@ -15,19 +15,19 @@ public enum ClipDatabaseError: Error, LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .passwordRequired:
-            "This Clipman database is encrypted and needs its history password."
+            "This Paxclip database is encrypted and needs its history password."
         case .incorrectPassword:
-            "The Clipman database password is incorrect."
+            "The Paxclip database password is incorrect."
         case .incompleteEncryptedDatabase:
-            "The encrypted Clipman database is incomplete."
+            "The encrypted Paxclip database is incomplete."
         case .unsupportedEncryptedVersion:
-            "This encrypted Clipman database uses an unsupported format."
+            "This encrypted Paxclip database uses an unsupported format."
         case .inputTooLarge(let limit):
-            "The Clipman database exceeds the \(limit)-byte input safety limit."
+            "The Paxclip database exceeds the \(limit)-byte input safety limit."
         case .encodedJSONTooLarge(let limit):
-            "The encoded Clipman database exceeds the \(limit)-byte safety limit."
+            "The encoded Paxclip database exceeds the \(limit)-byte safety limit."
         case .outputTooLarge(let limit):
-            "The saved Clipman database would exceed the \(limit)-byte storage limit."
+            "The saved Paxclip database would exceed the \(limit)-byte storage limit."
         case .unsupportedFormat(let message):
             message
         }

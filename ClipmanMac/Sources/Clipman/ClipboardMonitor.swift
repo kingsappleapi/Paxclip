@@ -67,7 +67,7 @@ final class ClipboardMonitor: @unchecked Sendable {
     private var embeddedImagePasteboardFile: EmbeddedImagePasteboardFile?
     private var ignoredChangeCount: Int?
     private var suppressedRemoteTexts: [SuppressedText] = []
-    private var lastClipboardDiagnostic = "No clipboard changes have been inspected in this Clipman session."
+    private var lastClipboardDiagnostic = "No clipboard changes have been inspected in this Paxclip session."
 
     init() {
         EmbeddedImagePasteboardFile.removeStaleFiles()
@@ -218,9 +218,9 @@ final class ClipboardMonitor: @unchecked Sendable {
             )
             return
         }
-        if !deliberate && isClipmanForegroundApplication() {
+        if !deliberate && isClipVaultForegroundApplication() {
             lastClipboardDiagnostic = clipboardDiagnostic(
-                result: "Skipped because Clipman itself was the foreground application.",
+                result: "Skipped because Paxclip itself was the foreground application.",
                 appDiagnostic: appDiagnostic,
                 pasteboardDiagnostic: pasteboardDiagnostic
             )
@@ -433,7 +433,7 @@ final class ClipboardMonitor: @unchecked Sendable {
         guard let application = NSWorkspace.shared.frontmostApplication,
               application.processIdentifier != NSRunningApplication.current.processIdentifier
         else {
-            return "Foreground application: none reported, or Clipman itself."
+            return "Foreground application: none reported, or Paxclip itself."
         }
 
         let lines = [
@@ -513,7 +513,7 @@ final class ClipboardMonitor: @unchecked Sendable {
         }
     }
 
-    private func isClipmanForegroundApplication() -> Bool {
+    private func isClipVaultForegroundApplication() -> Bool {
         NSWorkspace.shared.frontmostApplication?.processIdentifier == NSRunningApplication.current.processIdentifier
     }
 

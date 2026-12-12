@@ -2,7 +2,7 @@ param(
     [string]$ComputerName = '',
     [string]$ExecutablePath = '',
     [string]$UserId = '',
-    [string]$TaskPrefix = 'Clipman One Shot Launcher',
+    [string]$TaskPrefix = 'ClipVault One Shot Launcher',
     [int]$WaitSeconds = 3
 )
 
@@ -23,14 +23,14 @@ $launcher = {
             return [Environment]::ExpandEnvironmentVariables($ConfiguredPath)
         }
 
-        $defaultPath = Join-Path $env:APPDATA 'Clipman\clipman.exe'
+        $defaultPath = Join-Path $env:APPDATA 'ClipVault\clipvault.exe'
         if (Test-Path -LiteralPath $defaultPath) {
             return $defaultPath
         }
 
         $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
         try {
-            $runValue = (Get-ItemProperty -Path $runKey -Name 'Clipman' -ErrorAction Stop).Clipman
+            $runValue = (Get-ItemProperty -Path $runKey -Name 'ClipVault' -ErrorAction Stop).ClipVault
             if ($runValue -match '^\s*"([^"]+)"') {
                 return [Environment]::ExpandEnvironmentVariables($Matches[1])
             }
@@ -46,7 +46,7 @@ $launcher = {
 
     function Get-ClipmanProcessByPath([string]$Path) {
         $fullPath = [IO.Path]::GetFullPath($Path)
-        @(Get-CimInstance Win32_Process -Filter "Name = 'clipman.exe'" -ErrorAction SilentlyContinue |
+        @(Get-CimInstance Win32_Process -Filter "Name = 'clipvault.exe'" -ErrorAction SilentlyContinue |
             Where-Object {
                 ![string]::IsNullOrWhiteSpace($_.ExecutablePath) -and
                 ([IO.Path]::GetFullPath($_.ExecutablePath) -ieq $fullPath)
@@ -55,7 +55,7 @@ $launcher = {
 
     $resolvedExe = Resolve-ClipmanExecutable $ExecutablePath
     if (!(Test-Path -LiteralPath $resolvedExe)) {
-        throw "Clipman executable was not found: $resolvedExe"
+        throw "ClipVault executable was not found: $resolvedExe"
     }
 
     $existing = @(Get-ClipmanProcessByPath $resolvedExe)
@@ -74,7 +74,7 @@ $launcher = {
         $UserId = (Get-CimInstance Win32_ComputerSystem).UserName
     }
     if ([string]::IsNullOrWhiteSpace($UserId)) {
-        throw 'No interactive user is logged on, so Clipman cannot be started interactively.'
+        throw 'No interactive user is logged on, so ClipVault cannot be started interactively.'
     }
 
     $taskName = ('{0} {1}' -f $TaskPrefix, ([guid]::NewGuid().ToString('N')))
@@ -93,7 +93,7 @@ $launcher = {
 
         $started = @(Get-ClipmanProcessByPath $resolvedExe)
         if ($started.Count -eq 0) {
-            throw "Clipman did not appear to start from $resolvedExe."
+            throw "ClipVault did not appear to start from $resolvedExe."
         }
 
         return [pscustomobject]@{

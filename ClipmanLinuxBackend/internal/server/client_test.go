@@ -19,7 +19,7 @@ import (
 )
 
 func TestConnectionDetailsText(t *testing.T) {
-	input := "Clipman Server connection details\n\nServer address: clipman://server.example:54321\nPort: 54321\nToken: secret-token,\n"
+	input := "Paxclip Server connection details\n\nServer address: clipman://server.example:54321\nPort: 54321\nToken: secret-token,\n"
 	serverURL, token := ConnectionDetails(input)
 	if serverURL != "clipman://server.example:54321" || token != "secret-token" {
 		t.Fatalf("details = %q, %q", serverURL, token)
@@ -171,7 +171,7 @@ func privateAuthorityServer(t *testing.T) (*httptest.Server, []byte) {
 		t.Fatal(err)
 	}
 	caTemplate := &x509.Certificate{
-		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Clipman Test Authority"},
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Paxclip Test Authority"},
 		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour), IsCA: true,
 		BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
 	}

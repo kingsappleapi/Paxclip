@@ -41,7 +41,7 @@ namespace Clipman
             {
                 var root = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Clipman");
+                    "Paxclip");
                 return Path.Combine(root, "running-instance.json");
             }
         }
@@ -52,7 +52,7 @@ namespace Clipman
             {
                 var root = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Clipman");
+                    "Paxclip");
                 return Path.Combine(root, "pending-command-entry.json");
             }
         }

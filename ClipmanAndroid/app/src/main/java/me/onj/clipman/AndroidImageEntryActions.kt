@@ -21,7 +21,7 @@ data class SavedImageResult(val uri: Uri, val displayName: String)
 internal object AndroidImageEntryActionPolicy {
     const val saveToPhotosLabel = "Save to Photos"
     const val shareLabel = "Share"
-    private val genericImageName = Regex("(?i)^(?:clipboard|clipman)[ _-]*image(?:[ _-]*\\d+)?\\.(?:png|jpe?g)$")
+    private val genericImageName = Regex("(?i)^(?:clipboard|clipman|clipvault)[ _-]*image(?:[ _-]*\\d+)?\\.(?:png|jpe?g)$")
     private val unsafeFilenameCharacters = Regex("[^A-Za-z0-9._ -]")
 
     fun exportFilename(image: EmbeddedImageData, sourceDevice: String, createdUnixMs: Long): String {
@@ -38,7 +38,7 @@ internal object AndroidImageEntryActionPolicy {
             .trim(' ', '.', '_')
             .take(48)
         val suffix = device.takeIf { it.isNotBlank() }?.let { " - $it" }.orEmpty()
-        return "Clipman image $timestamp$suffix.$extension"
+        return "Paxclip image $timestamp$suffix.$extension"
     }
 
     fun validateImage(image: EmbeddedImageData) {
@@ -68,7 +68,7 @@ object AndroidImageEntryActions {
             put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
             put(MediaStore.Images.Media.MIME_TYPE, image.mimeType)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Clipman")
+                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/clipvault")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
         }
@@ -113,7 +113,7 @@ object AndroidImageEntryActions {
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = image.mimeType
                 putExtra(Intent.EXTRA_STREAM, uri)
-                clipData = ClipData.newUri(context.contentResolver, "Clipman image", uri)
+                clipData = ClipData.newUri(context.contentResolver, "Paxclip image", uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             return Intent.createChooser(send, "Share image").apply {

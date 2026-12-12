@@ -63,7 +63,7 @@ private final class PreferencesTabTextView: NSTextView {
 
 /// The standing guidance of sync-rules-spec.md section 7, shown wherever sync
 /// rules can be turned on.
-let syncRulesGuidanceText = "Enable sync rules only after every device runs a Clipman version that supports them. Older devices will continue to sync the main history only."
+let syncRulesGuidanceText = "Enable sync rules only after every device runs a Paxclip version that supports them. Older devices will continue to sync the main history only."
 
 private let imageMetadataPrivacyText = "Retained image metadata may contain camera or location information and follows your history encryption and sync choices."
 private let includeImagesEnabledAccessibilityHelp = "When checked, standalone PNG and JPEG clipboard images can be optimized and stored in Rich Text history. \(imageMetadataPrivacyText) Each image is limited to 512 KiB and all embedded images together are limited to 8 MiB. This is off by default."
@@ -90,8 +90,8 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
     private let clipMergeCustomSeparatorField = NSTextField()
     private let multipleEntrySeparatorPopup = NSPopUpButton()
     private let multipleEntryCustomSeparatorField = NSTextField()
-    private let runAtStartupCheckbox = NSButton(checkboxWithTitle: "Run Clipman at login", target: nil, action: nil)
-    private let captureClipboardOnStartupCheckbox = NSButton(checkboxWithTitle: "Add current clipboard item to Clipman on start", target: nil, action: nil)
+    private let runAtStartupCheckbox = NSButton(checkboxWithTitle: "Run Paxclip at login", target: nil, action: nil)
+    private let captureClipboardOnStartupCheckbox = NSButton(checkboxWithTitle: "Add current clipboard item to Paxclip on start", target: nil, action: nil)
     private let rememberPasswordCheckbox = NSButton(checkboxWithTitle: "Remember history password in Keychain", target: nil, action: nil)
     private let autoCopyRemoteCheckbox = NSButton(checkboxWithTitle: "Copy latest remote text to this Mac clipboard", target: nil, action: nil)
     private let pasteAfterEnterCheckbox = NSButton(checkboxWithTitle: "After Enter, paste into the previous application", target: nil, action: nil)
@@ -128,7 +128,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
             backing: .buffered,
             defer: false
         )
-        window.title = "Clipman Preferences"
+        window.title = "Paxclip Preferences"
         super.init(window: window)
         window.saveShortcutHandler = { [weak self] in
             self?.saveClicked()
@@ -166,18 +166,18 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         machineNameField.setContextHelp("Name recorded on new clipboard entries created by this Mac. Existing entries keep their original device name.")
         addRow("Device name", machineNameField)
         addRow("Settings folder", databasePathField, button(title: "Choose...", action: #selector(chooseSettingsFolder)))
-        databasePathField.setContextHelp("Choose the Clipman data/settings folder. Clipman will use clipman-history.clipdb inside that folder.")
-        storageModePopup.addItems(withTitles: ["Local or shared folder", "Clipman Server"])
+        databasePathField.setContextHelp("Choose the Paxclip data/settings folder. Paxclip will use clipvault-history.clipdb inside that folder.")
+        storageModePopup.addItems(withTitles: ["Local or shared folder", "Paxclip Server"])
         storageModePopup.setAccessibilityLabel("History storage type")
         addRow("History storage type", storageModePopup)
-        serverUrlField.setAccessibilityLabel("Clipman Server host")
+        serverUrlField.setAccessibilityLabel("Paxclip Server host")
         addRow("Server host", serverUrlField)
-        serverTokenField.setAccessibilityLabel("Clipman Server token")
+        serverTokenField.setAccessibilityLabel("Paxclip Server token")
         serverTokenField.setContextHelp("Server authentication token. The token is hidden on screen and saved in this Mac user's Keychain.")
         let importServerButton = button(title: "Import Server File...", action: #selector(importServerConnection))
-        importServerButton.setContextHelp("Import a Clipman Server connection file, review its address, then save preferences.")
+        importServerButton.setContextHelp("Import a Paxclip Server connection file, review its address, then save preferences.")
         let exportServerButton = button(title: "Export Server File...", action: #selector(exportServerConnection))
-        exportServerButton.setContextHelp("Export the current Clipman Server address and private token to a connection file.")
+        exportServerButton.setContextHelp("Export the current Paxclip Server address and private token to a connection file.")
         let importAuthorityButton = button(title: "Import Authority...", action: #selector(importServerAuthority))
         importAuthorityButton.setContextHelp("Import a public private-authority certificate for the current HTTPS server host.")
         let removeAuthorityButton = button(title: "Remove Authority", action: #selector(removeServerAuthority))
@@ -211,13 +211,13 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         addRow("Toggle monitoring hotkey", toggleHotkeyField)
         addRow("Save current clipboard hotkey, optional", saveCurrentClipboardHotkeyField)
         addRow("Quick Clip hotkey, optional", quickClipHotkeyField)
-        quickClipHotkeyField.setContextHelp("Show or hide one unfinished Quick Clip. Hiding keeps the draft until it is saved, cancelled, or Clipman quits. " + (quickClipHotkeyField.contextHelpText ?? ""))
+        quickClipHotkeyField.setContextHelp("Show or hide one unfinished Quick Clip. Hiding keeps the draft until it is saved, cancelled, or Paxclip quits. " + (quickClipHotkeyField.contextHelpText ?? ""))
         confirmSingleModifierHotkeysCheckbox.setAccessibilityLabel("Warn before saving single-modifier global hotkeys")
-        confirmSingleModifierHotkeysCheckbox.setContextHelp("When checked, Clipman warns before saving an allowed global hotkey that uses only one modifier. You can also turn this warning off from its confirmation dialog.")
+        confirmSingleModifierHotkeysCheckbox.setContextHelp("When checked, Paxclip warns before saving an allowed global hotkey that uses only one modifier. You can also turn this warning off from its confirmation dialog.")
         grid.addRow(with: [NSGridCell.emptyContentView, confirmSingleModifierHotkeysCheckbox])
         addRow("History password", passwordField)
         rememberPasswordCheckbox.setAccessibilityLabel("Remember history password in Keychain")
-        rememberPasswordCheckbox.setContextHelp("When checked, Clipman stores the history password in this Mac user's Keychain. When unchecked, Clipman asks for the password each app session and keeps it only in memory.")
+        rememberPasswordCheckbox.setContextHelp("When checked, Paxclip stores the history password in this Mac user's Keychain. When unchecked, Paxclip asks for the password each app session and keeps it only in memory.")
         grid.addRow(with: [NSGridCell.emptyContentView, rememberPasswordCheckbox])
         addIgnoredApplicationsRow(to: grid)
         showHotkeyField.hotkeyDelegate = self
@@ -237,7 +237,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         soundsCheckbox.target = nil
         soundsCheckbox.action = nil
         soundsCheckbox.setAccessibilityLabel("Play sounds")
-        soundsCheckbox.setContextHelp("When checked, Clipman plays sounds for copy, remote sync, monitoring on, monitoring off, and skipped clipboard events.")
+        soundsCheckbox.setContextHelp("When checked, Paxclip plays sounds for copy, remote sync, monitoring on, monitoring off, and skipped clipboard events.")
         grid.addRow(with: [NSGridCell.emptyContentView, soundsCheckbox])
 
         clipMergeCheckbox.target = self
@@ -266,13 +266,13 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
 
         runAtStartupCheckbox.target = nil
         runAtStartupCheckbox.action = nil
-        runAtStartupCheckbox.setAccessibilityLabel("Run Clipman at login")
+        runAtStartupCheckbox.setAccessibilityLabel("Run Paxclip at login")
         grid.addRow(with: [NSGridCell.emptyContentView, runAtStartupCheckbox])
 
         captureClipboardOnStartupCheckbox.target = nil
         captureClipboardOnStartupCheckbox.action = nil
-        captureClipboardOnStartupCheckbox.setAccessibilityLabel("Add current clipboard item to Clipman on start")
-        captureClipboardOnStartupCheckbox.setContextHelp("When checked, Clipman tries to add the current Mac clipboard item to history once when Clipman starts. This is off by default and still follows monitoring, ignored application, concealed pasteboard, and sensitive data settings.")
+        captureClipboardOnStartupCheckbox.setAccessibilityLabel("Add current clipboard item to Paxclip on start")
+        captureClipboardOnStartupCheckbox.setContextHelp("When checked, Paxclip tries to add the current Mac clipboard item to history once when Paxclip starts. This is off by default and still follows monitoring, ignored application, concealed pasteboard, and sensitive data settings.")
         grid.addRow(with: [NSGridCell.emptyContentView, captureClipboardOnStartupCheckbox])
 
         autoCopyRemoteCheckbox.target = nil
@@ -284,13 +284,13 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         pasteAfterEnterCheckbox.target = nil
         pasteAfterEnterCheckbox.action = nil
         pasteAfterEnterCheckbox.setAccessibilityLabel("After Enter, paste into the previous application")
-        pasteAfterEnterCheckbox.setContextHelp("When checked, pressing Enter on a Text or Links history entry copies it, closes Clipman, returns to the previously active application, and pastes it. macOS will ask for permission to let Clipman send the paste command. This is off by default.")
+        pasteAfterEnterCheckbox.setContextHelp("When checked, pressing Enter on a Text or Links history entry copies it, closes Paxclip, returns to the previously active application, and pastes it. macOS will ask for permission to let Paxclip send the paste command. This is off by default.")
         grid.addRow(with: [NSGridCell.emptyContentView, pasteAfterEnterCheckbox])
 
         dynamicHistoryModeCheckbox.target = nil
         dynamicHistoryModeCheckbox.action = nil
         dynamicHistoryModeCheckbox.setAccessibilityLabel("Open history to the most recent clipboard type")
-        dynamicHistoryModeCheckbox.setContextHelp("When checked, opening history selects Text, Links, or Files according to the most recent clipboard data Clipman accepted during this run. This is off by default.")
+        dynamicHistoryModeCheckbox.setContextHelp("When checked, opening history selects Text, Links, or Files according to the most recent clipboard data Paxclip accepted during this run. This is off by default.")
         grid.addRow(with: [NSGridCell.emptyContentView, dynamicHistoryModeCheckbox])
 
         linksHistoryCheckbox.target = nil
@@ -302,7 +302,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         richTextHistoryCheckbox.target = self
         richTextHistoryCheckbox.action = #selector(richTextHistoryChanged)
         richTextHistoryCheckbox.setAccessibilityLabel("Preserve copied formatting and show Rich Text history")
-        richTextHistoryCheckbox.setContextHelp("When checked, Clipman preserves available HTML and RTF formatting alongside plain text and shows the Rich Text history tab. Enable this before copying formatted content. This is off by default.")
+        richTextHistoryCheckbox.setContextHelp("When checked, Paxclip preserves available HTML and RTF formatting alongside plain text and shows the Rich Text history tab. Enable this before copying formatted content. This is off by default.")
         grid.addRow(with: [NSGridCell.emptyContentView, richTextHistoryCheckbox])
 
         includeImagesCheckbox.target = self
@@ -344,7 +344,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         installUpdatesSilentlyCheckbox.target = nil
         installUpdatesSilentlyCheckbox.action = nil
         installUpdatesSilentlyCheckbox.setAccessibilityLabel("Install updates silently")
-        installUpdatesSilentlyCheckbox.setContextHelp("When checked, Clipman installs available Mac updates in the background and relaunches itself.")
+        installUpdatesSilentlyCheckbox.setContextHelp("When checked, Paxclip installs available Mac updates in the background and relaunches itself.")
         grid.addRow(with: [NSGridCell.emptyContentView, installUpdatesSilentlyCheckbox])
 
         sensitiveDataModePopup.addItems(withTitles: ["Off", "Exclude from history"])
@@ -465,12 +465,12 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
             guard fileSize <= 65_536 else { throw ConnectionConfigError.fileTooLarge }
             let details = try ServerSettingsSanitizer.parseConnectionConfig(Data(contentsOf: url))
             let alert = NSAlert()
-            alert.messageText = "Import Clipman Server connection?"
-            alert.informativeText = "Server: \(details.address)\(authoritySummary(details.authority))\n\nThe token will remain hidden in preferences. Clipman Server requires a unique history password. Choose Save and Close to apply this connection."
+            alert.messageText = "Import Paxclip Server connection?"
+            alert.informativeText = "Server: \(details.address)\(authoritySummary(details.authority))\n\nThe token will remain hidden in preferences. Paxclip Server requires a unique history password. Choose Save and Close to apply this connection."
             alert.addButton(withTitle: "Import")
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
-            storageModePopup.selectItem(withTitle: "Clipman Server")
+            storageModePopup.selectItem(withTitle: "Paxclip Server")
             serverUrlField.stringValue = details.address
             serverTokenField.stringValue = details.token
             if let authority = details.authority {
@@ -500,8 +500,8 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
                 caHost: settings.serverCaHost
             )
             let alert = NSAlert()
-            alert.messageText = "Export Clipman Server connection?"
-            alert.informativeText = "This file contains the private Clipman Server token. Anyone with the file can connect to that server. Save it only somewhere you trust, then delete it or move it to a password manager after configuring your devices."
+            alert.messageText = "Export Paxclip Server connection?"
+            alert.informativeText = "This file contains the private Paxclip Server token. Anyone with the file can connect to that server. Save it only somewhere you trust, then delete it or move it to a password manager after configuring your devices."
             alert.alertStyle = .warning
             alert.addButton(withTitle: "Export")
             alert.addButton(withTitle: "Cancel")
@@ -509,12 +509,12 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
 
             let panel = NSSavePanel()
             panel.allowedContentTypes = [UTType(filenameExtension: "clpconf") ?? .json]
-            panel.nameFieldStringValue = "clipman-server-connection.clpconf"
+            panel.nameFieldStringValue = "clipvault-server-connection.clpconf"
             panel.canCreateDirectories = true
             panel.prompt = "Export"
             guard panel.runModal() == .OK, let url = panel.url else { return }
             try data.write(to: url, options: .atomic)
-            statusLabel.stringValue = "The Clipman Server connection file was exported."
+            statusLabel.stringValue = "The Paxclip Server connection file was exported."
         } catch {
             let alert = NSAlert()
             alert.messageText = "Could not export server connection"
@@ -540,7 +540,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
             }
             let alert = NSAlert()
             alert.messageText = "Import private authority for this server?"
-            alert.informativeText = "Host: \(authority.host)\nSubject: \(authority.subject)\nExpires: \(authority.expires.formatted(date: .long, time: .omitted))\nSHA-256 fingerprint: \(authority.fingerprint)\n\nClipman will trust this authority only for the displayed server host."
+            alert.informativeText = "Host: \(authority.host)\nSubject: \(authority.subject)\nExpires: \(authority.expires.formatted(date: .long, time: .omitted))\nSHA-256 fingerprint: \(authority.fingerprint)\n\nPaxclip will trust this authority only for the displayed server host."
             alert.alertStyle = .warning
             alert.addButton(withTitle: "Import")
             alert.addButton(withTitle: "Cancel")
@@ -696,7 +696,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         let selectedStorageMode = storedStorageMode(storageModePopup.titleOfSelectedItem ?? "")
         let enteredPassword = passwordField.stringValue
         guard selectedStorageMode != "Server" || !enteredPassword.isEmpty || databasePasswordAvailable else {
-            statusLabel.stringValue = "Clipman Server requires a unique history password before the connection can be saved."
+            statusLabel.stringValue = "Paxclip Server requires a unique history password before the connection can be saved."
             passwordField.window?.makeFirstResponder(passwordField)
             return
         }
@@ -791,7 +791,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
 
         let alert = NSAlert()
         alert.messageText = "Keep single-modifier hotkey?"
-        alert.informativeText = "One of your global hotkeys uses only one modifier. Clipman allows this for compatibility, but it is more likely to conflict with other apps or keyboard layouts."
+        alert.informativeText = "One of your global hotkeys uses only one modifier. Paxclip allows this for compatibility, but it is more likely to conflict with other apps or keyboard layouts."
         alert.addButton(withTitle: "Keep")
         alert.addButton(withTitle: "Go Back")
         alert.showsSuppressionButton = true
@@ -820,10 +820,10 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
             if settings.rememberDatabasePassword {
                 return "Database encryption is on. Remember in Keychain is enabled, but no saved password was found yet. Enter the password to save it."
             }
-            return "Database encryption is on. The password is not saved; Clipman will ask for it each app session. Leave the field blank to keep the current session password."
+            return "Database encryption is on. The password is not saved; Paxclip will ask for it each app session. Leave the field blank to keep the current session password."
         }
         if settings.rememberDatabasePassword && rememberedPasswordExists {
-            return "Database encryption will be used when Clipman next writes history. The password is saved in Keychain and the field is blank for security."
+            return "Database encryption will be used when Paxclip next writes history. The password is saved in Keychain and the field is blank for security."
         }
         return "Database encryption is off. Type and save a history password to encrypt future history writes, or leave it blank for no password."
     }
@@ -833,10 +833,10 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         let url = URL(fileURLWithPath: trimmed)
         var isDirectory: ObjCBool = false
         if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue {
-            return url.appendingPathComponent("clipman-history.clipdb").path
+            return url.appendingPathComponent("clipvault-history.clipdb").path
         }
         if url.lastPathComponent.lowercased() == "settings" || url.pathExtension.isEmpty {
-            return url.appendingPathComponent("clipman-history.clipdb").path
+            return url.appendingPathComponent("clipvault-history.clipdb").path
         }
         return trimmed
     }
@@ -845,7 +845,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return trimmed }
         let url = URL(fileURLWithPath: trimmed)
-        if url.lastPathComponent.lowercased() == "clipman-history.clipdb" {
+        if url.lastPathComponent.lowercased() == "clipvault-history.clipdb" {
             return url.deletingLastPathComponent().path
         }
         if url.pathExtension.lowercased() == "clipdb" {
@@ -856,12 +856,12 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
 
     private func displayStorageMode(_ value: String) -> String {
         value.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare("Server") == .orderedSame
-            ? "Clipman Server"
+            ? "Paxclip Server"
             : "Local or shared folder"
     }
 
     private func storedStorageMode(_ value: String) -> String {
-        value.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare("Clipman Server") == .orderedSame ||
+        value.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare("Paxclip Server") == .orderedSame ||
             value.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare("Server") == .orderedSame
             ? "Server"
             : "File"
@@ -979,7 +979,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         }
         grid.addRow(with: [labelView, stack])
 
-        let note = NSTextField(labelWithString: "Sensitive data exclusions apply only to automatic clipboard capture. They do not alter the Mac clipboard, existing history, explicit imports, or entries copied from Clipman. Presets are off by default.")
+        let note = NSTextField(labelWithString: "Sensitive data exclusions apply only to automatic clipboard capture. They do not alter the Mac clipboard, existing history, explicit imports, or entries copied from Paxclip. Presets are off by default.")
         note.textColor = .secondaryLabelColor
         note.lineBreakMode = .byWordWrapping
         note.maximumNumberOfLines = 3

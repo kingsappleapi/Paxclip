@@ -39,16 +39,16 @@ namespace Clipman
 
                 exePath = Path.GetFullPath(exePath);
                 targetDir = Path.GetFullPath(targetDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                if (!string.Equals(exePath, Path.Combine(targetDir, "clipman.exe"), StringComparison.OrdinalIgnoreCase) || !File.Exists(exePath))
+                if (!string.Equals(exePath, Path.Combine(targetDir, "clipvault.exe"), StringComparison.OrdinalIgnoreCase) || !File.Exists(exePath))
                 {
-                    throw new InvalidOperationException("The updater must target an existing Clipman installation.");
+                    throw new InvalidOperationException("The updater must target an existing Paxclip installation.");
                 }
 
                 WriteUpdateHistory(targetDir, "Update command received.");
                 int processId;
                 if (int.TryParse(pidText, out processId) && processId > 0)
                 {
-                    WriteUpdateHistory(targetDir, "Waiting for Clipman process " + processId + " to exit.");
+                    WriteUpdateHistory(targetDir, "Waiting for Paxclip process " + processId + " to exit.");
                     WaitForProcessExit(processId);
                 }
 
@@ -62,9 +62,8 @@ namespace Clipman
                 Environment.ExitCode = 1;
                 if (canRestart && !(ex is UpdateRollbackException)) TryRestartUpdatedApp(exePath, targetDir);
                 if (noRestart) return;
-                MessageBox.Show(
-                    "Clipman update failed:" + Environment.NewLine + Environment.NewLine + ex.Message,
-                    "Clipman updater",
+                MessageBox.Show(Localization.T("Paxclip update failed:") + Environment.NewLine + Environment.NewLine + ex.Message,
+                    Localization.T("ClipVault updater"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
@@ -76,7 +75,7 @@ namespace Clipman
             var current = InstalledUpdateVersion(exePath);
             if (version == null || version <= current)
             {
-                throw new InvalidDataException("The update must be a newer Windows release from the Clipman project.");
+                throw new InvalidDataException("The update must be a newer Windows release from the Paxclip project.");
             }
 
             tempBase = Path.GetFullPath(tempBase).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -87,7 +86,7 @@ namespace Clipman
             }
             CheckUpdatePath(tempBase, true);
             Directory.CreateDirectory(tempBase);
-            var root = Path.Combine(tempBase, "ClipmanUpdate_" + Guid.NewGuid().ToString("N"));
+            var root = Path.Combine(tempBase, "ClipVaultUpdate_" + Guid.NewGuid().ToString("N"));
             var zip = Path.Combine(root, "update.zip");
             var stage = Path.Combine(root, "stage");
             Directory.CreateDirectory(root);
@@ -108,7 +107,7 @@ namespace Clipman
                     archive.Position = 0;
                     ExtractVerifiedWindowsUpdate(archive, signature, version, stage);
                 }
-                if (InstalledUpdateVersion(Path.Combine(stage, "clipman.exe")) != version)
+                if (InstalledUpdateVersion(Path.Combine(stage, "clipvault.exe")) != version)
                 {
                     throw new InvalidDataException("The signed Windows update executable does not match the release version.");
                 }
@@ -120,7 +119,7 @@ namespace Clipman
                 WriteUpdateHistory(targetDir, "Publisher signature verified. Applying files.");
                 if (InstalledUpdateVersion(exePath) >= version)
                 {
-                    throw new InvalidDataException("Another update already installed this version or a newer version of Clipman.");
+                    throw new InvalidDataException("Another update already installed this version or a newer version of Paxclip.");
                 }
                 InstallWindowsUpdate(stage, targetDir, current);
             }
@@ -135,7 +134,7 @@ namespace Clipman
                 return;
             }
 
-            WriteUpdateHistory(targetDir, "Update applied. Restarting Clipman.");
+            WriteUpdateHistory(targetDir, "Update applied. Restarting Paxclip.");
             TryRestartUpdatedApp(exePath, targetDir);
         }
 
@@ -171,7 +170,7 @@ namespace Clipman
                 try
                 {
                     if (!Directory.Exists(root)) continue;
-                    foreach (var folder in Directory.GetDirectories(root, "ClipmanUpdater-*", SearchOption.TopDirectoryOnly))
+                    foreach (var folder in Directory.GetDirectories(root, "ClipVaultUpdater-*", SearchOption.TopDirectoryOnly))
                     {
                         try
                         {
@@ -241,7 +240,7 @@ namespace Clipman
                 }
 
                 var request = (HttpWebRequest)WebRequest.Create(url);
-                request.UserAgent = "Clipman updater";
+                request.UserAgent = "ClipVault updater";
                 request.AllowAutoRedirect = false;
                 request.Timeout = 30000;
                 request.ReadWriteTimeout = 30000;
@@ -297,7 +296,7 @@ namespace Clipman
                 {
                     if (!process.WaitForExit(30000))
                     {
-                        throw new IOException("Clipman is still running. Close it before trying the update again.");
+                        throw new IOException("Paxclip is still running. Close it before trying the update again.");
                     }
                 }
             }
@@ -312,7 +311,7 @@ namespace Clipman
             {
                 if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath))
                 {
-                    throw new FileNotFoundException("The updated Clipman executable could not be found.", exePath ?? string.Empty);
+                    throw new FileNotFoundException("The updated Paxclip executable could not be found.", exePath ?? string.Empty);
                 }
 
                 var workingDirectory = Directory.Exists(targetDir) ? targetDir : Path.GetDirectoryName(exePath);
@@ -326,15 +325,14 @@ namespace Clipman
             catch (Exception ex)
             {
                 WriteUpdaterLog(null, ex);
-                MessageBox.Show(
-                    "Clipman was updated, but it could not be restarted automatically." +
+                MessageBox.Show(Localization.T("Paxclip was updated, but it could not be restarted automatically.") +
                     Environment.NewLine +
                     Environment.NewLine +
-                    "Please start Clipman from its installed folder or shortcut." +
+                    "Please start Paxclip from its installed folder or shortcut." +
                     Environment.NewLine +
                     Environment.NewLine +
                     ex.Message,
-                    "Clipman updater",
+                    Localization.T("ClipVault updater"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
             }
@@ -416,7 +414,7 @@ namespace Clipman
                 File.AppendAllText(
                     Path.Combine(logRoot, "Updater.log"),
                     DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") +
-                    " Clipman updater error" +
+                    " ClipVault updater error" +
                     Environment.NewLine +
                     (exception == null ? "(No exception object.)" : exception.ToString()) +
                     Environment.NewLine +

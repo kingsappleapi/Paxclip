@@ -1,5 +1,5 @@
 // Package tui implements the full-screen history browser used by
-// `clipman-cli menu --renderer tui` and `pick --renderer tui`.
+// `clipvault-cli menu --renderer tui` and `pick --renderer tui`.
 //
 // It is a second renderer over the same model as the line browser, not a
 // separate program. Rows come from output.Describe, so a row says exactly the
@@ -187,7 +187,7 @@ func (b *Browser) debugging() bool { return b.DebugPath != "" }
 // preference: beside the executable, which is somewhere the user can already
 // find, rather than the working directory, which they may not know.
 func DefaultDebugPath() string {
-	const name = "clipman-tui-debug.txt"
+	const name = "clipvault-tui-debug.txt"
 	executable, err := os.Executable()
 	if err != nil {
 		return name
@@ -205,16 +205,16 @@ func (b *Browser) openDebugLog() {
 	file, err := os.Create(b.DebugPath)
 	if err != nil {
 		// A read-only install directory should not cost us the trace.
-		file, err = os.Create("clipman-tui-debug.txt")
+		file, err = os.Create("clipvault-tui-debug.txt")
 		if err != nil {
 			return
 		}
-		if absolute, err := filepath.Abs("clipman-tui-debug.txt"); err == nil {
+		if absolute, err := filepath.Abs("clipvault-tui-debug.txt"); err == nil {
 			b.DebugPath = absolute
 		}
 	}
 	b.debugFile = file
-	fmt.Fprintf(file, "Clipman CLI full-screen interface caret trace, %s\n",
+	fmt.Fprintf(file, "Paxclip CLI full-screen interface caret trace, %s\n",
 		b.now().Format("2006-01-02 15:04:05"))
 	fmt.Fprintf(file, "layout rows: heading=%d status=%d previewLabel=%d preview=%d firstList=%d\n\n",
 		headingRow, statusRow, previewLabelRow, previewRow, firstListRow)
@@ -445,11 +445,11 @@ func (b *Browser) heading() string {
 		kind = "history and templates"
 	}
 	if b.filter != "" {
-		return fmt.Sprintf("Clipman %s, filter %q: %s of %s",
+		return fmt.Sprintf("Paxclip %s, filter %q: %s of %s",
 			kind, b.filter, output.Count(len(entries), "match", "matches"),
 			output.Count(len(b.entries), "entry", "entries"))
 	}
-	return fmt.Sprintf("Clipman %s: %s", kind, output.Count(len(entries), "entry", "entries"))
+	return fmt.Sprintf("Paxclip %s: %s", kind, output.Count(len(entries), "entry", "entries"))
 }
 
 // The chrome sits above the list and the list runs to the bottom of the

@@ -112,11 +112,11 @@ namespace Clipman
                 }
                 catch (Exception ex)
                 {
-                    last = new IOException("Clipman could not use the verified remote-filesystem fallback for " + path + ".", ex);
+                    last = new IOException("Paxclip could not use the verified remote-filesystem fallback for " + path + ".", ex);
                 }
             }
 
-            throw new IOException("Clipman could not replace " + path + " after waiting for the file to become available.", last);
+            throw new IOException("Paxclip could not replace " + path + " after waiting for the file to become available.", last);
         }
 
         internal static void ReplaceWithVerifiedCopyFallback(string temp, string path)
@@ -157,10 +157,10 @@ namespace Clipman
                 catch (Exception restoreException)
                 {
                     throw new IOException(
-                        "Clipman could not replace the settings file and could not restore its backup. The backup remains at " + backup + ".",
+                        "Paxclip could not replace the settings file and could not restore its backup. The backup remains at " + backup + ".",
                         new AggregateException(writeException, restoreException));
                 }
-                throw new IOException("Clipman could not replace the settings file. The previous file was restored.", writeException);
+                throw new IOException("Paxclip could not replace the settings file. The previous file was restored.", writeException);
             }
             finally
             {

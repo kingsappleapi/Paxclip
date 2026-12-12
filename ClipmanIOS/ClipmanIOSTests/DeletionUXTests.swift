@@ -1,5 +1,5 @@
 import XCTest
-@testable import Clipman
+@testable import ClipVault
 
 final class DeletionUXTests: XCTestCase {
     func testAddManualEntryStoresMetadataAndCanonicalizesGroup() {
@@ -104,7 +104,7 @@ final class DeletionUXTests: XCTestCase {
         XCTAssertEqual(model.status, "Deleting entry; server sync in progress.")
         await repository.releaseSynchronize()
         await task.value
-        XCTAssertEqual(model.status, "Entry deleted and synced with Clipman Server.")
+        XCTAssertEqual(model.status, "Entry deleted and synced with Paxclip Server.")
     }
 
     func testFocusMovesForwardThenBackwardAndHandlesGroupedLinkRows() {

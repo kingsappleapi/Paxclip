@@ -21,7 +21,7 @@ enum CloudHistoryBackupError: LocalizedError {
 }
 
 enum CloudHistoryBackup {
-    static let fileName = "Clipman History.clipdb"
+    static let fileName = "ClipVault History.clipdb"
     static let maximumBackupBytes = ClipDatabaseFile.maximumFileBytes
     private static let encryptedMagic = Data("CLIPDB2".utf8)
 

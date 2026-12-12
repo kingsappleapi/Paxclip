@@ -104,12 +104,12 @@ import java.util.TimeZone
 
 class MainActivity : FragmentActivity() {
     private companion object {
-        const val ACTION_QUICK_CLIP = "me.onj.clipman.action.QUICK_CLIP"
+        const val ACTION_QUICK_CLIP = "app.clipvault.action.QUICK_CLIP"
     }
 
     private var isUnlocked by mutableStateOf(false)
     private var appIsForeground by mutableStateOf(false)
-    private var unlockMessage by mutableStateOf("Clipman is locked.")
+    private var unlockMessage by mutableStateOf("Paxclip is locked.")
     private var unlockPromptShowing = false
     private var trustedExternalActivityPending = false
     private var externalConnectionImport by mutableStateOf<ExternalServerConnectionImport?>(null)
@@ -182,7 +182,7 @@ class MainActivity : FragmentActivity() {
             trustedExternalActivityPending = false
             unlockPromptShowing = false
             isUnlocked = true
-            unlockMessage = "Clipman is unlocked."
+            unlockMessage = "Paxclip is unlocked."
             return
         }
         if (AndroidSettings(this).requireAuthentication) {
@@ -190,7 +190,7 @@ class MainActivity : FragmentActivity() {
         } else {
             unlockPromptShowing = false
             isUnlocked = true
-            unlockMessage = "Clipman is unlocked."
+            unlockMessage = "Paxclip is unlocked."
         }
     }
 
@@ -202,7 +202,7 @@ class MainActivity : FragmentActivity() {
         super.onStop()
         if (!trustedExternalActivityPending && !isChangingConfigurations && AndroidSettings(this).requireAuthentication) {
             isUnlocked = false
-            unlockMessage = "Clipman is locked."
+            unlockMessage = "Paxclip is locked."
         }
     }
 
@@ -235,7 +235,7 @@ class MainActivity : FragmentActivity() {
     private fun enqueueQuickClip() {
         externalQuickClipRequestId += 1
         if (AndroidSettings(this).requireAuthentication) {
-            unlockMessage = "Unlock Clipman to create a Quick Clip."
+            unlockMessage = "Unlock Paxclip to create a Quick Clip."
         }
     }
 
@@ -250,7 +250,7 @@ class MainActivity : FragmentActivity() {
             ExternalSharedTextImport(requestId, errorMessage = rejection)
         }
         if (AndroidSettings(this).requireAuthentication) {
-            unlockMessage = "Unlock Clipman to add the shared text."
+            unlockMessage = "Unlock Paxclip to add the shared text."
         }
     }
 
@@ -278,7 +278,7 @@ class MainActivity : FragmentActivity() {
         }
         externalImageImports = externalImageImports + ExternalSharedImageImport(requestId, isReading = true)
         if (AndroidSettings(this).requireAuthentication) {
-            unlockMessage = "Unlock Clipman to add the shared photo."
+            unlockMessage = "Unlock Paxclip to add the shared photo."
         }
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -364,7 +364,7 @@ class MainActivity : FragmentActivity() {
         if (isUnlocked || unlockPromptShowing) return
         if (!AndroidSettings(this).requireAuthentication) {
             isUnlocked = true
-            unlockMessage = "Clipman is unlocked."
+            unlockMessage = "Paxclip is unlocked."
             return
         }
         val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
@@ -373,14 +373,14 @@ class MainActivity : FragmentActivity() {
         when (manager.canAuthenticate(authenticators)) {
             BiometricManager.BIOMETRIC_SUCCESS -> showUnlockPrompt(authenticators)
             BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> {
-                unlockMessage = "Clipman is locked. Set up fingerprint, face unlock, PIN, pattern, or password on this phone to unlock Clipman."
+                unlockMessage = "Paxclip is locked. Set up fingerprint, face unlock, PIN, pattern, or password on this phone to unlock Paxclip."
             }
             BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE,
             BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> {
-                unlockMessage = "Clipman cannot use biometric or device unlock on this phone."
+                unlockMessage = "Paxclip cannot use biometric or device unlock on this phone."
             }
             else -> {
-                unlockMessage = "Clipman cannot unlock right now. Try again."
+                unlockMessage = "Paxclip cannot unlock right now. Try again."
             }
         }
     }
@@ -394,12 +394,12 @@ class MainActivity : FragmentActivity() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     unlockPromptShowing = false
                     isUnlocked = true
-                    unlockMessage = "Clipman is unlocked."
+                    unlockMessage = "Paxclip is unlocked."
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     unlockPromptShowing = false
-                    unlockMessage = "Clipman is locked. $errString"
+                    unlockMessage = "Paxclip is locked. $errString"
                 }
 
                 override fun onAuthenticationFailed() {
@@ -408,7 +408,7 @@ class MainActivity : FragmentActivity() {
             }
         )
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock Clipman")
+            .setTitle("Unlock Paxclip")
             .setSubtitle("Unlock clipboard history")
             .setAllowedAuthenticators(authenticators)
             .build()
@@ -427,7 +427,7 @@ private fun LockedScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Clipman Locked",
+            text = "Paxclip Locked",
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.semantics { heading() }
         )
@@ -499,7 +499,7 @@ private fun MobileStorageMode.isSynchronized(): Boolean = this != MobileStorageM
 
 private fun MobileStorageMode.storageDisplayName(): String = when (this) {
     MobileStorageMode.Local -> "local history"
-    MobileStorageMode.Server -> "Clipman Server"
+    MobileStorageMode.Server -> "Paxclip Server"
     MobileStorageMode.SharedFolder -> "the shared folder"
 }
 
@@ -737,7 +737,7 @@ private fun ClipmanApp(
         if (granted && pending != null) {
             approvedPhotoSave = pending
         } else if (!granted) {
-            reportImageAction("Clipman needs photo storage permission to save this image.", false)
+            reportImageAction("Paxclip needs photo storage permission to save this image.", false)
         }
     }
 
@@ -784,7 +784,7 @@ private fun ClipmanApp(
             runCatching { AndroidUpdateService.openInstaller(context, apk) }
                 .onFailure { updateStatus = "Could not open the Android installer: ${it.message ?: it::class.java.simpleName}" }
         } else if (apk != null) {
-            updateStatus = "Allow Clipman to install unknown apps, then choose Check Now again."
+            updateStatus = "Allow Paxclip to install unknown apps, then choose Check Now again."
         }
     }
     val importServerConnection = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -1384,7 +1384,7 @@ private fun ClipmanApp(
                 }
                 val image = EmbeddedImageRichText.parse(clipboardContent.richText)
                 if (image != null && EmbeddedImageRichText.exceedsTotalBudget(database.Entries, clipboardText, image.bytes.size)) {
-                    setTransientStatus("Clipman's 8 MiB embedded-image history limit has been reached. Delete an image entry before adding another.")
+                    setTransientStatus("Paxclip's 8 MiB embedded-image history limit has been reached. Delete an image entry before adding another.")
                     return@onSuccess
                 }
                 val isImage = image != null
@@ -1425,14 +1425,14 @@ private fun ClipmanApp(
         }
         if (!hasLoadedHistory || isLoadingHistory || showConnectionSettings) return@LaunchedEffect
         if (!richTextEnabled) {
-            val message = "Enable Rich Text history before sharing photos to Clipman."
+            val message = "Enable Rich Text history before sharing photos to Paxclip."
             setTransientStatus(message)
             announce(view, message)
             onExternalImageImportConsumed(request.id)
             return@LaunchedEffect
         }
         if (!richTextImagesEnabled) {
-            val message = "Enable Include images in Rich Text history before sharing photos to Clipman."
+            val message = "Enable Include images in Rich Text history before sharing photos to Paxclip."
             setTransientStatus(message)
             announce(view, message)
             onExternalImageImportConsumed(request.id)
@@ -1485,7 +1485,7 @@ private fun ClipmanApp(
         }
         saveDatabaseChange(
             actionText = "Adding shared text",
-            completionStatus = "Shared text added to Clipman history.",
+            completionStatus = "Shared text added to Paxclip history.",
             playCopyFeedback = true
         ) { current ->
             SyncConflictResolver.addText(
@@ -1541,7 +1541,7 @@ private fun ClipmanApp(
                 .onFailure { updateStatus = "Could not open the Android installer: ${it.message ?: it::class.java.simpleName}" }
         } else {
             pendingUpdateApk = apk
-            updateStatus = "Allow Clipman to install updates, then return to continue."
+            updateStatus = "Allow Paxclip to install updates, then return to continue."
             launchTrustedExternalActivity {
                 unknownSourcesLauncher.launch(AndroidUpdateService.unknownSourcesSettingsIntent(context))
             }
@@ -1557,10 +1557,10 @@ private fun ClipmanApp(
                 .onSuccess { candidate ->
                     settings.lastUpdateCheckUnixMs = System.currentTimeMillis()
                     if (candidate == null) {
-                        if (userInitiated) updateStatus = "Clipman is up to date."
+                        if (userInitiated) updateStatus = "Paxclip is up to date."
                     } else {
                         updateCandidate = candidate
-                        updateStatus = "Clipman ${candidate.version} is available."
+                        updateStatus = "Paxclip ${candidate.version} is available."
                     }
                 }
                 .onFailure { error ->
@@ -1576,11 +1576,11 @@ private fun ClipmanApp(
         if (isDownloadingUpdate) return
         updateCandidate = null
         isDownloadingUpdate = true
-        updateStatus = "Downloading Clipman ${candidate.version}..."
+        updateStatus = "Downloading Paxclip ${candidate.version}..."
         scope.launch {
             runCatching { AndroidUpdateService.downloadAndVerify(context, candidate) }
                 .onSuccess { apk ->
-                    updateStatus = "Clipman ${candidate.version} is ready to install."
+                    updateStatus = "Paxclip ${candidate.version} is ready to install."
                     installDownloadedUpdate(apk)
                 }
                 .onFailure { error ->
@@ -1691,8 +1691,8 @@ private fun ClipmanApp(
             title = { Text("Use Website Title as Name?") },
             text = {
                 Text(
-                    "Clipman will contact ${LinkPresentation.disclosureHost(entry.Text) ?: "the selected website"} " +
-                        "once to read the page title. The website can see that it was contacted. Clipman sends the " +
+                    "Paxclip will contact ${LinkPresentation.disclosureHost(entry.Text) ?: "the selected website"} " +
+                        "once to read the page title. The website can see that it was contacted. Paxclip sends the " +
                         "selected link request, but no cookies, credentials or other clipboard content.\n\n" +
                         "Destination: ${LinkPresentation.shortenedDestination(entry.Text) ?: entry.Text}"
                 )
@@ -1801,8 +1801,8 @@ private fun ClipmanApp(
     updateCandidate?.let { candidate ->
         AlertDialog(
             onDismissRequest = { updateCandidate = null },
-            title = { Text("Clipman update available") },
-            text = { Text("Clipman ${candidate.version} is available. Android will ask you to approve the installation.") },
+            title = { Text("Paxclip update available") },
+            text = { Text("Paxclip ${candidate.version} is available. Android will ask you to approve the installation.") },
             confirmButton = {
                 TextButton(onClick = { downloadUpdate(candidate) }) { Text("Download") }
             },
@@ -1843,7 +1843,7 @@ private fun ClipmanApp(
                             .onSuccess { content ->
                                 pendingConnectionExport = content
                                 launchTrustedExternalActivity {
-                                    exportServerConnection.launch("Clipman Server.clpconf")
+                                    exportServerConnection.launch("ClipVault Server.clpconf")
                                 }
                             }
                             .onFailure { error ->
@@ -1881,7 +1881,7 @@ private fun ClipmanApp(
                         "Subject: ${authority.subject}\n" +
                         "Expires: ${DateFormat.getDateInstance(DateFormat.LONG).format(java.util.Date(authority.expiresUnixMs))}\n" +
                         "SHA-256 fingerprint: ${authority.fingerprint}\n\n" +
-                        "Clipman will trust this authority only for the displayed server host."
+                        "Paxclip will trust this authority only for the displayed server host."
                 )
             },
             confirmButton = {
@@ -2099,7 +2099,7 @@ private fun ClipmanApp(
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://onjlouis.github.io/clipman/manual.html")))
                         }
                     }.onFailure {
-                        status = "Could not open the Clipman manual."
+                        status = "Could not open the Paxclip manual."
                         announce(view, status)
                     }
                 },
@@ -2242,7 +2242,7 @@ private fun ClipmanApp(
             return@Column
         }
         Text(
-            text = "Clipman",
+            text = "Paxclip",
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.semantics { heading() }
         )
@@ -2555,7 +2555,7 @@ private fun ConfirmDeleteDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Delete Entry") },
-        text = { Text("Delete this Clipman entry?\n\n${historyRowPreview(entry).text}") },
+        text = { Text("Delete this Paxclip entry?\n\n${historyRowPreview(entry).text}") },
         confirmButton = {
             TextButton(onClick = onDelete) { Text("Delete") }
         },
@@ -2794,7 +2794,7 @@ private fun ConnectionSettingsScreen(
                     MobileStorageMode.Local ->
                         "History is stored privately on this phone. Your synchronized-storage details remain saved for later."
                     MobileStorageMode.Server ->
-                        "History is cached on this phone and merged with Clipman Server. Offline changes retry automatically."
+                        "History is cached on this phone and merged with Paxclip Server. Offline changes retry automatically."
                     MobileStorageMode.SharedFolder ->
                         "History is cached on this phone and merged through a folder provided by Android. Offline changes retry automatically."
                 },
@@ -2818,7 +2818,7 @@ private fun ConnectionSettingsScreen(
                     Text(if (sharedFolderLocationName.isBlank()) "Choose shared folder" else "Change shared folder")
                 }
                 Text(
-                    text = "Clipman uses Android's folder picker. A location can be on this device or in a storage provider that offers persistent read and write access. Use the same folder and history password on each device.",
+                    text = "Paxclip uses Android's folder picker. A location can be on this device or in a storage provider that offers persistent read and write access. Use the same folder and history password on each device.",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -2895,7 +2895,7 @@ private fun ConnectionSettingsScreen(
                 Text("Restore and merge history backup")
             }
             Text(
-                text = "Clipman writes Clipman History.clipdb through Android's folder picker. A nonblank history password is required, and restore merges entries instead of replacing your current history. Server tokens and passwords are never included.",
+                text = "Paxclip writes clipvault-history.clipdb through Android's folder picker. A nonblank history password is required, and restore merges entries instead of replacing your current history. Server tokens and passwords are never included.",
                 style = MaterialTheme.typography.bodySmall
             )
             SettingCheckboxRow(
@@ -3065,7 +3065,7 @@ private fun ConnectionSettingsScreen(
             Text("Build: ${BuildConfig.CLIPMAN_BUILD_STAMP_UTC_MS}")
             Text("Built: ${formatBuildStamp(BuildConfig.CLIPMAN_BUILD_STAMP_UTC_MS)}")
             Text(
-                text = "Support Clipman",
+                text = "Support Paxclip",
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() }
             )
@@ -3550,7 +3550,7 @@ private fun entryRowText(entry: ClipEntry): String {
  * The read-mostly sync rules screen of sync-rules-spec.md sections 4 and 7.
  * Channels, their routes and every device's subscription are shown; the only
  * thing this device may change is its own subscription, and nothing at all can
- * be changed in a document written by a newer Clipman version.
+ * be changed in a document written by a newer Paxclip version.
  */
 @Composable
 private fun SyncRulesScreen(
@@ -3627,7 +3627,7 @@ private fun SyncRulesScreen(
         }
 
         Text(
-            text = "Enable sync rules only after every device runs a Clipman version that supports " +
+            text = "Enable sync rules only after every device runs a Paxclip version that supports " +
                 "them. Older devices will continue to sync the main history only.",
             style = MaterialTheme.typography.bodyMedium
         )
@@ -3645,9 +3645,9 @@ private fun SyncRulesScreen(
 
         val summary = when {
             snapshot == null -> "Reading sync rules..."
-            document == null -> "This Clipman Server has no sync rules yet. Create them on a desktop Clipman."
+            document == null -> "This Paxclip Server has no sync rules yet. Create them on a desktop Paxclip."
             !document.Enabled -> "Sync rules exist but are turned off. Every device syncs the main history only."
-            readOnly -> "These sync rules were written by a newer version of Clipman. They are shown here but cannot be changed on this device."
+            readOnly -> "These sync rules were written by a newer version of Paxclip. They are shown here but cannot be changed on this device."
             else -> "Sync rules are on. This device is ${deviceName}."
         }
         Text(
@@ -3661,7 +3661,7 @@ private fun SyncRulesScreen(
         if (!snapshot.registered) {
             Text(
                 text = "$deviceName is not listed in the sync rules yet, so it downloads every channel. " +
-                    "Clipman adds it on the next successful sync.",
+                    "Paxclip adds it on the next successful sync.",
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -3670,7 +3670,7 @@ private fun SyncRulesScreen(
                 SyncRuleEngine.channelDisplayName(document, it)
             }
             Text(
-                text = "Entries for $waiting are waiting to be delivered to Clipman Server.",
+                text = "Entries for $waiting are waiting to be delivered to Paxclip Server.",
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -3695,7 +3695,7 @@ private fun SyncRulesScreen(
             val key = SyncRuleEngine.channelKey(channel.Name)
             if (key.isEmpty()) {
                 Text(
-                    text = "${channel.Name}: this channel name is not supported by this version of Clipman.",
+                    text = "${channel.Name}: this channel name is not supported by this version of Paxclip.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 return@forEach
@@ -3738,7 +3738,7 @@ private fun SyncRulesScreen(
         }
 
         Text(
-            text = "Channels, routes and the global on switch are edited on a desktop Clipman.",
+            text = "Channels, routes and the global on switch are edited on a desktop Paxclip.",
             style = MaterialTheme.typography.bodySmall
         )
     }
@@ -3813,16 +3813,16 @@ private fun shareServerConnection(context: Context, content: String) {
     val directory = File(context.cacheDir, "shared-connections")
     check(directory.exists() || directory.mkdirs()) { "Could not prepare private sharing storage." }
     directory.listFiles()?.forEach { existing -> existing.delete() }
-    val file = File(directory, "Clipman Server.clpconf")
+    val file = File(directory, "ClipVault Server.clpconf")
     file.writeText(content, Charsets.UTF_8)
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val share = Intent(Intent.ACTION_SEND).apply {
         type = "application/json"
         putExtra(Intent.EXTRA_STREAM, uri)
-        clipData = ClipData.newUri(context.contentResolver, "Clipman Server connection", uri)
+        clipData = ClipData.newUri(context.contentResolver, "Paxclip Server connection", uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    val chooser = Intent.createChooser(share, "Share Clipman Server connection").apply {
+    val chooser = Intent.createChooser(share, "Share Paxclip Server connection").apply {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(chooser)

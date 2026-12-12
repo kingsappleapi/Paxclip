@@ -96,7 +96,7 @@ func (b *Browser) writeClip(path string) {
 		return
 	}
 	// The same text Enter would emit, so the two ways of getting a clip out of
-	// Clipman cannot disagree about what the clip is. Templates resolve here for
+	// Paxclip cannot disagree about what the clip is. Templates resolve here for
 	// the same reason.
 	text := b.text(entry)
 	if err := clipfile.Write(path, text); err != nil {

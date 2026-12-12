@@ -18,7 +18,7 @@ final class EntryDetailsTable: NSTableView {
         "Pinned": "A pinned clip is protected from ordinary history limits and bulk clearing.",
         "Template": "A template expands supported fields, such as the current date, when you copy the full clip from History.",
         "Added": "When this clip was first saved to History.",
-        "Last used": "When Clipman last recorded this clip as used. This can differ from when it was added.",
+        "Last used": "When Paxclip last recorded this clip as used. This can differ from when it was added.",
         "Manual order": "The stored position used when History is sorted in Manual order.",
         "Text length": "The length of this clip's stored plain text, including spaces and line breaks.",
         "Links": "The number of web addresses found in the stored text. The Links list lets you copy or open individual addresses.",
@@ -27,7 +27,7 @@ final class EntryDetailsTable: NSTableView {
         "Image type": "The format in which the embedded image is stored, such as PNG or JPEG.",
         "Image dimensions": "The width and height of the embedded image, in pixels.",
         "Image size": "The amount of stored image data, in bytes or a larger unit.",
-        "Entry ID": "A unique identifier Clipman uses to recognize this entry independently of its name and text."
+        "Entry ID": "A unique identifier Paxclip uses to recognize this entry independently of its name and text."
     ]
 }
 
@@ -111,8 +111,8 @@ final class HelpPanel: NSPanel {
         "confirm new export password": "Retype the export password to catch mistakes before writing the file.",
         "continue": "Accept the reviewed choice and continue. Validation may ask you to correct missing or inconsistent information.",
         "unlock": "Unlock the encrypted database with the entered password. This does not change the password.",
-        "choose...": "Select the dedicated folder that will contain Clipman's settings and history. A shared cloud folder must be synchronized by its provider.",
-        "monitoring enabled": "Automatically record new clipboard items while Clipman runs. Turning this off leaves saved history available; explicit capture commands remain separate.",
+        "choose...": "Select the dedicated folder that will contain Paxclip's settings and history. A shared cloud folder must be synchronized by its provider.",
+        "monitoring enabled": "Automatically record new clipboard items while Paxclip runs. Turning this off leaves saved history available; explicit capture commands remain separate.",
         "run clipman at login": "Start the menu-extra clipboard manager when you sign into this Mac. History stays hidden until you request it.",
         "confirm before deleting entries": "Ask before removing history entries. Removing a file-history event never deletes the original file.",
         "authority fingerprint": "Compare this public SHA-256 certificate fingerprint with a trusted copy from the server owner before accepting a private authority.",
@@ -142,7 +142,7 @@ final class HelpPanel: NSPanel {
         "history sections": "Choose a history section. Left and Right switch sections; Option+Left and Option+Right reorder the focused tab.",
         "set selected entries group, command+g": "Assign a group to the selected clips. Names differing only by case are treated as the same group.",
         "preferences, command+,": "Review this Mac's clipboard, storage, privacy and shortcut preferences. Save and Close applies pending changes.",
-        "history storage type": "Local or shared folder uses your selected data folder. Clipman Server exchanges encrypted history with your server. File history and secrets remain device-local.",
+        "history storage type": "Local or shared folder uses your selected data folder. Paxclip Server exchanges encrypted history with your server. File history and secrets remain device-local.",
         "server host": "Enter the reachable server address and port. Use HTTPS for a remote connection; a wildcard listen address is not a client destination.",
         "clipman server host": "Enter the reachable server address and port. Use HTTPS for a remote connection; a wildcard listen address is not a client destination.",
         "history password": "Unlock the encrypted history. Use the same password on devices that should share a server bucket. The server token alone does not select your history.",

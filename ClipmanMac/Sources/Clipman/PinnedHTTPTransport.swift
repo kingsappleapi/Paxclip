@@ -77,7 +77,7 @@ enum PinnedHTTPTransport {
             "Host: \(hostHeader)",
             "Accept: text/html,application/xhtml+xml",
             "Accept-Encoding: gzip",
-            "User-Agent: Clipman (+https://github.com/OnjLouis/Clipman; website title request)",
+            "User-Agent: Paxclip (+https://github.com/OnjLouis/Clipman; website title request)",
             "Connection: close",
             "",
             ""
@@ -101,7 +101,7 @@ private final class PinnedConnectionAttempt: @unchecked Sendable {
     private let maximumHeaderBytes: Int
     private let maximumWireBodyBytes: Int
     private let maximumDecodedBodyBytes: Int
-    private let queue = DispatchQueue(label: "me.onj.clipman.website-title-connection")
+    private let queue = DispatchQueue(label: "app.clipvault.website-title-connection")
     private let completionSignal = DispatchSemaphore(value: 0)
     private var connection: NWConnection?
     private var received = Data()

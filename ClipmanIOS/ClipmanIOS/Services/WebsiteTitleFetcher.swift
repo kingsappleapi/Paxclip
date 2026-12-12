@@ -16,13 +16,13 @@ enum WebsiteTitleError: LocalizedError, Equatable {
         case .unsupportedURL:
             return "Website titles are available only for public HTTP or HTTPS links using the standard port."
         case .unsafeURL(let reason):
-            return "Clipman did not contact this link because it may be private or sensitive: \(reason)"
+            return "Paxclip did not contact this link because it may be private or sensitive: \(reason)"
         case .unavailable:
             return "The website title could not be retrieved."
         case .nonHTML:
             return "The link did not return an HTML page."
         case .responseTooLarge:
-            return "The page did not provide a useful title within Clipman's bounded reading limits."
+            return "The page did not provide a useful title within Paxclip's bounded reading limits."
         case .missingTitle:
             return "The page did not provide a usable website title."
         }
@@ -291,7 +291,7 @@ enum WebsiteTitleRequestBuilder {
             "Host: \(hostValue)",
             "Accept: text/html,application/xhtml+xml;q=0.9",
             "Accept-Encoding: gzip",
-            "User-Agent: Clipman/WebsiteTitle",
+            "User-Agent: Paxclip/WebsiteTitle",
             "Connection: close",
             "",
             ""
@@ -473,7 +473,7 @@ private final class WebsiteTitlePinnedConnection: @unchecked Sendable {
     private let plan: WebsiteTitleConnectionPlan
     private let request: Data
     private let timeout: TimeInterval
-    private let queue = DispatchQueue(label: "me.onj.clipman.website-title-connection")
+    private let queue = DispatchQueue(label: "app.clipvault.website-title-connection")
     private let completion: @Sendable (Result<WebsiteTitleWireResponse, Error>) -> Void
     private var connection: NWConnection?
     private var received = Data()

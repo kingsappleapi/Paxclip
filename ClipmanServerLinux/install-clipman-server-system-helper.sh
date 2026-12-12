@@ -25,9 +25,9 @@ case "$INIT_SYSTEM" in
   *) echo "Unsupported CLIPMAN_SERVER_INIT_SYSTEM: $INIT_SYSTEM (use systemd or runit)." >&2; exit 2 ;;
 esac
 SERVICE_FILE="${CLIPMAN_SERVER_SERVICE_FILE:-$DEFAULT_SERVICE_FILE}"
-HELPER="${CLIPMAN_SERVER_HELPER:-/usr/local/sbin/clipmanserver}"
-LAUNCHER="${CLIPMAN_SERVER_LAUNCHER:-/usr/local/libexec/clipman-server-managed}"
-MANAGER_CONFIG="${CLIPMAN_SERVER_MANAGER_CONFIG:-/etc/clipman-server-manager.conf}"
+HELPER="${CLIPMAN_SERVER_HELPER:-/usr/local/sbin/clipvaultserver}"
+LAUNCHER="${CLIPMAN_SERVER_LAUNCHER:-/usr/local/libexec/clipvault-server-managed}"
+MANAGER_CONFIG="${CLIPMAN_SERVER_MANAGER_CONFIG:-/etc/clipvault-server-manager.conf}"
 SYSTEMD_DIR="${CLIPMAN_SERVER_SYSTEMD_DIR:-/etc/systemd/system}"
 SYSTEMCTL="${CLIPMAN_SERVER_SYSTEMCTL:-systemctl}"
 SV="${CLIPMAN_SERVER_SV:-sv}"
@@ -37,13 +37,13 @@ RUNIT_ACTIVE_DIR="${CLIPMAN_SERVER_RUNIT_ACTIVE_DIR:-/var/service}"
 for value in "$APP_DIR" "$CONFIG_FILE" "$SERVICE" "$SERVICE_FILE" "$HELPER" "$LAUNCHER" "$MANAGER_CONFIG" "$SYSTEMD_DIR" "$SYSTEMCTL" "$SV" "$RUNIT_SERVICE_DIR" "$RUNIT_ACTIVE_DIR"; do
   case "$value" in
     ""|*"'"*|*"
-"*) echo "System-managed Clipman Server paths and service names must be non-empty and cannot contain quotes or newlines." >&2; exit 2 ;;
+"*) echo "System-managed ClipVault Server paths and service names must be non-empty and cannot contain quotes or newlines." >&2; exit 2 ;;
   esac
 done
 
 case "$APP_DIR:$CONFIG_FILE:$SERVICE_FILE:$HELPER:$LAUNCHER:$MANAGER_CONFIG:$SYSTEMD_DIR:$RUNIT_SERVICE_DIR:$RUNIT_ACTIVE_DIR" in
   /*:/*:/*:/*:/*:/*:/*:/*:/*) ;;
-  *) echo "System-managed Clipman Server paths must be absolute." >&2; exit 2 ;;
+  *) echo "System-managed ClipVault Server paths must be absolute." >&2; exit 2 ;;
 esac
 case "$SERVICE" in
   *[!A-Za-z0-9_.@-]*|"") echo "Invalid service name: $SERVICE" >&2; exit 2 ;;
@@ -110,7 +110,7 @@ set -eu
 
 MANAGER_CONFIG="${CLIPMAN_SERVER_MANAGER_CONFIG:-$DEFAULT_MANAGER_CONFIG}"
 if [ ! -r "$MANAGER_CONFIG" ]; then
-  echo "Clipman Server manager configuration is unavailable: $MANAGER_CONFIG" >&2
+  echo "ClipVault Server manager configuration is unavailable: $MANAGER_CONFIG" >&2
   exit 1
 fi
 . "$MANAGER_CONFIG"
@@ -132,7 +132,7 @@ RUNIT_ACTIVE_DIR="$CLIPMAN_SERVER_RUNIT_ACTIVE_DIR"
 
 usage() {
   cat <<'USAGE'
-Usage: clipmanserver <command>
+Usage: clipvaultserver <command>
 
 Commands:
   start, stop, restart, status
@@ -250,7 +250,7 @@ run_offline_maintenance() {
       service_action start || restart_ok=$?
     fi
     if [ "$restart_ok" -ne 0 ]; then
-      echo "Clipman Server maintenance finished, but the server could not be restarted." >&2
+      echo "ClipVault Server maintenance finished, but the server could not be restarted." >&2
       [ "$maintenance_result" -ne 0 ] || maintenance_result=1
     fi
   fi
@@ -303,7 +303,7 @@ PY
       exit 1
     fi
     service_action start
-    echo "Clipman Server now uses port $PORT."
+    echo "ClipVault Server now uses port $PORT."
     ;;
   token) require_root; "$SERVER" --show-token ;;
   connection) require_root; "$SERVER" --write-connection-info ;;
@@ -335,12 +335,12 @@ PY
     ;;
   delete)
     require_root
-    [ -n "${2:-}" ] || { echo "Usage: clipmanserver delete <database-id>" >&2; exit 2; }
+    [ -n "${2:-}" ] || { echo "Usage: clipvaultserver delete <database-id>" >&2; exit 2; }
     run_offline_maintenance "$SERVER" --delete-database "$2" --confirm
     ;;
   force-delete)
     require_root
-    [ -n "${2:-}" ] || { echo "Usage: clipmanserver force-delete <database-id>" >&2; exit 2; }
+    [ -n "${2:-}" ] || { echo "Usage: clipvaultserver force-delete <database-id>" >&2; exit 2; }
     run_offline_maintenance "$SERVER" --delete-database "$2" --confirm --force-recent
     ;;
   cert) require_root; shift; "$SERVER" --create-tls-certificate "$@"; service_action restart ;;
@@ -389,7 +389,7 @@ if [ "$INIT_SYSTEM" = systemd ]; then
 mkdir -p "$SYSTEMD_DIR"
 cat > "$SYSTEMD_DIR/$unit_base.service" <<EOF
 [Unit]
-Description=Update system-managed Clipman Server
+Description=Update system-managed ClipVault Server
 After=network-online.target
 Wants=network-online.target
 
@@ -400,7 +400,7 @@ EOF
 
 cat > "$SYSTEMD_DIR/$unit_base.timer" <<EOF
 [Unit]
-Description=Check daily for system-managed Clipman Server updates
+Description=Check daily for system-managed ClipVault Server updates
 
 [Timer]
 OnBootSec=15min

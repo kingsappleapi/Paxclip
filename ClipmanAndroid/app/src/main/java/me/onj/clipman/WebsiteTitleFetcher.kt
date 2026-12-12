@@ -42,7 +42,7 @@ object WebsiteTitleFetcher {
                 WebsiteTitlePolicy.requireUrlLength(location)
                 val redirected = WebsiteTitlePolicy.validate(current.resolve(location).toASCIIString())
                 if (current.scheme.equals("https", true) && redirected.scheme.equals("http", true)) {
-                    error("Clipman refused a redirect from HTTPS to insecure HTTP.")
+                    error("Paxclip refused a redirect from HTTPS to insecure HTTP.")
                 }
                 current = redirected
                 return@repeat
@@ -79,7 +79,7 @@ object WebsiteTitleFetcher {
         val port = if (secure) 443 else 80
         val addresses = resolveAddresses(host, deadlineNanos)
         if (addresses.isEmpty() || addresses.any { !WebsiteTitlePolicy.isGlobalAddress(it) }) {
-            error("Clipman only retrieves titles from public internet addresses.")
+            error("Paxclip only retrieves titles from public internet addresses.")
         }
 
         var lastFailure: Throwable? = null
@@ -103,7 +103,7 @@ object WebsiteTitleFetcher {
 
     private fun resolveAddresses(host: String, deadlineNanos: Long): List<InetAddress> {
         val executor = Executors.newSingleThreadExecutor { task ->
-            Thread(task, "Clipman website title DNS").apply { isDaemon = true }
+            Thread(task, "ClipVault website title DNS").apply { isDaemon = true }
         }
         return try {
             executor.submit<List<InetAddress>> { InetAddress.getAllByName(host).toList() }
@@ -131,7 +131,7 @@ object WebsiteTitleFetcher {
             append("Host: ").append(hostHeader).append("\r\n")
             append("Accept: text/html\r\n")
             append("Accept-Encoding: gzip\r\n")
-            append("User-Agent: Clipman/WebsiteTitle\r\n")
+            append("User-Agent: Paxclip/WebsiteTitle\r\n")
             append("Connection: close\r\n\r\n")
         }
         output.write(request.toByteArray(StandardCharsets.US_ASCII))
@@ -283,9 +283,9 @@ object WebsiteTitlePolicy {
         val uri = runCatching { URI(value.trim()) }.getOrElse { error("This entry is not a valid website URL.") }
         val scheme = uri.scheme?.lowercase(Locale.ROOT)
         require(scheme == "http" || scheme == "https") { "Only HTTP and HTTPS website titles can be retrieved." }
-        require(uri.rawUserInfo.isNullOrBlank()) { "Clipman will not retrieve a title from a URL containing credentials." }
+        require(uri.rawUserInfo.isNullOrBlank()) { "Paxclip will not retrieve a title from a URL containing credentials." }
         val expectedPort = if (scheme == "https") 443 else 80
-        require(uri.port == -1 || uri.port == expectedPort) { "Clipman only retrieves titles over the default HTTP or HTTPS port." }
+        require(uri.port == -1 || uri.port == expectedPort) { "Paxclip only retrieves titles over the default HTTP or HTTPS port." }
         val host = uri.host?.trim('[', ']')?.trimEnd('.') ?: error("This website URL has no host name.")
         val asciiHost = if (host.contains(':')) {
             host.lowercase(Locale.ROOT)
@@ -296,10 +296,10 @@ object WebsiteTitlePolicy {
         }
         require(asciiHost.isNotBlank()) { "This website URL has no host name." }
         require(asciiHost != "localhost" && blockedHostSuffixes.none { asciiHost.endsWith(it) }) {
-            "Clipman only retrieves titles from public internet websites."
+            "Paxclip only retrieves titles from public internet websites."
         }
         require(!looksLikeCapability(uri)) {
-            "Clipman refused this URL because it contains a token-like path or a credential-related parameter."
+            "Paxclip refused this URL because it contains a token-like path or a credential-related parameter."
         }
         val authority = if (asciiHost.contains(':')) "[$asciiHost]" else asciiHost
         val port = if (uri.port == -1) "" else ":${uri.port}"
@@ -311,7 +311,7 @@ object WebsiteTitlePolicy {
     internal fun isWithinUrlLength(value: String): Boolean = value.length <= maxUrlCharacters
 
     internal fun requireUrlLength(value: String) {
-        require(isWithinUrlLength(value)) { "This website URL is longer than Clipman's 8,192-character limit." }
+        require(isWithinUrlLength(value)) { "This website URL is longer than Paxclip's 8,192-character limit." }
     }
 
     internal fun looksLikeCapability(uri: URI): Boolean {

@@ -13,7 +13,7 @@ namespace Clipman
     {
         public const string ProjectUrl = "https://github.com/OnjLouis/Clipman";
 
-        private const string UserAgent = "Clipman updater";
+        private const string UserAgent = "ClipVault updater";
 
         public static void CheckForUpdates(IWin32Window owner, string currentVersion, Action exitApp)
         {
@@ -28,13 +28,13 @@ namespace Clipman
                     !Version.TryParse(currentVersion, out current) ||
                     !Version.TryParse(latestVersionText, out remote))
                 {
-                    MessageBox.Show(owner, "Could not read the latest Clipman release version.", "Clipman Update", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(owner, Localization.T("Could not read the latest Paxclip release version."), Localization.T("Paxclip Update"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
 
                 if (remote <= current)
                 {
-                    MessageBox.Show(owner, "Clipman is up to date. Current version: " + currentVersion + ".", "Clipman Update", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(owner, Localization.T("Paxclip is up to date. Current version: ") + currentVersion + ".", Localization.T("Paxclip Update"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
 
@@ -42,11 +42,11 @@ namespace Clipman
             }
             catch (WebException ex)
             {
-                MessageBox.Show(owner, "Could not check for updates. GitHub releases may not exist yet, or the network request failed." + Environment.NewLine + Environment.NewLine + ex.Message, "Clipman Update", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(owner, Localization.T("Could not check for updates. GitHub releases may not exist yet, or the network request failed.") + Environment.NewLine + Environment.NewLine + ex.Message, Localization.T("Paxclip Update"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(owner, ex.Message, "Clipman Update", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(owner, ex.Message, Localization.T("Paxclip Update"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -94,7 +94,7 @@ namespace Clipman
 
                 using (var dialog = new Form())
                 {
-                    dialog.Text = "Version history - " + version;
+                    dialog.Text = Localization.T("Version history - ") + version;
                     dialog.StartPosition = FormStartPosition.CenterParent;
                     dialog.Width = 720;
                     dialog.Height = 520;
@@ -157,7 +157,7 @@ namespace Clipman
             }
             catch (Exception ex)
             {
-                MessageBox.Show(owner, "Could not check version history. GitHub releases may not exist yet, or the network request failed." + Environment.NewLine + Environment.NewLine + ex.Message, "Version history", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(owner, Localization.T("Could not check version history. GitHub releases may not exist yet, or the network request failed.") + Environment.NewLine + Environment.NewLine + ex.Message, Localization.T("Version history"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
@@ -185,7 +185,7 @@ namespace Clipman
 
             using (var dialog = new Form())
             {
-                dialog.Text = "Clipman Update";
+                dialog.Text = Localization.T("Paxclip Update");
                 dialog.StartPosition = FormStartPosition.CenterParent;
                 dialog.Width = 720;
                 dialog.Height = 520;
@@ -209,7 +209,7 @@ namespace Clipman
                 {
                     AutoSize = true,
                     Dock = DockStyle.Top,
-                    Text = "Clipman " + latest + " is available.",
+                    Text = "Paxclip " + latest + " is available.",
                     Padding = new Padding(0, 0, 0, 8)
                 };
 
@@ -265,8 +265,8 @@ namespace Clipman
             if (!silent &&
                 MessageBox.Show(
                         owner,
-                        "Clipman will close, download and verify the signed update, then restart. Your settings and history will be kept." + Environment.NewLine + Environment.NewLine + "Do you want to continue?",
-                        "Clipman Update",
+                        Localization.T("Paxclip will close, download and verify the signed update, then restart. Your settings and history will be kept.") + Environment.NewLine + Environment.NewLine + "Do you want to continue?",
+                        Localization.T("Paxclip Update"),
                         MessageBoxButtons.YesNo,
                         MessageBoxIcon.Question,
                         MessageBoxDefaultButton.Button2) != DialogResult.Yes)
@@ -279,9 +279,9 @@ namespace Clipman
                 var appDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
                 var exePath = Application.ExecutablePath;
                 var updaterTempDir = GetUpdaterTempDirectory();
-                var updaterRoot = Path.Combine(updaterTempDir, "ClipmanUpdater-" + Guid.NewGuid().ToString("N"));
+                var updaterRoot = Path.Combine(updaterTempDir, "ClipVaultUpdater-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(updaterRoot);
-                var updaterExe = Path.Combine(updaterRoot, "Clipman Updater.exe");
+                var updaterExe = Path.Combine(updaterRoot, "ClipVault Updater.exe");
                 File.Copy(exePath, updaterExe, true);
                 Process.Start(new ProcessStartInfo
                 {
@@ -302,7 +302,7 @@ namespace Clipman
             catch (Exception ex)
             {
                 if (silent) return;
-                MessageBox.Show(owner, ex.Message, "Clipman Update", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(owner, ex.Message, Localization.T("Paxclip Update"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

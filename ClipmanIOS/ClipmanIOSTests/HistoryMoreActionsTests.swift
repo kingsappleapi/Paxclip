@@ -1,5 +1,5 @@
 import XCTest
-@testable import Clipman
+@testable import ClipVault
 
 final class HistoryMoreActionsTests: XCTestCase {
     func testFirstPageOffersEveryOtherEnabledHistorySection() {

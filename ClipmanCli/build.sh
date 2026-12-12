@@ -3,19 +3,19 @@ set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 if [ "$(uname -s)" = "Darwin" ]; then
-  default_output="$HOME/Projects/Codex/Temp/clipman/cli-build"
+  default_output="$HOME/Projects/Codex/Temp/clipvault/cli-build"
 else
-  default_output="${TMPDIR:-/tmp}/clipman-cli-build"
+  default_output="${TMPDIR:-/tmp}/clipvault-cli-build"
 fi
 output=${CLIPMAN_CLI_BUILD_DIR:-$default_output}
 version=$(tr -d '\r\n' < "$root/VERSION")
 staging="$output/staging"
-final="$output/ClipmanCli-$version"
+final="$output/ClipVaultCli-$version"
 license="$root/../LICENSE.txt"
 
 case "$output" in
   ''|'/') echo "Output directory cannot be empty or the filesystem root." >&2; exit 1 ;;
-  "$root"|"$root"/*) echo "Output directory must be outside the Clipman CLI source tree." >&2; exit 1 ;;
+  "$root"|"$root"/*) echo "Output directory must be outside the ClipVault CLI source tree." >&2; exit 1 ;;
 esac
 
 for required in "$root/Manual.html" "$root/clipman-cli.1" "$license" \
@@ -30,7 +30,7 @@ done
 rm -rf "$staging"
 mkdir -p "$staging"
 
-# Every binary is named clipman-cli and identified by its directory, so
+# Every binary is named clipvault-cli and identified by its directory, so
 # installing one is a move rather than a rename.
 artifacts=''
 build() {
@@ -53,13 +53,13 @@ build() {
 cd "$root"
 go test ./...
 go vet ./...
-build windows amd64 '' windows-amd64 clipman-cli.exe
-build windows arm64 '' windows-arm64 clipman-cli.exe
-build linux amd64 '' linux-amd64 clipman-cli
-build linux arm 7 linux-armv7 clipman-cli
-build linux arm64 '' linux-arm64 clipman-cli
-build darwin amd64 '' macos-amd64 clipman-cli
-build darwin arm64 '' macos-arm64 clipman-cli
+build windows amd64 '' windows-amd64 clipvault-cli.exe
+build windows arm64 '' windows-arm64 clipvault-cli.exe
+build linux amd64 '' linux-amd64 clipvault-cli
+build linux arm 7 linux-armv7 clipvault-cli
+build linux arm64 '' linux-arm64 clipvault-cli
+build darwin amd64 '' macos-amd64 clipvault-cli
+build darwin arm64 '' macos-arm64 clipvault-cli
 
 # Paths stay relative so that `sha256sum -c SHA256SUMS` verifies the whole
 # package from its root.

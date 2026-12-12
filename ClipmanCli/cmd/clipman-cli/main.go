@@ -83,7 +83,7 @@ func run(args []string) int {
 		return printError(err)
 	}
 	if globals.showVersion {
-		if _, err := fmt.Printf("clipman-cli %s (%s/%s)\n", version, runtime.GOOS, runtime.GOARCH); err != nil {
+		if _, err := fmt.Printf("clipvault-cli %s (%s/%s)\n", version, runtime.GOOS, runtime.GOARCH); err != nil {
 			return printError(fail(1, "cannot write output: %v", err))
 		}
 		return 0
@@ -116,7 +116,7 @@ func run(args []string) int {
 		if len(commandArgs) == 1 && printCommandUsage(os.Stdout, commandArgs[0]) {
 			return 0
 		}
-		return printError(fail(2, "usage: clipman-cli help [COMMAND]"))
+		return printError(fail(2, "usage: clipvault-cli help [COMMAND]"))
 	}
 	known := map[string]bool{"init": true, "status": true, "list": true, "get": true, "put": true, "rm": true, "sync": true, "pick": true, "menu": true, "rules": true, "agent": true}
 	if !known[command] {
@@ -168,7 +168,7 @@ func printError(err error) int {
 	if errors.As(err, &app) {
 		code = app.code
 	}
-	fmt.Fprintln(os.Stderr, "clipman-cli:", err)
+	fmt.Fprintln(os.Stderr, "clipvault-cli:", err)
 	return code
 }
 
@@ -321,7 +321,7 @@ func verbosef(g globals, format string, args ...any) {
 	if !g.verbose || g.quiet {
 		return
 	}
-	fmt.Fprintf(os.Stderr, "clipman-cli: "+format+"\n", args...)
+	fmt.Fprintf(os.Stderr, "clipvault-cli: "+format+"\n", args...)
 }
 
 // tlsOptionsForGlobals resolves the TLS trust options to use for a connection,
@@ -446,7 +446,7 @@ func promptTrustCertificate(ctx context.Context, rawURL string) ([]byte, error) 
 	fmt.Fprintf(os.Stderr, "  Server issuer: %s\n", leaf.Issuer)
 	fmt.Fprintf(os.Stderr, "  Server certificate valid: %s to %s\n", leaf.NotBefore.Format("2006-01-02"), leaf.NotAfter.Format("2006-01-02"))
 	fmt.Fprintf(os.Stderr, "  Authority SHA-256 fingerprint: %s\n", certificateFingerprintSHA256(authority))
-	fmt.Fprintln(os.Stderr, "Compare the authority fingerprint with the one shown by the Clipman Server administrator before trusting it.")
+	fmt.Fprintln(os.Stderr, "Compare the authority fingerprint with the one shown by the Paxclip Server administrator before trusting it.")
 	trust, err := promptYesNo("Trust this certificate for this server", false)
 	if err != nil {
 		return nil, err
@@ -469,7 +469,7 @@ func loadContextWithPrompt(g globals, allowPrompt bool) (*appContext, error) {
 	cfg, err := config.Load(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, fail(3, "Clipman CLI is not configured; run clipman-cli init")
+			return nil, fail(3, "Paxclip CLI is not configured; run clipvault-cli init")
 		}
 		return nil, fail(3, "cannot read configuration: %v", err)
 	}
@@ -522,7 +522,7 @@ func resolvePassword(g globals, cfg config.Config, allowPrompt bool) (string, er
 		}
 	}
 	if password == "" {
-		return "", fail(5, "Clipman Server requires a nonblank history password")
+		return "", fail(5, "Paxclip Server requires a nonblank history password")
 	}
 	return password, nil
 }
@@ -532,7 +532,7 @@ func runInit(g globals, args []string) error {
 	addOutputFlags(fs, &g)
 	tokenValue := fs.String("token", "", "server token (visible in process lists)")
 	tokenFile := fs.String("token-file", "", "read server token from a file")
-	connectionFile := fs.String("connection-file", "", "read server address and token from Clipman connection details")
+	connectionFile := fs.String("connection-file", "", "read server address and token from Paxclip connection details")
 	savePassword := fs.String("save-password", "none", "none or config")
 	machine := fs.String("machine", "", "source machine name")
 	nonInteractive := fs.Bool("non-interactive", false, "do not prompt")
@@ -557,7 +557,7 @@ func runInit(g globals, args []string) error {
 	// settings.
 	saveBesideProgram := *portable
 	if !saveBesideProgram && shouldAskWhereToSave(g, *nonInteractive) {
-		fmt.Fprintln(os.Stderr, "Settings are normally saved for your user account, where every copy of Clipman CLI shares them.")
+		fmt.Fprintln(os.Stderr, "Settings are normally saved for your user account, where every copy of Paxclip CLI shares them.")
 		answer, promptErr := promptYesNo("Save them beside this program instead, so only this copy uses them?", false)
 		if promptErr != nil {
 			return promptErr
@@ -587,7 +587,7 @@ func runInit(g globals, args []string) error {
 	serverURL := g.server
 	var connectionCACertPEM []byte
 	if *connectionFile == "" && *tokenValue == "" && *tokenFile == "" && serverURL == "" && !*nonInteractive {
-		useFile, promptErr := promptYesNo("Do you have a Clipman Server connection file (.clpconf)?", false)
+		useFile, promptErr := promptYesNo("Do you have a Paxclip Server connection file (.clpconf)?", false)
 		if promptErr != nil {
 			return promptErr
 		}
@@ -628,7 +628,7 @@ func runInit(g globals, args []string) error {
 		if *nonInteractive {
 			return fail(2, "--server is required in non-interactive mode")
 		}
-		serverURL, err = promptLine("Clipman Server address: ")
+		serverURL, err = promptLine("Paxclip Server address: ")
 		if err != nil {
 			return err
 		}
@@ -650,7 +650,7 @@ func runInit(g globals, args []string) error {
 		} else if *nonInteractive {
 			return fail(2, "a token is required in non-interactive mode")
 		} else {
-			token, err = promptPassword("Clipman Server token: ")
+			token, err = promptPassword("Paxclip Server token: ")
 			if err != nil {
 				return err
 			}
@@ -674,7 +674,7 @@ func runInit(g globals, args []string) error {
 		}
 	}
 	if password == "" {
-		return fail(5, "Clipman Server requires a nonblank history password")
+		return fail(5, "Paxclip Server requires a nonblank history password")
 	}
 	if !savePasswordExplicit && !*nonInteractive {
 		save, promptErr := promptYesNo("Save the history password in the configuration file so it is not requested again?", false)
@@ -809,7 +809,7 @@ func runInit(g globals, args []string) error {
 	if g.json {
 		return writeJSON(map[string]any{"server": normalized, "bucket_fingerprint": fingerprint(databaseID), "bucket_exists": exists, "password_validated": validated, "config_path": path})
 	}
-	fmt.Fprintf(os.Stderr, "Clipman CLI configured at %s.\n", path)
+	fmt.Fprintf(os.Stderr, "Paxclip CLI configured at %s.\n", path)
 	if !exists {
 		fmt.Fprintln(os.Stderr, "No database exists for this token/password combination. The password cannot be validated until this bucket contains data.")
 	}
@@ -1701,32 +1701,32 @@ func writeJSON(value any) error {
 	return encoder.Encode(value)
 }
 func printUsage(out io.Writer) {
-	fmt.Fprintln(out, "Clipman CLI - terminal access to Clipman text history\n\nUsage: clipman-cli [global options] <command> [options]\n\nCommands:\n  init     Configure a Clipman Server profile\n  status   Check server and history status\n  list     List text-history entries\n  get      Write one entry to standard output\n  put      Read UTF-8 text and add it to history\n  rm       Delete exactly one entry\n  pick     Select one entry and write it to standard output\n  menu     Browse history interactively; the default when no command is given\n  sync     Download and validate current history\n  agent    Opt-in bounded, read-only history search for integrations\n  rules    Manage sync channels and device subscriptions\n\nGlobal options:\n  --config PATH     Select a configuration file\n  --server URL      Override the configured server\n  --password VALUE  Supply the history password\n  --ca-cert FILE    Trust an additional PEM CA/certificate for a self-signed server\n  --insecure        Disable TLS certificate verification (use only on a trusted network)\n  --json            Emit structured JSON where supported\n  --quiet, -q       Suppress nonessential messages\n  --verbose         Write diagnostic messages to standard error\n  --version         Show version information")
+	fmt.Fprintln(out, "Paxclip CLI - terminal access to Paxclip text history\n\nUsage: clipvault-cli [global options] <command> [options]\n\nCommands:\n  init     Configure a Paxclip Server profile\n  status   Check server and history status\n  list     List text-history entries\n  get      Write one entry to standard output\n  put      Read UTF-8 text and add it to history\n  rm       Delete exactly one entry\n  pick     Select one entry and write it to standard output\n  menu     Browse history interactively; the default when no command is given\n  sync     Download and validate current history\n  agent    Opt-in bounded, read-only history search for integrations\n  rules    Manage sync channels and device subscriptions\n\nGlobal options:\n  --config PATH     Select a configuration file\n  --server URL      Override the configured server\n  --password VALUE  Supply the history password\n  --ca-cert FILE    Trust an additional PEM CA/certificate for a self-signed server\n  --insecure        Disable TLS certificate verification (use only on a trusted network)\n  --json            Emit structured JSON where supported\n  --quiet, -q       Suppress nonessential messages\n  --verbose         Write diagnostic messages to standard error\n  --version         Show version information")
 }
 
 func printCommandUsage(out io.Writer, command string) bool {
 	usage := map[string]string{
-		"agent":                "Usage: clipman-cli [--config PATH] agent <permissions|search|get> ...\n  agent permissions [--read allow|deny] [--yes]\n  agent search --query TEXT [--from YYYY-MM-DD] [--through YYYY-MM-DD] [--group NAME] [--device NAME] [--limit COUNT]\n  agent get --id ID\n  Agent reads are disabled by default, never prompt for credentials, and always return bounded JSON.",
-		"agent permissions":    "Usage: clipman-cli [--config PATH] agent permissions [--read allow|deny] [--yes]\n  Enabling reads requires --yes to acknowledge disclosure of ordinary history to the requesting agent.",
-		"agent search":         "Usage: clipman-cli [--config PATH] agent search --query TEXT [--from YYYY-MM-DD] [--through YYYY-MM-DD] [--group NAME] [--device NAME] [--limit COUNT]\n  Defaults to today in the computer's timezone. Maximum 31 calendar days and 50 results.",
-		"agent get":            "Usage: clipman-cli [--config PATH] agent get --id ID\n  Returns one plain-text entry, without resolving templates or modifying the clipboard. Maximum JSON response: 64 KiB.",
-		"init":                 "Usage: clipman-cli [global options] init [--connection-file FILE | --token-file FILE | --token VALUE] [--save-password none|config] [--machine NAME] [--non-interactive] [--force] [--portable]\n  (use the global --ca-cert FILE or --insecure option before init to trust a self-signed server certificate)\n  (without --save-password, an interactive run asks whether to save the history password)\n  (--portable writes config.toml beside this executable; it is then used automatically by that copy)",
-		"status":               "Usage: clipman-cli [global options] status [--refresh] [--json]",
-		"list":                 "Usage: clipman-cli [global options] list [-n COUNT | --all] [--group NAME] [--search TEXT] [--kind history|templates|all] [--pinned-first] [--porcelain] [--json]",
-		"get":                  "Usage: clipman-cli [global options] get [INDEX | --id ID | --name NAME | --search TEXT] [--kind history|templates|all] [--first] [--touch] [--newline] [--raw] [--json]",
-		"put":                  "Usage: clipman-cli [global options] put [--file FILE | --text TEXT] [--name NAME] [--group NAME] [--pin] [--template] [--duplicate ignore|movetotop|keep] [--json]",
-		"rm":                   "Usage: clipman-cli [global options] rm [INDEX | --id ID | --name NAME | --search TEXT] [--kind history|templates|all] [--case-sensitive] [--yes] [--json]",
-		"sync":                 "Usage: clipman-cli [global options] sync [--json] [--quiet]",
-		"pick":                 "Usage: clipman-cli [global options] pick [-n COUNT | --all] [--kind history|templates|all] [--pinned-first] [--renderer line|tui | --tui | --line]\n  (-n sets how many entries are announced at once; n and p move between pages)",
-		"menu":                 "Usage: clipman-cli [global options] menu [-n COUNT | --all] [--kind history|templates|all] [--pinned-first] [--renderer line|tui | --tui | --line]\n  (-n sets the page size; every entry stays reachable by paging, and --all announces them at once)\n  (line renderer: NUMBER reads an entry a page at a time, o NUMBER outputs, w NUMBER saves to a file, x NUMBER runs a program, d NUMBER deletes, /TEXT searches, n and p page, a adds, r reloads, u switches interface, ? helps, q quits)\n  (full-screen renderer: arrows move, g goes to a number, Enter outputs, v reads the whole clip, w saves to a file, x runs a program, / filters, Tab switches kind, d deletes, r reloads, u switches interface, ? shows keys, q quits)\n  (--debug writes a caret trace beside this program; --debug-log FILE chooses where)",
-		"help":                 "Usage: clipman-cli help",
-		"rules":                "Usage: clipman-cli [global options] rules <show|enable|disable|channel|device> ...\n  rules show                                        Print the sync rules document\n  rules enable                                       Turn sync channels on\n  rules disable                                      Turn sync channels off\n  rules channel add <name> [--group G]... [--source-device D]... [--kind richtextimages]\n  rules channel remove <name>\n  rules device set <device> --channels <k1,k2|*>",
-		"rules show":           "Usage: clipman-cli [global options] rules show [--json]",
-		"rules enable":         "Usage: clipman-cli [global options] rules enable [--json]",
-		"rules disable":        "Usage: clipman-cli [global options] rules disable [--json]",
-		"rules channel add":    "Usage: clipman-cli [global options] rules channel add <name> [--group GROUP]... [--source-device DEVICE]... [--kind richtextimages] [--json]",
-		"rules channel remove": "Usage: clipman-cli [global options] rules channel remove <name> [--json]",
-		"rules device set":     "Usage: clipman-cli [global options] rules device set <device> --channels <k1,k2|*> [--json]",
+		"agent":                "Usage: clipvault-cli [--config PATH] agent <permissions|search|get> ...\n  agent permissions [--read allow|deny] [--yes]\n  agent search --query TEXT [--from YYYY-MM-DD] [--through YYYY-MM-DD] [--group NAME] [--device NAME] [--limit COUNT]\n  agent get --id ID\n  Agent reads are disabled by default, never prompt for credentials, and always return bounded JSON.",
+		"agent permissions":    "Usage: clipvault-cli [--config PATH] agent permissions [--read allow|deny] [--yes]\n  Enabling reads requires --yes to acknowledge disclosure of ordinary history to the requesting agent.",
+		"agent search":         "Usage: clipvault-cli [--config PATH] agent search --query TEXT [--from YYYY-MM-DD] [--through YYYY-MM-DD] [--group NAME] [--device NAME] [--limit COUNT]\n  Defaults to today in the computer's timezone. Maximum 31 calendar days and 50 results.",
+		"agent get":            "Usage: clipvault-cli [--config PATH] agent get --id ID\n  Returns one plain-text entry, without resolving templates or modifying the clipboard. Maximum JSON response: 64 KiB.",
+		"init":                 "Usage: clipvault-cli [global options] init [--connection-file FILE | --token-file FILE | --token VALUE] [--save-password none|config] [--machine NAME] [--non-interactive] [--force] [--portable]\n  (use the global --ca-cert FILE or --insecure option before init to trust a self-signed server certificate)\n  (without --save-password, an interactive run asks whether to save the history password)\n  (--portable writes config.toml beside this executable; it is then used automatically by that copy)",
+		"status":               "Usage: clipvault-cli [global options] status [--refresh] [--json]",
+		"list":                 "Usage: clipvault-cli [global options] list [-n COUNT | --all] [--group NAME] [--search TEXT] [--kind history|templates|all] [--pinned-first] [--porcelain] [--json]",
+		"get":                  "Usage: clipvault-cli [global options] get [INDEX | --id ID | --name NAME | --search TEXT] [--kind history|templates|all] [--first] [--touch] [--newline] [--raw] [--json]",
+		"put":                  "Usage: clipvault-cli [global options] put [--file FILE | --text TEXT] [--name NAME] [--group NAME] [--pin] [--template] [--duplicate ignore|movetotop|keep] [--json]",
+		"rm":                   "Usage: clipvault-cli [global options] rm [INDEX | --id ID | --name NAME | --search TEXT] [--kind history|templates|all] [--case-sensitive] [--yes] [--json]",
+		"sync":                 "Usage: clipvault-cli [global options] sync [--json] [--quiet]",
+		"pick":                 "Usage: clipvault-cli [global options] pick [-n COUNT | --all] [--kind history|templates|all] [--pinned-first] [--renderer line|tui | --tui | --line]\n  (-n sets how many entries are announced at once; n and p move between pages)",
+		"menu":                 "Usage: clipvault-cli [global options] menu [-n COUNT | --all] [--kind history|templates|all] [--pinned-first] [--renderer line|tui | --tui | --line]\n  (-n sets the page size; every entry stays reachable by paging, and --all announces them at once)\n  (line renderer: NUMBER reads an entry a page at a time, o NUMBER outputs, w NUMBER saves to a file, x NUMBER runs a program, d NUMBER deletes, /TEXT searches, n and p page, a adds, r reloads, u switches interface, ? helps, q quits)\n  (full-screen renderer: arrows move, g goes to a number, Enter outputs, v reads the whole clip, w saves to a file, x runs a program, / filters, Tab switches kind, d deletes, r reloads, u switches interface, ? shows keys, q quits)\n  (--debug writes a caret trace beside this program; --debug-log FILE chooses where)",
+		"help":                 "Usage: clipvault-cli help",
+		"rules":                "Usage: clipvault-cli [global options] rules <show|enable|disable|channel|device> ...\n  rules show                                        Print the sync rules document\n  rules enable                                       Turn sync channels on\n  rules disable                                      Turn sync channels off\n  rules channel add <name> [--group G]... [--source-device D]... [--kind richtextimages]\n  rules channel remove <name>\n  rules device set <device> --channels <k1,k2|*>",
+		"rules show":           "Usage: clipvault-cli [global options] rules show [--json]",
+		"rules enable":         "Usage: clipvault-cli [global options] rules enable [--json]",
+		"rules disable":        "Usage: clipvault-cli [global options] rules disable [--json]",
+		"rules channel add":    "Usage: clipvault-cli [global options] rules channel add <name> [--group GROUP]... [--source-device DEVICE]... [--kind richtextimages] [--json]",
+		"rules channel remove": "Usage: clipvault-cli [global options] rules channel remove <name> [--json]",
+		"rules device set":     "Usage: clipvault-cli [global options] rules device set <device> --channels <k1,k2|*> [--json]",
 	}
 	text, ok := usage[command]
 	if !ok {

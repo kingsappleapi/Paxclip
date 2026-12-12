@@ -296,7 +296,7 @@ final class SyncRulesTests: XCTestCase {
         XCTAssertNil(SyncRuleEngine.parse(Data("{\"Clipman\":\"clip-history\",\"Version\":1}".utf8)))
         XCTAssertNil(SyncRuleEngine.parse(Data("not json".utf8)))
         XCTAssertNil(SyncRuleEngine.parse(Data("""
-        {"Clipman":"sync-rules","Version":1,"Channels":[{"Name":"core","Route":{"Groups":["Work"]}}]}
+        {"Paxclip":"sync-rules","Version":1,"Channels":[{"Name":"core","Route":{"Groups":["Work"]}}]}
         """.utf8)))
     }
 
@@ -393,7 +393,7 @@ final class SyncRulesTests: XCTestCase {
         XCTAssertFalse(SyncRuleEngine.isChannelFileName("clipman-channel-work (conflicted copy).clipdb"))
         XCTAssertFalse(SyncRuleEngine.isChannelFileName("clipman-channel-.clipdb"))
         XCTAssertFalse(SyncRuleEngine.isChannelFileName("clipman-channel-österreich.clipdb"))
-        XCTAssertFalse(SyncRuleEngine.isChannelFileName("clipman-history.clipdb"))
+        XCTAssertFalse(SyncRuleEngine.isChannelFileName("clipvault-history.clipdb"))
         XCTAssertFalse(SyncRuleEngine.isChannelFileName("clipman-sync-rules.clipdb"))
         XCTAssertFalse(SyncRuleEngine.isChannelFileName("clipman-channel-work.clipdb.bak"))
     }

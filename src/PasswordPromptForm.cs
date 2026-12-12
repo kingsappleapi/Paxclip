@@ -13,6 +13,7 @@ namespace Clipman
         {
             Text = title;
             StartPosition = FormStartPosition.CenterScreen;
+            Icon = ClipmanApplicationContext.GetApplicationIcon();
             Width = 480;
             Height = 180;
             MinimizeBox = false;
@@ -47,6 +48,7 @@ namespace Clipman
             Controls.Add(cancel);
             AcceptButton = ok;
             CancelButton = cancel;
+            Localization.ApplyToForm(this);
         }
 
         public static string Ask(string title, string message)

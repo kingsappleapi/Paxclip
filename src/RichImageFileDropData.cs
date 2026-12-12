@@ -186,7 +186,7 @@ namespace Clipman
 
         private static string DefaultRoot()
         {
-            return Path.Combine(Path.GetTempPath(), "Clipman", "ClipboardFiles");
+            return Path.Combine(Path.GetTempPath(), "ClipVault", "ClipboardFiles");
         }
 
         private static string EnsureTrailingSeparator(string path)

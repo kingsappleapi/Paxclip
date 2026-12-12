@@ -28,7 +28,7 @@ guard CommandLine.arguments.count == 2 else {
 }
 let scratch = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let launchAgents = scratch.appendingPathComponent("LaunchAgents", isDirectory: true)
-let appURL = scratch.appendingPathComponent("Clipman.app", isDirectory: true)
+let appURL = scratch.appendingPathComponent("ClipVault.app", isDirectory: true)
 
 func require(_ condition: @autoclosure () -> Bool, _ message: String) {
     guard condition() else {
@@ -56,7 +56,7 @@ require(commands.isEmpty, "disabling an absent registration invoked launchctl")
 try service.setEnabled(true, appBundleURL: appURL)
 require(commands.count == 1 && commands[0].first == "bootstrap", "first registration did not bootstrap directly")
 require(service.isEnabled(), "first registration did not create its property list")
-let registrationData = try Data(contentsOf: launchAgents.appendingPathComponent("com.andrelouis.clipman.login.plist"))
+let registrationData = try Data(contentsOf: launchAgents.appendingPathComponent("app.clipvault.login.plist"))
 let registration = try PropertyListSerialization.propertyList(from: registrationData, format: nil) as? [String: Any]
 require(registration?["ProgramArguments"] as? [String] == ["/usr/bin/open", "-g", appURL.path], "login registration does not launch in the background")
 

@@ -325,11 +325,11 @@ enum ConnectionConfigError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidFile: return "This is not a Clipman Server connection file."
-        case .unsupportedVersion: return "This Clipman Server connection-file version is not supported."
+        case .invalidFile: return "This is not a Paxclip Server connection file."
+        case .unsupportedVersion: return "This Paxclip Server connection-file version is not supported."
         case .missingDetails: return "The connection file does not contain both a server address and token."
         case .fileTooLarge: return "This connection file is too large."
-        case .invalidAddress: return "The Clipman Server address is not valid."
+        case .invalidAddress: return "The Paxclip Server address is not valid."
         case .authorityTooLarge: return "The private certificate authority exceeds the 32 KiB limit."
         case .authorityContainsPrivateKey: return "The private certificate authority must not contain private key material."
         case .invalidAuthority: return "The private certificate authority must contain exactly one valid PEM CERTIFICATE block."

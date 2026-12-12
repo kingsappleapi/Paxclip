@@ -4,12 +4,12 @@
 <dict>
     <key>com.apple.security.application-groups</key>
     <array>
-        <string>group.me.onj.clipman.ios</string>
+        <string>group.app.clipvault.ios</string>
     </array>
     <key>keychain-access-groups</key>
     <array>
-        <string>$(AppIdentifierPrefix)me.onj.clipman.ios</string>
-        <string>$(AppIdentifierPrefix)me.onj.clipman.shared</string>
+        <string>$(AppIdentifierPrefix)app.clipvault.ios</string>
+        <string>$(AppIdentifierPrefix)app.clipvault.shared</string>
     </array>
 </dict>
 </plist>

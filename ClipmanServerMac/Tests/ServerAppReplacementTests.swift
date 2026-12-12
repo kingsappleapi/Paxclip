@@ -73,7 +73,7 @@ struct ServerAppReplacementTests {
         let contents = app.appendingPathComponent("Contents")
         try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
         let info: [String: Any] = [
-            "CFBundleIdentifier": "com.andrelouis.clipman-server",
+            "CFBundleIdentifier": "app.clipvault.server",
             "LSMinimumSystemVersion": minimum
         ]
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)

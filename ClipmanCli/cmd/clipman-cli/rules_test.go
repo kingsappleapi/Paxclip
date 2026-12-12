@@ -53,7 +53,7 @@ type swapSpec struct {
 	blob      []byte
 }
 
-// fakeMultiServer is a multi-bucket stand-in for Clipman Server: GET/PUT
+// fakeMultiServer is a multi-bucket stand-in for Paxclip Server: GET/PUT
 // /api/v1/database/{id} for any number of database ids, enforcing the
 // If-Match/If-None-Match preconditions the engine and the rules commands
 // both rely on.

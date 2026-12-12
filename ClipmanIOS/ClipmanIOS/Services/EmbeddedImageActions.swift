@@ -55,7 +55,7 @@ enum EmbeddedImagePhotoLibraryError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .accessDenied:
-            return "Photo Library access was not allowed. You can change this in iOS Settings for Clipman."
+            return "Photo Library access was not allowed. You can change this in iOS Settings for Paxclip."
         case .saveFailed:
             return "Photos could not save the image."
         }
@@ -101,7 +101,7 @@ struct EmbeddedImageShareFile: Identifiable {
     let directory: URL
 
     static func create(for image: EmbeddedImage, fileManager: FileManager = .default) throws -> EmbeddedImageShareFile {
-        let root = fileManager.temporaryDirectory.appendingPathComponent("ClipmanImageShare", isDirectory: true)
+        let root = fileManager.temporaryDirectory.appendingPathComponent("ClipVaultImageShare", isDirectory: true)
         try fileManager.createDirectory(
             at: root,
             withIntermediateDirectories: true,

@@ -9,6 +9,7 @@ import os
 import pathlib
 import re
 import shutil
+import socket
 import struct
 import subprocess
 import sys
@@ -28,7 +29,7 @@ from update_service import UpdateError, find_update, stage_update
 import context_help
 
 
-APP_ID = "me.onj.clipman.linux"
+APP_ID = "app.clipvault.linux"
 VERSION_FILE = pathlib.Path(__file__).resolve().parent / "VERSION"
 BUILD_STAMP_FILE = pathlib.Path(__file__).resolve().parent / "BUILD_STAMP"
 try:
@@ -64,7 +65,7 @@ MAX_IMAGE_INPUT_BYTES = 16 * 1024 * 1024
 MAX_STORED_IMAGE_BYTES = 512 * 1024
 MAX_LINK_URL_CHARACTERS = 8192
 IMAGE_METADATA_DISCLOSURE = (
-    "Clipman preserves image metadata when possible. Metadata can include camera or location information. "
+    "ClipVault preserves image metadata when possible. Metadata can include camera or location information. "
     "Retained metadata follows your history encryption and sync choices. "
     "Images are limited to 512 KiB each and 8 MiB in total."
 )
@@ -138,8 +139,8 @@ SENSITIVE_PRESETS = (
     ("software-license-key", "Software license key"),
     ("us-drivers-license", "US driver license, approximate"),
 )
-GLib.set_prgname("Clipman")
-GLib.set_application_name("Clipman")
+GLib.set_prgname("ClipVault")
+GLib.set_application_name("ClipVault")
 
 
 def config_home():
@@ -330,8 +331,8 @@ def link_row_text(text, name=""):
 def website_title_disclosure(host):
     host = _clean_link_text(host) or "the selected website"
     return (
-        "Clipman will contact " + host + " once to read the page title. "
-        "The website can see that it was contacted. Clipman sends the selected link request, "
+        "ClipVault will contact " + host + " once to read the page title. "
+        "The website can see that it was contacted. ClipVault sends the selected link request, "
         "but no cookies, credentials or other clipboard content."
     )
 
@@ -550,7 +551,7 @@ def image_clipboard_filename(entry, image):
     parts = [value for value in (timestamp, device) if value]
     if not parts:
         original = pathlib.Path(str(image.get("filename") or "")).stem
-        parts = [_safe_clipboard_filename_component(original) or "Clipman image"]
+        parts = [_safe_clipboard_filename_component(original) or "ClipVault image"]
     extension = pathlib.Path(str(image.get("filename") or "")).suffix.casefold()
     if image.get("mime") == "image/png":
         extension = ".png"
@@ -585,7 +586,7 @@ def _image_clipboard_timestamp(entry, now=None):
 class ClipboardImageFileCache:
     def __init__(self, root=None):
         runtime_root = pathlib.Path(root) if root is not None else pathlib.Path(GLib.get_user_runtime_dir() or GLib.get_user_cache_dir())
-        self.directory = runtime_root / "clipman-linux" / "clipboard-images"
+        self.directory = runtime_root / "clipvault-linux" / "clipboard-images"
         self.current = None
         try:
             self.clear()
@@ -597,7 +598,7 @@ class ClipboardImageFileCache:
         if not self.directory.exists():
             return
         if self.directory.is_symlink() or not self.directory.is_dir():
-            raise OSError("Clipman's clipboard image cache path is not a directory")
+            raise OSError("ClipVault's clipboard image cache path is not a directory")
         for child in self.directory.iterdir():
             if child.is_file() and not child.is_symlink():
                 child.unlink()
@@ -1221,9 +1222,139 @@ class ClipMergeDetector:
         return bool(paths) and all(path and os.path.exists(path) for path in paths)
 
 
+class Localization:
+    """Loads locales/<language>.json and translates the interface at build time.
+
+    The desktop client uses the same key/value files, so Linux reuses the shared translations and
+    only adds keys for strings that exist solely in this GTK interface.
+    """
+
+    LANGUAGE_NAMES = (("auto", "System language"), ("en", "English"), ("zh-CN", "简体中文"))
+
+    def __init__(self):
+        self.language = "en"
+        self.table = {}
+        self.files = {}
+
+    def locale_directories(self):
+        here = pathlib.Path(__file__).resolve().parent
+        candidates = [here / "locales", here.parent / "locales"]
+        return [path for path in candidates if path.is_dir()]
+
+    def discover(self):
+        self.files = {}
+        for directory in self.locale_directories():
+            for path in sorted(directory.glob("*.json")):
+                self.files[path.stem] = path
+        return self.files
+
+    def available_languages(self):
+        if not self.files:
+            self.discover()
+        languages = [("auto", "System language"), ("en", "English")]
+        for code in sorted(self.files):
+            if code == "en":
+                continue
+            label = dict(self.LANGUAGE_NAMES).get(code, code)
+            languages.append((code, label))
+        return languages
+
+    @staticmethod
+    def system_language():
+        for value in (os.environ.get("LC_ALL"), os.environ.get("LC_MESSAGES"), os.environ.get("LANG")):
+            if not value:
+                continue
+            code = value.split(".")[0].replace("_", "-").lower()
+            if code.startswith("zh"):
+                return "zh-CN"
+            if code.startswith("en"):
+                return "en"
+        return "en"
+
+    def resolve(self, preference):
+        if preference and preference != "auto":
+            return preference
+        return self.system_language()
+
+    def load(self, preference="auto"):
+        self.discover()
+        language = self.resolve(preference)
+        table = {}
+        path = self.files.get(language)
+        if path is None and "-" in language:
+            path = self.files.get(language.split("-")[0])
+        if path is not None:
+            try:
+                loaded = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    table = {str(key): str(value) for key, value in loaded.items() if isinstance(value, str)}
+            except (OSError, ValueError):
+                table = {}
+        self.language = language if path is not None else "en"
+        self.table = table
+        return self.language
+
+    def active(self):
+        return bool(self.table) and self.language != "en"
+
+    def t(self, text):
+        if not text:
+            return text
+        return self.table.get(text, text)
+
+    def apply(self, root):
+        """Translate labels, titles and placeholders in a freshly built widget tree."""
+        if not self.active() or root is None:
+            return root
+        stack = [root]
+        while stack:
+            widget = stack.pop()
+            try:
+                if isinstance(widget, Gtk.Label):
+                    value = widget.get_text()
+                    translated = self.t(value)
+                    if translated != value:
+                        widget.set_text(translated)
+                elif isinstance(widget, Gtk.Window):
+                    value = widget.get_title()
+                    translated = self.t(value) if value else value
+                    if translated != value:
+                        widget.set_title(translated)
+                elif isinstance(widget, Gtk.Frame):
+                    value = widget.get_label()
+                    translated = self.t(value) if value else value
+                    if translated != value:
+                        widget.set_label(translated)
+                elif isinstance(widget, Gtk.CheckButton):
+                    value = widget.get_label()
+                    translated = self.t(value) if value else value
+                    if translated != value:
+                        widget.set_label(translated)
+                elif isinstance(widget, Gtk.Button):
+                    value = widget.get_label()
+                    translated = self.t(value) if value else value
+                    if translated != value:
+                        widget.set_label(translated)
+                elif isinstance(widget, Gtk.Entry):
+                    value = widget.get_placeholder_text()
+                    translated = self.t(value) if value else value
+                    if translated != value:
+                        widget.set_placeholder_text(translated)
+            except (AttributeError, TypeError, GLib.Error):
+                pass
+            child = widget.get_first_child()
+            while child is not None:
+                stack.append(child)
+                child = child.get_next_sibling()
+        return root
+
+
+L10N = Localization()
+
+
 class Preferences:
     def __init__(self):
-        self.path = config_home() / "clipman-linux" / "settings.json"
+        self.path = config_home() / "clipvault-linux" / "settings.json"
         defaults = {
             "monitor_clipboard": True,
             "capture_on_start": False,
@@ -1269,6 +1400,14 @@ class Preferences:
             "update_check_frequency": "never",
             "install_updates_silently": False,
             "last_update_check_unix_ms": 0,
+            "language": "auto",
+            "file_transfer_enabled": True,
+            "file_transfer_auto_receive": True,
+            "file_transfer_auto_send_files": True,
+            "file_transfer_sync_text": True,
+            "file_transfer_device_name": "",
+            "file_transfer_cache_max_gb": 2,
+            "file_transfer_retention_hours": 24,
         }
         self.values = defaults.copy()
         try:
@@ -1279,9 +1418,24 @@ class Preferences:
                         self.values[key] = loaded[key]
         except (OSError, ValueError):
             pass
-        for key in ("monitor_clipboard", "capture_on_start", "play_sounds", "clipmerge_enabled", "run_at_startup", "install_updates_silently", "file_sort_descending", "auto_remove_unavailable_file_history", "auto_copy_remote_text", "dynamic_history_mode", "paste_after_enter", "links_history_enabled", "rich_text_history_enabled", "include_images_in_rich_text_history", "add_copied_image_files_to_rich_text_history", "save_list_position", "auto_group_by_app", "auto_remove_url_tracking", "keep_duplicate_entries", "confirm_deletions", "confirm_website_title_requests", "auto_name_copied_website_links"):
+        for key in ("monitor_clipboard", "capture_on_start", "play_sounds", "clipmerge_enabled", "run_at_startup", "install_updates_silently", "file_sort_descending", "auto_remove_unavailable_file_history", "auto_copy_remote_text", "dynamic_history_mode", "paste_after_enter", "links_history_enabled", "rich_text_history_enabled", "include_images_in_rich_text_history", "add_copied_image_files_to_rich_text_history", "save_list_position", "auto_group_by_app", "auto_remove_url_tracking", "keep_duplicate_entries", "confirm_deletions", "confirm_website_title_requests", "auto_name_copied_website_links", "file_transfer_enabled", "file_transfer_auto_receive", "file_transfer_auto_send_files", "file_transfer_sync_text"):
             if not isinstance(self.values[key], bool):
                 self.values[key] = defaults[key]
+        if not isinstance(self.values["language"], str) or not self.values["language"]:
+            self.values["language"] = "auto"
+        if not isinstance(self.values["file_transfer_device_name"], str):
+            self.values["file_transfer_device_name"] = ""
+        self.values["file_transfer_device_name"] = self.values["file_transfer_device_name"].strip()
+        try:
+            self.values["file_transfer_cache_max_gb"] = int(self.values["file_transfer_cache_max_gb"])
+        except (TypeError, ValueError):
+            self.values["file_transfer_cache_max_gb"] = 2
+        self.values["file_transfer_cache_max_gb"] = max(1, min(64, self.values["file_transfer_cache_max_gb"]))
+        try:
+            self.values["file_transfer_retention_hours"] = int(self.values["file_transfer_retention_hours"])
+        except (TypeError, ValueError):
+            self.values["file_transfer_retention_hours"] = 24
+        self.values["file_transfer_retention_hours"] = max(1, min(168, self.values["file_transfer_retention_hours"]))
         if not isinstance(self.values["clipmerge_window_ms"], int):
             self.values["clipmerge_window_ms"] = 500
         self.values["clipmerge_window_ms"] = max(200, min(2000, self.values["clipmerge_window_ms"]))
@@ -1302,7 +1456,7 @@ class Preferences:
         self.values["history_tab_order"] = normalize_history_tab_order(self.values["history_tab_order"])
         if self.values["last_received_section"] not in ("text", "links", "rich", "files"):
             self.values["last_received_section"] = defaults["last_received_section"]
-        if not isinstance(self.values["last_preferences_tab"], int) or not 0 <= self.values["last_preferences_tab"] <= 5:
+        if not isinstance(self.values["last_preferences_tab"], int) or not 0 <= self.values["last_preferences_tab"] <= 6:
             self.values["last_preferences_tab"] = 0
         if self.values["sort_mode"] not in ("manual", "newest", "oldest", "text", "group", "device"):
             self.values["sort_mode"] = defaults["sort_mode"]
@@ -1361,16 +1515,17 @@ class Preferences:
 
 
 class Backend:
-    def __init__(self, on_ready, on_failure):
+    def __init__(self, on_ready, on_failure, on_event=None):
         self.on_ready = on_ready
         self.on_failure = on_failure
+        self.on_event = on_event
         self.next_id = 1
         self.callbacks = {}
         self.lock = threading.Lock()
-        executable = os.environ.get("CLIPMAN_GUI_BACKEND")
+        executable = os.environ.get("CLIPVAULT_GUI_BACKEND") or os.environ.get("CLIPMAN_GUI_BACKEND")
         if not executable:
-            adjacent = pathlib.Path(__file__).resolve().parent / "libexec" / "clipman-gui-backend"
-            executable = str(adjacent if adjacent.exists() else "clipman-gui-backend")
+            adjacent = pathlib.Path(__file__).resolve().parent / "libexec" / "clipvault-gui-backend"
+            executable = str(adjacent if adjacent.exists() else "clipvault-gui-backend")
         try:
             self.process = subprocess.Popen(
                 [executable], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -1378,7 +1533,7 @@ class Backend:
             )
         except OSError as error:
             self.process = None
-            GLib.idle_add(self.on_failure, f"Could not start Clipman's history service: {error}")
+            GLib.idle_add(self.on_failure, f"Could not start ClipVault's history service: {error}")
             return
         threading.Thread(target=self._read_stdout, daemon=True).start()
         threading.Thread(target=self._read_stderr, daemon=True).start()
@@ -1393,13 +1548,17 @@ class Backend:
                 GLib.idle_add(self._deliver, message)
         finally:
             if self.process.poll() not in (0, None):
-                GLib.idle_add(self.on_failure, "Clipman's history service stopped unexpectedly.")
+                GLib.idle_add(self.on_failure, "ClipVault's history service stopped unexpectedly.")
 
     def _read_stderr(self):
         for _line in self.process.stderr:
             pass
 
     def _deliver(self, message):
+        if message.get("event"):
+            if self.on_event:
+                self.on_event(message)
+            return False
         request_id = message.get("id", 0)
         if request_id == 0 and message.get("ok"):
             self.on_ready(message.get("result", {}))
@@ -1412,7 +1571,7 @@ class Backend:
     def call(self, action, params=None, callback=None):
         if not self.process or self.process.poll() is not None:
             if callback:
-                callback({"ok": False, "error": "Clipman's history service is not running."})
+                callback({"ok": False, "error": "ClipVault's history service is not running."})
             return
         with self.lock:
             request_id = self.next_id
@@ -1426,7 +1585,7 @@ class Backend:
             except OSError:
                 self.callbacks.pop(request_id, None)
                 if callback:
-                    callback({"ok": False, "error": "Clipman's history service is unavailable."})
+                    callback({"ok": False, "error": "ClipVault's history service is unavailable."})
 
     def close(self):
         if self.process and self.process.poll() is None:
@@ -1553,7 +1712,7 @@ class SoundPlayer:
     def play(self, name):
         if not self.preferences.values["play_sounds"]:
             return
-        override = config_home() / "clipman-linux" / "sounds" / f"{name}.wav"
+        override = config_home() / "clipvault-linux" / "sounds" / f"{name}.wav"
         bundled = self.root / "sounds" / f"{name}.wav"
         sound = override if override.exists() else bundled
         if not sound.exists() and name == "merge":
@@ -1580,6 +1739,7 @@ class ClipmanApplication(Gtk.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN)
         self.preferences = Preferences()
+        L10N.load(self.preferences.values["language"])
         self.sounds = SoundPlayer(self.preferences)
         self.backend = None
         self.window = None
@@ -1606,7 +1766,7 @@ class ClipmanApplication(Gtk.Application):
         self.own_clipboard_image_signature = None
         self.own_clipboard_files = None
         self.image_clipboard_cache = ClipboardImageFileCache()
-        self.image_viewer_cache = ClipboardImageFileCache(pathlib.Path(GLib.get_user_runtime_dir() or GLib.get_user_cache_dir()) / "clipman-viewer")
+        self.image_viewer_cache = ClipboardImageFileCache(pathlib.Path(GLib.get_user_runtime_dir() or GLib.get_user_cache_dir()) / "clipvault-viewer")
         self.image_clipboard_expiry_source = 0
         self.clipboard_read_busy = False
         self.clipboard_read_from_change = False
@@ -1632,6 +1792,15 @@ class ClipmanApplication(Gtk.Application):
         self.automatic_website_title_ids = set()
         self.automatic_website_title_busy = False
         self.hotkeys = GlobalHotkeys(self)
+        self.file_transfer_status = {}
+        self.file_transfer_devices = []
+        self.file_transfer_activities = []
+        self.file_transfer_window = None
+        self.file_transfer_devices_window = None
+        self.file_transfer_pairing_window = None
+        self.file_transfer_pairing_source = 0
+        self.file_transfer_activity_timer = 0
+        self.file_transfer_list = None
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
@@ -1642,7 +1811,7 @@ class ClipmanApplication(Gtk.Application):
             _application, self.previous_window_id = active_application_info()
         if not self.window:
             self._build_window()
-            self.backend = Backend(self._backend_ready, self._fatal_error)
+            self.backend = Backend(self._backend_ready, self._fatal_error, self._backend_event)
             self._register_hotkeys()
             self._consume_update_result()
         self._present(self.window)
@@ -1730,6 +1899,9 @@ class ClipmanApplication(Gtk.Application):
             "top": lambda *_: self.select_edge(True),
             "bottom": lambda *_: self.select_edge(False),
             "preferences": self.show_preferences,
+            "file-transfer-devices": self.show_file_transfer_devices,
+            "file-transfer-activity": self.show_transfer_activity,
+            "send-files": self.send_selected_files,
             "open-settings": self.open_settings_folder,
             "toggle-monitoring": self.toggle_monitoring,
             "manual": self.open_manual,
@@ -1794,7 +1966,7 @@ class ClipmanApplication(Gtk.Application):
             self.set_accels_for_action(action, keys)
 
     def _build_window(self):
-        self.window = Gtk.ApplicationWindow(application=self, title="Clipman")
+        self.window = Gtk.ApplicationWindow(application=self, title="ClipVault")
         self.window.set_default_size(780, 620)
         self.window.connect("close-request", self._hide_window)
 
@@ -1863,10 +2035,11 @@ class ClipmanApplication(Gtk.Application):
         self.listbox.connect("selected-rows-changed", lambda *_: self._update_action_states())
         self.scroller.set_child(self.listbox)
 
-        self.status = Gtk.Label(label="Starting Clipman...", xalign=0, accessible_role=Gtk.AccessibleRole.STATUS)
+        self.status = Gtk.Label(label="Starting ClipVault...", xalign=0, accessible_role=Gtk.AccessibleRole.STATUS)
         self.status.set_wrap(True)
         root.append(self.status)
         self._add_key_controller()
+        L10N.apply(self.window)
 
     def _menu_model(self):
         menu = Gio.Menu()
@@ -1877,12 +2050,36 @@ class ClipmanApplication(Gtk.Application):
         self.quick_paste_menu = Gio.Menu()
         view = Gio.Menu(); view.append("_Text History", "app.text"); view.append("_Links History", "app.links"); view.append("_Rich Text History", "app.rich"); view.append("File H_istory", "app.files"); view.append("Move tab l_eft", "app.move-tab-left"); view.append("Move tab ri_ght", "app.move-tab-right"); view.append("Go to T_op", "app.top"); view.append("Go to _Bottom", "app.bottom")
         self.sort_menu = Gio.Menu(); view.append_submenu("_Sort", self.sort_menu)
-        options = Gio.Menu(); options.append("_Preferences", "app.preferences"); options.append("S_ecrets", "app.secrets"); options.append("_Open settings folder", "app.open-settings"); options.append("_Toggle monitoring", "app.toggle-monitoring")
-        help_menu = Gio.Menu(); help_menu.append("Help for _Focused Control", "app.context-help"); help_menu.append("_Manual", "app.manual"); help_menu.append("_Check for Updates...", "app.check-updates"); help_menu.append("_Version History", "app.version-history"); help_menu.append("_Project page", "app.project"); help_menu.append("Con_tact", "app.contact"); help_menu.append("_Donate", "app.donate"); help_menu.append("Dia_gnostics", "app.diagnostics"); help_menu.append("_About Clipman", "app.about")
+        options = Gio.Menu(); options.append("_Preferences", "app.preferences"); options.append("File T_ransfer...", "app.file-transfer-devices"); options.append("Transfer A_ctivity...", "app.file-transfer-activity"); options.append("S_ecrets", "app.secrets"); options.append("_Open settings folder", "app.open-settings"); options.append("_Toggle monitoring", "app.toggle-monitoring")
+        help_menu = Gio.Menu(); help_menu.append("Help for _Focused Control", "app.context-help"); help_menu.append("_Manual", "app.manual"); help_menu.append("_Check for Updates...", "app.check-updates"); help_menu.append("_Version History", "app.version-history"); help_menu.append("_Project page", "app.project"); help_menu.append("Con_tact", "app.contact"); help_menu.append("_Donate", "app.donate"); help_menu.append("Dia_gnostics", "app.diagnostics"); help_menu.append("_About ClipVault", "app.about")
         menu.append_submenu("_File", file_menu); menu.append_submenu("_Edit", self.edit_menu); menu.append_submenu("Grou_ps", self.groups_menu); menu.append_submenu("_Quick Paste", self.quick_paste_menu); menu.append_submenu("_Actions", self.actions_menu); menu.append_submenu("_View", view); menu.append_submenu("_Options", options); menu.append_submenu("_Help", help_menu)
         self._populate_section_menus()
         self._populate_quick_paste_menu()
+        self._translate_menu(menu)
         return menu
+
+    def _translate_menu(self, menu):
+        """Rewrite menu labels from the active locale without losing actions or targets."""
+        if not L10N.active() or menu is None:
+            return
+        entries = []
+        for index in range(menu.get_n_items()):
+            label_value = menu.get_item_attribute_value(index, "label", None)
+            label = label_value.unpack() if label_value else ""
+            action_value = menu.get_item_attribute_value(index, "action", None)
+            target_value = menu.get_item_attribute_value(index, "target", None)
+            submenu = menu.get_item_link(index, "submenu")
+            entries.append((label, action_value.unpack() if action_value else None, target_value, submenu))
+        menu.remove_all()
+        for label, action, target, submenu in entries:
+            if submenu is not None:
+                self._translate_menu(submenu)
+                menu.append_submenu(L10N.t(label), submenu)
+            elif action:
+                item = Gio.MenuItem.new(L10N.t(label), action)
+                if target is not None:
+                    item.set_attribute_value("target", target)
+                menu.append_item(item)
 
     def _populate_quick_paste_menu(self):
         if not hasattr(self, "quick_paste_menu"):
@@ -1899,6 +2096,7 @@ class ClipmanApplication(Gtk.Application):
             item = Gio.MenuItem.new(label, "app.quick-target")
             item.set_attribute_value("target", GLib.Variant("s", entry_id))
             self.quick_paste_menu.append_item(item)
+        self._translate_menu(self.quick_paste_menu)
 
     def _populate_section_menus(self):
         self.edit_menu.remove_all(); self.actions_menu.remove_all(); self.sort_menu.remove_all()
@@ -1908,6 +2106,7 @@ class ClipmanApplication(Gtk.Application):
                 ("Pin or unp_in", "pin"), ("Go to _file", "copy-name-content"),
                 ("_Open location and close", "open-link"),
                 ("_View event details", "details"), ("S_elect all", "select-all"), ("_Delete selected", "delete"),
+                ("Send to other _devices", "send-files"),
                 ("Remove _unavailable events", "remove-unavailable-files"),
                 ("Clear file _history", "clear-file-history"),
             ):
@@ -1930,6 +2129,9 @@ class ClipmanApplication(Gtk.Application):
             sort_items = (("_Manual Order", "manual"), ("_Newest First", "newest"), ("_Oldest First", "oldest"), ("_Text", "text"), ("_Group", "group"), ("_Device", "device"))
         for label, mode in sort_items:
             self.sort_menu.append(label, "app.sort-" + mode)
+        self._translate_menu(self.edit_menu)
+        self._translate_menu(self.actions_menu)
+        self._translate_menu(self.sort_menu)
 
     def _populate_text_actions(self):
         for label, action in (
@@ -2133,6 +2335,7 @@ class ClipmanApplication(Gtk.Application):
             self._open_pending_connection()
         self._start_timers()
         self._schedule_update_checks()
+        self._configure_file_transfer()
 
     def _start_timers(self):
         if self.poll_source: GLib.source_remove(self.poll_source)
@@ -2457,6 +2660,8 @@ class ClipmanApplication(Gtk.Application):
                 text, quiet=True, automatic=True, source=source, rich_text=normalized_rich,
                 capture_observation=observation, preserve_existing=startup_capture,
             )
+            if not startup_capture:
+                self._auto_send_text(text)
 
     def _clipmerge_text_response(self, message, observation, merged_text, source):
         if not message.get("ok"):
@@ -2587,6 +2792,8 @@ class ClipmanApplication(Gtk.Application):
             self.backend.call("file_merge_capture", merge_params, lambda message: self._clipmerge_file_response(message, observation, merged_paths, operation, source))
             return
         self.backend.call("file_add", params, lambda message: self._file_capture_response(message, force, rich_image, params["source"], observation))
+        if not force and not startup_capture:
+            self._auto_send_files(paths, operation)
 
     def _file_capture_response(self, message, announce, rich_image=None, source="", observation=None):
         if not message.get("ok"):
@@ -3002,7 +3209,7 @@ class ClipmanApplication(Gtk.Application):
         if rows and not self.listbox.get_selected_rows(): self.listbox.select_row(self.listbox.get_row_at_index(0))
         self._update_section_tabs()
         titles = {"text": "Text History", "links": "Links History", "rich": "Rich Text History", "files": "File History"}
-        self.window.set_title("Clipman - " + titles[self.section])
+        self.window.set_title("ClipVault - " + titles[self.section])
         self.group_picker.set_visible(self.section != "files")
         self.group_label.set_visible(self.section != "files")
         if hasattr(self, "edit_menu"):
@@ -3673,7 +3880,7 @@ class ClipmanApplication(Gtk.Application):
 
     def _clipdb_file_dialog(self, title):
         chooser = Gtk.FileDialog(title=title)
-        file_filter = Gtk.FileFilter(); file_filter.set_name("Clipman clipboard history (*.clipdb)"); file_filter.add_pattern("*.clipdb")
+        file_filter = Gtk.FileFilter(); file_filter.set_name("ClipVault clipboard history (*.clipdb)"); file_filter.add_pattern("*.clipdb")
         filters = Gio.ListStore.new(Gtk.FileFilter); filters.append(file_filter)
         chooser.set_filters(filters); chooser.set_default_filter(file_filter)
         return chooser
@@ -3684,7 +3891,7 @@ class ClipmanApplication(Gtk.Application):
         dialog = Gtk.Dialog(title="Clear Clipboard History", transient_for=self.window, modal=True)
         dialog.add_button("Cancel", Gtk.ResponseType.CANCEL); dialog.add_button("Clear History", Gtk.ResponseType.OK)
         area = dialog.get_content_area(); area.set_spacing(8); area.set_margin_top(12); area.set_margin_bottom(12); area.set_margin_start(12); area.set_margin_end(12)
-        area.append(Gtk.Label(label="This removes every text and link entry from the shared Clipman database. Enter the history password to confirm.", wrap=True, xalign=0))
+        area.append(Gtk.Label(label="This removes every text and link entry from the shared ClipVault database. Enter the history password to confirm.", wrap=True, xalign=0))
         password = Gtk.PasswordEntry(show_peek_icon=True); context_help.set_properties(password, [Gtk.AccessibleProperty.LABEL], ["History password"]); area.append(password)
         def response(_dialog, code):
             if code == Gtk.ResponseType.OK:
@@ -4291,7 +4498,7 @@ class ClipmanApplication(Gtk.Application):
             self.backend.call(action, {"ids": [entry["id"] for entry in entries], "pinned": pinned}, self._history_response)
 
     def show_secrets(self, *_args):
-        dialog = Gtk.Dialog(title="Unlock Clipman Secrets", transient_for=self.window, modal=True)
+        dialog = Gtk.Dialog(title="Unlock ClipVault Secrets", transient_for=self.window, modal=True)
         dialog.add_button("Cancel", Gtk.ResponseType.CANCEL); dialog.add_button("Unlock", Gtk.ResponseType.OK)
         area = dialog.get_content_area(); area.set_spacing(8); area.set_margin_top(12); area.set_margin_bottom(12); area.set_margin_start(12); area.set_margin_end(12)
         area.append(Gtk.Label(label="Enter the current history password to show secret names and hotkeys.", wrap=True, xalign=0))
@@ -4308,7 +4515,7 @@ class ClipmanApplication(Gtk.Application):
         self._open_secrets_manager(message["result"].get("secrets", []))
 
     def _open_secrets_manager(self, secrets):
-        dialog = Gtk.Dialog(title="Clipman Secrets", transient_for=self.window, modal=True)
+        dialog = Gtk.Dialog(title="ClipVault Secrets", transient_for=self.window, modal=True)
         dialog.add_button("Close", Gtk.ResponseType.CLOSE)
         dialog.set_default_size(620, 430)
         area = dialog.get_content_area(); area.set_spacing(8); area.set_margin_top(12); area.set_margin_bottom(12); area.set_margin_start(12); area.set_margin_end(12)
@@ -4455,7 +4662,7 @@ class ClipmanApplication(Gtk.Application):
         GLib.timeout_add(100, self._quick_paste_send, {"text": previous, "rich_text": previous_rich})
 
     def show_setup(self):
-        self._connection_dialog("Set Up Clipman Server", configuring=True)
+        self._connection_dialog("Set Up ClipVault Server", configuring=True)
 
     def show_connection_settings(self, parent):
         self.backend.call("configuration", {}, lambda message: self._connection_settings_response(message, parent))
@@ -4463,13 +4670,13 @@ class ClipmanApplication(Gtk.Application):
     def _connection_settings_response(self, message, parent):
         if not message.get("ok"):
             self.show_error(message.get("error")); return
-        self._connection_dialog("Change Clipman Server", initial=message.get("result", {}), parent=parent)
+        self._connection_dialog("Change ClipVault Server", initial=message.get("result", {}), parent=parent)
 
     def show_unlock(self):
-        dialog = Gtk.Dialog(title="Unlock Clipman History", transient_for=self.window, modal=True)
+        dialog = Gtk.Dialog(title="Unlock ClipVault History", transient_for=self.window, modal=True)
         dialog.add_button("Quit", Gtk.ResponseType.CANCEL); dialog.add_button("Unlock", Gtk.ResponseType.OK)
         area = dialog.get_content_area(); area.set_spacing(8); area.set_margin_top(12); area.set_margin_bottom(12); area.set_margin_start(12); area.set_margin_end(12)
-        area.append(Gtk.Label(label="Enter the history password for this Clipman Server database.", wrap=True, xalign=0))
+        area.append(Gtk.Label(label="Enter the history password for this ClipVault Server database.", wrap=True, xalign=0))
         password = Gtk.PasswordEntry(show_peek_icon=True, placeholder_text="History password"); area.append(password)
         context_help.set_properties(password, [Gtk.AccessibleProperty.LABEL], ["History password"])
         remember = Gtk.CheckButton(label="Remember on this device"); area.append(remember)
@@ -4527,7 +4734,7 @@ class ClipmanApplication(Gtk.Application):
         remove_authority.connect("clicked", remove_private_authority)
         authority_buttons.append(import_authority); authority_buttons.append(remove_authority); area.append(authority_buttons)
         remember = Gtk.CheckButton(label="Remember history password on this device", active=(initial or {}).get("password_saved", True)); area.append(remember)
-        import_button = Gtk.Button(label="Import Clipman Server Connection File")
+        import_button = Gtk.Button(label="Import ClipVault Server Connection File")
         import_button.connect("clicked", lambda *_: self._choose_connection_file(fields, authority, authority_status)); area.append(import_button)
         def response(_dialog, code):
             if code == Gtk.ResponseType.OK:
@@ -4540,7 +4747,7 @@ class ClipmanApplication(Gtk.Application):
         dialog.connect("response", response); self._present(dialog)
 
     def _choose_connection_file(self, fields, authority, authority_status):
-        chooser = Gtk.FileDialog(title="Import Clipman Server Connection")
+        chooser = Gtk.FileDialog(title="Import ClipVault Server Connection")
         chooser.open(self.window, None, lambda d, r: self._connection_file_chosen(d, r, fields, authority, authority_status))
 
     def _connection_file_chosen(self, dialog, result, fields, authority, authority_status):
@@ -4576,7 +4783,7 @@ class ClipmanApplication(Gtk.Application):
                 f"Subject: {details.get('ca_subject', '')}\n"
                 f"Expires: {details.get('ca_expires', '')}\n"
                 f"SHA-256 fingerprint: {details.get('ca_fingerprint', '')}\n\n"
-                "Clipman will trust this authority only for the displayed server host."
+                "ClipVault will trust this authority only for the displayed server host."
             ),
             buttons=["Cancel", "Import"],
             cancel_button=0,
@@ -4629,7 +4836,7 @@ class ClipmanApplication(Gtk.Application):
     def _open_connection_response(self, message, configuring=False):
         if not message.get("ok"):
             self.show_error(message.get("error")); return
-        self._connection_dialog("Import Clipman Server Connection", configuring=configuring, initial=message["result"])
+        self._connection_dialog("Import ClipVault Server Connection", configuring=configuring, initial=message["result"])
 
     def _connection_details_response(self, message, fields, authority, authority_status):
         if not message.get("ok"): self.show_error(message.get("error")); return
@@ -4650,7 +4857,7 @@ class ClipmanApplication(Gtk.Application):
     # --- Sync rules -----------------------------------------------------
 
     SYNC_RULES_MIXED_FLEET_WARNING = (
-        "Enable sync rules only after every device runs a Clipman version that "
+        "Enable sync rules only after every device runs a ClipVault version that "
         "supports them. Older devices will continue to sync the main history only."
     )
 
@@ -5071,8 +5278,628 @@ class ClipmanApplication(Gtk.Application):
         self._set_monitoring(not self.preferences.values["monitor_clipboard"], True)
         self.preferences.save()
 
+    # --- File transfer -------------------------------------------------
+
+    def _file_transfer_settings(self):
+        values = self.preferences.values
+        name = values["file_transfer_device_name"] or self.machine_name or os.uname().nodename
+        return {
+            "enabled": bool(values["file_transfer_enabled"]),
+            "device_name": name,
+            "auto_receive": bool(values["file_transfer_auto_receive"]),
+            "auto_send_files": bool(values["file_transfer_auto_send_files"]),
+            "sync_text": bool(values["file_transfer_sync_text"]),
+            "cache_max_bytes": int(values["file_transfer_cache_max_gb"]) * 1024 * 1024 * 1024,
+            "retention_hours": int(values["file_transfer_retention_hours"]),
+        }
+
+    def _configure_file_transfer(self):
+        if not self.backend or not self.backend_is_ready:
+            return
+        self.backend.call("filetransfer_configure", self._file_transfer_settings(), self._file_transfer_configured)
+
+    def _file_transfer_configured(self, message):
+        if not message.get("ok"):
+            self.set_status(self._file_transfer_error(message, "File transfer could not start."), True)
+            return
+        result = message.get("result") or {}
+        self.file_transfer_status = result.get("status") or {}
+        self._refresh_file_transfer_views()
+
+    def _backend_event(self, message):
+        if message.get("event") != "filetransfer":
+            return False
+        kind = message.get("kind")
+        if kind == "publish":
+            self._publish_received(message.get("publish") or {})
+        elif kind == "pair_request":
+            self._prompt_pair_request(message.get("id", ""), message.get("request") or {})
+        elif kind == "devices":
+            self.file_transfer_devices = message.get("devices") or []
+            self.file_transfer_status = message.get("status") or self.file_transfer_status
+            self._refresh_file_transfer_views()
+        elif kind == "activity":
+            self._merge_file_transfer_activity(message.get("activity") or {})
+        return False
+
+    def _merge_file_transfer_activity(self, activity):
+        if not activity.get("id"):
+            return
+        existing = {item.get("id"): item for item in self.file_transfer_activities}
+        existing[activity["id"]] = activity
+        self.file_transfer_activities = sorted(existing.values(), key=lambda item: item.get("started_unix_ms", 0), reverse=True)[:50]
+        self._refresh_file_transfer_views()
+
+    def _publish_received(self, event):
+        transfer_id = event.get("transfer_id", "")
+        ok = False
+        try:
+            if event.get("payload") == "text":
+                text = event.get("text") or ""
+                if not text:
+                    for path in event.get("paths") or []:
+                        try:
+                            data = pathlib.Path(path).read_bytes()
+                        except OSError:
+                            continue
+                        if len(data) <= 2 * 1024 * 1024:
+                            try:
+                                text = data.decode("utf-8")
+                            except UnicodeError:
+                                text = ""
+                        break
+                if text:
+                    self._set_clipboard(text)
+                    ok = True
+            else:
+                paths = [path for path in event.get("paths") or [] if isinstance(path, str) and path]
+                if paths:
+                    self._set_file_clipboard(paths, "Copy")
+                    ok = True
+        except (GLib.Error, OSError, ValueError):
+            ok = False
+        if self.backend:
+            self.backend.call("filetransfer_clipboard_ready", {"transfer_id": transfer_id, "ok": ok}, lambda message: None)
+        if ok:
+            self.sounds.play("copy")
+            self._remember_received_section("text" if event.get("payload") == "text" else "files")
+            self.set_status(f"Received from {event.get('device_name') or 'another device'}.", True)
+        else:
+            self.sounds.play("skip")
+            self.set_status("Received items were saved but could not be put on the clipboard.", True)
+        self.notify_file_transfer_changed()
+
+    def _auto_send_text(self, text):
+        if not self.backend or not self.backend_is_ready:
+            return
+        values = self.preferences.values
+        if not values["file_transfer_enabled"] or not values["file_transfer_sync_text"]:
+            return
+        if not text or len(text) > 1024 * 1024:
+            return
+        self.backend.call("filetransfer_auto_text", {"text": text}, lambda message: None)
+
+    def _auto_send_files(self, paths, operation):
+        if not self.backend or not self.backend_is_ready:
+            return
+        values = self.preferences.values
+        if not values["file_transfer_enabled"] or not values["file_transfer_auto_send_files"]:
+            return
+        if not paths or operation.casefold() != "copy":
+            return
+        self.backend.call("filetransfer_auto_copy", {"paths": list(paths), "operation": operation}, lambda message: None)
+
+    def notify_file_transfer_changed(self):
+        self._refresh_file_transfer_views()
+
+    def _refresh_file_transfer_views(self):
+        if self.file_transfer_devices_window:
+            self._rebuild_file_transfer_device_rows()
+        if self.file_transfer_window:
+            self._rebuild_activity_rows()
+
+    @staticmethod
+    def _format_transfer_bytes(value):
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            value = 0.0
+        for unit in ("B", "KB", "MB", "GB", "TB"):
+            if value < 1024 or unit == "TB":
+                return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+            value /= 1024
+        return f"{value:.1f} TB"
+
+    def show_file_transfer_devices(self, *_args):
+        if self.file_transfer_devices_window:
+            self.file_transfer_devices_window.present()
+            self._refresh_file_transfer_devices()
+            return
+        dialog = Gtk.Window(title="File Transfer Devices", transient_for=self.window, modal=True)
+        dialog.set_default_size(600, 520)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.set_margin_top(14); box.set_margin_bottom(14); box.set_margin_start(14); box.set_margin_end(14)
+        dialog.set_child(box)
+        self.file_transfer_device_heading = Gtk.Label(label="", xalign=0, wrap=True)
+        box.append(self.file_transfer_device_heading)
+        self.file_transfer_device_list = Gtk.ListBox()
+        self.file_transfer_device_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self.file_transfer_device_list.set_vexpand(True)
+        scroll = Gtk.ScrolledWindow(); scroll.set_vexpand(True); scroll.set_child(self.file_transfer_device_list)
+        box.append(scroll)
+        note = Gtk.Label(
+            label="Pairing pins the other device's certificate. Files and clipboard text travel directly over your local network; ClipVault Server is not used.",
+            wrap=True, xalign=0)
+        box.append(note)
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        for label, callback in (
+            ("Show Pairing Code...", lambda *_: self.show_pairing_code()),
+            ("Pair with Code...", lambda *_: self.show_pair_with_code()),
+            ("Ask Selected Device to Pair", lambda *_: self.request_selected_device_pairing()),
+            ("Use Selected for Sending", lambda *_: self.prefer_selected_device()),
+            ("Forget Selected", lambda *_: self.forget_selected_device()),
+            ("Refresh", lambda *_: self._refresh_file_transfer_devices()),
+        ):
+            button = Gtk.Button(label=label)
+            button.connect("clicked", callback)
+            buttons.append(button)
+        box.append(buttons)
+        close = Gtk.Button(label="Close")
+        close.connect("clicked", lambda *_: dialog.close())
+        box.append(close)
+        dialog.connect("close-request", self._file_transfer_devices_closed)
+        self.file_transfer_devices_window = dialog
+        L10N.apply(dialog)
+        self._present(dialog)
+        self._refresh_file_transfer_devices()
+
+    def _file_transfer_devices_closed(self, dialog, *_args):
+        self.file_transfer_devices_window = None
+        dialog.destroy()
+        return True
+
+    def _refresh_file_transfer_devices(self):
+        if not self.backend or not self.backend_is_ready:
+            return
+        self.backend.call("filetransfer_devices", {}, self._file_transfer_devices_response)
+
+    def _file_transfer_devices_response(self, message):
+        if not message.get("ok"):
+            return
+        result = message.get("result") or {}
+        self.file_transfer_devices = result.get("devices") or []
+        self.file_transfer_status = result.get("status") or self.file_transfer_status
+        self._rebuild_file_transfer_device_rows()
+
+    def _rebuild_file_transfer_device_rows(self):
+        listing = getattr(self, "file_transfer_device_list", None)
+        if listing is None:
+            return
+        while listing.get_row_at_index(0) is not None:
+            listing.remove(listing.get_row_at_index(0))
+        for device in self.file_transfer_devices:
+            row = Gtk.ListBoxRow()
+            row.file_transfer_device = device
+            line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            line.set_margin_top(6); line.set_margin_bottom(6); line.set_margin_start(6); line.set_margin_end(6)
+            title = Gtk.Label(label=device.get("name") or "ClipVault device", xalign=0)
+            title.set_hexpand(True)
+            line.append(title)
+            if device.get("paired"):
+                state = "Online" if device.get("online") else "Offline"
+                if device.get("preferred"):
+                    state += " · sending target"
+            elif device.get("online"):
+                state = "Not paired · visible"
+            else:
+                state = "Not paired"
+            line.append(Gtk.Label(label=state, xalign=1))
+            address = device.get("address") or ""
+            if address:
+                line.append(Gtk.Label(label=f"{address}:{device.get('port') or ''}", xalign=1))
+            row.set_child(line)
+            listing.append(row)
+        status = self.file_transfer_status or {}
+        name = status.get("device_name") or self._file_transfer_settings()["device_name"]
+        details = []
+        if status.get("enabled"):
+            details.append(f"this device is {name}")
+            if status.get("port"):
+                details.append(f"listening on port {status['port']}")
+        else:
+            details.append("file transfer is off")
+        if status.get("cache_bytes"):
+            details.append(f"received files use {self._format_transfer_bytes(status['cache_bytes'])}")
+        heading = getattr(self, "file_transfer_device_heading", None)
+        if heading is not None:
+            heading.set_text("; ".join(details) + ".")
+
+    def _selected_file_transfer_device(self):
+        listing = getattr(self, "file_transfer_device_list", None)
+        if listing is None:
+            return None
+        row = listing.get_selected_row()
+        return getattr(row, "file_transfer_device", None) if row is not None else None
+
+    def request_selected_device_pairing(self):
+        device = self._selected_file_transfer_device()
+        if not device:
+            self.set_status("Select a device first.", True)
+            return
+        self.backend.call("filetransfer_pair_request", {"device_id": device.get("device_id", "")}, self._pairing_finished)
+
+    def prefer_selected_device(self):
+        device = self._selected_file_transfer_device()
+        if not device or not device.get("paired"):
+            self.set_status("Select a paired device first.", True)
+            return
+        self.backend.call("filetransfer_prefer", {"device_id": device.get("device_id", "")}, self._devices_changed_response)
+
+    def forget_selected_device(self):
+        device = self._selected_file_transfer_device()
+        if not device or not device.get("paired"):
+            self.set_status("Select a paired device first.", True)
+            return
+        dialog = Gtk.AlertDialog(message="Forget this device?", detail=f"{device.get('name')} will need to pair again.", buttons=["Cancel", "Forget"])
+        dialog.choose(self.window, None, lambda alert, result: self._forget_device_chosen(alert, result, device.get("device_id", "")))
+
+    def _forget_device_chosen(self, dialog, result, device_id):
+        try:
+            choice = dialog.choose_finish(result)
+        except GLib.Error:
+            return
+        if choice != 1:
+            return
+        self.backend.call("filetransfer_forget", {"device_id": device_id}, self._devices_changed_response)
+
+    def _devices_changed_response(self, message):
+        if message.get("ok"):
+            result = message.get("result") or {}
+            self.file_transfer_devices = result.get("devices") or self.file_transfer_devices
+            self._rebuild_file_transfer_device_rows()
+        elif message.get("error"):
+            self.set_status(message["error"], True)
+
+    def _pairing_finished(self, message):
+        result = message.get("result") or {}
+        if message.get("ok") and result.get("ok"):
+            name = result.get("device_name") or "the other device"
+            self.set_status(f"Paired with {name}.", True)
+            self.sounds.play("on")
+            self._refresh_file_transfer_devices()
+        else:
+            detail = result.get("message") or message.get("error") or "Pairing did not complete."
+            dialog = Gtk.AlertDialog(message="Pairing did not complete", detail=detail, buttons=["OK"])
+            dialog.show(self.window)
+
+    def show_pairing_code(self, *_args):
+        if not self.backend or not self.backend_is_ready:
+            return
+        self.backend.call("filetransfer_begin_pairing", {}, self._pairing_code_opened)
+
+    @staticmethod
+    def _file_transfer_error(message, fallback):
+        error = str(message.get("error") or fallback)
+        if "file_transfer_disabled" in error:
+            return "Enable file transfer first."
+        if "no paired device" in error.casefold() or "not paired" in error.casefold():
+            return "Pair a device first."
+        return error
+
+    def _pairing_code_opened(self, message):
+        if not message.get("ok"):
+            self.show_error(self._file_transfer_error(message, "Pairing could not start."))
+            return
+        result = message.get("result") or {}
+        code = result.get("code", "")
+        expires = int(result.get("expires_unix_ms") or 0)
+        if self.file_transfer_pairing_window:
+            self.file_transfer_pairing_window.destroy()
+            self.file_transfer_pairing_window = None
+        if self.file_transfer_pairing_source:
+            GLib.source_remove(self.file_transfer_pairing_source)
+            self.file_transfer_pairing_source = 0
+        dialog = Gtk.Window(title="Pair a Device", transient_for=self.window, modal=True)
+        dialog.set_default_size(420, 260)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_margin_top(20); box.set_margin_bottom(20); box.set_margin_start(20); box.set_margin_end(20)
+        dialog.set_child(box)
+        box.append(Gtk.Label(label="Enter this code on the other device", xalign=0))
+        code_label = Gtk.Label(label=f"{code[:3]} {code[3:]}" if len(code) == 6 else code)
+        code_label.add_css_class("title-1")
+        code_label.set_selectable(True)
+        box.append(code_label)
+        port = (self.file_transfer_status or {}).get("port")
+        address_hint = f"This device: {self._local_ipv4() or 'unknown address'}" + (f":{port}" if port else "")
+        box.append(Gtk.Label(label=address_hint, xalign=0, selectable=True))
+        countdown = Gtk.Label(label="", xalign=0)
+        box.append(countdown)
+        box.append(Gtk.Label(label="The code is valid for five minutes and can be used once.", wrap=True, xalign=0))
+        close = Gtk.Button(label="Close")
+        close.connect("clicked", lambda *_: dialog.close())
+        box.append(close)
+        def tick():
+            remaining = int(expires / 1000 - time.time())
+            if remaining <= 0:
+                countdown.set_text("The code has expired.")
+                return GLib.SOURCE_REMOVE
+            countdown.set_text(f"Expires in {remaining} seconds.")
+            return GLib.SOURCE_CONTINUE
+        tick()
+        self.file_transfer_pairing_source = GLib.timeout_add_seconds(1, tick)
+        def closed(dialog, *_args):
+            if self.file_transfer_pairing_source:
+                GLib.source_remove(self.file_transfer_pairing_source)
+                self.file_transfer_pairing_source = 0
+            if self.backend:
+                self.backend.call("filetransfer_end_pairing", {}, lambda message: None)
+            self.file_transfer_pairing_window = None
+            dialog.destroy()
+            return True
+        dialog.connect("close-request", closed)
+        self.file_transfer_pairing_window = dialog
+        L10N.apply(dialog)
+        self._present(dialog)
+
+    @staticmethod
+    def _local_ipv4():
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            probe.connect(("192.0.2.1", 9))
+            return probe.getsockname()[0]
+        except OSError:
+            return ""
+        finally:
+            probe.close()
+
+    def show_pair_with_code(self, *_args):
+        device = self._selected_file_transfer_device() if self.file_transfer_devices_window else None
+        dialog = Gtk.Window(title="Pair with a Code", transient_for=self.window, modal=True)
+        dialog.set_default_size(460, 320)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.set_margin_top(16); box.set_margin_bottom(16); box.set_margin_start(16); box.set_margin_end(16)
+        dialog.set_child(box)
+        box.append(Gtk.Label(label="Start pairing on the other device and enter the code it shows.", wrap=True, xalign=0))
+        fields = Gtk.Grid(row_spacing=8, column_spacing=10)
+        address = Gtk.Entry(text=(device or {}).get("address") or "")
+        port = Gtk.SpinButton.new_with_range(1, 65535, 1)
+        port.set_value(int((device or {}).get("port") or (self.file_transfer_status or {}).get("port") or 45871))
+        code = Gtk.Entry()
+        code.set_placeholder_text("123456")
+        fields.attach(Gtk.Label(label="Address", xalign=0), 0, 0, 1, 1); fields.attach(address, 1, 0, 1, 1)
+        fields.attach(Gtk.Label(label="Port", xalign=0), 0, 1, 1, 1); fields.attach(port, 1, 1, 1, 1)
+        fields.attach(Gtk.Label(label="Pairing code", xalign=0), 0, 2, 1, 1); fields.attach(code, 1, 2, 1, 1)
+        box.append(fields)
+        status = Gtk.Label(label="", xalign=0, wrap=True)
+        box.append(status)
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        cancel = Gtk.Button(label="Cancel"); cancel.connect("clicked", lambda *_: dialog.close())
+        pair = Gtk.Button(label="Pair")
+        def start_pairing(*_args):
+            if not address.get_text().strip() or not code.get_text().strip():
+                status.set_text("Enter the address and the code.")
+                return
+            pair.set_sensitive(False)
+            status.set_text("Pairing...")
+            self.backend.call(
+                "filetransfer_pair",
+                {"address": address.get_text().strip(), "port": int(port.get_value()), "code": code.get_text().strip()},
+                lambda message: self._manual_pairing_result(dialog, message, status, pair),
+            )
+        pair.connect("clicked", start_pairing)
+        actions.append(pair); actions.append(cancel)
+        box.append(actions)
+        L10N.apply(dialog)
+        self._present(dialog)
+
+    def _manual_pairing_result(self, dialog, message, status, button):
+        result = message.get("result") or {}
+        if message.get("ok") and result.get("ok"):
+            dialog.destroy()
+            self.set_status(f"Paired with {result.get('device_name') or 'the other device'}.", True)
+            self.sounds.play("on")
+            self._refresh_file_transfer_devices()
+            return
+        button.set_sensitive(True)
+        status.set_text(result.get("message") or message.get("error") or "Pairing did not complete.")
+
+    def _prompt_pair_request(self, request_id, request):
+        dialog = Gtk.AlertDialog(
+            message="Pair with this device?",
+            detail=f"{request.get('device_name') or 'A device'} ({request.get('address') or 'unknown address'}) wants to exchange clipboard items. Only approve if you started this on both devices.",
+            buttons=["Decline", "Pair"],
+        )
+        dialog.choose(self.window, None, lambda alert, result: self._pair_request_chosen(alert, result, request_id))
+
+    def _pair_request_chosen(self, dialog, result, request_id):
+        try:
+            choice = dialog.choose_finish(result)
+        except GLib.Error:
+            choice = 0
+        approved = choice == 1
+        self.backend.call("filetransfer_pair_decision", {"id": request_id, "approve": approved}, lambda message: None)
+        if approved:
+            self.set_status("Pairing request approved.", True)
+        else:
+            self.set_status("Pairing request declined.", True)
+
+    def show_transfer_activity(self, *_args):
+        if self.file_transfer_window:
+            self.file_transfer_window.present()
+            self._refresh_transfer_activity()
+            return
+        dialog = Gtk.Window(title="File Transfer Activity", transient_for=self.window, modal=True)
+        dialog.set_default_size(640, 520)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.set_margin_top(14); box.set_margin_bottom(14); box.set_margin_start(14); box.set_margin_end(14)
+        dialog.set_child(box)
+        self.file_transfer_heading = Gtk.Label(label="", xalign=0, wrap=True)
+        box.append(self.file_transfer_heading)
+        self.file_transfer_activity_list = Gtk.ListBox()
+        self.file_transfer_activity_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        scroll = Gtk.ScrolledWindow(); scroll.set_vexpand(True); scroll.set_child(self.file_transfer_activity_list)
+        box.append(scroll)
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        actions = (
+            ("Send Files...", lambda *_: self.choose_files_to_send()),
+            ("Cancel Selected", lambda *_: self.cancel_selected_transfer()),
+            ("Open Received Files", lambda *_: self.open_received_files()),
+            ("Clear History", lambda *_: self.clear_transfer_history()),
+            ("Delete Received Files", lambda *_: self.clear_received_files()),
+            ("Close", lambda *_: dialog.close()),
+        )
+        for label, callback in actions:
+            button = Gtk.Button(label=label)
+            button.connect("clicked", callback)
+            buttons.append(button)
+        box.append(buttons)
+        dialog.connect("close-request", self._transfer_activity_closed)
+        self.file_transfer_window = dialog
+        L10N.apply(dialog)
+        self._present(dialog)
+        self._refresh_transfer_activity()
+
+    def _transfer_activity_closed(self, dialog, *_args):
+        if getattr(self, "file_transfer_activity_timer", 0):
+            GLib.source_remove(self.file_transfer_activity_timer)
+            self.file_transfer_activity_timer = 0
+        self.file_transfer_window = None
+        dialog.destroy()
+        return True
+
+    def _refresh_transfer_activity(self):
+        if not self.backend or not self.backend_is_ready:
+            return
+        self.backend.call("filetransfer_activities", {}, self._activities_response)
+
+    def _activities_response(self, message):
+        if not message.get("ok"):
+            return
+        activities = (message.get("result") or {}).get("activities") or []
+        self.file_transfer_activities = activities
+        self._rebuild_activity_rows()
+
+    def _rebuild_activity_rows(self):
+        listing = getattr(self, "file_transfer_activity_list", None)
+        if listing is None:
+            return
+        while listing.get_row_at_index(0) is not None:
+            listing.remove(listing.get_row_at_index(0))
+        for activity in self.file_transfer_activities:
+            row = Gtk.ListBoxRow()
+            row.file_transfer_activity = activity
+            line = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            line.set_margin_top(6); line.set_margin_bottom(6); line.set_margin_start(6); line.set_margin_end(6)
+            direction = "Sending to" if activity.get("direction") == "send" else "Receiving from"
+            title = f"{direction} {activity.get('peer_name') or 'device'}: {activity.get('summary') or activity.get('payload', '')}"
+            line.append(Gtk.Label(label=title, xalign=0))
+            state = activity.get("state") or ""
+            details = [state]
+            if activity.get("total"):
+                details.append(f"{self._format_transfer_bytes(activity.get('bytes', 0))} of {self._format_transfer_bytes(activity['total'])}")
+            if activity.get("current_entry"):
+                details.append(activity["current_entry"])
+            if activity.get("error"):
+                details.append(activity["error"])
+            line.append(Gtk.Label(label=" · ".join(details), xalign=0))
+            row.set_child(line)
+            listing.append(row)
+        heading = getattr(self, "file_transfer_heading", None)
+        if heading is not None:
+            status = self.file_transfer_status or {}
+            heading.set_text(
+                f"File transfer is {'on' if status.get('enabled') else 'off'}; "
+                f"received files use {self._format_transfer_bytes(status.get('cache_bytes', 0))}."
+            )
+        if not getattr(self, "file_transfer_activity_timer", 0):
+            self.file_transfer_activity_timer = GLib.timeout_add_seconds(1, self._activity_tick)
+
+    def _activity_tick(self):
+        if not self.file_transfer_window:
+            self.file_transfer_activity_timer = 0
+            return GLib.SOURCE_REMOVE
+        self._refresh_transfer_activity()
+        return GLib.SOURCE_CONTINUE
+
+    def cancel_selected_transfer(self):
+        listing = getattr(self, "file_transfer_activity_list", None)
+        row = listing.get_selected_row() if listing is not None else None
+        activity = getattr(row, "file_transfer_activity", None) if row is not None else None
+        if not activity:
+            self.set_status("Select a transfer first.", True)
+            return
+        self.backend.call("filetransfer_cancel", {"id": activity.get("id", "")}, lambda message: self._refresh_transfer_activity())
+
+    def clear_transfer_history(self):
+        self.backend.call("filetransfer_clear_history", {}, lambda message: self._refresh_transfer_activity())
+
+    def clear_received_files(self):
+        dialog = Gtk.AlertDialog(message="Delete received files?", detail="Files already on the clipboard or saved elsewhere are not affected.", buttons=["Cancel", "Delete"])
+        dialog.choose(self.window, None, self._clear_received_files_chosen)
+
+    def _clear_received_files_chosen(self, dialog, result):
+        try:
+            choice = dialog.choose_finish(result)
+        except GLib.Error:
+            return
+        if choice != 1:
+            return
+        self.backend.call("filetransfer_clear_cache", {}, lambda message: self._cache_cleared(message))
+
+    def _cache_cleared(self, message):
+        if message.get("ok"):
+            self.file_transfer_status = (message.get("result") or {}).get("status") or self.file_transfer_status
+            self.set_status("Received files deleted.", True)
+            self._refresh_transfer_activity()
+        elif message.get("error"):
+            self.set_status(message["error"], True)
+
+    def open_received_files(self):
+        status = self.file_transfer_status or {}
+        path = status.get("cache_path")
+        if path and pathlib.Path(path).is_dir():
+            Gio.AppInfo.launch_default_for_uri(pathlib.Path(path).as_uri(), None)
+        else:
+            self.set_status("No received files yet.", True)
+
+    def choose_files_to_send(self):
+        chooser = Gtk.FileDialog(title="Send Files")
+        chooser.open_multiple(self.window, None, self._files_chosen_to_send)
+
+    def _files_chosen_to_send(self, chooser, result):
+        try:
+            files = chooser.open_multiple_finish(result)
+        except GLib.Error:
+            return
+        paths = []
+        for index in range(files.get_n_items()):
+            item = files.get_item(index)
+            path = item.get_path() if hasattr(item, "get_path") else None
+            if path:
+                paths.append(path)
+        if paths:
+            self.send_paths(paths)
+
+    def send_paths(self, paths):
+        if not paths:
+            return
+        self.backend.call("filetransfer_send", {"paths": list(paths)}, self._send_started)
+
+    def _send_started(self, message):
+        if message.get("ok"):
+            self.set_status("Sending files to the other device...", True)
+        else:
+            self.show_error(self._file_transfer_error(message, "The files could not be sent."))
+
+    def send_selected_files(self, *_args):
+        paths = [path for entry in self.selected_entries() for path in entry.get("files", []) if pathlib.Path(path).exists()]
+        if not paths:
+            self.set_status("The selected file-history event has no available files.", True)
+            return
+        self.send_paths(paths)
+
     def show_preferences(self, *_args):
-        dialog = Gtk.Dialog(title="Clipman Preferences", transient_for=self.window, modal=True)
+        dialog = Gtk.Dialog(title="ClipVault Preferences", transient_for=self.window, modal=True)
         dialog.add_button("Cancel", Gtk.ResponseType.CANCEL); dialog.add_button("Save and Close", Gtk.ResponseType.OK)
         dialog.set_default_size(720, 620)
         area = dialog.get_content_area(); area.set_spacing(10); area.set_margin_top(10); area.set_margin_bottom(10); area.set_margin_start(10); area.set_margin_end(10)
@@ -5082,8 +5909,8 @@ class ClipmanApplication(Gtk.Application):
         def add_page(title, shortcut):
             page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
             page.set_margin_top(12); page.set_margin_bottom(12); page.set_margin_start(12); page.set_margin_end(12)
-            label = Gtk.Label(label=title)
-            context_help.set_properties(label, [Gtk.AccessibleProperty.DESCRIPTION], [shortcut])
+            label = Gtk.Label(label=L10N.t(title))
+            context_help.set_properties(label, [Gtk.AccessibleProperty.DESCRIPTION], [L10N.t(shortcut)])
             notebook.append_page(page, label)
             return page
 
@@ -5093,10 +5920,23 @@ class ClipmanApplication(Gtk.Application):
         storage = add_page("Storage and Password", "Ctrl+4")
         startup_updates = add_page("Startup and Updates", "Ctrl+5")
         sensitive_data = add_page("Sensitive Data", "Ctrl+6")
+        file_transfer = add_page("File Transfer", "Ctrl+7")
         notebook.set_current_page(self.preferences.values["last_preferences_tab"])
 
-        monitor = Gtk.CheckButton(label="Monitor clipboard text, links and files while Clipman is running", active=self.preferences.values["monitor_clipboard"])
-        startup = Gtk.CheckButton(label="Add current clipboard item when Clipman starts", active=self.preferences.values["capture_on_start"])
+        language_codes = [code for code, _title in L10N.available_languages()]
+        language_titles = [L10N.t(title) for _code, title in L10N.available_languages()]
+        language = Gtk.DropDown(model=Gtk.StringList.new(language_titles))
+        try:
+            language.set_selected(language_codes.index(self.preferences.values["language"]))
+        except ValueError:
+            language.set_selected(0)
+        language_label = Gtk.Label(label="Language", xalign=0)
+        language_label.set_mnemonic_widget(language)
+        context_help.set_properties(language, [Gtk.AccessibleProperty.DESCRIPTION], ["Changes the interface language immediately. Menus and windows reopen with the new language."])
+        general.append(language_label); general.append(language)
+
+        monitor = Gtk.CheckButton(label="Monitor clipboard text, links and files while ClipVault is running", active=self.preferences.values["monitor_clipboard"])
+        startup = Gtk.CheckButton(label="Add current clipboard item when ClipVault starts", active=self.preferences.values["capture_on_start"])
         sounds = Gtk.CheckButton(label="Play sounds", active=self.preferences.values["play_sounds"])
         clipmerge = Gtk.CheckButton(label="Enable ClipMerge", active=self.preferences.values["clipmerge_enabled"])
         context_help.set_properties(clipmerge, [Gtk.AccessibleProperty.DESCRIPTION], ["Copy the same text or file selection twice within the merge window to append it to the clipboard. This is off by default."])
@@ -5104,7 +5944,7 @@ class ClipmanApplication(Gtk.Application):
         clipmerge_window.set_value(self.preferences.values["clipmerge_window_ms"])
         context_help.set_properties(clipmerge_window, [Gtk.AccessibleProperty.LABEL], ["ClipMerge window in milliseconds"])
         separator_keys = ["newline", "blankline", "space", "commaspace", "custom"]
-        clipmerge_separator = Gtk.DropDown(model=Gtk.StringList.new(["New line", "Blank line", "Space", "Comma and space", "Custom"]))
+        clipmerge_separator = Gtk.DropDown(model=Gtk.StringList.new([L10N.t(title) for title in ("New line", "Blank line", "Space", "Comma and space", "Custom")]))
         clipmerge_separator.set_selected(separator_keys.index(self.preferences.values["clipmerge_separator_mode"]))
         context_help.set_properties(clipmerge_separator, [Gtk.AccessibleProperty.LABEL], ["ClipMerge text separator"])
         clipmerge_custom = Gtk.Entry(text=self.preferences.values["clipmerge_custom_separator"])
@@ -5119,7 +5959,7 @@ class ClipmanApplication(Gtk.Application):
         clipmerge_separator.connect("notify::selected", update_clipmerge_availability)
         update_clipmerge_availability()
         multiple_separator_keys = ["none", "newline", "blankline", "space", "commaspace", "custom"]
-        multiple_separator = Gtk.DropDown(model=Gtk.StringList.new(["No separator", "New line", "Blank line", "Space", "Comma and space", "Custom"]))
+        multiple_separator = Gtk.DropDown(model=Gtk.StringList.new([L10N.t(title) for title in ("No separator", "New line", "Blank line", "Space", "Comma and space", "Custom")]))
         multiple_separator.set_selected(multiple_separator_keys.index(self.preferences.values["multiple_entry_separator_mode"]))
         context_help.set_properties(multiple_separator, [Gtk.AccessibleProperty.LABEL], ["Multiple selected entries separator"])
         multiple_custom = Gtk.Entry(text=self.preferences.values["multiple_entry_custom_separator"])
@@ -5138,7 +5978,7 @@ class ClipmanApplication(Gtk.Application):
         remove_tracking = Gtk.CheckButton(label="Automatically remove tracking from copied links", active=self.preferences.values["auto_remove_url_tracking"])
         links_enabled = Gtk.CheckButton(label="Show Links History", active=self.preferences.values["links_history_enabled"])
         rich_enabled = Gtk.CheckButton(label="Preserve copied formatting and show Rich Text history", active=self.preferences.values["rich_text_history_enabled"])
-        context_help.set_properties(rich_enabled, [Gtk.AccessibleProperty.DESCRIPTION], ["When checked, Clipman preserves available HTML and RTF formatting alongside plain text and shows a separate Rich Text history section. Enable this before copying formatted content. This is off by default."])
+        context_help.set_properties(rich_enabled, [Gtk.AccessibleProperty.DESCRIPTION], ["When checked, ClipVault preserves available HTML and RTF formatting alongside plain text and shows a separate Rich Text history section. Enable this before copying formatted content. This is off by default."])
         include_images = Gtk.CheckButton(label="Include images in Rich Text history", active=self.preferences.values["include_images_in_rich_text_history"])
         include_images.set_margin_start(24)
         include_images.set_sensitive(rich_enabled.get_active())
@@ -5198,7 +6038,7 @@ class ClipmanApplication(Gtk.Application):
         for control in (save_position, duplicates, confirm_deletions, confirm_website_titles, auto_name_links):
             general.append(control)
 
-        startup_run = Gtk.CheckButton(label="Run Clipman when this desktop session starts", active=self.preferences.values["run_at_startup"])
+        startup_run = Gtk.CheckButton(label="Run ClipVault when this desktop session starts", active=self.preferences.values["run_at_startup"])
         remove_unavailable = Gtk.CheckButton(label="Automatically remove unavailable file-history events", active=self.preferences.values["auto_remove_unavailable_file_history"])
         file_history.append(remove_unavailable)
         file_history.append(Gtk.Label(label="File history is stored only on this device, encrypted with the history password. Pinned events survive clearing and automatic cleanup.", wrap=True, xalign=0))
@@ -5220,7 +6060,7 @@ class ClipmanApplication(Gtk.Application):
         startup_updates.append(startup)
         startup_updates.append(Gtk.Label(label="Updates", xalign=0))
         update_keys = ["never", "startup", "hourly", "daily"]
-        update_titles = ["Never", "At startup", "Hourly", "Daily"]
+        update_titles = [L10N.t(title) for title in ("Never", "At startup", "Hourly", "Daily")]
         update_frequency = Gtk.DropDown(model=Gtk.StringList.new(update_titles))
         update_frequency.set_selected(update_keys.index(self.preferences.values["update_check_frequency"]))
         context_help.set_properties(update_frequency, [Gtk.AccessibleProperty.LABEL], ["Check for updates"])
@@ -5232,8 +6072,8 @@ class ClipmanApplication(Gtk.Application):
 
         connection = Gtk.Button(label="Change Server Connection and Device Name")
         connection.connect("clicked", lambda *_: self.show_connection_settings(dialog))
-        storage.append(Gtk.Label(label="Clipman Server connection", xalign=0)); storage.append(connection)
-        storage.append(Gtk.Label(label="The server token and remembered history password are protected for this Linux user. Clipman Server stores only encrypted clipboard database blobs and cannot read the history password.", wrap=True, xalign=0))
+        storage.append(Gtk.Label(label="ClipVault Server connection", xalign=0)); storage.append(connection)
+        storage.append(Gtk.Label(label="The server token and remembered history password are protected for this Linux user. ClipVault Server stores only encrypted clipboard database blobs and cannot read the history password.", wrap=True, xalign=0))
         sync_rules_button = Gtk.Button(label="Sync Rules...")
         sync_rules_button.connect("clicked", lambda *_: self.show_sync_rules(dialog))
         storage.append(sync_rules_button)
@@ -5247,7 +6087,7 @@ class ClipmanApplication(Gtk.Application):
         note = Gtk.Label(label="Clipboard monitoring and global hotkeys work normally under X11. Wayland compositors may restrict background clipboard access and global shortcut registration.", wrap=True, xalign=0)
         storage.append(note)
 
-        sensitive_mode = Gtk.DropDown(model=Gtk.StringList.new(["Off", "Exclude from history"]))
+        sensitive_mode = Gtk.DropDown(model=Gtk.StringList.new([L10N.t(title) for title in ("Off", "Exclude from history")]))
         sensitive_mode.set_selected(1 if self.preferences.values["sensitive_data_mode"] == "exclude" else 0)
         context_help.set_properties(sensitive_mode, [Gtk.AccessibleProperty.LABEL], ["Sensitive data mode"])
         mode_label = Gtk.Label(label="Sensitive data mode", xalign=0); mode_label.set_mnemonic_widget(sensitive_mode)
@@ -5255,14 +6095,62 @@ class ClipmanApplication(Gtk.Application):
         sensitive_checks = []
         enabled_sensitive = set(self.preferences.values["sensitive_data_presets"])
         for preset_id, title in SENSITIVE_PRESETS:
-            control = Gtk.CheckButton(label=title, active=preset_id in enabled_sensitive)
+            control = Gtk.CheckButton(label=L10N.t(title), active=preset_id in enabled_sensitive)
             context_help.set_properties(control, [Gtk.AccessibleProperty.DESCRIPTION], ["Exclude this detected pattern from automatic capture when Sensitive data mode is Exclude from history. Existing clips and the system clipboard are unchanged."])
             sensitive_data.append(control); sensitive_checks.append((preset_id, control))
-        sensitive_data.append(Gtk.Label(label="Exclusions apply only to automatic clipboard capture. They do not remove text from the system clipboard, and manually adding clipboard content from the Clipman window still works.", wrap=True, xalign=0))
+        sensitive_data.append(Gtk.Label(label="Exclusions apply only to automatic clipboard capture. They do not remove text from the system clipboard, and manually adding clipboard content from the ClipVault window still works.", wrap=True, xalign=0))
+
+        ft_enabled = Gtk.CheckButton(label="Enable file transfer on the local network", active=self.preferences.values["file_transfer_enabled"])
+        ft_device_name = Gtk.Entry(text=self.preferences.values["file_transfer_device_name"])
+        ft_device_name.set_placeholder_text(self.machine_name or "This device")
+        context_help.set_properties(ft_device_name, [Gtk.AccessibleProperty.LABEL], ["Device name shown to other ClipVault devices"])
+        ft_auto_receive = Gtk.CheckButton(label="Put received files and text on the clipboard", active=self.preferences.values["file_transfer_auto_receive"])
+        ft_auto_send_files = Gtk.CheckButton(label="Send copied files to paired devices automatically", active=self.preferences.values["file_transfer_auto_send_files"])
+        ft_sync_text = Gtk.CheckButton(label="Send copied text to paired devices automatically", active=self.preferences.values["file_transfer_sync_text"])
+        ft_cache = Gtk.SpinButton.new_with_range(1, 64, 1); ft_cache.set_value(int(self.preferences.values["file_transfer_cache_max_gb"]))
+        ft_cache.set_numeric(True)
+        ft_retention = Gtk.SpinButton.new_with_range(1, 168, 1); ft_retention.set_value(int(self.preferences.values["file_transfer_retention_hours"]))
+        ft_retention.set_numeric(True)
+        ft_usage = Gtk.Label(label="", xalign=0, wrap=True)
+        def update_ft_usage():
+            status = self.file_transfer_status or {}
+            if status:
+                ft_usage.set_text(
+                    f"Port {status.get('port') or 'not listening'}; received files use "
+                    f"{self._format_transfer_bytes(status.get('cache_bytes', 0))}."
+                )
+            else:
+                ft_usage.set_text("Received files are kept here until the cache limit or retention period is reached.")
+        update_ft_usage()
+        def update_ft_availability(*_args):
+            enabled = ft_enabled.get_active()
+            for control in (ft_device_name, ft_auto_receive, ft_auto_send_files, ft_sync_text, ft_cache, ft_retention):
+                control.set_sensitive(enabled)
+        ft_enabled.connect("toggled", update_ft_availability)
+        update_ft_availability()
+        file_transfer.append(ft_enabled)
+        ft_name_label = Gtk.Label(label="Device name", xalign=0); ft_name_label.set_mnemonic_widget(ft_device_name)
+        file_transfer.append(ft_name_label); file_transfer.append(ft_device_name)
+        for control in (ft_auto_receive, ft_auto_send_files, ft_sync_text):
+            file_transfer.append(control)
+        ft_cache_label = Gtk.Label(label="Keep received files, gigabytes", xalign=0); ft_cache_label.set_mnemonic_widget(ft_cache)
+        file_transfer.append(ft_cache_label); file_transfer.append(ft_cache)
+        ft_retention_label = Gtk.Label(label="Delete received files after, hours", xalign=0); ft_retention_label.set_mnemonic_widget(ft_retention)
+        file_transfer.append(ft_retention_label); file_transfer.append(ft_retention)
+        ft_buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        for label, callback in (
+            ("Devices...", lambda *_: self.show_file_transfer_devices()),
+            ("Activity...", lambda *_: self.show_transfer_activity()),
+            ("Send Files...", lambda *_: self.choose_files_to_send()),
+        ):
+            button = Gtk.Button(label=label); button.connect("clicked", callback); ft_buttons.append(button)
+        file_transfer.append(ft_buttons)
+        file_transfer.append(ft_usage)
+        file_transfer.append(Gtk.Label(label="Transfers run directly between paired devices over the local network and do not use ClipVault Server. Pairing pins each device's certificate, and the code is valid once for five minutes.", wrap=True, xalign=0))
 
         controller = Gtk.EventControllerKey()
         def preference_key(_controller, keyval, _keycode, state):
-            if state & Gdk.ModifierType.CONTROL_MASK and Gdk.KEY_1 <= keyval <= Gdk.KEY_6:
+            if state & Gdk.ModifierType.CONTROL_MASK and Gdk.KEY_1 <= keyval <= Gdk.KEY_7:
                 notebook.set_current_page(keyval - Gdk.KEY_1); return True
             return False
         controller.connect("key-pressed", preference_key); dialog.add_controller(controller)
@@ -5316,6 +6204,14 @@ class ClipmanApplication(Gtk.Application):
                     "auto_remove_unavailable_file_history": remove_unavailable.get_active(),
                     "sensitive_data_mode": "exclude" if sensitive_mode.get_selected() == 1 else "off",
                     "sensitive_data_presets": [preset_id for preset_id, control in sensitive_checks if control.get_active()],
+                    "language": language_codes[max(0, min(language.get_selected(), len(language_codes) - 1))],
+                    "file_transfer_enabled": ft_enabled.get_active(),
+                    "file_transfer_device_name": ft_device_name.get_text().strip(),
+                    "file_transfer_auto_receive": ft_auto_receive.get_active(),
+                    "file_transfer_auto_send_files": ft_auto_send_files.get_active(),
+                    "file_transfer_sync_text": ft_sync_text.get_active(),
+                    "file_transfer_cache_max_gb": ft_cache.get_value_as_int(),
+                    "file_transfer_retention_hours": ft_retention.get_value_as_int(),
                 })
                 ignored_buffer = ignored.get_buffer()
                 ignored_text = ignored_buffer.get_text(ignored_buffer.get_start_iter(), ignored_buffer.get_end_iter(), True)
@@ -5325,10 +6221,18 @@ class ClipmanApplication(Gtk.Application):
                 if not self.preferences.values["rich_text_history_enabled"] and self.section == "rich":
                     self.section = "text"
                 self.preferences.save(); self._set_startup(startup_run.get_active()); self._start_timers(); self._schedule_update_checks(); self._register_hotkeys(); self.rebuild_list()
+                L10N.load(self.preferences.values["language"])
+                L10N.apply(self.window)
+                self.menu_bar.set_model(self._menu_model())
+                self.rebuild_list()
+                self.set_steady_status(force=True)
+                self._configure_file_transfer()
             else:
                 self.preferences.save()
             dialog.destroy()
-        dialog.connect("response", response); self._present(dialog)
+        dialog.connect("response", response)
+        L10N.apply(dialog)
+        self._present(dialog)
 
     def _schedule_update_checks(self):
         for name in ("update_poll_source", "startup_update_source"):
@@ -5373,7 +6277,7 @@ class ClipmanApplication(Gtk.Application):
         self.preferences.values["last_update_check_unix_ms"] = int(time.time() * 1000)
         self.preferences.save()
         if manual:
-            self.set_status("Checking for Clipman updates...", True)
+            self.set_status("Checking for ClipVault updates...", True)
         threading.Thread(target=self._update_check_worker, args=(manual,), daemon=True).start()
 
     def _update_check_worker(self, manual):
@@ -5396,7 +6300,7 @@ class ClipmanApplication(Gtk.Application):
         if not candidate:
             if manual:
                 dialog = Gtk.AlertDialog(
-                    message="Clipman is up to date",
+                    message="ClipVault is up to date",
                     detail=f"Installed Linux version: {VERSION}", buttons=["OK"],
                 )
                 dialog.show(self.window)
@@ -5405,8 +6309,8 @@ class ClipmanApplication(Gtk.Application):
             self._download_update(candidate)
             return False
         dialog = Gtk.AlertDialog(
-            message=f"Clipman {candidate.version} is available",
-            detail=f"Download and install {candidate.asset_name}, then relaunch Clipman?",
+            message=f"ClipVault {candidate.version} is available",
+            detail=f"Download and install {candidate.asset_name}, then relaunch ClipVault?",
             buttons=["Install", "Version History", "Later"], cancel_button=2, default_button=0,
         )
         dialog.choose(self.window, None, lambda value, result: self._update_choice(value, result, candidate))
@@ -5426,7 +6330,7 @@ class ClipmanApplication(Gtk.Application):
         if self.update_busy:
             return
         self.update_busy = True
-        self.set_status(f"Downloading Clipman {candidate.version}...", True)
+        self.set_status(f"Downloading ClipVault {candidate.version}...", True)
         threading.Thread(target=self._download_update_worker, args=(candidate,), daemon=True).start()
 
     def _download_update_worker(self, candidate):
@@ -5456,8 +6360,8 @@ class ClipmanApplication(Gtk.Application):
         helper = temporary / "clipman-updater.py"
         shutil.copy2(pathlib.Path(__file__).resolve().parent / "clipman-updater.py", helper)
         helper.chmod(0o700)
-        launcher = str(pathlib.Path.home() / ".local" / "bin" / "clipman-linux")
-        result_path = config_home() / "clipman-linux" / "update-result.json"
+        launcher = str(pathlib.Path.home() / ".local" / "bin" / "clipvault-linux")
+        result_path = config_home() / "clipvault-linux" / "update-result.json"
         command = [
             sys.executable, str(helper), "--wait-pid", str(os.getpid()),
             "--package", str(package), "--temporary", str(temporary),
@@ -5467,7 +6371,7 @@ class ClipmanApplication(Gtk.Application):
         systemd_run = shutil.which("systemd-run")
         started = False
         if systemd_run and os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
-            unit = f"clipman-linux-updater-{os.getpid()}"
+            unit = f"clipvault-linux-updater-{os.getpid()}"
             completed = subprocess.run(
                 [systemd_run, "--user", "--unit=" + unit, "--collect"] + command,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -5482,25 +6386,25 @@ class ClipmanApplication(Gtk.Application):
         self.quit()
 
     def _consume_update_result(self):
-        path = config_home() / "clipman-linux" / "update-result.json"
+        path = config_home() / "clipvault-linux" / "update-result.json"
         try:
             result = json.loads(path.read_text(encoding="utf-8"))
             path.unlink()
         except (OSError, ValueError):
             return
         if result.get("ok"):
-            self.set_status(f"Clipman updated to {result.get('version', VERSION)}.", True)
+            self.set_status(f"ClipVault updated to {result.get('version', VERSION)}.", True)
         else:
-            self.show_error("Clipman could not install the update. " + str(result.get("error") or "No error details were provided."))
+            self.show_error("ClipVault could not install the update. " + str(result.get("error") or "No error details were provided."))
 
     def show_about(self, *_args):
-        about = Gtk.AboutDialog(transient_for=self.window, modal=True, program_name="Clipman for Linux", version=VERSION, comments="Accessible clipboard history for Linux, connected to Clipman Server.", website="https://github.com/OnjLouis/Clipman", license_type=Gtk.License.MIT_X11, authors=["Andre Louis", "Clipman contributors"])
+        about = Gtk.AboutDialog(transient_for=self.window, modal=True, program_name="ClipVault for Linux", version=VERSION, comments="Accessible clipboard history for Linux, connected to ClipVault Server.", website="https://github.com/OnjLouis/Clipman", license_type=Gtk.License.MIT_X11, authors=["ZhuRiver", "Andre Louis (original Clipman)"])
         self._present(about)
 
     def _set_startup(self, enabled):
-        target = config_home() / "autostart" / "me.onj.clipman.linux.desktop"
+        target = config_home() / "autostart" / "app.clipvault.linux.desktop"
         if enabled:
-            source = data_home() / "applications" / "me.onj.clipman.linux.desktop"
+            source = data_home() / "applications" / "app.clipvault.linux.desktop"
             target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             if source.exists(): shutil.copyfile(source, target)
         elif target.exists(): target.unlink()
@@ -5524,7 +6428,7 @@ class ClipmanApplication(Gtk.Application):
         self.preferences.save(); self.rebuild_list(); self.set_status("Sort: " + mode.replace("_", " ").title() + ".", True)
 
     def open_settings_folder(self, *_args):
-        folder = pathlib.Path.home() / ".clipman"
+        folder = pathlib.Path.home() / ".clipvault"
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         self._open_uri(folder.as_uri())
 
@@ -5539,7 +6443,7 @@ class ClipmanApplication(Gtk.Application):
             for value in rich_entries
         )
         text = "\n".join([
-            f"Clipman for Linux: {VERSION}",
+            f"ClipVault for Linux: {VERSION}",
             f"Build: {VERSION}.0",
             f"Build stamp: {BUILD_STAMP}",
             f"Display backend: {os.environ.get('XDG_SESSION_TYPE', 'Unknown')}",
@@ -5551,9 +6455,9 @@ class ClipmanApplication(Gtk.Application):
             f"File-history events: {len(self.file_events)}",
             f"Global hotkeys: {self.hotkeys.summary()}",
             f"GUI preferences: {self.preferences.path}",
-            f"Clipman data folder: {pathlib.Path.home() / '.clipman'}",
+            f"ClipVault data folder: {pathlib.Path.home() / '.clipman'}",
         ])
-        dialog = Gtk.Dialog(title="Clipman Diagnostics", transient_for=self.window, modal=True)
+        dialog = Gtk.Dialog(title="ClipVault Diagnostics", transient_for=self.window, modal=True)
         dialog.add_button("Close", Gtk.ResponseType.CLOSE)
         area = dialog.get_content_area(); area.set_margin_top(12); area.set_margin_bottom(12); area.set_margin_start(12); area.set_margin_end(12)
         view = Gtk.TextView(editable=False, cursor_visible=True, wrap_mode=Gtk.WrapMode.WORD_CHAR)
@@ -5585,7 +6489,7 @@ class ClipmanApplication(Gtk.Application):
 
     def show_error(self, message):
         self.sounds.play("skip"); self.set_status(message, True)
-        dialog = Gtk.AlertDialog(message="Clipman could not complete that action", detail=message, buttons=["OK"])
+        dialog = Gtk.AlertDialog(message=L10N.t("ClipVault could not complete that action"), detail=L10N.t(message), buttons=["OK"])
         dialog.show(self.window)
 
     def _fatal_error(self, message): self.show_error(message)
@@ -5645,6 +6549,7 @@ class ClipmanApplication(Gtk.Application):
         return GLib.SOURCE_REMOVE
 
     def set_status(self, message, announce=False, transient=True):
+        message = L10N.t(message)
         if self.status.get_text() != message:
             self.status.set_text(message)
         if announce:
@@ -5665,5 +6570,5 @@ class ClipmanApplication(Gtk.Application):
 
 
 if __name__ == "__main__":
-    app = ClipmanApplication()
+    app = ClipVaultApplication()
     raise SystemExit(app.run(sys.argv))
