@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="Assets/icons/clipvault-icon.png" alt="Paxclip Logo" width="112" />
+  <img src="Assets/brand/icons/paxclip-icon-256.png" alt="Paxclip Logo" width="112" />
 </p>
 
 # Paxclip
