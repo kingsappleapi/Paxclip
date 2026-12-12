@@ -4,7 +4,7 @@ WORKDIR /source
 COPY ClipmanCli/ /source/ClipmanCli/
 COPY ClipmanServer/ /source/ClipmanServer/
 COPY ClipmanServerLinux/clipman_server.py /source/ClipmanServerLinux/clipman_server.py
-COPY Assets/icons/clipvault-icon.png /source/Assets/icons/clipvault-icon.png
+COPY Assets/brand/icons/paxclip-icon-256.png /source/Assets/brand/icons/paxclip-icon-256.png
 RUN apt-get update && apt-get install -y --no-install-recommends python3 \
     && python3 ClipmanServer/build_web.py --output /browser --server-output /clipman_server.py
 

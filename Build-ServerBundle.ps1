@@ -66,7 +66,7 @@ function Build-WindowsServerWrapper([string]$outputPath, [string]$serverScript) 
         throw "Shared Python server script is missing: $serverScript"
     }
 
-    $appIcon = Join-Path $PSScriptRoot 'Assets\icons\clipvault.ico'
+    $appIcon = Join-Path $PSScriptRoot 'Assets\brand\icons\paxclip.ico'
     if (-not (Test-Path -LiteralPath $appIcon)) {
         throw "Application icon is missing: $appIcon"
     }

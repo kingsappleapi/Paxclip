@@ -39,7 +39,7 @@ def main():
         shutil.copy2(ui / name, output / name)
     goroot = subprocess.check_output([args.go, 'env', 'GOROOT'], text=True).strip()
     shutil.copy2(Path(goroot) / 'lib' / 'wasm' / 'wasm_exec.js', output / 'wasm_exec.js')
-    shutil.copy2(root / 'Assets' / 'icons' / 'clipvault-icon.png', output / 'icon.png')
+    shutil.copy2(root / 'Assets' / 'brand' / 'icons' / 'paxclip-icon-256.png', output / 'icon.png')
     env = dict(os.environ, GOOS='js', GOARCH='wasm', CGO_ENABLED='0')
     subprocess.run([args.go, 'build', '-trimpath', '-o', str(output / 'client.wasm'), './cmd/clipman-web'],
                    cwd=root / 'ClipmanCli', env=env, check=True)

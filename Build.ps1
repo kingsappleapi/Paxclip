@@ -81,7 +81,7 @@ function Assert-PortableShape {
 Assert-VersionCanBuild
 
 $manifest = Join-Path $PSScriptRoot 'src\clipvault.exe.manifest'
-$appIcon = Join-Path $PSScriptRoot 'Assets\icons\clipvault.ico'
+$appIcon = Join-Path $PSScriptRoot 'Assets\brand\icons\paxclip.ico'
 if (-not (Test-Path -LiteralPath $appIcon)) {
     throw "Application icon was not found at $appIcon"
 }
