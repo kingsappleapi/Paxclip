@@ -359,7 +359,7 @@
 - `bytes_estimate` / `entries_estimate` 允许 `null`。
 - `payload` 只允许 `"files"`（缺失时按 `"files"`）；`"text"` 或任何其他值 → `payload_not_supported`，不弹窗（ADR-012.3）。
 - `expires_unix_ms` = `created + 60000`，接收端与发送端都按此判定过期。
-- 校验顺序（失败即 `OFFER_RESULT{accepted:false}`）：`payload` → `layout` 合法 → `root_name` 合规（`FileTransferPathPolicy.TryValidateRootName`）→ `chunk_size` 在 64 KiB–4 MiB → 条目数估算不超上限 → 未过期 → 空间检查（估算已知时）。
+- 校验顺序（失败即 `OFFER_RESULT{accepted:false}`）：`payload` → `layout` 合法 → `root_name` 合规（`FileTransferPathPolicy.TryValidateRootName`）→ `chunk_size` 在 64 KiB–4 MiB → 条目数估算不超上限 → 未过期（`offer_expired`，**不沿用 v1 的 `expired`**）→ 空间检查（估算已知时）。
 
 ### 3.4 `MANIFEST_PART`
 

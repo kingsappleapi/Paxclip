@@ -1,0 +1,370 @@
+{
+  "protocol": "file-transfer/2",
+  "frames": "MANIFEST_PART (18) / MANIFEST_WINDOW_ACK (19) / MANIFEST_END (20)",
+  "digest_algorithm": {
+    "name": "manifest-digest/2",
+    "separator": "U+001F",
+    "line_break": "U+000A",
+    "line": "<index_decimal> US <relative_path> US <type> US <size_decimal> US <is_dir ? \"\" : modified_unix_decimal>",
+    "index_scope": "整个任务内连续，从 0 起；跨窗口不重置",
+    "hash": "SHA-256(lowercase hex) over UTF-8 bytes of the joined lines",
+    "note": "摘要覆盖扁平后的条目表，与窗口如何切分无关（见 window-split-invariant）"
+  },
+  "cases": [
+    {
+      "name": "windows-ok",
+      "layout": "single_root",
+      "root_name": "资料",
+      "windows": [
+        {
+          "window": 0,
+          "entries": [
+            {
+              "relative_path": "资料",
+              "type": "directory"
+            },
+            {
+              "relative_path": "资料/空目录",
+              "type": "directory"
+            },
+            {
+              "relative_path": "资料/alpha.txt",
+              "type": "file",
+              "size": 3,
+              "modified_unix": 1765000000
+            }
+          ]
+        },
+        {
+          "window": 1,
+          "entries": [
+            {
+              "relative_path": "资料/中文 名称.txt",
+              "type": "file",
+              "size": 0,
+              "modified_unix": 1765000001
+            }
+          ]
+        }
+      ],
+      "end": {
+        "total_files": 2,
+        "total_directories": 2,
+        "total_bytes": 3,
+        "windows": 2,
+        "manifest_digest": "33ec092b06f0666ba363ca5e93feb507f402faf1be41118dc929d77eb71f74d7"
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "window-split-invariant",
+      "layout": "single_root",
+      "root_name": "资料",
+      "windows": [
+        {
+          "window": 0,
+          "entries": [
+            {
+              "relative_path": "资料",
+              "type": "directory"
+            }
+          ]
+        },
+        {
+          "window": 1,
+          "entries": [
+            {
+              "relative_path": "资料/空目录",
+              "type": "directory"
+            },
+            {
+              "relative_path": "资料/alpha.txt",
+              "type": "file",
+              "size": 3,
+              "modified_unix": 1765000000
+            },
+            {
+              "relative_path": "资料/中文 名称.txt",
+              "type": "file",
+              "size": 0,
+              "modified_unix": 1765000001
+            }
+          ]
+        }
+      ],
+      "end": {
+        "total_files": 2,
+        "total_directories": 2,
+        "total_bytes": 3,
+        "windows": 2,
+        "manifest_digest": "33ec092b06f0666ba363ca5e93feb507f402faf1be41118dc929d77eb71f74d7"
+      },
+      "expect": {
+        "ok": true
+      },
+      "note": "与 windows-ok 同一张条目表，逐条结论与摘要都必须一致"
+    },
+    {
+      "name": "parent-after-child",
+      "layout": "single_root",
+      "root_name": "资料",
+      "windows": [
+        {
+          "window": 0,
+          "entries": [
+            {
+              "relative_path": "资料/alpha.txt",
+              "type": "file",
+              "size": 3,
+              "modified_unix": 1765000000
+            },
+            {
+              "relative_path": "资料",
+              "type": "directory"
+            }
+          ]
+        }
+      ],
+      "end": {
+        "total_files": 1,
+        "total_directories": 1,
+        "total_bytes": 3,
+        "windows": 1,
+        "manifest_digest": "b43c7566303973589ad9d1f2a0be717f39e0474bce70e596a574254f11c3da37"
+      },
+      "expect": {
+        "ok": false,
+        "reason": "parent_directory_missing"
+      }
+    },
+    {
+      "name": "duplicate-across-windows",
+      "layout": "single_root",
+      "root_name": "资料",
+      "windows": [
+        {
+          "window": 0,
+          "entries": [
+            {
+              "relative_path": "资料",
+              "type": "directory"
+            },
+            {
+              "relative_path": "资料/alpha.txt",
+              "type": "file",
+              "size": 3,
+              "modified_unix": 1765000000
+            }
+          ]
+        },
+        {
+          "window": 1,
+          "entries": [
+            {
+              "relative_path": "资料/alpha.txt",
+              "type": "file",
+              "size": 3,
+              "modified_unix": 1765000000
+            }
+          ]
+        }
+      ],
+      "end": {
+        "total_files": 2,
+        "total_directories": 1,
+        "total_bytes": 6,
+        "windows": 2,
+        "manifest_digest": "9cb4a33addae7e96c7a16db1fd088b7c20aeb93f6be72d45f43b46b019e2f66b"
+      },
+      "expect": {
+        "ok": false,
+        "reason": "duplicate_path"
+      }
+    },
+    {
+      "name": "digest-mismatch",
+      "layout": "single_root",
+      "root_name": "资料",
+      "windows": [
+        {
+          "window": 0,
+          "entries": [
+            {
+              "relative_path": "资料",
+              "type": "directory"
+            },
+            {
+              "relative_path": "资料/空目录",
+              "type": "directory"
+            },
+            {
+              "relative_path": "资料/alpha.txt",
+              "type": "file",
+              "size": 3,
+              "modified_unix": 1765000000
+            }
+          ]
+        },
+        {
+          "window": 1,
+          "entries": [
+            {
+              "relative_path": "资料/中文 名称.txt",
+              "type": "file",
+              "size": 0,
+              "modified_unix": 1765000001
+            }
+          ]
+        }
+      ],
+      "end": {
+        "total_files": 2,
+        "total_directories": 2,
+        "total_bytes": 3,
+        "windows": 2,
+        "manifest_digest": "33ec092b06f0666ba363ca5e93feb507f402faf1be41118dc929d77eb71f74d0"
+      },
+      "expect": {
+        "ok": false,
+        "reason": "manifest_digest_mismatch"
+      }
+    },
+    {
+      "name": "counters-mismatch",
+      "layout": "single_root",
+      "root_name": "资料",
+      "windows": [
+        {
+          "window": 0,
+          "entries": [
+            {
+              "relative_path": "资料",
+              "type": "directory"
+            },
+            {
+              "relative_path": "资料/空目录",
+              "type": "directory"
+            },
+            {
+              "relative_path": "资料/alpha.txt",
+              "type": "file",
+              "size": 3,
+              "modified_unix": 1765000000
+            }
+          ]
+        },
+        {
+          "window": 1,
+          "entries": [
+            {
+              "relative_path": "资料/中文 名称.txt",
+              "type": "file",
+              "size": 0,
+              "modified_unix": 1765000001
+            }
+          ]
+        }
+      ],
+      "end": {
+        "total_files": 3,
+        "total_directories": 2,
+        "total_bytes": 3,
+        "windows": 2,
+        "manifest_digest": "33ec092b06f0666ba363ca5e93feb507f402faf1be41118dc929d77eb71f74d7"
+      },
+      "expect": {
+        "ok": false,
+        "reason": "counters_mismatch"
+      }
+    },
+    {
+      "name": "zero-byte-only",
+      "layout": "flat",
+      "root_name": "空.txt",
+      "windows": [
+        {
+          "window": 0,
+          "entries": [
+            {
+              "relative_path": "空.txt",
+              "type": "file",
+              "size": 0,
+              "modified_unix": 1765000002
+            }
+          ]
+        }
+      ],
+      "end": {
+        "total_files": 1,
+        "total_directories": 0,
+        "total_bytes": 0,
+        "windows": 1,
+        "manifest_digest": "6e9d321822842706baca345d97f4463727fe3ffcc7caf8e4ef3de6514e14edff"
+      },
+      "expect": {
+        "ok": true
+      },
+      "note": "文件 0 字节；chunk_count 仍为 1，长度为 0"
+    },
+    {
+      "name": "entry-path-traversal",
+      "layout": "flat",
+      "root_name": "evil.txt",
+      "windows": [
+        {
+          "window": 0,
+          "entries": [
+            {
+              "relative_path": "../evil.txt",
+              "type": "file",
+              "size": 1,
+              "modified_unix": 1765000003
+            }
+          ]
+        }
+      ],
+      "end": {
+        "total_files": 1,
+        "total_directories": 0,
+        "total_bytes": 1,
+        "windows": 1,
+        "manifest_digest": "fd9cef803d5745df8dbc115abc7728b2f6668a3e7253601697df48a7be4c8e81"
+      },
+      "expect": {
+        "ok": false,
+        "reason": "path_traversal"
+      }
+    },
+    {
+      "name": "entry-wrong-separator",
+      "layout": "flat",
+      "root_name": "alpha.txt",
+      "windows": [
+        {
+          "window": 0,
+          "entries": [
+            {
+              "relative_path": "资料\\alpha.txt",
+              "type": "file",
+              "size": 3,
+              "modified_unix": 1765000004
+            }
+          ]
+        }
+      ],
+      "end": {
+        "total_files": 1,
+        "total_directories": 0,
+        "total_bytes": 3,
+        "windows": 1,
+        "manifest_digest": "bd317aeed921a4f5bbe0120732e0b6b9fc99ebab9bf00da1681189c61f4ea5cc"
+      },
+      "expect": {
+        "ok": false,
+        "reason": "wrong_separator"
+      }
+    }
+  ]
+}
