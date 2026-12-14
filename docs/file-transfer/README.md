@@ -8,6 +8,8 @@
 | `03-usage.md` | 构建、启用、配对、日常使用、设置项、故障排查、清理 |
 | `04-test-report.md` | 测试结果、性能数字、安全用例矩阵、已知限制、Phase 报告、变更清单 |
 | `05-localization.md` | 界面多语言：语言包格式、如何新增语言、已知约束 |
+| `06-direct-send-adr.md` | 直传（类 feiq，`file-transfer/2`）决策记录：12 条 ADR、线缆契约、实现清单、残余风险 |
+| `07-glossary.md` | 直传术语表：模式、报价、窗口化清单、滚动摘要、落点与"无人工上限"的准确说法 |
 
 共享测试向量：`tools/file-transfer-vectors/`（C# 与 Go 实现均已通过）。
 
