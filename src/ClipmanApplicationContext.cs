@@ -131,6 +131,7 @@ namespace Clipman
             fileTransfer.PublishTextClipboard = PublishReceivedText;
             fileTransfer.PairRequestApprover = ApprovePairRequest;
             fileTransfer.OfferApprover = new FileTransferOfferApprover(invoker, Program.WriteRuntimeLog);
+            fileTransfer.OpenReceivedFolder = OpenReceivedFolder;
             try
             {
                 fileTransfer.ApplySettings();
@@ -1878,6 +1879,34 @@ namespace Clipman
         private void SaveSettings()
         {
             settingsStore.Save(settings);
+        }
+
+        /// <summary>
+        /// Opens the folder a direct send landed in. Runs on the UI thread and only once per transfer:
+        /// the caller is the completion path, which fires a single time.
+        /// </summary>
+        private void OpenReceivedFolder(string path)
+        {
+            if (string.IsNullOrEmpty(path) || invoker == null || invoker.IsDisposed || !invoker.IsHandleCreated) return;
+            invoker.BeginInvoke(new Action(delegate
+            {
+                try
+                {
+                    var arguments = System.IO.File.Exists(path)
+                        ? "/select,\"" + path + "\""
+                        : "\"" + path + "\"";
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = "explorer.exe",
+                        Arguments = arguments,
+                        UseShellExecute = true
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Program.WriteRuntimeLog("Paxclip could not open the received folder: " + path, ex);
+                }
+            }));
         }
 
         /// <summary>

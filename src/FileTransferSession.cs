@@ -92,6 +92,8 @@ namespace Clipman
         public string DestinationPath;
         public bool OpenFolderWhenDone;
         public long BytesTransferred;
+        /// <summary>"clipboard" or "direct"; a direct result never reaches the clipboard (ADR-006).</summary>
+        public string Delivery;
 
         public FileTransferSessionResult()
         {
@@ -103,6 +105,7 @@ namespace Clipman
             PeerName = string.Empty;
             TlsVersion = string.Empty;
             DestinationPath = string.Empty;
+            Delivery = FileTransferStates.DeliveryClipboard;
         }
     }
 

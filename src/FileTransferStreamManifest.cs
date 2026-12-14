@@ -353,7 +353,7 @@ namespace Clipman
             if (entries.Count > limits.MaximumEntries)
             {
                 reason = "too_many_entries";
-                message = "This selection has more items than one direct send can index.";
+                message = "This selection has more items than one direct send can index. Compress it into one archive first, or send it per subfolder.";
                 return false;
             }
             return true;

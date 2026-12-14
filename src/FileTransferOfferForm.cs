@@ -234,10 +234,6 @@ namespace Clipman
                         var result = form.Decision;
                         if (result.Accepted) return result;
                         result.Reason = string.IsNullOrEmpty(result.Reason) ? "user_declined" : result.Reason;
-                        if (result.Reason == "offer_expired")
-                        {
-                            result.Reason = "offer_expired";
-                        }
                         return result;
                     }
                 })) as FileTransferOfferDialogResult;

@@ -28,6 +28,7 @@ namespace Clipman.Tests
             run("session grants live in memory and expire", GrantsExpire);
             run("direct send writes files only after the offer is accepted", TransferEndToEnd);
             run("declining an offer leaves the destination untouched", DeclineTouchesNothing);
+            run("the too-many-entries message offers both detours", TooManyEntriesMessage);
         }
 
         private static string VectorRoot()
@@ -625,6 +626,32 @@ namespace Clipman.Tests
                 FileTransferTests.TryDeleteDirectory(source);
                 FileTransferTests.TryDeleteDirectory(destination);
             }
+        }
+
+        /// <summary>
+        /// ADR §4.10: the refusal must name both detours and must never say the files are "too large".
+        /// </summary>
+        private static void TooManyEntriesMessage()
+        {
+            var offer = new FileTransferOffer();
+            offer.TransferId = "0123456789abcdef0123456789abcdef";
+            offer.RootName = "资料";
+            offer.TopLevel.Add("资料");
+            offer.EntriesEstimate = FileTransferProtocol.MaximumEntriesV2 + 1;
+            offer.CreatedUnixMs = FileTransferProtocol.NowUnixMs();
+            offer.ExpiresUnixMs = FileTransferProtocol.NowUnixMs() + FileTransferProtocol.OfferTtlMilliseconds;
+            string reason;
+            string message;
+            FileTransferTests.Assert(!offer.TryValidate(FileTransferLimits.V2(), FileTransferProtocol.NowUnixMs(), null, out reason, out message),
+                "An oversized selection must be refused.");
+            FileTransferTests.Assert(reason == "too_many_entries", "The reason is too_many_entries, got " + reason);
+            var lower = message.ToLowerInvariant();
+            FileTransferTests.Assert(lower.Contains("archive") || lower.Contains("compress"),
+                "The message must suggest compressing into one archive: " + message);
+            FileTransferTests.Assert(lower.Contains("subfolder") || lower.Contains("split"),
+                "The message must suggest sending per subfolder: " + message);
+            FileTransferTests.Assert(!lower.Contains("too large") && !lower.Contains("larger"),
+                "The message must not claim the files are too large: " + message);
         }
 
         private static string NewTempDirectory(string tag)

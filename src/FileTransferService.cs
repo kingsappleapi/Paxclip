@@ -154,6 +154,12 @@ namespace Clipman
         /// </summary>
         public Func<bool> AllowUnpairedOffers { get; set; }
 
+        /// <summary>
+        /// Opens the folder a direct send landed in. Called once, after a completed transfer, and only
+        /// when the user pressed "Save and open folder".
+        /// </summary>
+        public Action<string> OpenReceivedFolder { get; set; }
+
         public event EventHandler Changed;
 
         public FileTransferService(AppSettings settings, string dataDirectory,
@@ -1139,10 +1145,63 @@ namespace Clipman
             }
         }
 
+        /// <summary>
+        /// A direct-send result never touches the clipboard: the files are already where the user put
+        /// them. The folder opens at most once, and only after a completed transfer (ADR-012.2).
+        /// </summary>
+        private void FinishDirectReceive(FileTransferSessionResult result)
+        {
+            var activity = new FileTransferActivity
+            {
+                TransferId = result.PeerDeviceId + "/direct",
+                Direction = FileTransferTaskRecord.DirectionReceive,
+                Delivery = FileTransferStates.DeliveryDirect,
+                PeerName = result.PeerName,
+                State = FileTransferStates.ToWire(result.State),
+                BytesTransferred = result.BytesTransferred,
+                TotalBytes = result.BytesTransferred,
+                CurrentEntry = result.DestinationPath ?? string.Empty,
+                Summary = result.DestinationPath ?? string.Empty
+            };
+            if (!result.Succeeded)
+            {
+                activity.ErrorMessage = result.Message;
+                if (result.State != FileTransferTaskState.Declined) LastError = result.Message;
+            }
+            lock (sync) activities[activity.TransferId] = activity;
+            if (!result.Succeeded)
+            {
+                RecordHistory(activity, new List<FileTransferPairedDevice>());
+                OnChanged();
+                return;
+            }
+
+            if (result.OpenFolderWhenDone && !string.IsNullOrEmpty(result.DestinationPath))
+            {
+                var open = OpenReceivedFolder;
+                if (open != null)
+                {
+                    try { open(result.DestinationPath); }
+                    catch (Exception ex)
+                    {
+                        if (log != null) log("Paxclip could not open the received folder.", ex);
+                    }
+                }
+            }
+            RecordHistory(activity, new List<FileTransferPairedDevice>());
+            OnChanged();
+        }
+
         private void EndpointCompleted(object sender, FileTransferCompletedEventArgs args)
         {
             var result = args.Result;
-            if (result == null || result.Receiver == null) return;
+            if (result == null) return;
+            if (result.Delivery == FileTransferStates.DeliveryDirect)
+            {
+                FinishDirectReceive(result);
+                return;
+            }
+            if (result.Receiver == null) return;
             var local = cache;
             var store = history;
             var activity = new FileTransferActivity

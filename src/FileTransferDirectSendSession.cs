@@ -381,6 +381,7 @@ namespace Clipman
         {
             var result = new FileTransferSessionResult();
             result.State = FileTransferTaskState.Created;
+            result.Delivery = FileTransferStates.DeliveryDirect;
             result.PeerDeviceId = hello == null ? string.Empty : hello.DeviceId;
             result.PeerName = hello == null ? string.Empty : hello.DeviceName;
             limits = limits ?? FileTransferLimits.V2();
