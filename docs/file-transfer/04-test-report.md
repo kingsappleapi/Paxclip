@@ -407,9 +407,12 @@ pwsh -NoProfile -File tests/Run-WindowsRegressionTests.ps1
 | the direct send entry stays inert without a service | `FileTransferSendPrompt` 的空服务兜底 |
 | the send target dialog cannot start without a paired device | 目标选择窗在无配对设备时禁用发送 |
 | the queued-offer message names the device and the item count | 报价后的状态文案 |
+| unfinished parts are recorded, reloaded and removed | `file-transfer-pending.json` 往返、同 `transfer_id` 去重、删除记录即删分片 |
+| the pending sweep only removes parts past retention | 保留期外删除、期内保留（可续传） |
+| the writer reports the parts an interrupted send left behind | 中断后 `PartsOnDisk` 只报未完成分片，完成后清零 |
 
 **未覆盖**：发送入口的人工点击路径（托盘菜单、设备窗按钮、拖放、文件历史右键）只做了构造与禁用态的自动断言，
-未做窗口级人工验证；未完成分片清理尚未实现，因此没有对应用例。
+未做窗口级人工验证；**Clean up unfinished parts** 按钮本身（确认对话框与状态文案）同样只做了构造断言。
 
 内容由AI生成
 

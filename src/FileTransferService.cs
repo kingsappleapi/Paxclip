@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -120,6 +121,7 @@ namespace Clipman
         private FileTransferTrustStore trust;
         private FileTransferCache cache;
         private FileTransferHistoryStore history;
+        private FileTransferPendingPartsStore pendingParts;
         private FileTransferEndpoint endpoint;
         private FileTransferDiscovery discovery;
         private Thread worker;
@@ -1148,6 +1150,8 @@ namespace Clipman
         /// <summary>
         /// A direct-send result never touches the clipboard: the files are already where the user put
         /// them. The folder opens at most once, and only after a completed transfer (ADR-012.2).
+        /// A failed or cancelled session leaves its part files in the pending ledger so the same
+        /// folder can resume them, and so cleanup has something to point at (ADR-006 / ADR-010).
         /// </summary>
         private void FinishDirectReceive(FileTransferSessionResult result)
         {
@@ -1171,10 +1175,14 @@ namespace Clipman
             lock (sync) activities[activity.TransferId] = activity;
             if (!result.Succeeded)
             {
+                RememberPendingParts(result);
                 RecordHistory(activity, new List<FileTransferPairedDevice>());
                 OnChanged();
                 return;
             }
+
+            // A retry that finally finished must forget the parts it no longer needs.
+            ForgetPendingParts(result.TransferId);
 
             if (result.OpenFolderWhenDone && !string.IsNullOrEmpty(result.DestinationPath))
             {
@@ -1190,6 +1198,69 @@ namespace Clipman
             }
             RecordHistory(activity, new List<FileTransferPairedDevice>());
             OnChanged();
+        }
+
+        /// <summary>The ledger of unfinished direct-send parts (ADR-006 / ADR-010).</summary>
+        private FileTransferPendingPartsStore PendingStore()
+        {
+            lock (sync)
+            {
+                if (pendingParts == null)
+                {
+                    var store = new FileTransferPendingPartsStore(Path.Combine(dataDirectory, "file-transfer-pending.json"));
+                    store.Load();
+                    pendingParts = store;
+                }
+                return pendingParts;
+            }
+        }
+
+        /// <summary>Unfinished parts waiting in the user's folders. Never modified by this getter.</summary>
+        public List<FileTransferPendingPartRecord> PendingParts()
+        {
+            return PendingStore().Records();
+        }
+
+        /// <summary>
+        /// Deletes every recorded part file and empties the ledger. Completed files were renamed away
+        /// during the transfer, so they are never in the ledger and can never be deleted here.
+        /// </summary>
+        public int RemovePendingParts()
+        {
+            var store = PendingStore();
+            var removed = store.RemoveAll();
+            if (log != null) log("Paxclip removed " + removed.ToString(CultureInfo.InvariantCulture) + " unfinished part files.", null);
+            OnChanged();
+            return removed;
+        }
+
+        private void RememberPendingParts(FileTransferSessionResult result)
+        {
+            if (result == null || result.PendingParts == null || result.PendingParts.Count == 0) return;
+            try
+            {
+                PendingStore().Add(result.TransferId, result.DestinationPath,
+                    result.PendingParts, FileTransferProtocol.NowUnixMs());
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                if (log != null) log("Paxclip could not record the unfinished part files.", ex);
+            }
+        }
+
+        private void ForgetPendingParts(string transferId)
+        {
+            if (string.IsNullOrEmpty(transferId)) return;
+            try
+            {
+                PendingStore().Remove(transferId);
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                if (log != null) log("Paxclip could not clear the unfinished part record.", ex);
+            }
         }
 
         private void EndpointCompleted(object sender, FileTransferCompletedEventArgs args)
@@ -1403,6 +1474,7 @@ namespace Clipman
         private void Maintain()
         {
             if (!settings.FileTransferEnabled) return;
+            SweepPendingParts();
             var local = cache;
             if (local == null) return;
             try
@@ -1417,6 +1489,30 @@ namespace Clipman
                 if (log != null) log("Paxclip could not clean up the file-transfer cache.", ex);
             }
             OnChanged();
+        }
+
+        /// <summary>
+        /// Removes parts that outlived the retention window (ADR-010). Only records this ledger knows
+        /// about are touched, and only after the window passes, so a resumable send keeps its bytes.
+        /// </summary>
+        private void SweepPendingParts()
+        {
+            try
+            {
+                var hours = settings.FileTransferRetentionHours;
+                if (hours <= 0) hours = 24;
+                var expired = PendingStore().Sweep(hours * 3600000L, FileTransferProtocol.NowUnixMs());
+                if (expired.Count > 0 && log != null)
+                {
+                    log("Paxclip removed the parts of " + expired.Count.ToString(CultureInfo.InvariantCulture) +
+                        " direct send(s) past the retention window.", null);
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                if (log != null) log("Paxclip could not sweep the unfinished part files.", ex);
+            }
         }
 
         private List<string> ActiveTransferIds()

@@ -34,6 +34,147 @@ namespace Clipman.Tests
             run("the direct send entry stays inert without a service", EntryRefusesMissingService);
             run("the send target dialog cannot start without a paired device", TargetDialogNeedsADevice);
             run("the queued-offer message names the device and the item count", QueuedMessageNamesTarget);
+            run("unfinished parts are recorded, reloaded and removed", PendingPartsRoundTrip);
+            run("the pending sweep only removes parts past retention", PendingPartsSweep);
+            run("the writer reports the parts an interrupted send left behind", WriterReportsParts);
+        }
+
+        private static void PendingPartsRoundTrip()
+        {
+            var root = NewTempDirectory("pending");
+            try
+            {
+                var first = Path.Combine(root, "甲.txt" + FileTransferProtocol.PartSuffix);
+                var second = Path.Combine(root, "乙.txt" + FileTransferProtocol.PartSuffix);
+                File.WriteAllText(first, "abc");
+                File.WriteAllText(second, "de");
+                var ledger = Path.Combine(root, "file-transfer-pending.json");
+                var now = FileTransferProtocol.NowUnixMs();
+
+                var store = new FileTransferPendingPartsStore(ledger);
+                store.Load();
+                store.Add("transfer-1", root, new[] { first, second }, now);
+                store.Add("transfer-1", root, new[] { first, second }, now);
+                FileTransferTests.Assert(store.Count == 1, "A repeated transfer id replaces its record.");
+                FileTransferTests.Assert(store.FileCount == 2, "Both parts are tracked.");
+
+                var reloaded = new FileTransferPendingPartsStore(ledger);
+                reloaded.Load();
+                FileTransferTests.Assert(reloaded.Count == 1, "The ledger survives a reload.");
+                var record = reloaded.Records()[0];
+                FileTransferTests.Assert(record.TransferId == "transfer-1", "The transfer id is preserved.");
+                FileTransferTests.Assert(record.Parts.Count == 2, "Both part paths are preserved.");
+
+                var removed = reloaded.Remove("transfer-1");
+                FileTransferTests.Assert(removed == 2, "Removing the record deletes its parts.");
+                FileTransferTests.Assert(!File.Exists(first) && !File.Exists(second), "The part files are gone.");
+                FileTransferTests.Assert(reloaded.Count == 0, "The ledger is empty afterwards.");
+
+                var after = new FileTransferPendingPartsStore(ledger);
+                after.Load();
+                FileTransferTests.Assert(after.Count == 0, "The removal is durable.");
+            }
+            finally
+            {
+                TryDeleteDirectory(root);
+            }
+        }
+
+        private static void PendingPartsSweep()
+        {
+            var root = NewTempDirectory("pending-sweep");
+            try
+            {
+                var old = Path.Combine(root, "old.txt" + FileTransferProtocol.PartSuffix);
+                var fresh = Path.Combine(root, "fresh.txt" + FileTransferProtocol.PartSuffix);
+                File.WriteAllText(old, "old");
+                File.WriteAllText(fresh, "fresh");
+                var ledger = Path.Combine(root, "file-transfer-pending.json");
+                var now = FileTransferProtocol.NowUnixMs();
+                var retention = 24L * 3600000L;
+
+                var store = new FileTransferPendingPartsStore(ledger);
+                store.Load();
+                store.Add("old-transfer", root, new[] { old }, now - retention - 1000);
+                store.Add("fresh-transfer", root, new[] { fresh }, now);
+
+                var expired = store.Sweep(retention, now);
+                FileTransferTests.Assert(expired.Count == 1, "Only the expired record is swept.");
+                FileTransferTests.Assert(!File.Exists(old), "Expired parts are deleted.");
+                FileTransferTests.Assert(File.Exists(fresh), "Parts inside the window are kept for a resume.");
+                FileTransferTests.Assert(store.Count == 1, "The fresh record stays in the ledger.");
+            }
+            finally
+            {
+                TryDeleteDirectory(root);
+            }
+        }
+
+        private static void WriterReportsParts()
+        {
+            var root = NewTempDirectory("writer-parts");
+            try
+            {
+                var content = Encoding.UTF8.GetBytes("abcdefgh");
+                var entry = new FileTransferStreamEntry();
+                entry.EntryId = "e0";
+                entry.RelativePath = "报告.txt";
+                entry.Type = FileTransferProtocol.EntryFile;
+                entry.Size = content.Length;
+                entry.ModifiedUnix = 1765000000;
+                entry.Index = 0;
+
+                using (var writer = new FileTransferDirectWriter(root, "报告.txt", false, 4))
+                {
+                    string reason;
+                    string message;
+                    long resume;
+                    FileTransferTests.Assert(writer.TryPrepare(entry, out reason, out message), "Prepare must succeed: " + reason);
+                    FileTransferTests.Assert(writer.TryOpen(entry, out resume, out reason, out message), "Open must succeed: " + reason);
+
+                    var chunk = new byte[4];
+                    Array.Copy(content, chunk, 4);
+                    var digest = FileTransferHashing.HashBytes(chunk, 0, chunk.Length);
+                    FileTransferTests.Assert(writer.TryWriteChunk(entry, 0, digest, chunk, chunk.Length, out reason, out message),
+                        "The first chunk must be written: " + reason);
+
+                    var parts = writer.PartsOnDisk();
+                    FileTransferTests.Assert(parts.Count == 1, "An unfinished file leaves exactly one part.");
+                    FileTransferTests.Assert(File.Exists(parts[0]), "The reported part exists on disk.");
+                    FileTransferTests.Assert(IsPartFile(parts[0]), "The reported path is a part file.");
+
+                    var second = new byte[4];
+                    Array.Copy(content, 4, second, 0, 4);
+                    var secondDigest = FileTransferHashing.HashBytes(second, 0, second.Length);
+                    FileTransferTests.Assert(writer.TryWriteChunk(entry, 1, secondDigest, second, second.Length, out reason, out message),
+                        "The second chunk must be written: " + reason);
+                    var finalDigest = FileTransferHashing.HashBytes(content, 0, content.Length);
+                    FileTransferTests.Assert(writer.TryComplete(entry, FileTransferProtocol.Hex(finalDigest), content.Length, 1765000000,
+                        out reason, out message), "Complete must succeed: " + reason);
+                    FileTransferTests.Assert(writer.PartsOnDisk().Count == 0, "A completed file leaves no part behind.");
+                }
+            }
+            finally
+            {
+                TryDeleteDirectory(root);
+            }
+        }
+
+        private static bool IsPartFile(string path)
+        {
+            return path.EndsWith(FileTransferProtocol.PartSuffix, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static void TryDeleteDirectory(string path)
+        {
+            try
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+            }
         }
 
         private static void EntryRefusesMissingService()

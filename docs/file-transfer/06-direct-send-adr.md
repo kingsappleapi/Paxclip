@@ -355,12 +355,13 @@
 | 发送会话 | `src/FileTransferDirectSendSession.cs`，入口 `FileTransferService.QueueDirectSend` |
 | 接收端 | `src/FileTransferEndpoint.cs`（v2 分支、三分支 `PeerAllowed`、`device_id` 绑定）、`FileTransferOfferForm.cs` |
 | 发送界面入口 | 托盘「Send files to a device」、`FileTransferDevicesForm` 的发送按钮与拖放、文件历史右键「Send to device…」，共用 `FileTransferSendPrompt` |
+| 未完成分片台账与清理 | `src/FileTransferPendingParts.cs`（`file-transfer-pending.json`）、`Transfer history…` 的「Clean up unfinished parts」、维护任务按保留期清扫 |
 | 文案 | `locales/zh-CN.json`，`tools/check-localization.py --strict` 通过 |
 | 测试 | `tests/FileTransferDirectSendTests.cs`（17 项），Windows 全量回归通过 |
 
 **未落地（下一轮）**
 
-- 未完成分片的记录与清理：`file-transfer-pending.json`、"清理未完成的分片"入口、孤儿 `.clipvault-part` 枚举均未实现，失败/取消留下的分片目前无人管理。
+- 未完成分片的"跨设备同名冲突"处理：`transfer_id` 由发送端生成，同一 `transfer_id` 的第二次报价会覆盖旧记录（同一目录续传语义），但"用户换了目录"的提示目前只在文档里，界面没有二次确认。
 - 条目索引落磁盘（支持百万级条目）。
 - Linux(Go)、Android、iOS 实现。
 

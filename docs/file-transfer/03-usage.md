@@ -125,7 +125,7 @@ cd ClipmanLinuxBackend && go test ./internal/filetransfer/
 - 本机只向**已配对**设备发起直传；未配对设备只能作为入站方向，能否接收由设置项 `FileTransferAllowUnpairedOffers` 决定。
 - 直传只做文件，文本仍走剪贴板同步。
 - 单文件、单任务没有人工体积上限，只受目标卷剩余空间约束；条目数上限 200,000，超出时提示"先压缩再传"或"按子目录分批发送"。
-- 失败或取消会在对方目录留下 `.clipvault-part` 分片，本期尚未提供清理入口（后续补）。
+- 失败或取消会在落点目录留下 `.clipvault-part` 分片，并记入 `file-transfer-pending.json`。保留期（设置项 **Keep received files for**，默认 24 小时）内可从同一目录续传；过期后由后台维护任务自动删除。**Transfer history…** 窗口底部的 **Clean up unfinished parts** 可立即清理：只删台账里记录的分片，已完成并改名的文件绝不会被碰到。
 
 ---
 
