@@ -74,7 +74,7 @@ final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource
         storeChannelKeys = Set(SyncRuleEngine.allChannelKeys(stored))
         storeSubscribedKeys = store.syncSubscribedChannelKeys().map { Set($0) }
         rulesDocument = stored ?? SyncRulesDocument(
-            Paxclip: SyncRuleEngine.documentKind,
+            Clipman: SyncRuleEngine.documentKind,
             Version: SyncRuleEngine.currentVersion,
             Enabled: false,
             UpdatedUnixMs: 0,

@@ -57,6 +57,16 @@ struct ClipmanSettings: Codable, Equatable {
     var ignoredApplications: [String]
     var sensitiveDataMode: String
     var sensitiveDataPresetIds: [String]
+    var fileTransferEnabled: Bool
+    var fileTransferAutoReceive: Bool
+    var fileTransferSyncText: Bool
+    var fileTransferDiscoveryEnabled: Bool
+    var fileTransferBroadcastToAll: Bool
+    var fileTransferCacheDirectory: String
+    var fileTransferCacheMaxBytes: Int64
+    var fileTransferRetentionHours: Int
+    var fileTransferMaxConcurrentTransfers: Int
+    var fileTransferListenPort: Int
 
     enum CodingKeys: String, CodingKey {
         case machineName, deviceName, databasePath, storageMode = "StorageMode", serverUrl = "ServerUrl", serverToken = "ServerToken", serverCaCertPem = "ServerCaCertPem", serverCaHost = "ServerCaHost", monitoringEnabled, soundsEnabled, clipMergeEnabled, clipMergeWindowMilliseconds, clipMergeSeparatorMode, clipMergeCustomSeparator, multipleEntrySeparatorMode, multipleEntryCustomSeparator, showHistoryHotkey, toggleMonitoringHotkey, saveCurrentClipboardHotkey, quickClipHotkey, windowFrame
@@ -70,6 +80,16 @@ struct ClipmanSettings: Codable, Equatable {
         case ignoredProcesses = "IgnoredProcesses"
         case legacyQuickCopyHotkey = "quickCopyHotkey"
         case legacyQuickCopyEntryID = "quickCopyEntryID"
+        case fileTransferEnabled = "FileTransferEnabled"
+        case fileTransferAutoReceive = "FileTransferAutoReceive"
+        case fileTransferSyncText = "FileTransferSyncText"
+        case fileTransferDiscoveryEnabled = "FileTransferDiscoveryEnabled"
+        case fileTransferBroadcastToAll = "FileTransferBroadcastToAll"
+        case fileTransferCacheDirectory = "FileTransferCacheDirectory"
+        case fileTransferCacheMaxBytes = "FileTransferCacheMaxBytes"
+        case fileTransferRetentionHours = "FileTransferRetentionHours"
+        case fileTransferMaxConcurrentTransfers = "FileTransferMaxConcurrentTransfers"
+        case fileTransferListenPort = "FileTransferListenPort"
     }
 
     init(
@@ -126,7 +146,17 @@ struct ClipmanSettings: Codable, Equatable {
         quickPasteModes: [String: String],
         ignoredApplications: [String],
         sensitiveDataMode: String,
-        sensitiveDataPresetIds: [String]
+        sensitiveDataPresetIds: [String],
+        fileTransferEnabled: Bool = false,
+        fileTransferAutoReceive: Bool = true,
+        fileTransferSyncText: Bool = true,
+        fileTransferDiscoveryEnabled: Bool = true,
+        fileTransferBroadcastToAll: Bool = false,
+        fileTransferCacheDirectory: String = "",
+        fileTransferCacheMaxBytes: Int64 = FileTransferCache.defaultMaximumBytes,
+        fileTransferRetentionHours: Int = 24,
+        fileTransferMaxConcurrentTransfers: Int = 2,
+        fileTransferListenPort: Int = 0
     ) {
         self.machineName = machineName
         self.deviceName = deviceName
@@ -186,6 +216,16 @@ struct ClipmanSettings: Codable, Equatable {
         self.ignoredApplications = ignoredApplications
         self.sensitiveDataMode = sensitiveDataMode
         self.sensitiveDataPresetIds = sensitiveDataPresetIds
+        self.fileTransferEnabled = fileTransferEnabled
+        self.fileTransferAutoReceive = fileTransferAutoReceive
+        self.fileTransferSyncText = fileTransferSyncText
+        self.fileTransferDiscoveryEnabled = fileTransferDiscoveryEnabled
+        self.fileTransferBroadcastToAll = fileTransferBroadcastToAll
+        self.fileTransferCacheDirectory = ClipmanSettings.normalizeFileTransferCacheDirectory(fileTransferCacheDirectory)
+        self.fileTransferCacheMaxBytes = ClipmanSettings.normalizeFileTransferCacheMaxBytes(fileTransferCacheMaxBytes)
+        self.fileTransferRetentionHours = ClipmanSettings.normalizeFileTransferRetentionHours(fileTransferRetentionHours)
+        self.fileTransferMaxConcurrentTransfers = ClipmanSettings.normalizeFileTransferMaxConcurrentTransfers(fileTransferMaxConcurrentTransfers)
+        self.fileTransferListenPort = ClipmanSettings.normalizeFileTransferListenPort(fileTransferListenPort)
     }
 
     init(from decoder: Decoder) throws {
@@ -254,6 +294,26 @@ struct ClipmanSettings: Codable, Equatable {
         sensitiveDataPresetIds = (try container.decodeIfPresent([String].self, forKey: .sensitiveDataPresetIds) ?? [])
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty && knownSensitiveIds.contains($0) }
+        fileTransferEnabled = try container.decodeIfPresent(Bool.self, forKey: .fileTransferEnabled) ?? false
+        fileTransferAutoReceive = try container.decodeIfPresent(Bool.self, forKey: .fileTransferAutoReceive) ?? true
+        fileTransferSyncText = try container.decodeIfPresent(Bool.self, forKey: .fileTransferSyncText) ?? true
+        fileTransferDiscoveryEnabled = try container.decodeIfPresent(Bool.self, forKey: .fileTransferDiscoveryEnabled) ?? true
+        fileTransferBroadcastToAll = try container.decodeIfPresent(Bool.self, forKey: .fileTransferBroadcastToAll) ?? false
+        fileTransferCacheDirectory = ClipmanSettings.normalizeFileTransferCacheDirectory(
+            try container.decodeIfPresent(String.self, forKey: .fileTransferCacheDirectory) ?? ""
+        )
+        fileTransferCacheMaxBytes = ClipmanSettings.normalizeFileTransferCacheMaxBytes(
+            try container.decodeIfPresent(Int64.self, forKey: .fileTransferCacheMaxBytes) ?? FileTransferCache.defaultMaximumBytes
+        )
+        fileTransferRetentionHours = ClipmanSettings.normalizeFileTransferRetentionHours(
+            try container.decodeIfPresent(Int.self, forKey: .fileTransferRetentionHours) ?? 24
+        )
+        fileTransferMaxConcurrentTransfers = ClipmanSettings.normalizeFileTransferMaxConcurrentTransfers(
+            try container.decodeIfPresent(Int.self, forKey: .fileTransferMaxConcurrentTransfers) ?? 2
+        )
+        fileTransferListenPort = ClipmanSettings.normalizeFileTransferListenPort(
+            try container.decodeIfPresent(Int.self, forKey: .fileTransferListenPort) ?? 0
+        )
         let legacyQuickCopyHotkey = try container.decodeIfPresent(HotkeyDescriptor.self, forKey: .legacyQuickCopyHotkey)
             ?? HotkeyDescriptor(keyCode: UInt32(kVK_F2), modifiers: [.option, .shift])
         let legacyQuickCopyEntryID = try container.decodeIfPresent(String.self, forKey: .legacyQuickCopyEntryID) ?? ""
@@ -330,6 +390,16 @@ struct ClipmanSettings: Codable, Equatable {
         try container.encode(ignoredApplications, forKey: .ignoredApplications)
         try container.encode(sensitiveDataMode, forKey: .sensitiveDataMode)
         try container.encode(sensitiveDataPresetIds, forKey: .sensitiveDataPresetIds)
+        try container.encode(fileTransferEnabled, forKey: .fileTransferEnabled)
+        try container.encode(fileTransferAutoReceive, forKey: .fileTransferAutoReceive)
+        try container.encode(fileTransferSyncText, forKey: .fileTransferSyncText)
+        try container.encode(fileTransferDiscoveryEnabled, forKey: .fileTransferDiscoveryEnabled)
+        try container.encode(fileTransferBroadcastToAll, forKey: .fileTransferBroadcastToAll)
+        try container.encode(ClipmanSettings.normalizeFileTransferCacheDirectory(fileTransferCacheDirectory), forKey: .fileTransferCacheDirectory)
+        try container.encode(ClipmanSettings.normalizeFileTransferCacheMaxBytes(fileTransferCacheMaxBytes), forKey: .fileTransferCacheMaxBytes)
+        try container.encode(ClipmanSettings.normalizeFileTransferRetentionHours(fileTransferRetentionHours), forKey: .fileTransferRetentionHours)
+        try container.encode(ClipmanSettings.normalizeFileTransferMaxConcurrentTransfers(fileTransferMaxConcurrentTransfers), forKey: .fileTransferMaxConcurrentTransfers)
+        try container.encode(ClipmanSettings.normalizeFileTransferListenPort(fileTransferListenPort), forKey: .fileTransferListenPort)
     }
 
     static func defaults(applicationSupport: URL) -> ClipmanSettings {
@@ -388,7 +458,17 @@ struct ClipmanSettings: Codable, Equatable {
             quickPasteModes: [:],
             ignoredApplications: [],
             sensitiveDataMode: SensitiveDataExclusion.modeOff,
-            sensitiveDataPresetIds: []
+            sensitiveDataPresetIds: [],
+            fileTransferEnabled: false,
+            fileTransferAutoReceive: true,
+            fileTransferSyncText: true,
+            fileTransferDiscoveryEnabled: true,
+            fileTransferBroadcastToAll: false,
+            fileTransferCacheDirectory: "",
+            fileTransferCacheMaxBytes: FileTransferCache.defaultMaximumBytes,
+            fileTransferRetentionHours: 24,
+            fileTransferMaxConcurrentTransfers: 2,
+            fileTransferListenPort: 0
         )
     }
 
@@ -414,6 +494,27 @@ struct ClipmanSettings: Codable, Equatable {
 
     static func multipleEntrySeparator(mode: String, custom: String) -> String {
         MultipleEntrySeparator.resolve(mode: mode, custom: custom)
+    }
+
+    static func normalizeFileTransferCacheDirectory(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func normalizeFileTransferCacheMaxBytes(_ value: Int64) -> Int64 {
+        guard value > 0 else { return FileTransferCache.defaultMaximumBytes }
+        return min(max(value, 64 * 1024 * 1024), 1024 * 1024 * 1024 * 1024)
+    }
+
+    static func normalizeFileTransferRetentionHours(_ value: Int) -> Int {
+        min(max(value, 1), 8760)
+    }
+
+    static func normalizeFileTransferMaxConcurrentTransfers(_ value: Int) -> Int {
+        min(max(value, 1), 4)
+    }
+
+    static func normalizeFileTransferListenPort(_ value: Int) -> Int {
+        min(max(value, 0), 65535)
     }
 }
 

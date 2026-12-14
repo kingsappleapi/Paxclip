@@ -103,6 +103,7 @@ final class HelpPanel: NSPanel {
     private static let instructions: [String: String] = [
         "history status": "Shows the entry count and storage connection state. Temporary action messages return to this useful summary automatically.",
         "selected entry group": "The group assigned to the selected entry. Set Group changes its group; the filter only changes what is visible.",
+        "paxclip diagnostics report": "Read-only diagnostic details for troubleshooting. You can select and copy the report; review it before sharing.",
         "clipman diagnostics report": "Read-only diagnostic details for troubleshooting. You can select and copy the report; review it before sharing.",
         "current history password": "Unlock the live history before exporting it. This check does not change the password or its remembered state.",
         "import file history password": "Password used to encrypt the file being imported. This may differ from your current history password.",
@@ -113,6 +114,7 @@ final class HelpPanel: NSPanel {
         "unlock": "Unlock the encrypted database with the entered password. This does not change the password.",
         "choose...": "Select the dedicated folder that will contain Paxclip's settings and history. A shared cloud folder must be synchronized by its provider.",
         "monitoring enabled": "Automatically record new clipboard items while Paxclip runs. Turning this off leaves saved history available; explicit capture commands remain separate.",
+        "run paxclip at login": "Start the menu-extra clipboard manager when you sign into this Mac. History stays hidden until you request it.",
         "run clipman at login": "Start the menu-extra clipboard manager when you sign into this Mac. History stays hidden until you request it.",
         "confirm before deleting entries": "Ask before removing history entries. Removing a file-history event never deletes the original file.",
         "authority fingerprint": "Compare this public SHA-256 certificate fingerprint with a trusted copy from the server owner before accepting a private authority.",

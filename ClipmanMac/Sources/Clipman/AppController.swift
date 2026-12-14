@@ -32,6 +32,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
     private var preferencesWindow: PreferencesWindowController?
     private var secretsWindow: SecretsWindowController?
     private var syncRulesWindow: SyncRulesWindowController?
+	private let fileTransferDeviceName = FileTransferDeviceNameBox()
+	private var fileTransfer: FileTransferService?
+	private var fileTransferPairingWindow: FileTransferPairingWindowController?
+	private var fileTransferDevicesWindow: FileTransferDevicesWindowController?
+	private var fileTransferHistoryWindow: FileTransferHistoryWindowController?
 	private var openManagedWindowIDs = Set<ObjectIdentifier>()
 	private var emptyActivationPending = false
     private var previousFrontmostProcessIdentifier: pid_t?
@@ -110,6 +115,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         secretStore = SecretStore(databaseURL: secretsURL(for: settings), passwordProvider: { [weak self] in
             self?.currentDatabasePassword(for: self?.settings.databasePath ?? "") ?? ""
         })
+        fileTransferDeviceName.update(settings.deviceName)
+        applyFileTransferConfiguration()
+        RuntimeLogger.debug("File-transfer service configured.", details: "enabled=\(settings.fileTransferEnabled)")
+
 
         historyWindow = HistoryWindowController()
         RuntimeLogger.debug("History window controller created.")
@@ -199,6 +208,154 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 		}
 	}
 
+    // MARK: - File transfer
+
+    /// Returns the live service, rebuilding it when the data folder changed. The listener and
+    /// workers only run while `enabled` is on; pairing can start them on demand.
+    @discardableResult
+    private func ensureFileTransferService() -> FileTransferService {
+        let folder = settingsStore.dataFolder(for: settings)
+        if let existing = fileTransfer, existing.dataDirectory == folder {
+            return existing
+        }
+        if let previous = fileTransfer {
+            previous.apply(configuration: FileTransferServiceConfiguration(enabled: false))
+        }
+        let nameBox = fileTransferDeviceName
+        let service = FileTransferService(
+            dataDirectory: folder,
+            deviceNameProvider: { nameBox.current }
+        )
+        service.onPublishFiles = { [weak self] paths in
+            guard let self else { return false }
+            return self.monitor.writeInternalFiles(paths, includeText: true)
+        }
+        service.onPublishText = { [weak self] text in
+            guard let self else { return false }
+            return self.monitor.writeInternalText(text)
+        }
+        service.onPairRequest = { [weak self] request, respond in
+            self?.approveFileTransferPairRequest(request, respond: respond)
+        }
+        service.onPaired = { [weak self] result in
+            guard let self else { return }
+            RuntimeLogger.write(result.succeeded
+                ? "Paxclip paired with \(result.peerName)."
+                : "File-transfer pairing failed: \(result.message)")
+            self.updateStatusItem()
+        }
+        service.onLog = { message in
+            RuntimeLogger.write(message)
+        }
+        service.onChanged = { [weak self] in
+            self?.updateStatusItem()
+        }
+        fileTransfer = service
+        return service
+    }
+
+    private func applyFileTransferConfiguration() {
+        let service = ensureFileTransferService()
+        fileTransferDeviceName.update(settings.deviceName)
+        service.apply(configuration: settings.fileTransferConfiguration)
+        updateStatusItem()
+    }
+
+    private func approveFileTransferPairRequest(_ request: FileTransferPairRequest, respond: @escaping (Bool) -> Void) {
+        let fingerprint = request.certificatePin.prefix(16)
+        let alert = NSAlert()
+        alert.messageText = "Clipman Pairing Request"
+        alert.informativeText = "\(request.deviceName) at \(request.address) wants to pair with this Mac.\n\nCertificate fingerprint: \(fingerprint)\n\nApprove only if you started pairing on that device."
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Approve")
+        alert.addButton(withTitle: "Decline")
+        // Keep Decline as the default action so an unnoticed prompt cannot grant trust.
+        alert.buttons.first?.keyEquivalent = ""
+        alert.buttons.last?.keyEquivalent = "\r"
+        let approved = alert.runModal() == .alertFirstButtonReturn
+        respond(approved)
+    }
+
+    private func queueFileTransferText(_ text: String) {
+        guard settings.fileTransferEnabled, settings.fileTransferSyncText, !text.isEmpty else { return }
+        fileTransfer?.queueTextCopy(text)
+    }
+
+    private func queueFileTransferFiles(_ files: [String], operation: String) {
+        guard settings.fileTransferEnabled, !files.isEmpty else { return }
+        fileTransfer?.queueClipboardCopy(paths: files, operation: operation)
+    }
+
+    private func fileTransferStatusText() -> String {
+        guard let service = fileTransfer else {
+            return "File transfer is unavailable in this session."
+        }
+        var parts: [String] = []
+        if settings.fileTransferEnabled {
+            if let port = service.currentPort {
+                parts.append("Listening on port \(port).")
+            } else {
+                parts.append("The file-transfer listener is not running.")
+            }
+        } else {
+            parts.append("Cross-device file clipboard is off.")
+        }
+        let paired = service.pairedDevices.count
+        parts.append(paired == 1 ? "1 paired device." : "\(paired) paired devices.")
+        let activities = service.activities()
+        if let latest = activities.first, !latest.state.isEmpty {
+            parts.append("\(latest.summary.isEmpty ? latest.state : latest.summary) (\(latest.state)).")
+        }
+        let error = service.currentLastError
+        if !error.isEmpty {
+            parts.append(error)
+        }
+        return parts.joined(separator: " ")
+    }
+
+    @objc private func showFileTransferPairing(_ sender: Any?) {
+        let service = ensureFileTransferService()
+        if fileTransferPairingWindow == nil {
+            fileTransferPairingWindow = FileTransferPairingWindowController(service: service)
+        }
+        presentManagedWindow(fileTransferPairingWindow?.window) {
+            self.fileTransferPairingWindow?.showWindow(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+
+    @objc private func showFileTransferDevices(_ sender: Any?) {
+        let service = ensureFileTransferService()
+        if fileTransferDevicesWindow == nil {
+            fileTransferDevicesWindow = FileTransferDevicesWindowController(service: service)
+        }
+        presentManagedWindow(fileTransferDevicesWindow?.window) {
+            self.fileTransferDevicesWindow?.showWindow(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+
+    @objc private func showFileTransferHistory(_ sender: Any?) {
+        let service = ensureFileTransferService()
+        if fileTransferHistoryWindow == nil {
+            fileTransferHistoryWindow = FileTransferHistoryWindowController(service: service)
+        }
+        presentManagedWindow(fileTransferHistoryWindow?.window) {
+            self.fileTransferHistoryWindow?.showWindow(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+
+    private func makeFileTransferMenu() -> NSMenu {
+        let menu = NSMenu(title: "File Transfer")
+        menu.addItem(mainMenuItem("Pair a Device...", action: #selector(showFileTransferPairing(_:))))
+        menu.addItem(mainMenuItem("Manage Devices...", action: #selector(showFileTransferDevices(_:))))
+        menu.addItem(mainMenuItem("Transfer History...", action: #selector(showFileTransferHistory(_:))))
+        menu.addItem(.separator())
+        menu.addItem(mainMenuItem("Open File Transfer Preferences", action: #selector(showPreferences(_:))))
+        return menu
+    }
+
     private func warnAboutPasswordlessServerConfiguration(initialPassword: String) {
         guard isServerStorageEnabled(settings),
               !settings.serverUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -263,6 +420,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         RuntimeLogger.debug("Application termination started.")
         NotificationCenter.default.removeObserver(self)
         monitor.stop()
+        fileTransfer?.apply(configuration: FileTransferServiceConfiguration(enabled: false))
+        fileTransfer = nil
         hotkeys.unregisterAll()
         updateTimer?.invalidate()
         serverRecoveryTimer?.invalidate()
@@ -283,7 +442,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 	}
 
 	private var managedWindows: [NSWindow] {
-		[historyWindow?.window, preferencesWindow?.window, secretsWindow?.window, syncRulesWindow?.window].compactMap { $0 }
+		[
+			historyWindow?.window,
+			preferencesWindow?.window,
+			secretsWindow?.window,
+			syncRulesWindow?.window,
+			fileTransferPairingWindow?.window,
+			fileTransferDevicesWindow?.window,
+			fileTransferHistoryWindow?.window
+		].compactMap { $0 }
 	}
 
 	private func scheduleEmptyActivationDismissal() {
@@ -346,6 +513,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 		guard let window = notification.object as? NSWindow,
 			managedWindows.contains(where: { $0 === window }) else { return }
 		openManagedWindowIDs.remove(ObjectIdentifier(window))
+		if window === fileTransferPairingWindow?.window || window === fileTransferDevicesWindow?.window {
+			// Pairing and device dialogs start the listener on demand; convergence back to the
+			// saved settings keeps "off" meaning unreachable and unpaired-advertising.
+			applyFileTransferConfiguration()
+		}
 		DispatchQueue.main.async { [weak self] in
 			self?.updateActivationPolicyForWindows()
 		}
@@ -382,8 +554,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 		appMenu.addItem(mainMenuItem("Secrets...", action: #selector(showSecrets(_:)), key: "e", modifiers: [.command, .shift]))
 		appMenu.addItem(mainMenuItem("Toggle Monitoring", action: #selector(toggleMonitoring(_:))))
 		appMenu.addItem(.separator())
-		appMenu.addItem(mainMenuItem("Hide Paxclip", action: #selector(hideClipVault(_:)), key: "h"))
+		appMenu.addItem(mainMenuItem("Hide Paxclip", action: #selector(hidePaxclip(_:)), key: "h"))
 		appMenu.addItem(mainMenuItem("Quit Paxclip", action: #selector(quit(_:)), key: "q"))
+
+		mainMenu.addItem(mainMenuRoot("File Transfer", submenu: makeFileTransferMenu()))
 
 		for title in ["File", "Edit", "Actions", "Groups", "Quick Paste", "View"] {
 			let menu = NSMenu(title: title)
@@ -394,6 +568,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 		let windowMenu = NSMenu(title: "Window")
 		windowMenu.addItem(mainMenuItem("Show History", action: #selector(showHistory(_:))))
 		windowMenu.addItem(mainMenuItem("Show File History", action: #selector(showFileHistory(_:))))
+		windowMenu.addItem(mainMenuItem("Show File Transfer History", action: #selector(showFileTransferHistory(_:))))
 		windowMenu.addItem(mainMenuItem("Show Preferences", action: #selector(showPreferences(_:))))
 		windowMenu.addItem(.separator())
 		windowMenu.addItem(mainMenuItem("Minimize", action: #selector(minimizeFrontWindow(_:)), key: "m"))
@@ -511,6 +686,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         statusSecretsItem.keyEquivalentModifierMask = [.command, .shift]
         menu.addItem(statusSecretsItem)
         menu.addItem(NSMenuItem(title: "Open Manual", action: #selector(openManual(_:)), keyEquivalent: ""))
+        let fileTransferItem = NSMenuItem(title: "File Transfer", action: nil, keyEquivalent: "")
+        fileTransferItem.submenu = makeFileTransferMenu()
+        menu.addItem(fileTransferItem)
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Check for Updates...", action: #selector(checkForUpdates(_:)), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Version History...", action: #selector(openVersionHistory(_:)), keyEquivalent: ""))
@@ -1015,6 +1193,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
                     return
                 }
                 self.monitor.writeInternalText(mergedText, richText: nil)
+                self.queueFileTransferText(mergedText)
                 self.clipMergeDetector.completeMerge(
                     ClipMergeObservation(kind: .text, signature: mergedText, sourceApplication: sourceApplication, values: [mergedText]),
                     historyID: savedID
@@ -1036,6 +1215,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
                 self.clipMergeDetector.setCurrentHistoryID(self.store.entryID(forText: text), matching: text)
                 self.rememberReceivedHistoryTab(capturedRichText != nil ? HistoryTabID.richText : LinkClassifier.isLinkOnlyText(text) ? HistoryTabID.links : HistoryTabID.text)
                 self.sounds.play(.copy)
+                self.queueFileTransferText(text)
                 if !deliberate {
                     self.queueAutomaticWebsiteTitle(entryID: self.store.entryID(forText: text), text: text)
                 }
@@ -1107,8 +1287,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
                     return
                 }
                 self.monitor.writeInternalFiles(mergedFiles, includeText: true)
+                self.queueFileTransferFiles(mergedFiles, operation: normalizedOperation)
                 let mergedSignature = normalizedOperation.uppercased() + "\n" + mergedFiles.map { $0.uppercased() }.sorted().joined(separator: "\n")
-                self.clipMergeDetector.completeMerge(
+self.clipMergeDetector.completeMerge(
                     ClipMergeObservation(kind: .files, signature: mergedSignature, sourceApplication: sourceApplication, operation: normalizedOperation, values: mergedFiles),
                     historyID: savedID
                 )
@@ -1123,6 +1304,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
                 self.clipMergeDetector.setCurrentHistoryID(self.fileStore.eventID(files: files), matching: signature)
                 self.rememberReceivedHistoryTab(HistoryTabID.files)
                 self.sounds.play(.copy)
+                self.queueFileTransferFiles(files, operation: normalizedOperation)
             } else if self.storageUnavailableReason.isEmpty {
                 self.sounds.play(.skip)
             }
@@ -2242,6 +2424,22 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 		}
     }
 
+    func preferencesWindowFileTransferStatus(_ controller: PreferencesWindowController) -> String {
+        fileTransferStatusText()
+    }
+
+    func preferencesWindowShowFileTransferPairing(_ controller: PreferencesWindowController) {
+        showFileTransferPairing(controller)
+    }
+
+    func preferencesWindowShowFileTransferDevices(_ controller: PreferencesWindowController) {
+        showFileTransferDevices(controller)
+    }
+
+    func preferencesWindowClearFileTransferCache(_ controller: PreferencesWindowController) -> Int {
+        (fileTransfer ?? ensureFileTransferService()).clearCache()
+    }
+
     func preferencesWindow(_ controller: PreferencesWindowController, didUpdate settings: ClipmanSettings, passwordToSave: String?) -> Bool {
         let previousSettings = self.settings!
         clipMergeDetector.reset()
@@ -2314,6 +2512,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
             includeImagesEnabled: settings.includeImagesInRichTextHistory,
             alsoAddCopiedImageFilesEnabled: settings.alsoAddCopiedImageFilesToRichTextHistory
         )
+        applyFileTransferConfiguration()
         updateStatusItem()
         applyStartupRegistration(showErrors: true)
         registerHotkeys()

@@ -229,6 +229,31 @@ final class SettingsStore {
             settings.ignoredApplications = normalizedIgnored
             changed = true
         }
+        let normalizedFileTransferDirectory = ClipmanSettings.normalizeFileTransferCacheDirectory(settings.fileTransferCacheDirectory)
+        if normalizedFileTransferDirectory != settings.fileTransferCacheDirectory {
+            settings.fileTransferCacheDirectory = normalizedFileTransferDirectory
+            changed = true
+        }
+        let normalizedCacheBytes = ClipmanSettings.normalizeFileTransferCacheMaxBytes(settings.fileTransferCacheMaxBytes)
+        if normalizedCacheBytes != settings.fileTransferCacheMaxBytes {
+            settings.fileTransferCacheMaxBytes = normalizedCacheBytes
+            changed = true
+        }
+        let normalizedRetention = ClipmanSettings.normalizeFileTransferRetentionHours(settings.fileTransferRetentionHours)
+        if normalizedRetention != settings.fileTransferRetentionHours {
+            settings.fileTransferRetentionHours = normalizedRetention
+            changed = true
+        }
+        let normalizedConcurrency = ClipmanSettings.normalizeFileTransferMaxConcurrentTransfers(settings.fileTransferMaxConcurrentTransfers)
+        if normalizedConcurrency != settings.fileTransferMaxConcurrentTransfers {
+            settings.fileTransferMaxConcurrentTransfers = normalizedConcurrency
+            changed = true
+        }
+        let normalizedListenPort = ClipmanSettings.normalizeFileTransferListenPort(settings.fileTransferListenPort)
+        if normalizedListenPort != settings.fileTransferListenPort {
+            settings.fileTransferListenPort = normalizedListenPort
+            changed = true
+        }
         return changed
     }
 

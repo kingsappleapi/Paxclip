@@ -165,18 +165,20 @@ final class ClipboardMonitor: @unchecked Sendable {
         }
     }
 
-    func writeInternalFiles(_ paths: [String], includeText: Bool = true) {
+    @discardableResult
+    func writeInternalFiles(_ paths: [String], includeText: Bool = true) -> Bool {
         delegate?.clipboardMonitorDidWriteInternalClipboard(self)
         let urls = paths.map { URL(fileURLWithPath: $0) }
         let pasteboard = NSPasteboard.general
         embeddedImagePasteboardFile = nil
         pasteboard.clearContents()
-        pasteboard.writeObjects(urls as [NSURL])
+        let written = pasteboard.writeObjects(urls as [NSURL])
         if includeText {
             pasteboard.setString(paths.joined(separator: "\n"), forType: .string)
         }
         ignoredChangeCount = pasteboard.changeCount
         lastChangeCount = pasteboard.changeCount
+        return written
     }
 
     func suppressRemoteEchoText(_ text: String, for seconds: TimeInterval = 60) {

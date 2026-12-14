@@ -1,0 +1,244 @@
+import ClipmanCore
+import Foundation
+import Network
+import Security
+
+public enum FileTransferTransportError: Error, LocalizedError {
+    case peerRejected
+    case connectionClosed
+    case notReady
+
+    public var errorDescription: String? {
+        switch self {
+        case .peerRejected: return "The other device's certificate did not match its pinned identity."
+        case .connectionClosed: return "The connection closed before the transfer finished."
+        case .notReady: return "The connection is not ready."
+        }
+    }
+}
+
+/// TLS policy for one direct connection. Pin verification replaces system
+/// trust: the leaf certificate DER is hashed and compared to the device pin.
+public struct FileTransferTLSPolicy {
+    public let localIdentity: SecIdentity
+    /// Nil accepts any peer with a well-formed pin (numeric-code pairing),
+    /// recording it through `onPeerPin` for the handshake to use.
+    public let pinnedPeer: String?
+    public let requireClientCertificate: Bool
+    public let onPeerPin: (@Sendable (String) -> Void)?
+
+    public init(
+        localIdentity: SecIdentity,
+        pinnedPeer: String? = nil,
+        requireClientCertificate: Bool = false,
+        onPeerPin: (@Sendable (String) -> Void)? = nil
+    ) {
+        self.localIdentity = localIdentity
+        self.pinnedPeer = pinnedPeer
+        self.requireClientCertificate = requireClientCertificate
+        self.onPeerPin = onPeerPin
+    }
+}
+
+private func fileTransferTLSParameters(_ policy: FileTransferTLSPolicy, queue: DispatchQueue) throws -> NWParameters {
+    let tls = NWProtocolTLS.Options()
+    guard let identity = sec_identity_create(policy.localIdentity) else {
+        throw FileTransferTransportError.notReady
+    }
+    sec_protocol_options_set_local_identity(tls.securityProtocolOptions, identity)
+    sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv12)
+    sec_protocol_options_set_max_tls_protocol_version(tls.securityProtocolOptions, .TLSv13)
+    if policy.requireClientCertificate {
+        sec_protocol_options_set_peer_authentication_required(tls.securityProtocolOptions, true)
+    }
+
+    let expected = policy.pinnedPeer
+    let onPin = policy.onPeerPin
+    sec_protocol_options_set_verify_block(tls.securityProtocolOptions, { _, trust, complete in
+        let secTrust = sec_trust_copy_ref(trust).takeRetainedValue()
+        guard let chain = SecTrustCopyCertificateChain(secTrust) as? [SecCertificate],
+              let leaf = chain.first,
+              let der = SecCertificateCopyData(leaf) as Data? else {
+            complete(false)
+            return
+        }
+        let pin = FileTransferCertificate.pin(certificateDER: der)
+        guard pin.count == 64 else {
+            complete(false)
+            return
+        }
+        onPin?(pin)
+        if let expected, !expected.isEmpty {
+            complete(pin.caseInsensitiveCompare(expected) == .orderedSame)
+            return
+        }
+        complete(true)
+    }, queue)
+
+    return NWParameters(tls: tls)
+}
+
+/// A single TLS connection with length-prefixed frame IO. The frame buffer is
+/// owned by the connection's serial queue, so callers never parse partial data.
+public final class FileTransferConnection: @unchecked Sendable {
+    private let connection: NWConnection
+    private let queue: DispatchQueue
+    private var buffer = Data()
+    private var startFinished = false
+    private var startResult: Result<Void, Error>?
+    private var startCompletion: (@Sendable (Result<Void, Error>) -> Void)?
+
+    init(connection: NWConnection, queue: DispatchQueue) {
+        self.connection = connection
+        self.queue = queue
+    }
+
+    /// Idempotent: the pairing listener starts an inbound connection before handing it to the
+    /// transfer layer, so a second call must report the already-known outcome instead of waiting
+    /// for a state update that will never arrive.
+    func start(completion: @escaping @Sendable (Result<Void, Error>) -> Void) {
+        if startFinished {
+            completion(startResult ?? .failure(FileTransferTransportError.notReady))
+            return
+        }
+        startCompletion = completion
+        connection.stateUpdateHandler = { [weak self] state in
+            guard let self, !self.startFinished else { return }
+            switch state {
+            case .ready:
+                self.finishStart(.success(()))
+            case .failed(let error):
+                self.finishStart(.failure(error))
+            case .cancelled:
+                self.finishStart(.failure(FileTransferTransportError.connectionClosed))
+            default:
+                break
+            }
+        }
+        connection.start(queue: queue)
+    }
+
+    private func finishStart(_ result: Result<Void, Error>) {
+        guard !startFinished else { return }
+        startFinished = true
+        startResult = result
+        startCompletion?(result)
+    }
+
+    func send(_ frame: FileTransferFrame, completion: @escaping @Sendable (Result<Void, Error>) -> Void) {
+        let data: Data
+        do {
+            data = try FileTransferFrames.write(type: frame.type, payload: frame.payload)
+        } catch {
+            completion(.failure(error))
+            return
+        }
+        connection.send(content: data, completion: .contentProcessed { error in
+            if let error { completion(.failure(error)) } else { completion(.success(())) }
+        })
+    }
+
+    func readFrame(completion: @escaping @Sendable (Result<FileTransferFrame?, Error>) -> Void) {
+        pump(completion: completion)
+    }
+
+    private func pump(completion: @escaping @Sendable (Result<FileTransferFrame?, Error>) -> Void) {
+        if FileTransferFrames.isFrameAvailable(buffer) {
+            do {
+                let frame = try FileTransferFrames.readOne(from: &buffer, allowCleanEnd: false)
+                completion(.success(frame))
+            } catch {
+                completion(.failure(error))
+            }
+            return
+        }
+
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { [weak self] content, _, isComplete, error in
+            guard let self else { return }
+            if let error {
+                completion(.failure(error))
+                return
+            }
+            if let content { buffer.append(content) }
+            if isComplete {
+                if buffer.isEmpty {
+                    completion(.success(nil))
+                } else {
+                    completion(.failure(FileTransferTransportError.connectionClosed))
+                }
+                return
+            }
+            pump(completion: completion)
+        }
+    }
+
+    var remoteAddress: String {
+        if case .hostPort(let host, _) = connection.endpoint {
+            return String(describing: host)
+        }
+        return ""
+    }
+
+    func cancel() {
+        connection.cancel()
+    }
+}
+
+/// TLS listener for inbound pairing and (later) inbound transfers.
+public final class FileTransferListener: @unchecked Sendable {
+    private let listener: NWListener
+    private let queue: DispatchQueue
+
+    public var onConnection: (@Sendable (FileTransferConnection) -> Void)?
+
+    public init(port: UInt16, policy: FileTransferTLSPolicy, queue: DispatchQueue = DispatchQueue(label: "app.paxclip.ft.listener")) throws {
+        let parameters = try fileTransferTLSParameters(policy, queue: queue)
+        let endpoint: NWEndpoint.Port
+        if port == 0 {
+            endpoint = .any
+        } else if let fixed = NWEndpoint.Port(rawValue: port) {
+            endpoint = fixed
+        } else {
+            throw FileTransferTransportError.notReady
+        }
+        listener = try NWListener(using: parameters, on: endpoint)
+        self.queue = queue
+        listener.newConnectionHandler = { [weak self] connection in
+            guard let self else { return }
+            self.onConnection?(FileTransferConnection(connection: connection, queue: self.queue))
+        }
+    }
+
+    public var onReady: (@Sendable (UInt16?) -> Void)?
+
+    public func start() {
+        listener.stateUpdateHandler = { [weak self] state in
+            if case .ready = state {
+                self?.onReady?(self?.port)
+            }
+        }
+        listener.start(queue: queue)
+    }
+
+    public func cancel() {
+        listener.cancel()
+    }
+
+    public var port: UInt16? { listener.port?.rawValue }
+}
+
+public enum FileTransferConnector {
+    public static func connect(
+        host: String,
+        port: UInt16,
+        policy: FileTransferTLSPolicy,
+        queue: DispatchQueue = DispatchQueue(label: "app.paxclip.ft.client")
+    ) throws -> FileTransferConnection {
+        let parameters = try fileTransferTLSParameters(policy, queue: queue)
+        guard let endpointPort = NWEndpoint.Port(rawValue: port) else {
+            throw FileTransferTransportError.notReady
+        }
+        let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: endpointPort)
+        return FileTransferConnection(connection: NWConnection(to: endpoint, using: parameters), queue: queue)
+    }
+}
