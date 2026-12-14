@@ -40,6 +40,7 @@ namespace Clipman.Tests
             run("pairing works while file transfer is switched off", PairingWorksWhileDisabled);
             run("the pair button is enabled before the feature is turned on", PairButtonEnabledWhileOff);
             run("only copy operations are forwarded between devices", CopySemanticsOnly);
+            FileTransferDirectSendTests.RunAll(run);
         }
 
         private static void JsonRoundTripsProtocolShapes()
