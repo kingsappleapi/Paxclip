@@ -119,7 +119,12 @@ public struct FileTransferOffer: Sendable, Equatable {
             return ("chunk_size_out_of_range", "The sending device proposed an unsupported chunk size.")
         }
         if let estimate = entriesEstimate, estimate > Int64(limits.maximumEntries) {
-            return ("too_many_entries", "This selection has more items than Paxclip can transfer at once.")
+            // ADR-012.4: name the real constraint (item count, not size) and offer both
+            // workarounds — compress into one archive, or send per subfolder in batches.
+            return (
+                "too_many_entries",
+                "This selection has \(estimate) items, over the \(limits.maximumEntries)-item limit for one direct send. Compress them into a single archive first, or send them in batches by subfolder."
+            )
         }
         if expiresUnixMs > 0, now > expiresUnixMs {
             return ("offer_expired", "The offer expired before it was answered.")

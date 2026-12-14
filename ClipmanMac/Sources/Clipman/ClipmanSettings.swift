@@ -67,6 +67,11 @@ struct ClipmanSettings: Codable, Equatable {
     var fileTransferRetentionHours: Int
     var fileTransferMaxConcurrentTransfers: Int
     var fileTransferListenPort: Int
+    /// Whether a device that is not paired may ask for a direct-send confirmation (ADR-008).
+    /// Off by default; accepting an offer never adds the device to the paired list.
+    var fileTransferAllowUnpairedOffers: Bool
+    /// One-shot flag for the first-launch direct-send guidance panel (ADR-012.1).
+    var fileTransferUnpairedHintShown: Bool
 
     enum CodingKeys: String, CodingKey {
         case machineName, deviceName, databasePath, storageMode = "StorageMode", serverUrl = "ServerUrl", serverToken = "ServerToken", serverCaCertPem = "ServerCaCertPem", serverCaHost = "ServerCaHost", monitoringEnabled, soundsEnabled, clipMergeEnabled, clipMergeWindowMilliseconds, clipMergeSeparatorMode, clipMergeCustomSeparator, multipleEntrySeparatorMode, multipleEntryCustomSeparator, showHistoryHotkey, toggleMonitoringHotkey, saveCurrentClipboardHotkey, quickClipHotkey, windowFrame
@@ -90,6 +95,8 @@ struct ClipmanSettings: Codable, Equatable {
         case fileTransferRetentionHours = "FileTransferRetentionHours"
         case fileTransferMaxConcurrentTransfers = "FileTransferMaxConcurrentTransfers"
         case fileTransferListenPort = "FileTransferListenPort"
+        case fileTransferAllowUnpairedOffers = "FileTransferAllowUnpairedOffers"
+        case fileTransferUnpairedHintShown = "FileTransferUnpairedHintShown"
     }
 
     init(
@@ -156,7 +163,9 @@ struct ClipmanSettings: Codable, Equatable {
         fileTransferCacheMaxBytes: Int64 = FileTransferCache.defaultMaximumBytes,
         fileTransferRetentionHours: Int = 24,
         fileTransferMaxConcurrentTransfers: Int = 2,
-        fileTransferListenPort: Int = 0
+        fileTransferListenPort: Int = 0,
+        fileTransferAllowUnpairedOffers: Bool = false,
+        fileTransferUnpairedHintShown: Bool = false
     ) {
         self.machineName = machineName
         self.deviceName = deviceName
@@ -226,6 +235,8 @@ struct ClipmanSettings: Codable, Equatable {
         self.fileTransferRetentionHours = ClipmanSettings.normalizeFileTransferRetentionHours(fileTransferRetentionHours)
         self.fileTransferMaxConcurrentTransfers = ClipmanSettings.normalizeFileTransferMaxConcurrentTransfers(fileTransferMaxConcurrentTransfers)
         self.fileTransferListenPort = ClipmanSettings.normalizeFileTransferListenPort(fileTransferListenPort)
+        self.fileTransferAllowUnpairedOffers = fileTransferAllowUnpairedOffers
+        self.fileTransferUnpairedHintShown = fileTransferUnpairedHintShown
     }
 
     init(from decoder: Decoder) throws {
@@ -314,6 +325,10 @@ struct ClipmanSettings: Codable, Equatable {
         fileTransferListenPort = ClipmanSettings.normalizeFileTransferListenPort(
             try container.decodeIfPresent(Int.self, forKey: .fileTransferListenPort) ?? 0
         )
+        // Older settings files predate the v2 direct-send switch; keep both flags off so an
+        // upgrade cannot silently open the unpaired delivery surface or re-show the hint.
+        fileTransferAllowUnpairedOffers = try container.decodeIfPresent(Bool.self, forKey: .fileTransferAllowUnpairedOffers) ?? false
+        fileTransferUnpairedHintShown = try container.decodeIfPresent(Bool.self, forKey: .fileTransferUnpairedHintShown) ?? false
         let legacyQuickCopyHotkey = try container.decodeIfPresent(HotkeyDescriptor.self, forKey: .legacyQuickCopyHotkey)
             ?? HotkeyDescriptor(keyCode: UInt32(kVK_F2), modifiers: [.option, .shift])
         let legacyQuickCopyEntryID = try container.decodeIfPresent(String.self, forKey: .legacyQuickCopyEntryID) ?? ""
@@ -400,6 +415,8 @@ struct ClipmanSettings: Codable, Equatable {
         try container.encode(ClipmanSettings.normalizeFileTransferRetentionHours(fileTransferRetentionHours), forKey: .fileTransferRetentionHours)
         try container.encode(ClipmanSettings.normalizeFileTransferMaxConcurrentTransfers(fileTransferMaxConcurrentTransfers), forKey: .fileTransferMaxConcurrentTransfers)
         try container.encode(ClipmanSettings.normalizeFileTransferListenPort(fileTransferListenPort), forKey: .fileTransferListenPort)
+        try container.encode(fileTransferAllowUnpairedOffers, forKey: .fileTransferAllowUnpairedOffers)
+        try container.encode(fileTransferUnpairedHintShown, forKey: .fileTransferUnpairedHintShown)
     }
 
     static func defaults(applicationSupport: URL) -> ClipmanSettings {
@@ -468,7 +485,9 @@ struct ClipmanSettings: Codable, Equatable {
             fileTransferCacheMaxBytes: FileTransferCache.defaultMaximumBytes,
             fileTransferRetentionHours: 24,
             fileTransferMaxConcurrentTransfers: 2,
-            fileTransferListenPort: 0
+            fileTransferListenPort: 0,
+            fileTransferAllowUnpairedOffers: false,
+            fileTransferUnpairedHintShown: false
         )
     }
 

@@ -87,6 +87,25 @@ final class FileTransferOfferTests: XCTestCase {
         XCTAssertNil(decoded.bytesEstimate)
     }
 
+    /// ADR-012.4 / acceptance #10: the entry-count refusal must explain the item limit and offer
+    /// both workarounds (compress into one archive, or send per subfolder in batches), and it must
+    /// never claim a file-size limit.
+    func testTooManyEntriesCopyOffersBothWorkaroundsAndNeverSaysFileTooLarge() {
+        let limits = FileTransferLimits.limitsV2()
+        let offer = FileTransferOffer(
+            rootName: "r",
+            entriesEstimate: Int64(limits.maximumEntries + 1),
+            createdUnixMs: 1,
+            expiresUnixMs: 61_000
+        )
+        let failure = offer.validate(limits: limits, now: 1)
+        XCTAssertEqual(failure?.reason, "too_many_entries")
+        let message = try? XCTUnwrap(failure?.message)
+        XCTAssertTrue(message?.contains("Compress") == true, message ?? "")
+        XCTAssertTrue(message?.contains("batches by subfolder") == true, message ?? "")
+        XCTAssertFalse(message?.lowercased().contains("file too large") == true, message ?? "")
+    }
+
     func testSpaceCheckUsesHeadroomAndSkipsUnknownEstimate() {
         let offer = FileTransferOffer(rootName: "r", bytesEstimate: 1_000, createdUnixMs: 1, expiresUnixMs: 61_000)
         XCTAssertNil(offer.validate(limits: FileTransferLimits.limitsV2(), now: 1, availableBytes: 1_000 + FileTransferProtocol.diskHeadroomBytes))
