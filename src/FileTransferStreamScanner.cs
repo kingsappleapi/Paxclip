@@ -1,41 +1,94 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
 
 namespace Clipman
 {
-    /// <summary>What a quote costs: the offer, the stat snapshot behind it, and the source paths.</summary>
-    internal sealed class FileTransferStreamPlan
+    /// <summary>
+    /// What a quote costs: the offer, the stat snapshot behind it, and the source paths. The rows may
+    /// live in memory or on disk (ADR-003); nothing outside this class has to care which.
+    /// </summary>
+    internal sealed class FileTransferStreamPlan : IDisposable
     {
         public FileTransferOffer Offer;
-        public List<FileTransferStreamEntry> Entries = new List<FileTransferStreamEntry>();
-        /// <summary>Entry index to absolute source path. Directories have no source.</summary>
-        public Dictionary<int, string> Sources = new Dictionary<int, string>();
+
+        private readonly FileTransferEntryStore store;
+        private readonly FileTransferStreamEntryView view;
+        private int files;
+        private long bytes;
+
+        public FileTransferStreamPlan()
+            : this(null, FileTransferEntryStore.DefaultSpillThreshold)
+        {
+        }
+
+        /// <summary>The spill knobs exist so tests can force a small plan onto disk.</summary>
+        public FileTransferStreamPlan(string spillRoot, int spillThreshold)
+        {
+            store = new FileTransferEntryStore(spillRoot, spillThreshold);
+            view = new FileTransferStreamEntryView(store);
+        }
+
+        /// <summary>The entry table, indexable in table order.</summary>
+        public FileTransferStreamEntryView Entries
+        {
+            get { return view; }
+        }
+
+        public int Count
+        {
+            get { return store.Count; }
+        }
+
+        /// <summary>True when the rows were moved to a temp directory instead of staying in memory.</summary>
+        public bool Spilled
+        {
+            get { return store.Spilled; }
+        }
+
+        public string SpillDirectory
+        {
+            get { return store.SpillDirectory; }
+        }
+
+        /// <summary>Appends one row; the entry's index is always its position in the table.</summary>
+        public void Add(FileTransferStreamEntry entry, string sourcePath)
+        {
+            if (entry == null) throw new ArgumentNullException("entry");
+            entry.Index = store.Count;
+            store.Add(entry, sourcePath);
+            if (!entry.IsDirectory)
+            {
+                files++;
+                bytes += entry.Size;
+            }
+        }
+
+        /// <summary>Whether this relative path is already declared (case-insensitive, like both tables).</summary>
+        public bool Contains(string relativePath)
+        {
+            return store.Contains(relativePath);
+        }
+
+        /// <summary>Absolute source path of a file entry, or an empty string when there is none.</summary>
+        public string SourceOf(int index)
+        {
+            return store.SourceOf(index) ?? string.Empty;
+        }
 
         public long TotalBytes()
         {
-            var total = 0L;
-            for (var index = 0; index < Entries.Count; index++)
-            {
-                if (!Entries[index].IsDirectory) total += Entries[index].Size;
-            }
-            return total;
+            return bytes;
         }
 
         public int FileCount()
         {
-            var count = 0;
-            for (var index = 0; index < Entries.Count; index++)
-            {
-                if (!Entries[index].IsDirectory) count++;
-            }
-            return count;
+            return files;
         }
 
         public int DirectoryCount()
         {
-            return Entries.Count - FileCount();
+            return store.Count - files;
         }
 
         public int ChunkCount(FileTransferStreamEntry entry)
@@ -58,6 +111,18 @@ namespace Clipman
             return (int)Math.Min(size, remaining);
         }
 
+        /// <summary>
+        /// The windows of the table, produced one at a time. A 200,000 entry quote therefore costs one
+        /// window of memory at a time instead of the whole split (ADR-003).
+        /// </summary>
+        public IEnumerable<FileTransferManifestWindow> Windows()
+        {
+            var reader = new FileTransferStreamWindowReader(store.Count,
+                delegate(int index) { return store.Get(index); });
+            FileTransferManifestWindow window;
+            while (reader.TryNext(out window)) yield return window;
+        }
+
         public FileTransferManifestEnd BuildEnd(int windows)
         {
             var end = new FileTransferManifestEnd();
@@ -65,28 +130,14 @@ namespace Clipman
             end.TotalDirectories = DirectoryCount();
             end.TotalBytes = TotalBytes();
             end.Windows = windows;
-            end.ManifestDigest = Digest(Entries);
+            end.ManifestDigest = FileTransferManifestDigest.Compute(store.Table);
             return end;
         }
 
-        /// <summary>manifest-digest/2 over the flattened table.</summary>
-        public static string Digest(IList<FileTransferStreamEntry> entries)
+        /// <summary>Removes the spill directory, if the rows ever left memory.</summary>
+        public void Dispose()
         {
-            var builder = new StringBuilder();
-            for (var index = 0; index < entries.Count; index++)
-            {
-                var entry = entries[index];
-                if (index > 0) builder.Append('\n');
-                builder.Append(index.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append('\u001f');
-                builder.Append(entry.RelativePath ?? string.Empty).Append('\u001f');
-                builder.Append(entry.Type ?? string.Empty).Append('\u001f');
-                builder.Append((entry.IsDirectory ? 0L : entry.Size).ToString(System.Globalization.CultureInfo.InvariantCulture)).Append('\u001f');
-                if (!entry.IsDirectory) builder.Append(entry.ModifiedUnix.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            }
-            using (var sha = System.Security.Cryptography.SHA256.Create())
-            {
-                return FileTransferProtocol.Hex(sha.ComputeHash(Encoding.UTF8.GetBytes(builder.ToString())));
-            }
+            store.Dispose();
         }
     }
 
@@ -99,6 +150,17 @@ namespace Clipman
     {
         public static FileTransferStreamPlan Plan(IList<string> paths, FileTransferLimits limits, int chunkSize,
             long nowUnixMs, out string reason, out string message)
+        {
+            return Plan(paths, limits, chunkSize, nowUnixMs, null, FileTransferEntryStore.DefaultSpillThreshold,
+                out reason, out message);
+        }
+
+        /// <summary>
+        /// The spill root and threshold are only ever set by tests; production uses the default
+        /// threshold and the temp directory.
+        /// </summary>
+        public static FileTransferStreamPlan Plan(IList<string> paths, FileTransferLimits limits, int chunkSize,
+            long nowUnixMs, string spillRoot, int spillThreshold, out string reason, out string message)
         {
             reason = string.Empty;
             message = string.Empty;
@@ -137,71 +199,77 @@ namespace Clipman
             }
 
             var singleRoot = cleaned.Count == 1 && Directory.Exists(cleaned[0]);
-            var plan = new FileTransferStreamPlan();
-            var bytesKnown = true;
-            var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            for (var index = 0; index < cleaned.Count; index++)
+            var plan = new FileTransferStreamPlan(spillRoot, spillThreshold);
+            try
             {
-                var full = cleaned[index];
-                var name = Path.GetFileName(full);
-                if (string.IsNullOrEmpty(name)) name = full;
-                if (Directory.Exists(full))
+                var bytesKnown = true;
+                for (var index = 0; index < cleaned.Count; index++)
                 {
-                    var relative = singleRoot ? name : name;
-                    if (!AppendDirectory(plan, seenPaths, relative, full, limits, ref bytesKnown, out reason, out message))
+                    var full = cleaned[index];
+                    var name = Path.GetFileName(full);
+                    if (string.IsNullOrEmpty(name)) name = full;
+                    if (Directory.Exists(full))
                     {
-                        return null;
+                        var relative = name;
+                        if (!AppendDirectory(plan, relative, full, limits, out reason, out message))
+                        {
+                            return Abandon(plan);
+                        }
+                        if (!Walk(plan, relative, full, limits, ref bytesKnown, out reason, out message))
+                        {
+                            return Abandon(plan);
+                        }
                     }
-                    if (!Walk(plan, seenPaths, relative, full, limits, ref bytesKnown, out reason, out message))
+                    else
                     {
-                        return null;
+                        if (!AppendFile(plan, name, full, limits, ref bytesKnown, out reason, out message))
+                        {
+                            return Abandon(plan);
+                        }
                     }
                 }
-                else
+
+                if (plan.Count == 0)
                 {
-                    if (!AppendFile(plan, seenPaths, name, full, limits, ref bytesKnown, out reason, out message))
-                    {
-                        return null;
-                    }
+                    reason = "no_selection";
+                    message = "There was nothing to send.";
+                    return Abandon(plan);
                 }
-            }
 
-            if (plan.Entries.Count > limits.MaximumEntries)
-            {
-                reason = "too_many_entries";
-                message = "This selection has more items than one direct send can index. Compress it into one archive first, or send it per subfolder.";
-                return null;
+                var offer = new FileTransferOffer();
+                offer.TransferId = FileTransferManifest.NewTransferId();
+                offer.Operation = FileTransferProtocol.OperationCopy;
+                offer.Payload = FileTransferProtocol.PayloadFiles;
+                offer.Layout = singleRoot ? FileTransferProtocol.LayoutSingleRoot : FileTransferProtocol.LayoutFlat;
+                offer.RootName = singleRoot ? Path.GetFileName(cleaned[0]) : plan.Entries[0].RelativePath;
+                for (var index = 0; index < cleaned.Count; index++)
+                {
+                    var name = Path.GetFileName(cleaned[index]);
+                    if (singleRoot) name = Path.GetFileName(cleaned[0]);
+                    offer.TopLevel.Add(string.IsNullOrEmpty(name) ? cleaned[index] : name);
+                }
+                offer.EntriesEstimate = plan.Count;
+                offer.BytesEstimate = bytesKnown ? plan.TotalBytes() : (long?)null;
+                offer.ChunkSize = chunkSize > 0 ? chunkSize : FileTransferProtocol.DefaultChunkSize;
+                offer.CreatedUnixMs = nowUnixMs;
+                offer.ExpiresUnixMs = nowUnixMs + FileTransferProtocol.OfferTtlMilliseconds;
+                plan.Offer = offer;
+                return plan;
             }
-            if (plan.Entries.Count == 0)
+            catch
             {
-                reason = "no_selection";
-                message = "There was nothing to send.";
-                return null;
+                plan.Dispose();
+                throw;
             }
-
-            var offer = new FileTransferOffer();
-            offer.TransferId = FileTransferManifest.NewTransferId();
-            offer.Operation = FileTransferProtocol.OperationCopy;
-            offer.Payload = FileTransferProtocol.PayloadFiles;
-            offer.Layout = singleRoot ? FileTransferProtocol.LayoutSingleRoot : FileTransferProtocol.LayoutFlat;
-            offer.RootName = singleRoot ? Path.GetFileName(cleaned[0]) : plan.Entries[0].RelativePath;
-            for (var index = 0; index < cleaned.Count; index++)
-            {
-                var name = Path.GetFileName(cleaned[index]);
-                if (singleRoot) name = Path.GetFileName(cleaned[0]);
-                offer.TopLevel.Add(string.IsNullOrEmpty(name) ? cleaned[index] : name);
-            }
-            offer.EntriesEstimate = plan.Entries.Count;
-            offer.BytesEstimate = bytesKnown ? plan.TotalBytes() : (long?)null;
-            offer.ChunkSize = chunkSize > 0 ? chunkSize : FileTransferProtocol.DefaultChunkSize;
-            offer.CreatedUnixMs = nowUnixMs;
-            offer.ExpiresUnixMs = nowUnixMs + FileTransferProtocol.OfferTtlMilliseconds;
-            plan.Offer = offer;
-            return plan;
         }
 
-        private static bool Walk(FileTransferStreamPlan plan, HashSet<string> seenPaths, string relative,
+        private static FileTransferStreamPlan Abandon(FileTransferStreamPlan plan)
+        {
+            plan.Dispose();
+            return null;
+        }
+
+        private static bool Walk(FileTransferStreamPlan plan, string relative,
             string directory, FileTransferLimits limits, ref bool bytesKnown, out string reason, out string message)
         {
             reason = string.Empty;
@@ -231,11 +299,11 @@ namespace Clipman
                 if (IsLink(child)) continue;
                 var name = Path.GetFileName(child);
                 var childRelative = relative + "/" + name;
-                if (!AppendDirectory(plan, seenPaths, childRelative, child, limits, ref bytesKnown, out reason, out message))
+                if (!AppendDirectory(plan, childRelative, child, limits, out reason, out message))
                 {
                     return false;
                 }
-                if (!Walk(plan, seenPaths, childRelative, child, limits, ref bytesKnown, out reason, out message))
+                if (!Walk(plan, childRelative, child, limits, ref bytesKnown, out reason, out message))
                 {
                     return false;
                 }
@@ -245,7 +313,7 @@ namespace Clipman
                 var child = files[index];
                 if (IsLink(child)) continue;
                 var childRelative = relative + "/" + Path.GetFileName(child);
-                if (!AppendFile(plan, seenPaths, childRelative, child, limits, ref bytesKnown, out reason, out message))
+                if (!AppendFile(plan, childRelative, child, limits, ref bytesKnown, out reason, out message))
                 {
                     return false;
                 }
@@ -253,12 +321,12 @@ namespace Clipman
             return true;
         }
 
-        private static bool AppendDirectory(FileTransferStreamPlan plan, HashSet<string> seenPaths, string relative,
-            string path, FileTransferLimits limits, ref bool bytesKnown, out string reason, out string message)
+        private static bool AppendDirectory(FileTransferStreamPlan plan, string relative,
+            string path, FileTransferLimits limits, out string reason, out string message)
         {
             reason = string.Empty;
             message = string.Empty;
-            if (!seenPaths.Add(relative))
+            if (plan.Contains(relative))
             {
                 reason = "duplicate_path";
                 message = "The same folder appears twice in this selection.";
@@ -273,17 +341,16 @@ namespace Clipman
             entry.EntryId = EntryIdFor(relative);
             entry.RelativePath = relative;
             entry.Type = FileTransferProtocol.EntryDirectory;
-            entry.Index = plan.Entries.Count;
-            plan.Entries.Add(entry);
+            plan.Add(entry, null);
             return CheckCount(plan, limits, out reason, out message);
         }
 
-        private static bool AppendFile(FileTransferStreamPlan plan, HashSet<string> seenPaths, string relative,
+        private static bool AppendFile(FileTransferStreamPlan plan, string relative,
             string path, FileTransferLimits limits, ref bool bytesKnown, out string reason, out string message)
         {
             reason = string.Empty;
             message = string.Empty;
-            if (!seenPaths.Add(relative))
+            if (plan.Contains(relative))
             {
                 reason = "duplicate_path";
                 message = "The same file appears twice in this selection.";
@@ -308,9 +375,7 @@ namespace Clipman
             entry.Type = FileTransferProtocol.EntryFile;
             entry.Size = size;
             entry.ModifiedUnix = modified;
-            entry.Index = plan.Entries.Count;
-            plan.Entries.Add(entry);
-            plan.Sources[entry.Index] = path;
+            plan.Add(entry, path);
             return CheckCount(plan, limits, out reason, out message);
         }
 
@@ -318,7 +383,7 @@ namespace Clipman
         {
             reason = string.Empty;
             message = string.Empty;
-            if (plan.Entries.Count > limits.MaximumEntries)
+            if (plan.Count > limits.MaximumEntries)
             {
                 reason = "too_many_entries";
                 message = "This selection has more items than one direct send can index. Compress it into one archive first, or send it per subfolder.";
@@ -380,42 +445,24 @@ namespace Clipman
         }
 
         /// <summary>
-        /// Splits the entry table into windows of at most 512 entries and 1 MiB of JSON (ADR-013).
-        /// The sender alone decides the split; the receiver must never ask for a bigger window.
+        /// Splits an already materialised entry list into windows. The sender itself streams them one
+        /// at a time through <see cref="FileTransferStreamPlan.Windows"/>; this stays for tests and for
+        /// callers that legitimately hold a short list.
         /// </summary>
         public static List<FileTransferManifestWindow> BuildWindows(IList<FileTransferStreamEntry> entries)
         {
-            var windows = new List<FileTransferManifestWindow>();
-            var current = new FileTransferManifestWindow();
-            current.Window = 0;
-            for (var index = 0; index < entries.Count; index++)
-            {
-                current.Entries.Add(entries[index]);
-                var tooMany = current.Entries.Count >= FileTransferProtocol.ManifestWindowMaximumEntries;
-                var tooBig = CountingBytes(current) > FileTransferProtocol.ManifestWindowMaximumBytes;
-                if (tooBig && current.Entries.Count > 1)
-                {
-                    current.Entries.RemoveAt(current.Entries.Count - 1);
-                    windows.Add(current);
-                    current = new FileTransferManifestWindow();
-                    current.Window = windows.Count;
-                    current.Entries.Add(entries[index]);
-                }
-                if (tooMany)
-                {
-                    windows.Add(current);
-                    current = new FileTransferManifestWindow();
-                    current.Window = windows.Count;
-                }
-            }
-            if (current.Entries.Count > 0) windows.Add(current);
-            return windows;
+            if (entries == null) return new List<FileTransferManifestWindow>();
+            return BuildWindows(entries.Count, delegate(int index) { return entries[index]; });
         }
 
-        private static int CountingBytes(FileTransferManifestWindow window)
+        public static List<FileTransferManifestWindow> BuildWindows(int count,
+            Func<int, FileTransferStreamEntry> read)
         {
-            return Encoding.UTF8.GetByteCount(window.ToJson());
+            var windows = new List<FileTransferManifestWindow>();
+            var reader = new FileTransferStreamWindowReader(count, read);
+            FileTransferManifestWindow window;
+            while (reader.TryNext(out window)) windows.Add(window);
+            return windows;
         }
     }
 }
-

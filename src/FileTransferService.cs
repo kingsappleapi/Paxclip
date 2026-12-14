@@ -338,6 +338,8 @@ namespace Clipman
 
             string reason;
             string message;
+            // The quote may spill its entry table to a temp directory (ADR-003), so the plan owns a
+            // resource and the finally below releases it on every exit path.
             var plan = FileTransferStreamScanner.Plan(job.Paths, FileTransferLimits.V2(),
                 FileTransferProtocol.DefaultChunkSize, FileTransferProtocol.NowUnixMs(), out reason, out message);
             if (plan == null)
@@ -417,6 +419,8 @@ namespace Clipman
             {
                 if (ssl != null) try { ssl.Dispose(); } catch { }
                 if (client != null) try { client.Close(); } catch { }
+                // A spilled plan leaves a temp table behind; the session that read it is over.
+                if (plan != null) try { plan.Dispose(); } catch { }
             }
             activity.UpdatedUtc = DateTime.UtcNow;
             RecordHistory(activity, new List<FileTransferPairedDevice> { target });

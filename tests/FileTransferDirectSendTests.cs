@@ -24,6 +24,8 @@ namespace Clipman.Tests
             run("the disk entry table matches the in-memory one", DiskIndexKeepsTheSameTable);
             run("manifest windows stay within 512 entries and 1 MiB", WindowsStayBounded);
             run("the scanner plans a stat-only quote with a stable digest", ScannerPlansWithoutReading);
+            run("the sender moves a large entry table to disk", SenderSpillsToDisk);
+            run("a spilled sender table sends the same files as an in-memory one", SpilledPlanSends);
             run("the direct writer renames a part file only after the digest matches", WriterRenamesAfterDigest);
             run("the direct writer resumes from an aligned prefix and re-hashes it", WriterResumesPrefix);
             run("a file digest mismatch deletes the part file", WriterDeletesOnMismatch);
@@ -650,7 +652,7 @@ namespace Clipman.Tests
                 var index = new FileTransferStreamIndex(FileTransferLimits.V2());
                 int firstIndex;
                 var window = new FileTransferManifestWindow();
-                window.Entries = plan.Entries;
+                for (var position = 0; position < plan.Entries.Count; position++) window.Entries.Add(plan.Entries[position]);
                 FileTransferTests.Assert(index.AppendWindow(window, out firstIndex, out reason, out message),
                     "The plan must be a valid manifest: " + reason);
                 FileTransferTests.Assert(index.ComputeDigest() == plan.BuildEnd(1).ManifestDigest,
@@ -659,6 +661,196 @@ namespace Clipman.Tests
             finally
             {
                 FileTransferTests.TryDeleteDirectory(root);
+            }
+        }
+
+        /// <summary>
+        /// ADR-003: past the threshold the sending side keeps its rows on disk. What the other side
+        /// sees must not change: same rows, same windows, same digest, same source paths.
+        /// </summary>
+        private static void SenderSpillsToDisk()
+        {
+            var root = NewTempDirectory("spill-plan");
+            try
+            {
+                var tree = Path.Combine(root, "资料");
+                Directory.CreateDirectory(Path.Combine(tree, "空目录"));
+                for (var index = 0; index < 40; index++)
+                {
+                    File.WriteAllText(Path.Combine(tree, "文件-" + index.ToString("D2") + ".txt"),
+                        new string('x', index * 3));
+                }
+                var spillRoot = Path.Combine(root, "spill");
+                string reason;
+                string message;
+
+                var spilled = FileTransferStreamScanner.Plan(new[] { tree }, FileTransferLimits.V2(),
+                    FileTransferProtocol.DefaultChunkSize, FileTransferProtocol.NowUnixMs(), spillRoot, 8,
+                    out reason, out message);
+                FileTransferTests.Assert(spilled != null, "The spilled plan must exist: " + reason + " " + message);
+                try
+                {
+                    FileTransferTests.Assert(spilled.Spilled, "42 entries over a threshold of 8 must live on disk.");
+                    FileTransferTests.Assert(Directory.Exists(spilled.SpillDirectory), "The spill directory exists while the quote is live.");
+                    FileTransferTests.Assert(spilled.Count == 42, "Two folders and forty files, got " + spilled.Count);
+
+                    var memory = FileTransferStreamScanner.Plan(new[] { tree }, FileTransferLimits.V2(),
+                        FileTransferProtocol.DefaultChunkSize, FileTransferProtocol.NowUnixMs(), spillRoot, int.MaxValue,
+                        out reason, out message);
+                    FileTransferTests.Assert(memory != null, "The in-memory plan must exist: " + reason);
+                    try
+                    {
+                        FileTransferTests.Assert(!memory.Spilled, "A threshold that is never reached keeps the rows in memory.");
+                        FileTransferTests.Assert(memory.Count == spilled.Count, "Both plans index the same number of rows.");
+                        FileTransferTests.Assert(memory.FileCount() == spilled.FileCount(), "Both plans count the same files.");
+                        FileTransferTests.Assert(memory.TotalBytes() == spilled.TotalBytes(), "Both plans add up the same bytes.");
+
+                        for (var index = 0; index < memory.Count; index++)
+                        {
+                            var left = memory.Entries[index];
+                            var right = spilled.Entries[index];
+                            FileTransferTests.Assert(right != null, "The spilled plan must return entry " + index + ".");
+                            FileTransferTests.Assert(left.RelativePath == right.RelativePath &&
+                                left.Type == right.Type && left.Size == right.Size &&
+                                left.ModifiedUnix == right.ModifiedUnix && left.Index == right.Index,
+                                "The spilled table must round-trip entry " + index + " unchanged.");
+                            FileTransferTests.Assert(memory.SourceOf(index) == spilled.SourceOf(index),
+                                "The source path of entry " + index + " must survive the spill.");
+                        }
+
+                        var spilledWindows = FileTransferStreamScanner.BuildWindows(spilled.Count,
+                            delegate(int index) { return spilled.Entries[index]; });
+                        var memoryWindows = FileTransferStreamScanner.BuildWindows(memory.Entries.Count,
+                            delegate(int index) { return memory.Entries[index]; });
+                        FileTransferTests.Assert(spilledWindows.Count == memoryWindows.Count,
+                            "Where the rows live must not change the window split.");
+                        for (var index = 0; index < memoryWindows.Count; index++)
+                        {
+                            FileTransferTests.Assert(memoryWindows[index].ToJson() == spilledWindows[index].ToJson(),
+                                "Window " + index + " must be identical on both tables.");
+                        }
+                        FileTransferTests.Assert(memory.BuildEnd(memoryWindows.Count).ManifestDigest ==
+                            spilled.BuildEnd(spilledWindows.Count).ManifestDigest,
+                            "The digest must not depend on where the rows live.");
+                    }
+                    finally
+                    {
+                        memory.Dispose();
+                    }
+                }
+                finally
+                {
+                    spilled.Dispose();
+                }
+                FileTransferTests.Assert(!Directory.Exists(spillRoot) || Directory.GetDirectories(spillRoot).Length == 0,
+                    "Disposing a plan removes its spill directory.");
+            }
+            finally
+            {
+                FileTransferTests.TryDeleteDirectory(root);
+            }
+        }
+
+        /// <summary>
+        /// The whole point of spilling: a quote whose rows never sit in memory still transfers, and
+        /// the receiving side accepts it, which means every window and the final digest agreed.
+        /// </summary>
+        private static void SpilledPlanSends()
+        {
+            var source = NewTempDirectory("spilled-source");
+            var destination = NewTempDirectory("spilled-destination");
+            FileTransferIdentity sender = null;
+            FileTransferIdentity receiver = null;
+            try
+            {
+                var tree = Path.Combine(source, "资料");
+                Directory.CreateDirectory(Path.Combine(tree, "甲"));
+                Directory.CreateDirectory(Path.Combine(tree, "乙"));
+                Directory.CreateDirectory(Path.Combine(tree, "空目录"));
+                const int count = 520;
+                for (var index = 0; index < count; index++)
+                {
+                    var folder = index % 2 == 0 ? "甲" : "乙";
+                    File.WriteAllText(Path.Combine(tree, folder, "文件-" + index.ToString("D4") + ".txt"),
+                        index % 5 == 0 ? string.Empty : new string((char)('a' + index % 26), index % 900));
+                }
+
+                string reason;
+                string message;
+                var plan = FileTransferStreamScanner.Plan(new[] { tree }, FileTransferLimits.V2(),
+                    64 * 1024, FileTransferProtocol.NowUnixMs(), Path.Combine(source, "spill"), 16,
+                    out reason, out message);
+                FileTransferTests.Assert(plan != null, "The plan must exist: " + reason + " " + message);
+                try
+                {
+                    FileTransferTests.Assert(plan.Spilled, "524 entries over a threshold of 16 must live on disk.");
+                    var windows = FileTransferStreamScanner.BuildWindows(plan.Count,
+                        delegate(int index) { return plan.Entries[index]; });
+                    FileTransferTests.Assert(windows.Count > 1,
+                        "Five hundred and twenty four entries must need more than one window, got " + windows.Count);
+
+                    sender = FileTransferIdentity.LoadOrCreate(NewTempDirectory("spilled-idsender"), "Sender");
+                    receiver = FileTransferIdentity.LoadOrCreate(NewTempDirectory("spilled-idreceiver"), "Receiver");
+
+                    var pipe = new DuplexPipe();
+                    FileTransferSessionResult received = null;
+                    Exception receiverFailure = null;
+                    var approver = new FixedApprover(destination);
+                    var thread = new Thread(delegate()
+                    {
+                        try
+                        {
+                            var helloFrame = FileTransferFrames.Read(pipe.Receiver);
+                            FileTransferHello hello = null;
+                            string helloError = string.Empty;
+                            FileTransferTests.Assert(helloFrame != null &&
+                                FileTransferHello.TryParse(helloFrame.PayloadText, true, out hello, out helloError),
+                                "The greeting must parse as v2: " + helloError);
+                            received = FileTransferOfferReceiver.Receive(pipe.Receiver, hello, receiver, approver, null,
+                                FileTransferLimits.V2(), sender.CertificatePin, "127.0.0.1", false, null, null);
+                        }
+                        catch (Exception ex)
+                        {
+                            receiverFailure = ex;
+                        }
+                    });
+                    thread.IsBackground = true;
+                    thread.Start();
+
+                    var sent = FileTransferOfferSender.Send(pipe.Sender, sender, plan, receiver.DeviceId, null,
+                        "127.0.0.1", null, null);
+                    FileTransferTests.Assert(thread.Join(60000), "The receiving side must finish.");
+                    if (receiverFailure != null) throw new InvalidOperationException("Receiver failed: " + receiverFailure.Message, receiverFailure);
+                    FileTransferTests.Assert(sent.State == FileTransferTaskState.Completed,
+                        "The sender must finish COMPLETED, got " + sent.State + " / " + sent.Reason + " " + sent.Message);
+                    FileTransferTests.Assert(received.State == FileTransferTaskState.Completed,
+                        "A spilled manifest must satisfy the receiver, got " + received.State + " / " + received.Reason + " " + received.Message);
+
+                    var landed = Path.Combine(destination, "资料");
+                    var landedFiles = Directory.GetFiles(landed, "*", SearchOption.AllDirectories);
+                    FileTransferTests.Assert(landedFiles.Length == count,
+                        "Every file must land, got " + landedFiles.Length + " of " + count);
+                    FileTransferTests.Assert(Directory.Exists(Path.Combine(landed, "空目录")), "The empty folder is recreated.");
+                    FileTransferTests.Assert(File.ReadAllText(Path.Combine(landed, "甲", "文件-0000.txt")) == string.Empty,
+                        "An empty file keeps its zero length.");
+                    var sample = File.ReadAllText(Path.Combine(landed, "乙", "文件-0519.txt"));
+                    FileTransferTests.Assert(sample.Length == 519 % 900,
+                        "A sample file keeps its exact length, got " + sample.Length);
+                }
+                finally
+                {
+                    var spill = plan.SpillDirectory;
+                    plan.Dispose();
+                    FileTransferTests.Assert(spill == null || !Directory.Exists(spill),
+                        "The spilled table is removed once the plan is disposed.");
+                }
+            }
+            finally
+            {
+                if (sender != null) sender.Dispose();
+                if (receiver != null) receiver.Dispose();
+                FileTransferTests.TryDeleteDirectory(source);
+                FileTransferTests.TryDeleteDirectory(destination);
             }
         }
 
@@ -919,8 +1111,10 @@ namespace Clipman.Tests
                 var retry = FileTransferStreamScanner.Plan(new[] { tree }, FileTransferLimits.V2(),
                     64 * 1024, FileTransferProtocol.NowUnixMs(), out reason, out message);
                 FileTransferTests.Assert(retry != null, "The second plan must exist.");
-                var sameDigestWindows = FileTransferStreamScanner.BuildWindows(retry.Entries);
-                FileTransferTests.Assert(sameDigestWindows.Count == FileTransferStreamScanner.BuildWindows(plan.Entries).Count,
+                var sameDigestWindows = FileTransferStreamScanner.BuildWindows(retry.Count,
+                    delegate(int index) { return retry.Entries[index]; });
+                FileTransferTests.Assert(sameDigestWindows.Count == FileTransferStreamScanner.BuildWindows(plan.Count,
+                        delegate(int index) { return plan.Entries[index]; }).Count,
                     "An unchanged tree keeps the same window split.");
                 FileTransferTests.Assert(retry.BuildEnd(sameDigestWindows.Count).ManifestDigest == plan.BuildEnd(sameDigestWindows.Count).ManifestDigest,
                     "A repeated quote over an unchanged tree yields the same digest.");

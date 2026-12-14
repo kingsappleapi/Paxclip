@@ -8,7 +8,7 @@
 
 | 设计文档中的模块 | 实现位置 | 职责 |
 | --- | --- | --- |
-| **FileManifest** | `src/FileTransferScanner.cs`、`src/FileTransferManifest.cs`、`src/FileTransferManifestRules.cs` / Go `internal/filetransfer/manifest.go` | 扫描选区、建立目录树、流式 SHA-256、空目录、特殊文件跳过、链接防护、上限检查 |
+| **FileManifest** | `src/FileTransferScanner.cs`、`src/FileTransferManifest.cs`、`src/FileTransferManifestRules.cs`、`src/FileTransferStreamScanner.cs`、`src/FileTransferStreamManifest.cs`、`src/FileTransferStreamIndexTable.cs`、`src/FileTransferStreamSpill.cs` / Go `internal/filetransfer/manifest.go` | 扫描选区、建立目录树、流式 SHA-256、空目录、特殊文件跳过、链接防护、上限检查；v2 的 stat 快照与收发两侧的条目索引落盘 |
 | **DeviceDiscovery** | `src/FileTransferDns.cs`、`src/FileTransferDiscovery.cs` | mDNS/DNS-SD 通告与查询，维护在线设备 |
 | **DeviceSecurity** | `src/FileTransferIdentity.cs`、`src/FileTransferKeyAgreement.cs`、`src/FileTransferPairingSession.cs` | 设备证书、pin 信任库、配对证明、TLS 参数 |
 | **FileTransferEngine** | `src/FileTransferSession.cs`、`src/FileTransferReceiverSession.cs` | 握手、Manifest 交换、分块推送、逐块确认、整文件校验、取消/过期 |

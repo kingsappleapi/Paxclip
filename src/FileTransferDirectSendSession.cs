@@ -138,8 +138,10 @@ namespace Clipman
                 }
 
                 result.State = FileTransferTaskState.Accepted;
-                var windows = FileTransferStreamScanner.BuildWindows(plan.Entries);
-                for (var windowIndex = 0; windowIndex < windows.Count; windowIndex++)
+                // One window at a time: the plan may be backed by a disk table, so the split is
+                // produced on demand instead of being built whole (ADR-003).
+                var windowsSent = 0;
+                foreach (var window in plan.Windows())
                 {
                     if (cancelled != null && cancelled())
                     {
@@ -149,7 +151,6 @@ namespace Clipman
                         result.State = FileTransferTaskState.Cancelled;
                         return result;
                     }
-                    var window = windows[windowIndex];
                     FileTransferFrames.WriteJson(stream, FileTransferFrames.ManifestPart, window.ToJson());
 
                     // Exactly one ACK per window: the sender frees the window's memory on it
@@ -174,9 +175,10 @@ namespace Clipman
                         if (entry.IsDirectory) continue;
                         if (!SendFile(stream, plan, entry, windowAck, result, report, ref bytesSent, cancelled)) return result;
                     }
+                    windowsSent++;
                 }
 
-                var end = plan.BuildEnd(windows.Count);
+                var end = plan.BuildEnd(windowsSent);
                 FileTransferFrames.WriteJson(stream, FileTransferFrames.ManifestEnd, end.ToJson());
                 result.State = FileTransferTaskState.Verifying;
                 Report(progress, report);
@@ -209,8 +211,8 @@ namespace Clipman
             byte[] buffer;
             long size;
             long modified;
-            string source;
-            if (!plan.Sources.TryGetValue(entry.Index, out source) || !FileTransferStreamScanner.TryStat(source, out size, out modified))
+            var source = plan.SourceOf(entry.Index);
+            if (string.IsNullOrEmpty(source) || !FileTransferStreamScanner.TryStat(source, out size, out modified))
             {
                 result.Reason = "source_missing";
                 result.Message = "A file in this selection disappeared before it could be sent.";

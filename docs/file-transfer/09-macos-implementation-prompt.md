@@ -288,6 +288,7 @@ swift test --package-path ClipmanMac
 - 不新增依赖、不改构建脚本、不改签名与 entitlements。
 - 不为迁就实现改 reason 词汇（`08 §4` 表 + `path-cases.json` 是唯一词表）。
 - 不做 §5 之外的设计扩展：条目索引落磁盘、滑动窗口并发块、多目标广播、断线自动重连，本轮明确不做。
+  - 注：Windows 侧的两端条目索引落盘已于 ADR-003 后续项落地（`src/FileTransferStreamIndexTable.cs`、`src/FileTransferStreamSpill.cs`），可作为 macOS 下一轮的参照，但**不**扩大本轮的实现范围。
 
 ---
 

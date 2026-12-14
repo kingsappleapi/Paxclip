@@ -1,9 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace Clipman
 {
@@ -403,31 +400,7 @@ namespace Clipman
         {
             // Streamed instead of concatenated: the table may be backed by a 200,000 row file, and the
             // digest must stay byte-identical to what this side used to build in one string.
-            var position = 0;
-            var newline = new byte[] { (byte)'\n' };
-            using (var sha = SHA256.Create())
-            {
-                table.ForEach(delegate(FileTransferStreamEntry entry)
-                {
-                    if (position > 0) sha.TransformBlock(newline, 0, newline.Length, null, 0);
-                    var line = Encoding.UTF8.GetBytes(DigestLine(entry, position));
-                    position++;
-                    sha.TransformBlock(line, 0, line.Length, null, 0);
-                });
-                sha.TransformFinalBlock(new byte[0], 0, 0);
-                return FileTransferProtocol.Hex(sha.Hash);
-            }
-        }
-
-        private static string DigestLine(FileTransferStreamEntry entry, int index)
-        {
-            var builder = new StringBuilder();
-            builder.Append(index.ToString(CultureInfo.InvariantCulture)).Append('\u001f');
-            builder.Append(entry.RelativePath ?? string.Empty).Append('\u001f');
-            builder.Append(entry.Type ?? string.Empty).Append('\u001f');
-            builder.Append((entry.IsDirectory ? 0L : entry.Size).ToString(CultureInfo.InvariantCulture)).Append('\u001f');
-            if (!entry.IsDirectory) builder.Append(entry.ModifiedUnix.ToString(CultureInfo.InvariantCulture));
-            return builder.ToString();
+            return FileTransferManifestDigest.Compute(table);
         }
 
         public FileTransferManifestEnd BuildEnd()

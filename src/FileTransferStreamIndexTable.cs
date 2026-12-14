@@ -22,6 +22,21 @@ namespace Clipman
 
         public abstract void ForEach(Action<FileTransferStreamEntry> action);
 
+        /// <summary>
+        /// Where the sending side keeps the absolute path behind a file entry. The receiving side
+        /// never records one, so the default answer is "nothing".
+        /// </summary>
+        public virtual string SourceOf(int index)
+        {
+            return null;
+        }
+
+        /// <summary>Adds a row together with the source path a sender needs to open the file again.</summary>
+        public virtual void Add(FileTransferStreamEntry entry, string sourcePath)
+        {
+            Add(entry);
+        }
+
         public virtual void Dispose()
         {
         }
@@ -31,6 +46,7 @@ namespace Clipman
     internal sealed class MemoryFileTransferEntryTable : FileTransferEntryTable
     {
         private readonly List<FileTransferStreamEntry> entries = new List<FileTransferStreamEntry>();
+        private readonly List<string> sources = new List<string>();
         private readonly HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         public override int Count
@@ -45,9 +61,21 @@ namespace Clipman
 
         public override void Add(FileTransferStreamEntry entry)
         {
+            Add(entry, null);
+        }
+
+        public override void Add(FileTransferStreamEntry entry, string sourcePath)
+        {
             if (entry == null) throw new ArgumentNullException("entry");
             entries.Add(entry);
+            sources.Add(sourcePath);
             seen.Add(entry.RelativePath ?? string.Empty);
+        }
+
+        public override string SourceOf(int index)
+        {
+            if (index < 0 || index >= sources.Count) return null;
+            return sources[index];
         }
 
         public override FileTransferStreamEntry Get(int index)
@@ -138,8 +166,13 @@ namespace Clipman
 
         public override void Add(FileTransferStreamEntry entry)
         {
+            Add(entry, null);
+        }
+
+        public override void Add(FileTransferStreamEntry entry, string sourcePath)
+        {
             if (entry == null) throw new ArgumentNullException("entry");
-            var payload = Encoding.UTF8.GetBytes(Serialize(entry) + "\n");
+            var payload = Encoding.UTF8.GetBytes(Serialize(entry, sourcePath) + "\n");
             lines.Seek(0, SeekOrigin.End);
             var offset = lines.Position;
             lines.Write(payload, 0, payload.Length);
@@ -161,6 +194,28 @@ namespace Clipman
             var buffer = new byte[OffsetSize];
             if (offsets.Read(buffer, 0, OffsetSize) != OffsetSize) return null;
             return ReadEntryAt(BitConverter.ToInt64(buffer, 0));
+        }
+
+        /// <summary>
+        /// The absolute source path a sender stored with the row. Rows written by the receiving side
+        /// carry none, so they read back as an empty string.
+        /// </summary>
+        public override string SourceOf(int index)
+        {
+            if (index < 0 || index >= count) return null;
+            offsets.Seek(index * (long)OffsetSize, SeekOrigin.Begin);
+            var buffer = new byte[OffsetSize];
+            if (offsets.Read(buffer, 0, OffsetSize) != OffsetSize) return null;
+            var text = ReadLineAt(BitConverter.ToInt64(buffer, 0));
+            if (text.Length == 0) return null;
+            try
+            {
+                return FileTransferJson.GetString(FileTransferJson.ParseObject(text), "source", string.Empty);
+            }
+            catch (InvalidDataException)
+            {
+                return null;
+            }
         }
 
         public override void ForEach(Action<FileTransferStreamEntry> action)
@@ -249,10 +304,11 @@ namespace Clipman
             }
         }
 
-        private static string Serialize(FileTransferStreamEntry entry)
+        private static string Serialize(FileTransferStreamEntry entry, string sourcePath)
         {
             var map = entry.ToJson();
             map["index"] = entry.Index;
+            if (!string.IsNullOrEmpty(sourcePath)) map["source"] = sourcePath;
             return FileTransferJson.Write(map);
         }
 
@@ -275,22 +331,30 @@ namespace Clipman
             }
         }
 
+        /// <summary>
+        /// Reads one row starting at <paramref name="offset"/>. Block reads instead of one byte at a
+        /// time: a spilled sender table is re-read for every window and every source lookup.
+        /// </summary>
         private string ReadLineAt(long offset)
         {
             lines.Seek(offset, SeekOrigin.Begin);
-            var buffer = new byte[256];
+            var buffer = new byte[512];
+            var block = new byte[4096];
             var length = 0;
-            var single = new byte[1];
             while (true)
             {
-                if (length == buffer.Length)
+                var got = lines.Read(block, 0, block.Length);
+                if (got <= 0) break;
+                var end = Array.IndexOf(block, (byte)'\n', 0, got);
+                var take = end >= 0 ? end : got;
+                if (length + take > LineCeiling) take = LineCeiling - length;
+                if (take > 0)
                 {
-                    if (buffer.Length >= LineCeiling) break;
-                    Array.Resize(ref buffer, buffer.Length * 2);
+                    while (length + take > buffer.Length) Array.Resize(ref buffer, buffer.Length * 2);
+                    Buffer.BlockCopy(block, 0, buffer, length, take);
+                    length += take;
                 }
-                if (lines.Read(single, 0, 1) == 0) break;
-                if (single[0] == (byte)'\n') break;
-                buffer[length++] = single[0];
+                if (end >= 0 || length >= LineCeiling) break;
             }
             return Encoding.UTF8.GetString(buffer, 0, length);
         }
