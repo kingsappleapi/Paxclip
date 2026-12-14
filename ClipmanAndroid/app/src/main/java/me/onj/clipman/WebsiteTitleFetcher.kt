@@ -103,7 +103,7 @@ object WebsiteTitleFetcher {
 
     private fun resolveAddresses(host: String, deadlineNanos: Long): List<InetAddress> {
         val executor = Executors.newSingleThreadExecutor { task ->
-            Thread(task, "ClipVault website title DNS").apply { isDaemon = true }
+            Thread(task, "Paxclip website title DNS").apply { isDaemon = true }
         }
         return try {
             executor.submit<List<InetAddress>> { InetAddress.getAllByName(host).toList() }

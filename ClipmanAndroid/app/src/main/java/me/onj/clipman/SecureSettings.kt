@@ -225,7 +225,7 @@ internal fun initialSharedFolderSelection(
 }
 
 private class SettingsCrypto {
-    private val keyAlias = "ClipVaultAndroid.Settings.v1"
+    private val keyAlias = "PaxclipAndroid.Settings.v1"
     private val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
     fun encrypt(value: String): String {

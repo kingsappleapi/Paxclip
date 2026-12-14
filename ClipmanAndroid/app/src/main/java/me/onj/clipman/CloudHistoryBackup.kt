@@ -10,7 +10,7 @@ data class CloudBackupOptions(
 )
 
 object CloudHistoryBackup {
-    const val fileName = "ClipVault History.clipdb"
+    const val fileName = "Paxclip History.clipdb"
     private const val mimeType = "application/octet-stream"
 
     fun write(context: Context, bytes: ByteArray, options: CloudBackupOptions): String? {

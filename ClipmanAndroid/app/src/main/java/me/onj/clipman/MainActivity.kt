@@ -1843,7 +1843,7 @@ private fun ClipmanApp(
                             .onSuccess { content ->
                                 pendingConnectionExport = content
                                 launchTrustedExternalActivity {
-                                    exportServerConnection.launch("ClipVault Server.clpconf")
+                                    exportServerConnection.launch("Paxclip Server.clpconf")
                                 }
                             }
                             .onFailure { error ->
@@ -3813,7 +3813,7 @@ private fun shareServerConnection(context: Context, content: String) {
     val directory = File(context.cacheDir, "shared-connections")
     check(directory.exists() || directory.mkdirs()) { "Could not prepare private sharing storage." }
     directory.listFiles()?.forEach { existing -> existing.delete() }
-    val file = File(directory, "ClipVault Server.clpconf")
+    val file = File(directory, "Paxclip Server.clpconf")
     file.writeText(content, Charsets.UTF_8)
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val share = Intent(Intent.ACTION_SEND).apply {

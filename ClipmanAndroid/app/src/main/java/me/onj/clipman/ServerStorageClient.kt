@@ -142,7 +142,7 @@ class ServerStorageClient(
             connection.sslSocketFactory = sslSocketFactory(privateAuthority)
         }
         connection.setRequestProperty("Authorization", "Bearer ${token.trim()}")
-        connection.setRequestProperty("User-Agent", "ClipVaultAndroid/${BuildConfig.VERSION_NAME}")
+        connection.setRequestProperty("User-Agent", "PaxclipAndroid/${BuildConfig.VERSION_NAME}")
         return connection
     }
 

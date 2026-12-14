@@ -34,7 +34,7 @@ internal object AndroidUpdateService {
             .mapNotNull { release ->
                 val version = clientVersionFromTag(release.tagName) ?: return@mapNotNull null
                 if (compareVersions(version, currentVersion) <= 0) return@mapNotNull null
-                val expectedName = "ClipVault-Android-$version.apk"
+                val expectedName = "Paxclip-Android-$version.apk"
                 val asset = release.assets.firstOrNull { it.name.equals(expectedName, ignoreCase = true) }
                     ?: return@mapNotNull null
                 AndroidUpdateCandidate(version, asset.downloadUrl, asset.digest)
@@ -54,8 +54,8 @@ internal object AndroidUpdateService {
     ): File = withContext(Dispatchers.IO) {
         val updateDirectory = File(context.cacheDir, "updates").apply { mkdirs() }
         updateDirectory.listFiles()?.forEach { it.delete() }
-        val partial = File(updateDirectory, "ClipVault-Android-${candidate.version}.apk.download")
-        val target = File(updateDirectory, "ClipVault-Android-${candidate.version}.apk")
+        val partial = File(updateDirectory, "Paxclip-Android-${candidate.version}.apk.download")
+        val target = File(updateDirectory, "Paxclip-Android-${candidate.version}.apk")
         val digest = MessageDigest.getInstance("SHA-256")
         val connection = open(candidate.downloadUrl)
         try {
