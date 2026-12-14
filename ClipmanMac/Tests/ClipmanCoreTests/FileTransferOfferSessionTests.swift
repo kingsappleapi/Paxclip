@@ -830,6 +830,60 @@ final class FileTransferOfferReceiverSessionTests: OfferSessionTestCase {
         }
     }
 
+    /// Acceptance #2 (end to end): an offer whose size estimate is unknown still completes and
+    /// writes every file.
+    func testUnknownSizeEstimateOfferCompletesEndToEnd() throws {
+        let fixture = try makeTree()
+        var plan = fixture.plan
+        plan.offer.bytesEstimate = nil
+        let destination = try temporaryDirectory()
+        let identity = makeIdentity("sender")
+        let sender = FileTransferOfferSenderSession(
+            local: identity, plan: plan, chunkProvider: fixture.chunkProvider()
+        )
+        let receiver = FileTransferOfferReceiverSession(local: makeIdentity("receiver"))
+        try runPair(sender: sender, receiver: receiver, pin: identity.pin) { _ in
+            .save(destinationDirectory: destination.path, openFolder: false)
+        }
+        XCTAssertTrue(sender.result.succeeded, sender.result.reason)
+        XCTAssertTrue(receiver.result.succeeded, receiver.result.reason)
+        XCTAssertEqual(receiver.state, .completed)
+    }
+
+    /// Keep-alive PONG must never be mistaken for an unexpected frame in either offer phase
+    /// machine (the receiver pings every 15 seconds while its dialog waits, ADR-009).
+    func testKeepAlivePongNeverDisturbsTheOfferPhases() throws {
+        let fixture = try makeTree()
+        let identity = makeIdentity("sender")
+        let pong = try control(FileTransferFrameType.pong, FTEmptyPayload())
+
+        let receiver = FileTransferOfferReceiverSession(local: makeIdentity("receiver"))
+        _ = try feedGreeting(to: receiver, pin: identity.pin)
+        _ = try receiver.feed(offerFrame(fixture.plan.offer), peerPin: identity.pin)
+        let pingOut = try receiver.feed(
+            control(FileTransferFrameType.ping, FTEmptyPayload()), peerPin: identity.pin
+        )
+        XCTAssertEqual(pingOut.first?.type, FileTransferFrameType.pong)
+        XCTAssertTrue(try receiver.feed(pong, peerPin: identity.pin).isEmpty)
+        XCTAssertFalse(receiver.isComplete, "Keep-alive must not end the pending offer")
+
+        let sender = fixture.sender(local: identity)
+        _ = try sender.start()
+        let ack = try control(
+            FileTransferFrameType.helloAck,
+            FTHelloAck(
+                mode: FileTransferProtocol.modeTransfer,
+                ok: true,
+                deviceID: makeIdentity("receiver").deviceID,
+                capabilities: FileTransferProtocol.capabilitiesV2,
+                protocolID: FileTransferProtocol.protocolIDV2
+            )
+        )
+        _ = try sender.feed(ack)
+        XCTAssertTrue(try sender.feed(pong).isEmpty)
+        XCTAssertEqual(sender.state, .offered)
+    }
+
     func testSaveAndOpenFolderFlagFlipsOnlyAtCompletion() throws {
         let fixture = try makeTree()
         let destination = try temporaryDirectory()

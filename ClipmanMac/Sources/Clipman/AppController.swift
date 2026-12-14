@@ -37,6 +37,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 	private var fileTransferPairingWindow: FileTransferPairingWindowController?
 	private var fileTransferDevicesWindow: FileTransferDevicesWindowController?
 	private var fileTransferHistoryWindow: FileTransferHistoryWindowController?
+	/// Live receiver-side direct-send dialogs keyed by transfer id, plus the one-shot unpaired
+	/// guidance panel (ADR-012.1).
+	private var directSendDialogs: [String: FileTransferOfferDialog] = [:]
+	private var unpairedHintPanel: FileTransferUnpairedHintPanel?
 	private var openManagedWindowIDs = Set<ObjectIdentifier>()
 	private var emptyActivationPending = false
     private var previousFrontmostProcessIdentifier: pid_t?
@@ -196,6 +200,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
             }
         }
         warnAboutPasswordlessServerConfiguration(initialPassword: initialPassword)
+        maybeShowUnpairedHint()
         RuntimeLogger.debug("Application launch callback completed.")
 		RuntimeLogger.debug("Quiet launch scheduled.", details: "active=\(NSApp.isActive) policy=\(NSApp.activationPolicy().rawValue)")
 		scheduleEmptyActivationDismissal()
@@ -247,6 +252,26 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         service.onLog = { message in
             RuntimeLogger.write(message)
         }
+        service.onDirectSendOffer = { [weak self] context, reply in
+            guard let self else {
+                reply(nil)
+                return
+            }
+            let defaultDirectory = FileManager.default.urls(
+                for: .downloadsDirectory, in: .userDomainMask
+            ).first ?? URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+            let dialog = FileTransferOfferDialog(context: context, defaultDirectory: defaultDirectory) { answer in
+                reply(answer)
+                self.directSendDialogs.removeValue(forKey: context.transferID)
+            }
+            self.directSendDialogs[context.transferID] = dialog
+            dialog.present()
+        }
+        service.onDirectSendOfferExpired = { [weak self] transferID in
+            guard let self else { return }
+            self.directSendDialogs[transferID]?.close()
+            self.directSendDialogs.removeValue(forKey: transferID)
+        }
         service.onChanged = { [weak self] in
             self?.updateStatusItem()
         }
@@ -259,6 +284,28 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         fileTransferDeviceName.update(settings.deviceName)
         service.apply(configuration: settings.fileTransferConfiguration)
         updateStatusItem()
+    }
+
+    /// Presents the first-launch guidance for receiving files from unpaired devices exactly once
+    /// (ADR-012.1). The panel only explains the capability; it never changes the switch.
+    private func maybeShowUnpairedHint() {
+        guard settings.fileTransferEnabled, !settings.fileTransferUnpairedHintShown else { return }
+        unpairedHintPanel = FileTransferUnpairedHintPanel.present(
+            onOpenSettings: { [weak self] in
+                self?.showPreferences(nil)
+            },
+            onAcknowledge: { [weak self] in
+                self?.markUnpairedHintShown()
+            }
+        )
+    }
+
+    /// Records that the one-shot direct-send guidance has been seen. Persisting here means both
+    /// "Got it" and opening the preferences page satisfy ADR-012.1.
+    private func markUnpairedHintShown() {
+        guard !settings.fileTransferUnpairedHintShown else { return }
+        settings.fileTransferUnpairedHintShown = true
+        try? settingsStore.save(settings)
     }
 
     private func approveFileTransferPairRequest(_ request: FileTransferPairRequest, respond: @escaping (Bool) -> Void) {
@@ -302,6 +349,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         }
         let paired = service.pairedDevices.count
         parts.append(paired == 1 ? "1 paired device." : "\(paired) paired devices.")
+        let waitingOffers = service.pendingDirectSendOffers()
+        if waitingOffers > 0 {
+            parts.append(waitingOffers == 1
+                ? "1 direct send offer is waiting for your answer."
+                : "\(waitingOffers) direct send offers are waiting for your answer.")
+        }
         let activities = service.activities()
         if let latest = activities.first, !latest.state.isEmpty {
             parts.append("\(latest.summary.isEmpty ? latest.state : latest.summary) (\(latest.state)).")
@@ -1111,6 +1164,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 
     @objc private func showPreferences(_ sender: Any?) {
         let databasePasswordAvailable = !currentDatabasePassword(for: settings.databasePath).isEmpty
+        // Entering the preferences page counts as having seen the one-shot direct-send hint, and
+        // it never changes FileTransferAllowUnpairedOffers on its own (ADR-012.1).
+        unpairedHintPanel?.close()
+        unpairedHintPanel = nil
+        if !settings.fileTransferUnpairedHintShown {
+            settings.fileTransferUnpairedHintShown = true
+            try? settingsStore.save(settings)
+        }
         if preferencesWindow == nil {
             preferencesWindow = PreferencesWindowController(
                 settings: settings,

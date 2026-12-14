@@ -85,4 +85,30 @@ final class FileTransferStreamScannerTests: XCTestCase {
         let reindexed = FileTransferStreamManifest.assignIndexes(flat)
         XCTAssertEqual(FileTransferManifestDigest2.digest(reindexed), plan.manifestEnd.manifestDigest)
     }
+
+    /// Acceptance #2: a sparse 3 GiB file is scanned stat-only with Int64 totals, and an offer
+    /// whose size estimate is unknown passes validation without any free-space prerequisite.
+    func testThreeGibibyteSparseFileUsesInt64TotalsAndSkipsSpaceEstimate() throws {
+        let directory = try makeTemporaryDirectory()
+        let big = directory.appendingPathComponent("big.bin")
+        FileManager.default.createFile(atPath: big.path, contents: nil)
+        let handle = try FileHandle(forWritingTo: big)
+        try handle.truncate(atOffset: 3 * 1024 * 1024 * 1024)
+        try handle.close()
+
+        let now: Int64 = 1_790_000_000_000
+        let plan = try FileTransferStreamScanner.scan(
+            paths: [big],
+            chunkSize: 4 * 1024 * 1024,
+            limits: FileTransferLimits.limitsV2(),
+            now: now
+        )
+        XCTAssertEqual(plan.totalBytes, 3 * 1024 * 1024 * 1024)
+        XCTAssertEqual(plan.manifestEnd.totalBytes, 3 * 1024 * 1024 * 1024)
+        XCTAssertEqual(plan.manifestEnd.totalFiles, 1)
+
+        var offer = plan.offer
+        offer.bytesEstimate = nil
+        XCTAssertNil(offer.validate(limits: FileTransferLimits.limitsV2(), now: now, availableBytes: 0))
+    }
 }

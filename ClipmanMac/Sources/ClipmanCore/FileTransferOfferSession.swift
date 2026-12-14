@@ -116,6 +116,10 @@ public final class FileTransferOfferSenderSession: @unchecked Sendable {
         if frame.type == FileTransferFrameType.ping {
             return [try pong()]
         }
+        // Keep-alive traffic from the peer never changes the phase machine.
+        if frame.type == FileTransferFrameType.pong {
+            return []
+        }
         // A cancel from the peer terminates the session immediately, regardless of phase.
         if frame.type == FileTransferFrameType.cancel {
             state = .cancelled
@@ -403,6 +407,9 @@ public final class FileTransferOfferReceiverSession: @unchecked Sendable {
     /// Set after a successful save-and-open answer, so the app reveals the folder exactly once.
     public private(set) var shouldOpenFolder = false
     public var publishedRoot: String { writer?.rootPath ?? "" }
+    /// Parts left behind by a failed or cancelled save; the service records these so they can be
+    /// swept after the retention window (ADR-006).
+    public var abandonedPartPaths: [String] { writer?.abandonedPartPaths() ?? [] }
 
     public init(
         local: FTPairingEndpointIdentity,
@@ -424,6 +431,10 @@ public final class FileTransferOfferReceiverSession: @unchecked Sendable {
         if frame.type == FileTransferFrameType.ping {
             guard phase != .done else { return [] }
             return [try pong()]
+        }
+        // A peer's keep-alive answer is not part of the offer state machine.
+        if frame.type == FileTransferFrameType.pong {
+            return []
         }
         switch phase {
         case .awaitHello:

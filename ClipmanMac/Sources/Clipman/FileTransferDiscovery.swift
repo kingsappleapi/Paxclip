@@ -10,6 +10,8 @@ public struct FileTransferDiscoveredPeer: Sendable, Equatable {
     public var address: String
     public var port: Int
     public var proto: String
+    /// Capability tokens from the TXT record (`cap=...`). Empty for peers that only speak v1.
+    public var caps: [String]
     public var lastSeenUnixMs: Int64
 
     public init() {
@@ -19,8 +21,12 @@ public struct FileTransferDiscoveredPeer: Sendable, Equatable {
         address = ""
         port = 0
         proto = ""
+        caps = []
         lastSeenUnixMs = 0
     }
+
+    /// True when the peer advertises the `file-transfer/2` offer capability.
+    public var supportsDirectSend: Bool { caps.contains(FileTransferProtocol.capabilityOffer) }
 }
 
 /// Finds other Paxclip devices on the LAN without a new dependency. It advertises the service name
@@ -64,6 +70,8 @@ public final class FileTransferDiscovery: @unchecked Sendable {
     private var socketFD: Int32 = -1
     private var servicePort = 0
     private var deviceID = ""
+    /// Advertised TXT capability tokens; the app sets `[offer]` when direct send is available.
+    public var capabilities: [String] = []
     private var nameProvider: (@Sendable () -> String)?
     private var nextAnnounceAt = Date.distantPast
     private var nextQueryAt = Date.distantPast
@@ -321,13 +329,24 @@ public final class FileTransferDiscovery: @unchecked Sendable {
         guard instance.localizedCaseInsensitiveContains(FileTransferProtocol.serviceType) else { return false }
         guard let texts = textRecords[instance], let id = texts["id"], !id.isEmpty else { return false }
         guard id.caseInsensitiveCompare(deviceID) != .orderedSame else { return false }
-        if let version = texts["v"], version != FileTransferProtocol.protocolID { return false }
+        // Both protocol generations share the `_clipman-file._tcp` service: a v2-only peer still
+        // appears in the device list, while a peer advertising anything else is not ours (§5.4).
+        if let version = texts["v"],
+           version != FileTransferProtocol.protocolID,
+           version != FileTransferProtocol.protocolIDV2 {
+            return false
+        }
 
         var peer = peerTable[instance] ?? FileTransferDiscoveredPeer()
         let previous = peer
         peer.instance = instance
         peer.deviceID = id
         peer.proto = texts["v"] ?? ""
+        if let capList = texts["cap"], !capList.isEmpty {
+            peer.caps = capList.split(separator: ",").map(String.init).filter { !$0.isEmpty }
+        } else {
+            peer.caps = []
+        }
         peer.name = texts["name"].flatMap { $0.isEmpty ? nil : $0 } ?? Self.name(fromInstance: instance)
         if let service = serviceRecords[instance] {
             peer.port = service.port
@@ -420,7 +439,8 @@ public final class FileTransferDiscovery: @unchecked Sendable {
         port: Int,
         deviceID: String,
         name: String,
-        address: String
+        address: String,
+        capabilities: [String] = []
     ) -> Data {
         var message = FileTransferDnsMessage()
         message.id = id
@@ -453,7 +473,9 @@ public final class FileTransferDiscovery: @unchecked Sendable {
         txt.type = FileTransferDnsRecord.typeTxt
         txt.recordClass = 1
         txt.ttl = 120
+        // Keep the three v1 keys first so older implementations keep decoding the record.
         txt.texts = ["v=" + FileTransferProtocol.protocolID, "id=" + deviceID, "name=" + name]
+            + capabilities.filter { !$0.isEmpty }.map { "cap=" + $0 }
         message.answers.append(txt)
 
         if !address.isEmpty {
@@ -482,7 +504,8 @@ public final class FileTransferDiscovery: @unchecked Sendable {
             port: servicePort,
             deviceID: deviceID,
             name: safe,
-            address: Self.localAddress() ?? ""
+            address: Self.localAddress() ?? "",
+            capabilities: capabilities
         )
     }
 

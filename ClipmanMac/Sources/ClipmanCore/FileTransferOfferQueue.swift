@@ -53,6 +53,8 @@ public final class FileTransferOfferQueue: @unchecked Sendable {
     public static let perDeviceWindowMilliseconds: Int64 = 60_000
     public static let keepAliveMilliseconds: Int64 = 15_000
 
+    public init() {}
+
     private let lock = NSLock()
     private var pending: [String: FileTransferPendingOffer] = [:]
     private var recentByDevice: [String: [Int64]] = [:]

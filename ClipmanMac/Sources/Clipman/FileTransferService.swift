@@ -1,3 +1,4 @@
+import AppKit
 import ClipmanCore
 import Darwin
 import Foundation
@@ -17,6 +18,9 @@ public struct FileTransferServiceConfiguration: Equatable, Sendable {
     public var retentionHours: Int
     public var maxConcurrentTransfers: Int
     public var listenPort: Int
+    /// Whether an unpaired device may ask for a direct-send confirmation. Off by default so only
+    /// paired devices can send anything (ADR-008).
+    public var allowUnpairedOffers: Bool
 
     public init(
         enabled: Bool = false,
@@ -28,7 +32,8 @@ public struct FileTransferServiceConfiguration: Equatable, Sendable {
         cacheMaxBytes: Int64 = FileTransferCache.defaultMaximumBytes,
         retentionHours: Int = 24,
         maxConcurrentTransfers: Int = 2,
-        listenPort: Int = 0
+        listenPort: Int = 0,
+        allowUnpairedOffers: Bool = false
     ) {
         self.enabled = enabled
         self.autoReceive = autoReceive
@@ -40,9 +45,36 @@ public struct FileTransferServiceConfiguration: Equatable, Sendable {
         self.retentionHours = retentionHours
         self.maxConcurrentTransfers = max(1, min(8, maxConcurrentTransfers))
         self.listenPort = listenPort
+        self.allowUnpairedOffers = allowUnpairedOffers
     }
 
     public static let `default` = FileTransferServiceConfiguration()
+}
+
+/// Outcome of an explicit `queueDirectSend` call. A declined offer is reported as its own case
+/// instead of being folded into "failed" so the UI can explain that nothing was sent.
+public struct FileTransferDirectSendResult: Sendable, Equatable {
+    public enum Outcome: String, Sendable, Equatable {
+        case completed
+        case declined
+        case failed
+    }
+
+    public var outcome: Outcome
+    public var reason: String
+    public var message: String
+
+    public static func completed() -> FileTransferDirectSendResult {
+        FileTransferDirectSendResult(outcome: .completed, reason: "", message: "")
+    }
+
+    public static func declined(_ reason: String, _ message: String) -> FileTransferDirectSendResult {
+        FileTransferDirectSendResult(outcome: .declined, reason: reason, message: message)
+    }
+
+    public static func failed(_ reason: String, _ message: String) -> FileTransferDirectSendResult {
+        FileTransferDirectSendResult(outcome: .failed, reason: reason, message: message)
+    }
 }
 
 /// One visible transfer. Kept in memory only; durable progress lives in the cache's task record.
@@ -92,6 +124,47 @@ private final class ReceiverBox: @unchecked Sendable {
     var receiver: FileTransferReceiver?
 }
 
+/// One in-flight v2 receive. Owns the session, its connection and the serial write queue so a
+/// dialog answer never interleaves bytes with the receiving loop.
+private final class OfferReceiveContext: @unchecked Sendable {
+    let session: FileTransferOfferReceiverSession
+    let connection: FileTransferConnection
+    let peerPin: String
+    let writeQueue = DispatchQueue(label: "app.paxclip.filetransfer.offer-write")
+    /// Sends PING while the dialog is open so an idle offer is never mistaken for a dropped
+    /// connection (ADR-009). Cancelled as soon as the offer is resolved or expires.
+    var keepAlive: Task<Void, Never>?
+
+    init(session: FileTransferOfferReceiverSession, connection: FileTransferConnection, peerPin: String) {
+        self.session = session
+        self.connection = connection
+        self.peerPin = peerPin
+    }
+}
+
+/// Mutable file handles shared with the `@Sendable` chunk provider. The sender loop is the only
+/// caller, so a lock keeps the closure concurrency-clean without changing the v1 path.
+private final class DirectSendHandles: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [Int: FileHandle] = [:]
+
+    func handle(_ index: Int, _ creator: () throws -> FileHandle) throws -> FileHandle {
+        lock.lock()
+        defer { lock.unlock() }
+        if let existing = storage[index] { return existing }
+        let created = try creator()
+        storage[index] = created
+        return created
+    }
+
+    func closeAll() {
+        lock.lock()
+        defer { lock.unlock() }
+        for handle in storage.values { try? handle.close() }
+        storage.removeAll()
+    }
+}
+
 /// Wires the clipboard, the LAN endpoint and the cache together. Copying files queues a transfer to
 /// the paired device; receiving publishes the verified files to the clipboard. Everything is opt-in
 /// and inert while `enabled` is off.
@@ -102,6 +175,13 @@ public final class FileTransferService: @unchecked Sendable {
     public var onPaired: (@MainActor (FTPairingResult) -> Void)?
     public var onLog: (@MainActor (String) -> Void)?
     public var onChanged: (@MainActor () -> Void)?
+    /// Presents one inbound `file-transfer/2` offer on the main actor. The reply carries the
+    /// user's answer, or nil when the dialog was dismissed without choosing.
+    public var onDirectSendOffer: (
+        @MainActor (FileTransferOfferRequestContext, @escaping @MainActor (FileTransferOfferAnswer?) -> Void) -> Void
+    )?
+    /// Tells the presentation layer to close the dialog for a transfer whose offer expired.
+    public var onDirectSendOfferExpired: (@MainActor (String) -> Void)?
 
     let dataDirectory: URL
     private let deviceNameProvider: @Sendable () -> String
@@ -126,6 +206,16 @@ public final class FileTransferService: @unchecked Sendable {
     private var lastPublishedPathsAt = Date.distantPast
     private var lastPublishedText = ""
     private var lastPublishedTextAt = Date.distantPast
+    /// Receiver-side admission state for `file-transfer/2`: the pending-offer queue, the
+    /// unpaired-peer session grants, and the live sessions waiting on a dialog.
+    private let offerQueue = FileTransferOfferQueue()
+    private let sessionGrant = FileTransferSessionGrant()
+    private var activeOffers: [String: OfferReceiveContext] = [:]
+    private var offerExpirationTimer: Task<Void, Never>?
+    private let offerLock = NSLock()
+    /// Local-only ledger of `*.clipvault-part` files left by interrupted direct sends.
+    private let pendingParts: FileTransferPendingPartsStore
+    private var lastPendingPartsSweepUnixMs: Int64 = 0
 
     init(
         dataDirectory: URL,
@@ -136,6 +226,10 @@ public final class FileTransferService: @unchecked Sendable {
         self.deviceNameProvider = deviceNameProvider
         self.machineName = Host.current().localizedName ?? ProcessInfo.processInfo.hostName
         self.identityStore = identityStore
+        self.pendingParts = FileTransferPendingPartsStore(
+            fileURL: dataDirectory.appendingPathComponent("file-transfer-pending.json")
+        )
+        try? pendingParts.load()
     }
 
     public var pairedDevices: [FileTransferPairedDevice] {
@@ -160,6 +254,12 @@ public final class FileTransferService: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return activitySnapshots.values.sorted { $0.updatedUnixMs > $1.updatedUnixMs }
+    }
+
+    /// Inbound `file-transfer/2` offers waiting for the user's answer. Shown on the preferences
+    /// page so a pending prompt is never invisible (ADR-009).
+    public func pendingDirectSendOffers() -> Int {
+        offerQueue.pendingCount()
     }
 
     /// Devices advertising the file clipboard nearby, ordered by name. Empty while discovery is
@@ -206,6 +306,7 @@ public final class FileTransferService: @unchecked Sendable {
                 self.pairing?.stopListening()
                 self.pairing = nil
                 self.stopDiscoveryLocked()
+                self.stopOfferExpirationTimerLocked()
                 self.listenerPort = nil
             }
             self.reconcileDiscoveryLocked()
@@ -358,6 +459,253 @@ public final class FileTransferService: @unchecked Sendable {
         }
     }
 
+    // MARK: - Direct send (file-transfer/2)
+
+    /// Explicitly sends one selection to a chosen device over the v2 offer protocol. There is no
+    /// silent fallback to the v1 path: an unreachable or unpaired target fails with a readable
+    /// reason so the caller can explain what to fix.
+    @discardableResult
+    public func queueDirectSend(urls: [URL], deviceID: String) async -> FileTransferDirectSendResult {
+        let identity = queue.sync { self.bootstrapIdentityLocked(); return self.identity }
+        let config = queue.sync { self.configuration }
+        let trust = queue.sync { self.trustStore }
+        guard let identity, let trust else {
+            return .failed("not_enabled", "Turn on cross-device file clipboard before sending files.")
+        }
+        guard config.enabled else {
+            return .failed("receive_disabled", "Cross-device file clipboard is turned off on this Mac.")
+        }
+        let resolvedTarget: FileTransferPairedDevice
+        if let paired = trust.findByID(deviceID) {
+            resolvedTarget = paired
+        } else {
+            // Unknown device: only usable when the user explicitly allowed unpaired offers, and
+            // only if discovery currently knows where to reach it (ADR-008).
+            let discovered = queue.sync { self.discovery?.find(deviceID: deviceID) }
+            guard config.allowUnpairedOffers,
+                  let discovered,
+                  !discovered.address.isEmpty, discovered.port > 0 else {
+                if config.allowUnpairedOffers {
+                    return .failed(
+                        "peer_unavailable",
+                        "This device is not paired with Paxclip here, and its address was not found on this network."
+                    )
+                }
+                return .failed(
+                    "pair_required",
+                    "This device is not paired with Paxclip here. Pair it in File transfer settings first."
+                )
+            }
+            resolvedTarget = FileTransferPairedDevice(
+                deviceID: deviceID,
+                name: discovered.name.isEmpty ? "Paxclip" : discovered.name,
+                certificatePin: "",
+                address: discovered.address,
+                port: discovered.port
+            )
+        }
+        let target = resolvedTarget
+        guard !target.address.isEmpty, target.port > 0 else {
+            return .failed("peer_unavailable", "\(target.name) has no reachable address. Pair it again in File transfer settings.")
+        }
+
+        let transferID = FileTransferManifest.newTransferID()
+        let startedUnixMs = FileTransferProtocol.nowUnixMs()
+        updateActivityLocked(transferID) { activity in
+            activity.direction = FileTransferTaskRecord.directionSend
+            activity.peerName = target.name
+            activity.state = FileTransferTaskState.offered.wireValue
+            activity.summary = urls.count == 1 ? urls[0].lastPathComponent : "\(urls.count) items"
+        }
+
+        do {
+            let plan = try FileTransferStreamScanner.scan(paths: urls, limits: FileTransferLimits.limitsV2())
+            let result = try await runDirectSend(plan, to: target, identity: identity)
+            switch result {
+            case .completed:
+                updateActivityLocked(transferID) { activity in
+                    activity.state = FileTransferTaskState.completed.wireValue
+                    activity.bytesTransferred = plan.totalBytes
+                    activity.entriesCompleted = Int(plan.totalFiles)
+                    activity.totalEntries = Int(plan.totalFiles + plan.totalDirectories)
+                    activity.errorMessage = ""
+                }
+                recordDirectSendHistory(
+                    transferID: transferID, plan: plan, target: target,
+                    succeeded: true, failureMessage: "", startedUnixMs: startedUnixMs
+                )
+                log("Sent \(plan.totalFiles) file(s) to \(target.name).")
+            case .declined(let reason, let message):
+                updateActivityLocked(transferID) { activity in
+                    activity.state = FileTransferTaskState.declined.wireValue
+                    activity.errorMessage = message
+                }
+                recordDirectSendHistory(
+                    transferID: transferID, plan: plan, target: target,
+                    succeeded: false, failureMessage: message, startedUnixMs: startedUnixMs
+                )
+                setLastErrorLocked(message)
+            case .failed(let reason, let message):
+                updateActivityLocked(transferID) { activity in
+                    activity.state = FileTransferTaskState.failed.wireValue
+                    activity.errorMessage = message
+                }
+                recordDirectSendHistory(
+                    transferID: transferID, plan: plan, target: target,
+                    succeeded: false, failureMessage: message, startedUnixMs: startedUnixMs
+                )
+                setLastErrorLocked(message)
+            }
+            notifyChange()
+            switch result {
+            case .completed: return .completed()
+            case .declined(_, let message): return .declined("user_declined", message)
+            case .failed(let reason, let message): return .failed(reason, message)
+            }
+        } catch {
+            let message = error.localizedDescription
+            updateActivityLocked(transferID) { activity in
+                activity.state = FileTransferTaskState.failed.wireValue
+                activity.errorMessage = message
+            }
+            recordDirectSendHistory(
+                transferID: transferID, plan: nil, target: target,
+                succeeded: false, failureMessage: message, startedUnixMs: startedUnixMs
+            )
+            setLastErrorLocked(message)
+            notifyChange()
+            return .failed("direct_send_failed", message)
+        }
+    }
+
+    private enum DirectSendOutcome {
+        case completed
+        case declined(reason: String, message: String)
+        case failed(reason: String, message: String)
+    }
+
+    /// Drives one v2 sender session end to end. The offer is sent first and nothing reads the
+    /// sources until the receiver answers `accepted`.
+    private func runDirectSend(
+        _ plan: FileTransferStreamPlan,
+        to target: FileTransferPairedDevice,
+        identity: FileTransferIdentity
+    ) async throws -> DirectSendOutcome {
+        guard let secIdentity = identity.secIdentity else { throw FileTransferTransportError.notReady }
+        let port = UInt16(exactly: target.port) ?? 0
+        guard port > 0, !target.address.isEmpty else { throw FileTransferProtocolError("peer_unavailable") }
+        let local = FTPairingEndpointIdentity(pin: identity.pin, name: identity.name)
+        // An unpaired target has no stored pin yet: accept the well-formed peer certificate for
+        // this session (TOFU-per-session) instead of pinning an empty string.
+        let policy = FileTransferTLSPolicy(
+            localIdentity: secIdentity,
+            pinnedPeer: target.certificatePin.isEmpty ? nil : target.certificatePin,
+            requireClientCertificate: true
+        )
+        let connection = try FileTransferConnector.connect(host: target.address, port: port, policy: policy)
+        defer { connection.cancel() }
+        try await start(connection)
+
+        let handles = DirectSendHandles()
+        defer { handles.closeAll() }
+        let sender = FileTransferOfferSenderSession(local: local, plan: plan) { entryIndex, chunkIndex in
+            try Self.readPlanChunk(plan: plan, handles: handles, entryIndex: entryIndex, chunkIndex: chunkIndex)
+        }
+
+        var outgoing = try sender.start()
+        while !sender.isComplete {
+            if let frame = outgoing.first {
+                outgoing.removeFirst()
+                try await send(frame, on: connection)
+                continue
+            }
+            if sender.offerWaitExpired(), sender.state != .completed {
+                throw FileTransferProtocolError("offer_timeout")
+            }
+            guard let reply = try await read(from: connection) else {
+                throw FileTransferTransportError.connectionClosed
+            }
+            outgoing.append(contentsOf: try sender.feed(reply))
+            switch sender.state {
+            case .declined:
+                return .declined(reason: sender.result.reason, message: sender.result.message)
+            case .failed, .cancelled:
+                return .failed(
+                    reason: sender.result.reason.isEmpty ? "transfer_failed" : sender.result.reason,
+                    message: sender.result.message
+                )
+            default:
+                break
+            }
+        }
+        guard sender.result.succeeded else {
+            return .failed(reason: sender.result.reason.isEmpty ? "transfer_failed" : sender.result.reason,
+                           message: sender.result.message)
+        }
+        try? trustStore?.noteAddress(deviceID: target.deviceID, address: target.address, port: target.port)
+        return .completed
+    }
+
+    private static func readPlanChunk(
+        plan: FileTransferStreamPlan,
+        handles: DirectSendHandles,
+        entryIndex: Int,
+        chunkIndex: Int
+    ) throws -> Data {
+        guard entryIndex >= 0, entryIndex < plan.entries.count,
+              let source = plan.sources[entryIndex] else {
+            throw FileTransferProtocolError("source_missing")
+        }
+        let entry = plan.entries[entryIndex]
+        if entry.isDirectory { return Data() }
+        let total = entry.size
+        let width = Int64(max(1, plan.offer.chunkSize))
+        let expectedLength = Int(min(width, max(0, total - Int64(chunkIndex) * width)))
+        let handle = try handles.handle(entryIndex) {
+            try FileHandle(forReadingFrom: source)
+        }
+        let offset = UInt64(chunkIndex) * UInt64(plan.offer.chunkSize)
+        if (try? handle.offset()) ?? 0 != offset {
+            try handle.seek(toOffset: offset)
+        }
+        let data = try handle.read(upToCount: expectedLength) ?? Data()
+        guard data.count == expectedLength else { throw FileTransferProtocolError("source_changed") }
+        return data
+    }
+
+    private func recordDirectSendHistory(
+        transferID: String,
+        plan: FileTransferStreamPlan?,
+        target: FileTransferPairedDevice,
+        succeeded: Bool,
+        failureMessage: String,
+        startedUnixMs: Int64
+    ) {
+        lock.lock()
+        let activity = activitySnapshots[transferID]
+        lock.unlock()
+        var entry = FileTransferHistoryEntry()
+        entry.id = transferID
+        entry.direction = FileTransferTaskRecord.directionSend
+        entry.peerDeviceID = target.deviceID
+        entry.peerName = target.name
+        entry.summary = activity?.summary ?? plan?.offer.rootName ?? ""
+        entry.fileCount = Int(plan?.totalFiles ?? 0)
+        entry.totalBytes = activity?.bytesTransferred ?? plan?.totalBytes ?? 0
+        entry.state = succeeded
+            ? FileTransferTaskState.completed.wireValue
+            : (activity?.state.isEmpty == false ? activity!.state : FileTransferTaskState.failed.wireValue)
+        entry.errorMessage = succeeded ? "" : failureMessage
+        entry.startedUnixMs = startedUnixMs
+        entry.finishedUnixMs = FileTransferProtocol.nowUnixMs()
+        entry.peakBytesPerSecond = Self.peakBytesPerSecond(
+            bytes: entry.totalBytes,
+            startedUnixMs: entry.startedUnixMs,
+            finishedUnixMs: entry.finishedUnixMs
+        )
+        queue.sync { self.historyStore }?.add(entry)
+    }
+
     // MARK: - Infrastructure
 
     private func bootstrapIdentityLocked() {
@@ -414,6 +762,46 @@ public final class FileTransferService: @unchecked Sendable {
                 log("Paxclip could not start the file-transfer listener: \(error.localizedDescription)")
             }
         }
+        sweepExpiredPendingPartsLocked()
+        startOfferExpirationTimerLocked()
+    }
+
+    /// Deletes parts whose retention window has passed. Called at startup and then about hourly,
+    /// so an interrupted save cannot linger in a user folder forever (ADR-006).
+    private func sweepExpiredPendingPartsLocked() {
+        let retentionMilliseconds = Int64(max(1, configuration.retentionHours)) * 3_600_000
+        let removed = pendingParts.sweep(retentionMilliseconds: retentionMilliseconds)
+        lastPendingPartsSweepUnixMs = FileTransferProtocol.nowUnixMs()
+        if !removed.isEmpty {
+            log("Cleaned up \(removed.count) unfinished direct send(s) older than the retention period.")
+        }
+    }
+
+    /// Reclaims expired offers once per second: the dialog closes and the sender is told the offer
+    /// lapsed, so nothing half-accepted survives past its 60-second lifetime (ADR-009).
+    private func startOfferExpirationTimerLocked() {
+        offerExpirationTimer?.cancel()
+        let task = Task.detached(priority: .utility) { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard let self else { return }
+                let expired = self.offerQueue.expireOffers()
+                for item in expired {
+                    await self.expireActiveDirectSend(item)
+                }
+                self.sessionGrant.revokeExpired()
+                let now = FileTransferProtocol.nowUnixMs()
+                if now - self.lastPendingPartsSweepUnixMs >= 3_600_000 {
+                    self.sweepExpiredPendingPartsLocked()
+                }
+            }
+        }
+        offerExpirationTimer = task
+    }
+
+    private func stopOfferExpirationTimerLocked() {
+        offerExpirationTimer?.cancel()
+        offerExpirationTimer = nil
     }
 
     /// Advertises this device while the listener is up, so nearby Clipman installs can list it.
@@ -425,6 +813,8 @@ public final class FileTransferService: @unchecked Sendable {
         bootstrapIdentityLocked()
         guard let identity else { return }
         let found = FileTransferDiscovery()
+        // Advertise the v2 capability so peers know they can ask this Mac for a direct send.
+        found.capabilities = [FileTransferProtocol.capabilityOffer]
         found.onChanged = { [weak self] in
             self?.notifyChange()
         }
@@ -476,6 +866,9 @@ public final class FileTransferService: @unchecked Sendable {
                 self?.notifyChange()
                 self?.onPaired?(result)
             }
+        }
+        service.onOffer = { [weak self] connection, pin, hello in
+            self?.handleInboundDirectSend(connection, peerPin: pin, hello: hello)
         }
         service.onLog = { [weak self] message in
             self?.log(message)
@@ -817,6 +1210,343 @@ public final class FileTransferService: @unchecked Sendable {
     }
 
     // MARK: - Receiving
+
+    /// Entry point for an inbound `file-transfer/2` offer. The TLS identity is already verified by
+    /// the pairing layer; this method applies the ADR-007 gate, the ADR-011 pin binding and then
+    /// hands the connection to a receiver session.
+    private func handleInboundDirectSend(
+        _ connection: FileTransferConnection,
+        peerPin: String,
+        hello: FileTransferFrame
+    ) {
+        Task.detached(priority: .utility) { [weak self] in
+            guard let self else { return }
+            do {
+                try await self.receiveDirectSend(connection, peerPin: peerPin, hello: hello)
+            } catch {
+                self.log("Inbound direct send failed: \(error.localizedDescription)")
+                try? await self.sendErrorFrame(on: connection, reason: "connection_failed", message: "The transfer could not finish.")
+                connection.cancel()
+            }
+        }
+    }
+
+    private func receiveDirectSend(
+        _ connection: FileTransferConnection,
+        peerPin: String,
+        hello greeting: FileTransferFrame
+    ) async throws {
+        let config = queue.sync { self.configuration }
+        let identity = queue.sync { self.identity }
+        let trust = queue.sync { self.trustStore }
+        let cache = queue.sync { self.cache }
+        guard let identity, let trust, let cache else {
+            try await send(FTHelloAck.refusal(
+                mode: FileTransferProtocol.modeOffer, reason: "receive_disabled",
+                message: "This device is not accepting files."
+            ).frame(ofType: FileTransferFrameType.helloAck), on: connection)
+            return
+        }
+        guard config.enabled else {
+            try await send(FTHelloAck.refusal(
+                mode: FileTransferProtocol.modeOffer, reason: "receive_disabled",
+                message: "Cross-device file clipboard is turned off on this Mac."
+            ).frame(ofType: FileTransferFrameType.helloAck), on: connection)
+            return
+        }
+        guard greeting.type == FileTransferFrameType.hello else {
+            try await sendErrorFrame(on: connection, reason: "hello_missing", message: "The connecting device did not identify itself.")
+            return
+        }
+        let hello = try FileTransferControl.decode(FTHello.self, from: greeting)
+        guard hello.protocolID == FileTransferProtocol.protocolIDV2 else {
+            try await send(FTHelloAck.refusal(
+                mode: FileTransferProtocol.modeOffer, reason: "unsupported_protocol",
+                message: "The connecting device used an unsupported protocol version."
+            ).frame(ofType: FileTransferFrameType.helloAck), on: connection)
+            return
+        }
+        guard hello.mode == FileTransferProtocol.modeOffer else {
+            try await send(FTHelloAck.refusal(
+                mode: FileTransferProtocol.modeOffer, reason: "pairing_unsupported",
+                message: "The connecting device requested an unsupported mode."
+            ).frame(ofType: FileTransferFrameType.helloAck), on: connection)
+            return
+        }
+        let deviceID = FileTransferCertificate.deviceID(forPin: peerPin)
+        let isPaired = trust.findByPin(peerPin) != nil
+        let gate = FileTransferPeerGate.decide(
+            isPaired: isPaired,
+            allowUnpairedOffers: config.allowUnpairedOffers,
+            mode: hello.mode,
+            protocolID: hello.protocolID
+        )
+        guard gate != .denied else {
+            try await send(FTHelloAck.refusal(
+                mode: FileTransferProtocol.modeOffer, reason: "pair_required",
+                message: "This device is not paired with Paxclip here. Pair it in File transfer settings first."
+            ).frame(ofType: FileTransferFrameType.helloAck), on: connection)
+            return
+        }
+        // ADR-011: the sender's declared device id must match the certificate that authenticated
+        // the connection, otherwise a stolen or replayed greeting could reach the dialog.
+        guard !hello.deviceID.isEmpty,
+              hello.deviceID.caseInsensitiveCompare(deviceID) == .orderedSame else {
+            try await send(FTHelloAck.refusal(
+                mode: FileTransferProtocol.modeOffer, reason: "device_id_mismatch",
+                message: "The sender's identity does not match its certificate."
+            ).frame(ofType: FileTransferFrameType.helloAck), on: connection)
+            return
+        }
+
+        try await start(connection)
+        var handedOffCleanly = false
+        defer { if !handedOffCleanly { connection.cancel() } }
+
+        let startedUnixMs = FileTransferProtocol.nowUnixMs()
+        let local = FTPairingEndpointIdentity(pin: identity.pin, name: identity.name)
+        // The trust lookup runs inside a `@Sendable` session closure, so hand it a snapshot of
+        // the paired pins instead of the store itself.
+        let trustedPins = Set(trust.snapshot().map(\.certificatePin))
+        let session = FileTransferOfferReceiverSession(
+            local: local,
+            limits: FileTransferLimits.limitsV2(),
+            peerAddress: connection.remoteAddress,
+            trustLookup: { pin in trustedPins.contains(pin) }
+        )
+
+        updateActivityLocked(hello.transferID ?? "") { activity in
+            activity.direction = FileTransferTaskRecord.directionReceive
+            activity.peerName = hello.deviceName
+            activity.state = FileTransferTaskState.offered.wireValue
+            activity.summary = hello.transferID ?? ""
+        }
+
+        session.onPresentOffer = { [weak self] context, _ in
+            self?.admitDirectSendOffer(context, session: session, connection: connection, peerPin: peerPin)
+        }
+        session.onFinished = { [weak self] result in
+            let id = session.offer?.transferID ?? ""
+            Task { [weak self] in
+                await self?.finishDirectSendReceive(
+                    session: session, result: result, transferID: id,
+                    peerDeviceID: deviceID, peerPin: peerPin, startedUnixMs: startedUnixMs
+                )
+            }
+        }
+
+        let context = OfferReceiveContext(session: session, connection: connection, peerPin: peerPin)
+        var outgoing = try session.feed(greeting, peerPin: peerPin)
+        while !session.isComplete {
+            for frame in outgoing {
+                await sendSerialized(frame, context: context)
+            }
+            if session.isComplete { break }
+            guard let frame = try await read(from: connection) else {
+                throw FileTransferTransportError.connectionClosed
+            }
+            outgoing = try session.feed(frame, peerPin: peerPin)
+        }
+        if session.result.succeeded {
+            handedOffCleanly = true
+            await waitForRemoteClose(connection)
+        }
+        notifyChange()
+    }
+
+    /// Admission control for one valid offer (ADR-009). A busy queue answers the frozen `busy`
+    /// reason; the per-device window drops the excess silently so a misbehaving peer gets no
+    /// feedback loop.
+    private func admitDirectSendOffer(
+        _ context: FileTransferOfferRequestContext,
+        session: FileTransferOfferReceiverSession,
+        connection: FileTransferConnection,
+        peerPin: String
+    ) {
+        let decision = offerQueue.enqueue(
+            transferID: context.transferID,
+            deviceID: context.deviceID,
+            deviceName: context.deviceName,
+            address: context.address,
+            certificatePin: context.certificatePin,
+            offer: context.offer
+        )
+        switch decision {
+        case .present(let record):
+            let receiveContext = OfferReceiveContext(session: session, connection: connection, peerPin: peerPin)
+            receiveContext.keepAlive = startDialogKeepAlive(receiveContext)
+            offerLock.withLock {
+                activeOffers[record.transferID] = receiveContext
+            }
+            Task { @MainActor [weak self] in
+                self?.onDirectSendOffer?(context) { answer in
+                    Task { [weak self] in
+                        await self?.resolvePendingDirectSend(record.transferID, answer: answer)
+                    }
+                }
+            }
+        case .busy:
+            Task { [weak self] in
+                await self?.resolvePendingDirectSend(
+                    context.transferID,
+                    answer: .decline(reason: "busy")
+                )
+            }
+        case .tooManyOffers:
+            session.cancel()
+            connection.cancel()
+        }
+    }
+
+    private func resolvePendingDirectSend(_ transferID: String, answer: FileTransferOfferAnswer?) async {
+        let context = offerLock.withLock({ activeOffers[transferID] })
+        guard let context else { return }
+        context.keepAlive?.cancel()
+        if case .save = answer {
+            // A Save grants this unpaired peer a memory-only 15-minute pass (ADR-007).
+            sessionGrant.grant(pin: context.peerPin)
+        }
+        let frames = try? context.session.resolveOffer(answer, peerPin: context.peerPin)
+        offerQueue.markResolved(transferID)
+        for frame in frames ?? [] {
+            await sendSerialized(frame, context: context)
+        }
+    }
+
+    private func expireActiveDirectSend(_ item: FileTransferPendingOffer) async {
+        let context = offerLock.withLock({ activeOffers.removeValue(forKey: item.transferID) })
+        guard let context else { return }
+        context.keepAlive?.cancel()
+        let frames = try? context.session.expireOffer()
+        for frame in frames ?? [] {
+            await sendSerialized(frame, context: context)
+        }
+        await MainActor.run { [weak self] in
+            self?.onDirectSendOfferExpired?(item.transferID)
+        }
+    }
+
+    private func finishDirectSendReceive(
+        session: FileTransferOfferReceiverSession,
+        result: FileTransferTransferResult,
+        transferID: String,
+        peerDeviceID: String,
+        peerPin: String,
+        startedUnixMs: Int64
+    ) async {
+        let context = offerLock.withLock({ activeOffers.removeValue(forKey: transferID) })
+        context?.keepAlive?.cancel()
+
+        if result.succeeded {
+            // Direct delivery (ADR-006): the files already sit in the folder the user picked.
+            // They never enter the clipboard cache and are never written to the clipboard;
+            // COMPLETED is terminal for delivery=direct.
+            let paths = result.publishedPaths
+            guard !paths.isEmpty else {
+                updateActivityLocked(transferID) { activity in
+                    activity.state = FileTransferTaskState.failed.wireValue
+                    activity.errorMessage = "The files arrived but nothing was written to the chosen folder."
+                }
+                recordDirectReceiveHistory(session: session, peerDeviceID: peerDeviceID, startedUnixMs: startedUnixMs)
+                sessionGrant.revoke(pin: peerPin)
+                notifyChange()
+                return
+            }
+            if session.shouldOpenFolder, !session.publishedRoot.isEmpty {
+                let root = session.publishedRoot
+                await MainActor.run {
+                    NSWorkspace.shared.open(URL(fileURLWithPath: root))
+                }
+            }
+            updateActivityLocked(transferID) { activity in
+                activity.state = FileTransferTaskState.completed.wireValue
+                activity.bytesTransferred = session.offer?.bytesEstimate ?? 0
+                activity.errorMessage = ""
+            }
+            log("Received \(paths.count) item(s) from another device and saved them to the chosen folder.")
+        } else {
+            let terminal = result.state.isTerminal ? result.state : FileTransferTaskState.failed
+            updateActivityLocked(transferID) { activity in
+                activity.state = terminal.wireValue
+                activity.errorMessage = result.message.isEmpty ? result.reason : result.message
+            }
+            // The landing folder and its part files stay on disk for a same-folder resume; record
+            // them so the retention sweep can remove them once they expire (ADR-006 / ADR-010).
+            let parts = session.abandonedPartPaths
+            if !parts.isEmpty {
+                pendingParts.add(FileTransferPendingPartRecord(
+                    transferID: transferID,
+                    rootPath: session.publishedRoot,
+                    parts: parts,
+                    createdAtUnixMs: startedUnixMs
+                ))
+            }
+        }
+        recordDirectReceiveHistory(session: session, peerDeviceID: peerDeviceID, startedUnixMs: startedUnixMs)
+        sessionGrant.revoke(pin: peerPin)
+        notifyChange()
+    }
+
+    /// Periodic PING while a direct-send dialog waits for the user (ADR-009). The sender answers
+    /// with PONG; both offer sessions tolerate PONG so it never disturbs their phase machine.
+    private func startDialogKeepAlive(_ context: OfferReceiveContext) -> Task<Void, Never> {
+        Task.detached(priority: .utility) { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64(FileTransferOfferQueue.keepAliveMilliseconds) * 1_000_000)
+                guard let self, !Task.isCancelled else { return }
+                guard let ping = try? FileTransferControl.frame(type: FileTransferFrameType.ping, FTEmptyPayload()) else {
+                    continue
+                }
+                await self.sendSerialized(ping, context: context)
+            }
+        }
+    }
+
+    private func recordDirectReceiveHistory(
+        session: FileTransferOfferReceiverSession,
+        peerDeviceID: String,
+        startedUnixMs: Int64
+    ) {
+        let transferID = session.offer?.transferID ?? ""
+        lock.lock()
+        let activity = activitySnapshots[transferID]
+        lock.unlock()
+        var entry = FileTransferHistoryEntry()
+        entry.id = transferID
+        entry.direction = FileTransferTaskRecord.directionReceive
+        entry.peerDeviceID = peerDeviceID
+        entry.peerName = activity?.peerName ?? ""
+        entry.summary = activity?.summary ?? session.offer?.formattedEstimates ?? ""
+        entry.fileCount = Int(session.offer?.entriesEstimate ?? 0)
+        entry.totalBytes = activity?.bytesTransferred ?? session.offer?.bytesEstimate ?? 0
+        entry.state = activity?.state
+            ?? (session.result.succeeded
+                ? FileTransferTaskState.completed.wireValue
+                : FileTransferTaskState.failed.wireValue)
+        entry.errorMessage = session.result.succeeded ? "" : (session.result.message.isEmpty ? session.result.reason : session.result.message)
+        entry.startedUnixMs = startedUnixMs
+        entry.finishedUnixMs = FileTransferProtocol.nowUnixMs()
+        entry.peakBytesPerSecond = Self.peakBytesPerSecond(
+            bytes: entry.totalBytes,
+            startedUnixMs: entry.startedUnixMs,
+            finishedUnixMs: entry.finishedUnixMs
+        )
+        queue.sync { self.historyStore }?.add(entry)
+    }
+
+    /// Sends one frame through the per-offer serial queue so a dialog answer never interleaves
+    /// bytes with the receiving loop on the same connection.
+    private func sendSerialized(_ frame: FileTransferFrame, context: OfferReceiveContext) async {
+        do {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                context.writeQueue.async {
+                    context.connection.send(frame) { continuation.resume(with: $0) }
+                }
+            }
+        } catch {
+            log("The direct-send reply could not be delivered: \(error.localizedDescription)")
+        }
+    }
 
     private func handleInboundTransfer(
         _ connection: FileTransferConnection,

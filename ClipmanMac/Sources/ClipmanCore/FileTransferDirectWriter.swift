@@ -50,6 +50,20 @@ public final class FileTransferDirectWriter: @unchecked Sendable {
 
     public var rootPath: String { resolvedRoot }
 
+    /// Part files still on disk for this landing spot. A successful run renames every part, so
+    /// this is empty; the caller records whatever remains after a failure or cancellation.
+    public func abandonedPartPaths() -> [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        var paths: [String] = []
+        for entry in entries where !entry.isDirectory {
+            guard let path = try? partPathLocked(for: entry),
+                  FileManager.default.fileExists(atPath: path) else { continue }
+            paths.append(path)
+        }
+        return paths
+    }
+
     // MARK: - Destination
 
     /// Resolves the final landing folder without creating anything: `<chosen dir>/<root_name>`
