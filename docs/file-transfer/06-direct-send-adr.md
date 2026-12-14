@@ -1,8 +1,8 @@
 # 直传（Direct Send）决策记录
 
-- 状态：**已决策，Windows 与 macOS 已实现**（2026-12-14 更新；Windows 侧发送入口已接入，见「实现状态」）
+- 状态：**已决策，Windows、macOS 与 Linux(Go) 已实现**（2026-12-14 更新；Windows 发送入口已接入，Linux 侧 Go 内核与 RPC 已接通，界面待接，见「实现状态」）
 - 决策日期：2026-12-14
-- 范围：Windows（C#）优先；Linux（Go）后续按同一契约跟进
+- 范围：Windows（C#）、macOS（Swift）、Linux（Go）三端同一契约；Android / iOS 另行排期
 - 权威前提：`01-protocol.md`（`file-transfer/1`）继续有效且**行为不改**；本文只描述新增的 `file-transfer/2` 直传模式
 - 术语：见 `07-glossary.md`
 
@@ -345,6 +345,8 @@
 
 ## 实现状态（2026-12-14 更新）
 
+- 状态：**已决策，Windows、macOS 与 Linux(Go) 均已实现**（Linux 侧见 `10-go-direct-send-report.md`）
+
 **已落地**
 
 | 面 | 载体 |
@@ -362,11 +364,19 @@
 | 条目索引落磁盘（发送端） | `src/FileTransferStreamSpill.cs`：`FileTransferEntryStore`（内存起步，超过 4096 条搬到临时目录，`source` 列随行保存）、`FileTransferStreamWindowReader`（按需生成窗口）、`FileTransferManifestDigest`（收发共用的流式摘要）；计划实现 `IDisposable`，`FileTransferService.ExecuteDirectSend` 在 `finally` 中释放 |
 | 文案 | `locales/zh-CN.json`，`tools/check-localization.py --strict` 通过 |
 | 测试 | `tests/FileTransferDirectSendTests.cs`（25 项，新增「发送端大清单落盘」「落盘清单照常发送」），Windows 全量回归通过 |
+| **Linux(Go) 协议内核** | `ClipmanLinuxBackend/internal/filetransfer/protocol_v2.go`、`offer.go`、`offerqueue.go`（含 `SessionGrants`）、`streammanifest.go`、`streamspill.go`、`directwriter.go`、`pendingparts.go`、`disk_unix.go` |
+| **Linux(Go) 收发会话** | `offersender.go`（`SendDirectOffer`）、`offerreceiver.go`（`ReceiveDirectOffer`，报价审批回调 + 直写落盘 + 每窗一 ack） |
+| **Linux(Go) 服务接线** | `service_v2.go`：`QueueDirectSend`、`handleOffer`（未配对开关、会话授权、队列准入）、`OnOffer`、`PendingParts`/`ClearPendingParts`；`Activity.Delivery` 区分 clipboard/direct |
+| **Linux(Go) 后端 RPC** | `cmd/clipman-gui-backend/filetransfer_rpc.go`：`filetransfer_send_direct`、`filetransfer_offer_decision`、`filetransfer_pending_parts`、`filetransfer_clear_pending`、`allow_unpaired_offers` 设置；事件 `offer_request` |
+| **Linux(Go) 帧表修正** | `frames.go` 改为契约值 1–16（原实现整体差一：`CHUNK_DATA` 写成 5、`TASK_STATE` 写成 8、配对帧写成 11–13），并新增 21–25；`TestFrameNumbersMatchContract` 钉住每个数字。此前 Go 与 Windows/macOS 连 v1 都无法互通 |
+| **Linux(Go) 测试** | `v2_vectors_test.go` 消费 `tools/file-transfer-vectors/`（15 条报价 + 9 条清单向量）、窗口上限、落盘与内存摘要一致；`directsend_test.go` 端到端落盘、拒收不落盘、未配对拒绝、续传回读、台账重载与清扫；`go test ./...` 全绿 |
 
 **未落地（下一轮）**
 
 - 抬高 200,000 条目上限（发送端与接收端的内存已与条目数无关，剩下的只是 `MaximumEntriesV2` 与 `slots.bin` 容量的同步放大）。
-- Linux(Go)、Android、iOS 实现。
+- Linux GTK 界面接线：`offer_request` 的保存对话框、直传发送入口、未配对开关的界面；后端 RPC 已完成，界面可用现有 `pair_request` 的模式接。
+- Android、iOS 实现。
+- Go 接收端条目索引仍在内存（200,000 条约几十 MB），未做 Windows 式 `entries.jsonl` + `slots.bin` 落盘；发送端已按 4096 条阈值落盘。
 
 ---
 
@@ -534,7 +544,7 @@ CREATED → OFFERED → ACCEPTED → TRANSFERRING → VERIFYING → COMPLETED   
 - 滑动窗口并发块（当前是"每块确认"，4 MiB 块在千兆网约摊 2% RTT；够用，先不引入乱序与重排）。
 - 多目标广播（一次发给 3 台设备）。
 - 断线自动重连并续传：A 断开后必须重新报价并再次经用户点「保存」，不做后台静默重连（ADR-002 的无人门原则）。
-- macOS / Android / iOS 实现；Linux(Go) 按同一契约跟进，另行排期。
+- Android / iOS 实现（Windows、macOS、Linux(Go) 三端已按同一契约落地）。
 
 **已拍板（原"待决"四项，2026-12-14）**
 

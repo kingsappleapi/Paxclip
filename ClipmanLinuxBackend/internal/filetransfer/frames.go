@@ -13,21 +13,38 @@ func sha256Sum(data []byte) [32]byte {
 	return sha256.Sum256(data)
 }
 
-// Frame types. They mirror src/FileTransferFrames.cs; the numbers are part of the wire protocol.
+// Frame types. They mirror src/FileTransferFrames.cs and ClipmanMac/FileTransferFrames.swift;
+// the numbers are part of the wire protocol and docs/file-transfer/01-protocol.md §4 is the table
+// of record. An earlier revision of this package numbered the chunk and pairing frames one lower,
+// which made a Linux peer unable to talk to a Windows or macOS one; TestFrameNumbersMatchContract
+// now pins every value.
 const (
 	FrameHello          byte = 1
 	FrameHelloAck       byte = 2
 	FrameManifest       byte = 3
 	FrameManifestResult byte = 4
-	FrameChunkData      byte = 5
-	FrameChunkResult    byte = 6
-	FrameEntryComplete  byte = 7
-	FrameTaskState      byte = 8
-	FrameError          byte = 9
+	FrameChunkRequest   byte = 5
+	FrameChunkData      byte = 6
+	FrameChunkResult    byte = 7
+	FrameEntryComplete  byte = 8
+	FrameTaskState      byte = 9
 	FrameCancel         byte = 10
-	FramePairProof      byte = 11
-	FramePairResult     byte = 12
-	FramePairAccepted   byte = 13
+	FrameError          byte = 11
+	FramePing           byte = 12
+	FramePong           byte = 13
+	FramePairProof      byte = 14
+	FramePairResult     byte = 15
+	FramePairAccepted   byte = 16
+)
+
+// file-transfer/2 frames (ADR-013). 16–20 already carry v1 pairing meaning, so the direct-send
+// frames start at 21 and are never reused.
+const (
+	FrameOffer             byte = 21
+	FrameOfferResult       byte = 22
+	FrameManifestPart      byte = 23
+	FrameManifestWindowAck byte = 24
+	FrameManifestEnd       byte = 25
 )
 
 // Frame is one length-prefixed message: a big-endian length that includes the type byte.
@@ -114,6 +131,8 @@ type HelloAck struct {
 	Ephemeral     string `json:"eph,omitempty"`
 	AlreadyPaired bool   `json:"already_paired,omitempty"`
 	State         string `json:"state,omitempty"`
+	// Capabilities is v2-only: it tells the sender whether this side understands an OFFER.
+	Capabilities []string `json:"capabilities,omitempty"`
 }
 
 // ManifestResult accepts or refuses a manifest and reports the chunks already present.

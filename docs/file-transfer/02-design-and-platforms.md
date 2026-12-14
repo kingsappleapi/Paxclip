@@ -97,8 +97,8 @@ Explorer 在**粘贴时**才读取文件内容。因此：
 | 平台 | 状态 | 已实现 | 待完成 | 说明 |
 | --- | --- | --- | --- | --- |
 | **Windows** | **已完成（本机验证）** | 捕获 CF_HDROP、`Preferred DropEffect` 判定、发送、接收、校验、CF_HDROP 发布、设置页、配对/设备/历史窗口、发现 | Explorer 人工 ⌘V 一次点击验证；虚拟文件（第二阶段） | 见 `04-test-report.md` |
-| **Linux** | **已完成（协议向量与端到端测试）** | Go：TLS 1.2+ 双向证书、身份与信任库、配对（数字码与请求批准）、mDNS 发现（5399/5353 + 组播加入）、发送/接收会话、断点续传缓存、历史与配额、后端 RPC 与事件；GTK：首选项页、设备/配对/活动窗口、剪贴板发布与自动收发；界面中文本地化复用 `locales/zh-CN.json` | 实机双机 Explorer/Nautilus 人工粘贴验证 | 见 `04-test-report.md` |
-| **macOS** | **v1 已完成（Swift）；v2 直传待实现** | `ClipmanCore`：缓存、清单、接收器、发送会话、状态机、信任库；`Clipman`：发现、DNS、配对、服务、设置、设备/历史窗口；11 个 `FileTransfer*` XCTest | v2 的 `OFFER`、窗口化清单、直接落盘；`swift test` 加载 `tools/file-transfer-vectors/` 同一批向量 | 应用未启用 App Sandbox，文件 URL 粘贴可用 |
+| **Linux** | **v1 + v2 已完成（Go 内核与 RPC 测试通过）** | Go：TLS 1.2+ 双向证书、身份与信任库、配对（数字码与请求批准）、mDNS 发现（5399/5353 + 组播加入）、发送/接收会话、断点续传缓存、历史与配额、后端 RPC 与事件；**v2：`OFFER`/窗口化清单/直写落盘/续传/未完成分片台账/会话授权/帧表修正**；GTK：首选项页、设备/配对/活动窗口、剪贴板发布与自动收发；界面中文本地化复用 `locales/zh-CN.json` | GTK 直传界面（offer 保存对话框、发送入口、未配对开关）；实机双机 Explorer/Nautilus 人工粘贴验证 | 见 `04-test-report.md`、`10-go-direct-send-report.md` |
+| **macOS** | **v1 + v2 已完成（Swift）** | `ClipmanCore`：缓存、清单、接收器、发送会话、状态机、信任库；`Clipman`：发现、DNS、配对、服务、设置、设备/历史窗口；v2 的 `OFFER`、窗口化清单、直接落盘、未配对开关；11 个 `FileTransfer*` XCTest | 发送端条目表落盘（对齐 Windows/Go）；实机双机验证 | 应用未启用 App Sandbox，文件 URL 粘贴可用 |
 | **Android** | **未实现（受系统限制）** | — | `NsdManager` 发现、`KeyStore` 身份、前台服务、`ClipData.newUri` + 专用 ContentProvider、SAF 保存 | 无法后台监听剪贴板；Android 8/9 无 TLS 1.3 |
 | **iOS** | **受系统限制** | 设计 | 收件箱、保存到 Files、分享扩展扩展 | `UIPasteboard` 无文件语义，无法把文件放进系统剪贴板；后台不能读剪贴板 |
 

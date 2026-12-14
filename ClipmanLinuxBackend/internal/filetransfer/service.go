@@ -23,6 +23,11 @@ type Settings struct {
 	CacheMaxBytes  int64
 	RetentionHours int
 	MaxConcurrent  int
+	// AllowUnpairedOffers lets a device that is not paired offer files at all (ADR-012). It is off
+	// by default on every platform.
+	AllowUnpairedOffers bool
+	// UnpairedHintShown records that the one-time explanation was already displayed.
+	UnpairedHintShown bool
 }
 
 // DefaultSettings mirrors the desktop client defaults: receiving is on, text sync is on.
@@ -46,6 +51,9 @@ type DeviceView struct {
 type Activity struct {
 	ID               string `json:"id"`
 	Direction        string `json:"direction"`
+	// Delivery is "clipboard" (the default v1 path) or "direct" (file-transfer/2 straight to a
+	// folder). It decides what COMPLETED means and whether the clipboard still owes an update.
+	Delivery         string `json:"delivery"`
 	State            string `json:"state"`
 	PeerID           string `json:"peer_id"`
 	PeerName         string `json:"peer_name"`
@@ -99,8 +107,14 @@ type Service struct {
 	onActivity   func(Activity)
 	onReceived   func(ReceivedEvent) bool
 	onPairRequest func(PairRequest) bool
+	onOffer      func(OfferRequest) *OfferDecision
 	onChanged    func()
 	onLog        func(string)
+
+	// file-transfer/2 runtime: admission, session grants and the interrupted-part ledger.
+	offers  *OfferQueue
+	grants  *SessionGrants
+	pending *PendingPartsStore
 
 	wg sync.WaitGroup
 }
@@ -142,7 +156,14 @@ func NewService(directory string, settings Settings) (*Service, error) {
 		cancels:     map[string]chan struct{}{},
 		pendingPair: map[string]chan bool{},
 		concurrent:  make(chan struct{}, settings.MaxConcurrent),
+		offers:      NewOfferQueue(),
+		grants:      NewSessionGrants(),
+		pending:     NewPendingPartsStore(absolute),
 	}
+	service.pending.RetentionMilliseconds = int64(settings.RetentionHours) * 3600 * 1000
+	service.pending.Load()
+	// Interrupted parts from an earlier run may already be past the retention window.
+	service.pending.Sweep(service.pending.RetentionMilliseconds, NowUnixMs())
 	cache.Configure(settings.CacheMaxBytes, time.Duration(settings.RetentionHours)*time.Hour)
 	if settings.Enabled {
 		if err := service.startLocked(); err != nil {
@@ -229,6 +250,14 @@ func (s *Service) ApplySettings(settings Settings) error {
 		_ = s.identity.UpdateName(settings.DeviceName)
 	}
 	s.cache.Configure(settings.CacheMaxBytes, time.Duration(settings.RetentionHours)*time.Hour)
+	s.pending.RetentionMilliseconds = int64(settings.RetentionHours) * 3600 * 1000
+	if previous.AllowUnpairedOffers && !settings.AllowUnpairedOffers {
+		// Turning the switch off drops the session grants immediately, not when they expire.
+		s.grants.Clear()
+	}
+	if !settings.Enabled {
+		s.offers.Clear()
+	}
 	if settings.Enabled && !previous.Enabled {
 		s.mu.Lock()
 		err := s.startLocked()
@@ -335,6 +364,8 @@ func (s *Service) Stop() {
 		close(cancel)
 	}
 	s.cancels = map[string]chan struct{}{}
+	s.offers.Clear()
+	s.grants.Clear()
 	s.mu.Unlock()
 	s.wg.Wait()
 }
@@ -448,7 +479,7 @@ func (s *Service) QueueFiles(paths []string) (string, error) {
 		return "", err
 	}
 	id := NewTransferID()
-	activity := Activity{ID: id, Direction: "send", State: StateCreated, PeerID: target.DeviceID, PeerName: target.Name, Payload: PayloadFiles, StartedUnixMs: NowUnixMs()}
+	activity := Activity{ID: id, Direction: "send", Delivery: DeliveryClipboard, State: StateCreated, PeerID: target.DeviceID, PeerName: target.Name, Payload: PayloadFiles, StartedUnixMs: NowUnixMs()}
 	s.setActivity(activity)
 	cancel := make(chan struct{})
 	s.mu.Lock()
@@ -475,7 +506,7 @@ func (s *Service) QueueText(text string) (string, error) {
 		return "", err
 	}
 	id := NewTransferID()
-	activity := Activity{ID: id, Direction: "send", State: StateCreated, PeerID: target.DeviceID, PeerName: target.Name, Payload: PayloadText, Summary: "Clipboard text", StartedUnixMs: NowUnixMs()}
+	activity := Activity{ID: id, Direction: "send", Delivery: DeliveryClipboard, State: StateCreated, PeerID: target.DeviceID, PeerName: target.Name, Payload: PayloadText, Summary: "Clipboard text", StartedUnixMs: NowUnixMs()}
 	s.setActivity(activity)
 	cancel := make(chan struct{})
 	s.mu.Lock()
@@ -783,20 +814,25 @@ func (s *Service) Status() map[string]any {
 	deviceID := s.identity.DeviceID
 	name := s.identity.Name
 	paired := len(s.trust.Snapshot())
+	allowUnpaired := s.settings.AllowUnpairedOffers
 	s.mu.Unlock()
 	bytes, tasks := s.cache.TaskUsage()
 	return map[string]any{
-		"enabled":          enabled,
-		"port":             port,
-		"pairing":          pairing,
-		"pair_expires_ms":  pairExpires,
-		"device_id":        deviceID,
-		"device_name":      name,
-		"paired_count":     paired,
-		"cache_bytes":      bytes,
-		"cache_tasks":      tasks,
-		"history_path":     s.history.HistoryPath(),
-		"cache_path":       s.cache.Root(),
+		"enabled":              enabled,
+		"port":                 port,
+		"pairing":              pairing,
+		"pair_expires_ms":      pairExpires,
+		"device_id":            deviceID,
+		"device_name":          name,
+		"paired_count":         paired,
+		"allow_unpaired_offers": allowUnpaired,
+		"offers_pending":        s.offers.Pending(),
+		"pending_parts":         len(s.pending.Records()),
+		"protocols":             []string{ProtocolID, ProtocolIDV2},
+		"cache_bytes":           bytes,
+		"cache_tasks":           tasks,
+		"history_path":          s.history.HistoryPath(),
+		"cache_path":            s.cache.Root(),
 	}
 }
 
@@ -830,10 +866,6 @@ func (s *Service) handleInbound(raw net.Conn) {
 	if err := DecodeControl(frame, &hello); err != nil {
 		return
 	}
-	if hello.Protocol != "" && hello.Protocol != ProtocolID {
-		_ = WriteControl(conn, FrameHelloAck, HelloAck{Protocol: ProtocolID, OK: false, Reason: "unsupported_protocol", Message: "This device runs a different file-transfer protocol."})
-		return
-	}
 	peerCertificate := PeerCertificate(conn)
 	if peerCertificate == nil {
 		return
@@ -843,6 +875,21 @@ func (s *Service) handleInbound(raw net.Conn) {
 	peerAddress := ""
 	if address, ok := raw.RemoteAddr().(*net.TCPAddr); ok {
 		peerAddress = address.IP.String()
+	}
+	// The protocol string decides the shape of the whole connection, so it is checked before any
+	// other field: an unknown protocol is answered in its own version, not in v1 vocabulary.
+	switch hello.Protocol {
+	case ProtocolIDV2:
+		if hello.Mode != ModeOffer {
+			_ = WriteControl(conn, FrameHelloAck, HelloAck{Protocol: ProtocolIDV2, OK: false, Reason: "unsupported_mode", Message: "This device only understands a file offer on this protocol."})
+			return
+		}
+		s.handleOffer(conn, hello, peerPin, peerID, peerAddress)
+		return
+	case "", ProtocolID:
+	default:
+		_ = WriteControl(conn, FrameHelloAck, HelloAck{Protocol: ProtocolID, OK: false, Reason: "unsupported_protocol", Message: "This device runs a different file-transfer protocol."})
+		return
 	}
 	switch hello.Mode {
 	case ModePair:
@@ -955,7 +1002,7 @@ func (s *Service) handleSend(conn *tls.Conn, hello Hello, peerPin, peerID, peerA
 		return
 	}
 	s.trust.Touch(peerID, peerAddress, 0)
-	s.setActivity(Activity{ID: manifest.TransferID, Direction: "receive", State: StateTransferring, PeerID: peerID, PeerName: trusted.Name, Summary: manifest.DescribeSummary(), Payload: manifest.Payload, Total: manifest.TotalBytes, EntriesTotal: manifest.TotalFiles, StartedUnixMs: NowUnixMs()})
+	s.setActivity(Activity{ID: manifest.TransferID, Direction: "receive", Delivery: DeliveryClipboard, State: StateTransferring, PeerID: peerID, PeerName: trusted.Name, Summary: manifest.DescribeSummary(), Payload: manifest.Payload, Total: manifest.TotalBytes, EntriesTotal: manifest.TotalFiles, StartedUnixMs: NowUnixMs()})
 
 	for {
 		_ = conn.SetReadDeadline(time.Now().Add(2 * time.Minute))

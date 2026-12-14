@@ -120,6 +120,11 @@ Frame := uint32_be length | uint8 type | payload[length - 1]
 | 11 | `ERROR` | 双向 | `{reason, message}`，随后关闭 |
 | 12/13 | `PING` / `PONG` | 双向 | 保活 |
 | 14/15 | `PAIR_PROOF` / `PAIR_RESULT` | 双向 | 配对证明与结果 |
+| 16 | `PAIR_ACCEPTED` | 接收方 → 发起方 | 对端已批准配对，可开始证明交换 |
+
+帧号是契约的一部分，三端各有一处断言钉住：Windows `tests/FileTransferProtocolTests.cs`、macOS `FileTransferProtocolTests.testFrameNumbersMatchWindowsNotGo`、Go `internal/filetransfer/v2_vectors_test.go` 的 `TestFrameNumbersMatchContract`。2026-12-14 修正过一处历史错误：Go 早期实现把 `CHUNK_DATA` 及之后的帧整体写成小一档（5/6/7/8…），导致 Linux 与 Windows/macOS 连 v1 都无法互通；现三端一律以本表为准。
+
+`file-transfer/2` 的帧（`OFFER` 21、`OFFER_RESULT` 22、`MANIFEST_PART` 23、`MANIFEST_WINDOW_ACK` 24、`MANIFEST_END` 25）见 `06-direct-send-adr.md` §3.1，16–20 因已被 v1 配对帧占用而不复用。
 
 ### 4.1 `CHUNK_DATA` 负载
 

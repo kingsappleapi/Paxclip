@@ -21,6 +21,11 @@ type ftSettings struct {
 	SyncText       bool   `json:"sync_text"`
 	CacheMaxBytes  int64  `json:"cache_max_bytes"`
 	RetentionHours int    `json:"retention_hours"`
+	// AllowUnpairedOffers admits file offers from devices that are not paired (ADR-012). Off by
+	// default: the desktop clients ship it off too.
+	AllowUnpairedOffers bool `json:"allow_unpaired_offers"`
+	// UnpairedHintShown records the one-time explanation shown when the switch is first turned on.
+	UnpairedHintShown bool `json:"unpaired_hint_shown"`
 }
 
 func defaultFTSettings() ftSettings {
@@ -45,18 +50,20 @@ type fileTransferBridge struct {
 	emit         func(map[string]any)
 	pendingPairs map[string]chan bool
 	pendingPub   map[string]chan bool
+	pendingOffers map[string]chan *filetransfer.OfferDecision
 	devicesTimer *time.Timer
 	closed       bool
 }
 
 func newFileTransferBridge(directory, settingsPath string, emit func(map[string]any)) *fileTransferBridge {
 	bridge := &fileTransferBridge{
-		settings:     defaultFTSettings(),
-		directory:    directory,
-		settingsPath: settingsPath,
-		emit:         emit,
-		pendingPairs: map[string]chan bool{},
-		pendingPub:   map[string]chan bool{},
+		settings:      defaultFTSettings(),
+		directory:     directory,
+		settingsPath:  settingsPath,
+		emit:          emit,
+		pendingPairs:  map[string]chan bool{},
+		pendingPub:    map[string]chan bool{},
+		pendingOffers: map[string]chan *filetransfer.OfferDecision{},
 	}
 	if data, err := os.ReadFile(settingsPath); err == nil {
 		var stored ftSettings
@@ -73,6 +80,8 @@ func mergeFTSettings(stored ftSettings) ftSettings {
 	merged.AutoReceive = stored.AutoReceive
 	merged.AutoSendFiles = stored.AutoSendFiles
 	merged.SyncText = stored.SyncText
+	merged.AllowUnpairedOffers = stored.AllowUnpairedOffers
+	merged.UnpairedHintShown = stored.UnpairedHintShown
 	if strings.TrimSpace(stored.DeviceName) != "" {
 		merged.DeviceName = strings.TrimSpace(stored.DeviceName)
 	}
@@ -98,13 +107,15 @@ func (b *fileTransferBridge) saveSettings() {
 
 func (b *fileTransferBridge) engineSettings() filetransfer.Settings {
 	return filetransfer.Settings{
-		Enabled:        b.settings.Enabled,
-		DeviceName:     b.settings.DeviceName,
-		AutoReceive:    b.settings.AutoReceive,
-		SyncText:       b.settings.SyncText,
-		CacheMaxBytes:  b.settings.CacheMaxBytes,
-		RetentionHours: b.settings.RetentionHours,
-		MaxConcurrent:  2,
+		Enabled:             b.settings.Enabled,
+		DeviceName:          b.settings.DeviceName,
+		AutoReceive:         b.settings.AutoReceive,
+		SyncText:            b.settings.SyncText,
+		CacheMaxBytes:       b.settings.CacheMaxBytes,
+		RetentionHours:      b.settings.RetentionHours,
+		MaxConcurrent:       2,
+		AllowUnpairedOffers: b.settings.AllowUnpairedOffers,
+		UnpairedHintShown:   b.settings.UnpairedHintShown,
 	}
 }
 
@@ -158,6 +169,25 @@ func (b *fileTransferBridge) ensureService() error {
 			delete(b.pendingPairs, id)
 			b.mu.Unlock()
 			return false
+		}
+	})
+	service.OnOffer(func(request filetransfer.OfferRequest) *filetransfer.OfferDecision {
+		// The GUI answers with filetransfer_offer_decision. A missing answer inside the offer TTL is
+		// a refusal, never an acceptance (ADR-009).
+		channel := make(chan *filetransfer.OfferDecision, 1)
+		b.mu.Lock()
+		b.pendingOffers[request.ID] = channel
+		b.mu.Unlock()
+		b.emitEvent(map[string]any{"kind": "offer_request", "id": request.ID, "request": request})
+		wait := time.Duration(filetransfer.OfferRequestTimeoutMilliseconds) * time.Millisecond
+		select {
+		case decision := <-channel:
+			return decision
+		case <-time.After(wait):
+			b.mu.Lock()
+			delete(b.pendingOffers, request.ID)
+			b.mu.Unlock()
+			return nil
 		}
 	})
 	b.mu.Lock()
@@ -440,6 +470,67 @@ func (b *fileTransferBridge) handle(action string, raw json.RawMessage) (any, er
 			return map[string]any{"queued": false, "reason": err.Error()}, nil
 		}
 		return map[string]any{"queued": true, "activity_id": id}, nil
+	case "filetransfer_send_direct":
+		var params struct {
+			Paths    []string `json:"paths"`
+			DeviceID string   `json:"device_id"`
+		}
+		if err := json.Unmarshal(raw, &params); err != nil {
+			return nil, err
+		}
+		if err := b.ensureService(); err != nil {
+			return nil, err
+		}
+		b.mu.Lock()
+		service := b.service
+		b.mu.Unlock()
+		id, err := service.QueueDirectSend(params.Paths, params.DeviceID)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"activity_id": id}, nil
+	case "filetransfer_offer_decision":
+		var params struct {
+			ID          string `json:"id"`
+			Accept      bool   `json:"accept"`
+			OpenFolder  bool   `json:"open_folder"`
+			Destination string `json:"destination"`
+			Reason      string `json:"reason"`
+			Message     string `json:"message"`
+		}
+		if err := json.Unmarshal(raw, &params); err != nil {
+			return nil, err
+		}
+		b.mu.Lock()
+		channel := b.pendingOffers[params.ID]
+		delete(b.pendingOffers, params.ID)
+		b.mu.Unlock()
+		if channel != nil {
+			channel <- &filetransfer.OfferDecision{
+				Accepted:             params.Accept,
+				OpenFolder:           params.OpenFolder,
+				DestinationDirectory: params.Destination,
+				Reason:               params.Reason,
+				Message:              params.Message,
+			}
+		}
+		return map[string]any{"ok": channel != nil}, nil
+	case "filetransfer_pending_parts":
+		b.mu.Lock()
+		service := b.service
+		b.mu.Unlock()
+		if service == nil {
+			return map[string]any{"pending": []any{}}, nil
+		}
+		return map[string]any{"pending": service.PendingParts()}, nil
+	case "filetransfer_clear_pending":
+		b.mu.Lock()
+		service := b.service
+		b.mu.Unlock()
+		if service == nil {
+			return map[string]any{"removed": 0}, nil
+		}
+		return map[string]any{"removed": service.ClearPendingParts()}, nil
 	case "filetransfer_activities":
 		b.mu.Lock()
 		service := b.service
