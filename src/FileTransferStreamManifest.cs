@@ -257,26 +257,45 @@ namespace Clipman
     /// stable reason; the digest covers the flattened table, so how the sender split the windows
     /// cannot change it (manifest-digest/2, ADR §3.5).
     /// </summary>
-    internal sealed class FileTransferStreamIndex
+    internal sealed class FileTransferStreamIndex : IDisposable
     {
-        private readonly List<FileTransferStreamEntry> entries = new List<FileTransferStreamEntry>();
-        private readonly HashSet<string> seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly FileTransferEntryTable table;
         private readonly FileTransferLimits limits;
         private int windows;
+        private int files;
+        private long bytes;
 
         public FileTransferStreamIndex(FileTransferLimits limits)
+            : this(limits, null)
         {
-            this.limits = limits ?? FileTransferLimits.V2();
         }
 
-        public IList<FileTransferStreamEntry> Entries
+        /// <summary>
+        /// A spill directory keeps the entry table on disk (ADR-003), which is how the desktop receiver
+        /// runs. Passing null keeps the rows in memory, matching the behaviour small selections want.
+        /// </summary>
+        public FileTransferStreamIndex(FileTransferLimits limits, string spillDirectory)
         {
-            get { return entries; }
+            this.limits = limits ?? FileTransferLimits.V2();
+            table = string.IsNullOrEmpty(spillDirectory)
+                ? (FileTransferEntryTable)new MemoryFileTransferEntryTable()
+                : new DiskFileTransferEntryTable(spillDirectory);
         }
 
         public int Count
         {
-            get { return entries.Count; }
+            get { return table.Count; }
+        }
+
+        /// <summary>Entry N, in table order; the caller never sees whether it came off disk.</summary>
+        public FileTransferStreamEntry Get(int index)
+        {
+            return table.Get(index);
+        }
+
+        public void Dispose()
+        {
+            table.Dispose();
         }
 
         public int WindowsSeen
@@ -290,7 +309,7 @@ namespace Clipman
         /// </summary>
         public bool AppendWindow(FileTransferManifestWindow window, out int firstIndex, out string reason, out string message)
         {
-            firstIndex = entries.Count;
+            firstIndex = table.Count;
             reason = string.Empty;
             message = string.Empty;
             if (window == null)
@@ -313,7 +332,7 @@ namespace Clipman
                     message = "The sending device proposed a name Paxclip will not create.";
                     return false;
                 }
-                if (!seenPaths.Add(entry.RelativePath))
+                if (table.Contains(entry.RelativePath))
                 {
                     reason = "duplicate_path";
                     message = "The file list repeated the same name.";
@@ -323,7 +342,7 @@ namespace Clipman
                 if (slash > 0)
                 {
                     var parent = entry.RelativePath.Substring(0, slash);
-                    if (!seenPaths.Contains(parent))
+                    if (!table.Contains(parent))
                     {
                         // Parents must be declared before their children; the table is append only.
                         reason = "parent_directory_missing";
@@ -346,11 +365,16 @@ namespace Clipman
                     message = "The file list did not say how large a file is.";
                     return false;
                 }
-                entry.Index = entries.Count;
-                entries.Add(entry);
+                entry.Index = table.Count;
+                table.Add(entry);
+                if (!entry.IsDirectory)
+                {
+                    files++;
+                    bytes += entry.Size;
+                }
             }
             windows++;
-            if (entries.Count > limits.MaximumEntries)
+            if (table.Count > limits.MaximumEntries)
             {
                 reason = "too_many_entries";
                 message = "This selection has more items than one direct send can index. Compress it into one archive first, or send it per subfolder.";
@@ -361,47 +385,49 @@ namespace Clipman
 
         public long TotalBytes()
         {
-            var total = 0L;
-            for (var index = 0; index < entries.Count; index++)
-            {
-                if (!entries[index].IsDirectory) total += entries[index].Size;
-            }
-            return total;
+            return bytes;
         }
 
         public int FileCount()
         {
-            var count = 0;
-            for (var index = 0; index < entries.Count; index++)
-            {
-                if (!entries[index].IsDirectory) count++;
-            }
-            return count;
+            return files;
         }
 
         public int DirectoryCount()
         {
-            return entries.Count - FileCount();
+            return table.Count - files;
         }
 
         /// <summary>manifest-digest/2 over the flattened table; the index is global and never resets.</summary>
         public string ComputeDigest()
         {
-            var builder = new StringBuilder();
-            for (var index = 0; index < entries.Count; index++)
-            {
-                var entry = entries[index];
-                if (index > 0) builder.Append('\n');
-                builder.Append(index.ToString(CultureInfo.InvariantCulture)).Append('\u001f');
-                builder.Append(entry.RelativePath ?? string.Empty).Append('\u001f');
-                builder.Append(entry.Type ?? string.Empty).Append('\u001f');
-                builder.Append((entry.IsDirectory ? 0L : entry.Size).ToString(CultureInfo.InvariantCulture)).Append('\u001f');
-                if (!entry.IsDirectory) builder.Append(entry.ModifiedUnix.ToString(CultureInfo.InvariantCulture));
-            }
+            // Streamed instead of concatenated: the table may be backed by a 200,000 row file, and the
+            // digest must stay byte-identical to what this side used to build in one string.
+            var position = 0;
+            var newline = new byte[] { (byte)'\n' };
             using (var sha = SHA256.Create())
             {
-                return FileTransferProtocol.Hex(sha.ComputeHash(Encoding.UTF8.GetBytes(builder.ToString())));
+                table.ForEach(delegate(FileTransferStreamEntry entry)
+                {
+                    if (position > 0) sha.TransformBlock(newline, 0, newline.Length, null, 0);
+                    var line = Encoding.UTF8.GetBytes(DigestLine(entry, position));
+                    position++;
+                    sha.TransformBlock(line, 0, line.Length, null, 0);
+                });
+                sha.TransformFinalBlock(new byte[0], 0, 0);
+                return FileTransferProtocol.Hex(sha.Hash);
             }
+        }
+
+        private static string DigestLine(FileTransferStreamEntry entry, int index)
+        {
+            var builder = new StringBuilder();
+            builder.Append(index.ToString(CultureInfo.InvariantCulture)).Append('\u001f');
+            builder.Append(entry.RelativePath ?? string.Empty).Append('\u001f');
+            builder.Append(entry.Type ?? string.Empty).Append('\u001f');
+            builder.Append((entry.IsDirectory ? 0L : entry.Size).ToString(CultureInfo.InvariantCulture)).Append('\u001f');
+            if (!entry.IsDirectory) builder.Append(entry.ModifiedUnix.ToString(CultureInfo.InvariantCulture));
+            return builder.ToString();
         }
 
         public FileTransferManifestEnd BuildEnd()
@@ -444,7 +470,7 @@ namespace Clipman
                 message = "The file list was altered in transit.";
                 return false;
             }
-            if (entries.Count == 0)
+            if (table.Count == 0)
             {
                 reason = "empty_manifest";
                 message = "There was nothing to copy.";

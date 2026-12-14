@@ -21,6 +21,7 @@ namespace Clipman.Tests
             run("direct send adds OFFERED and DECLINED plus a delivery dimension", StatesCarryDelivery);
             run("offer vectors agree with the contract", OfferVectorsAgree);
             run("stream manifest vectors agree with the contract", StreamManifestVectorsAgree);
+            run("the disk entry table matches the in-memory one", DiskIndexKeepsTheSameTable);
             run("manifest windows stay within 512 entries and 1 MiB", WindowsStayBounded);
             run("the scanner plans a stat-only quote with a stable digest", ScannerPlansWithoutReading);
             run("the direct writer renames a part file only after the digest matches", WriterRenamesAfterDigest);
@@ -37,6 +38,85 @@ namespace Clipman.Tests
             run("unfinished parts are recorded, reloaded and removed", PendingPartsRoundTrip);
             run("the pending sweep only removes parts past retention", PendingPartsSweep);
             run("the writer reports the parts an interrupted send left behind", WriterReportsParts);
+            run("the same folder resumes and another folder starts over", LandingFollowsTheFolder);
+            run("an expired pending record no longer offers a resume", ExpiredRecordStopsTheResume);
+        }
+
+        private static void LandingFollowsTheFolder()
+        {
+            var root = NewTempDirectory("landing");
+            try
+            {
+                var offer = new FileTransferOffer();
+                offer.TransferId = "transfer-landing";
+                offer.RootName = "资料";
+                offer.ChunkSize = FileTransferProtocol.DefaultChunkSize;
+
+                var previous = new FileTransferPendingPartRecord();
+                previous.TransferId = offer.TransferId;
+                previous.RootPath = Path.Combine(root, "资料 (2)");
+                previous.Parts.Add(Path.Combine(root, "资料 (2)", "报告.txt" + FileTransferProtocol.PartSuffix));
+                previous.CreatedAtUnixMs = FileTransferProtocol.NowUnixMs();
+
+                FileTransferTests.Assert(
+                    string.Equals(FileTransferOfferReceiver.ResolveLanding(offer, root, previous), previous.RootPath, StringComparison.OrdinalIgnoreCase),
+                    "The recorded folder is reused so the parts already on disk can resume.");
+
+                var elsewhere = NewTempDirectory("landing-other");
+                try
+                {
+                    var landing = FileTransferOfferReceiver.ResolveLanding(offer, elsewhere, previous);
+                    FileTransferTests.Assert(!string.Equals(landing, previous.RootPath, StringComparison.OrdinalIgnoreCase),
+                        "Another folder never reuses the old landing.");
+                    FileTransferTests.Assert(
+                        string.Equals(Path.GetDirectoryName(landing), Path.GetFullPath(elsewhere).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase),
+                        "The new landing sits in the folder the user picked.");
+                }
+                finally
+                {
+                    TryDeleteDirectory(elsewhere);
+                }
+
+                FileTransferTests.Assert(FileTransferOfferReceiver.SameDirectory(previous.RootPath, root),
+                    "A landing directly inside the chosen folder counts as the same place.");
+                FileTransferTests.Assert(!FileTransferOfferReceiver.SameDirectory(previous.RootPath, elsewhere),
+                    "A different folder is not the same place.");
+            }
+            finally
+            {
+                TryDeleteDirectory(root);
+            }
+        }
+
+        private static void ExpiredRecordStopsTheResume()
+        {
+            var root = NewTempDirectory("landing-expired");
+            try
+            {
+                var ledger = Path.Combine(root, "file-transfer-pending.json");
+                var part = Path.Combine(root, "甲.txt" + FileTransferProtocol.PartSuffix);
+                File.WriteAllText(part, "abc");
+                var now = FileTransferProtocol.NowUnixMs();
+                var retention = 24L * 3600000L;
+
+                var store = new FileTransferPendingPartsStore(ledger);
+                store.RetentionMilliseconds = retention;
+                store.Load();
+                store.Add("transfer-expired", root, new[] { part }, now - retention - 5000);
+                store.Add("transfer-fresh", root, new[] { part }, now);
+
+                FileTransferTests.Assert(store.Find("transfer-expired", now) == null,
+                    "A record past the window no longer offers a resume.");
+                var fresh = store.Find("transfer-fresh", now);
+                FileTransferTests.Assert(fresh != null && fresh.Parts.Count == 1,
+                    "A record inside the window is offered for a resume.");
+                FileTransferTests.Assert(store.Find("unknown-transfer", now) == null,
+                    "An unknown transfer has nothing to resume.");
+            }
+            finally
+            {
+                TryDeleteDirectory(root);
+            }
         }
 
         private static void PendingPartsRoundTrip()
@@ -411,6 +491,110 @@ namespace Clipman.Tests
             FileTransferTests.Assert(failures.Count == 0, "Stream manifest vectors disagree: " + string.Join("; ", failures.ToArray()));
         }
 
+        /// <summary>
+        /// ADR-003 keeps the receiver's table on disk. The two tables must be indistinguishable from
+        /// the protocol layer's point of view: same order, same counters, same digest, same refusals.
+        /// </summary>
+        private static void DiskIndexKeepsTheSameTable()
+        {
+            var root = NewTempDirectory("index");
+            var spill = Path.Combine(root, "spill");
+            try
+            {
+                var entries = new List<FileTransferStreamEntry>();
+                var folder = new FileTransferStreamEntry();
+                folder.EntryId = "d0";
+                folder.RelativePath = "资料";
+                folder.Type = FileTransferProtocol.EntryDirectory;
+                entries.Add(folder);
+                for (var index = 0; index < 1200; index++)
+                {
+                    var entry = new FileTransferStreamEntry();
+                    entry.EntryId = "e" + index;
+                    entry.RelativePath = "资料/文件-" + index.ToString("D4") + ".txt";
+                    entry.Type = FileTransferProtocol.EntryFile;
+                    entry.Size = index % 7 == 0 ? 0 : 1024 + index;
+                    entry.ModifiedUnix = 1765000000 + index;
+                    entries.Add(entry);
+                }
+                var windows = FileTransferStreamScanner.BuildWindows(entries);
+                FileTransferTests.Assert(windows.Count == 3, "1201 entries need three windows, got " + windows.Count);
+
+                var memory = new FileTransferStreamIndex(FileTransferLimits.V2());
+                var disk = new FileTransferStreamIndex(FileTransferLimits.V2(), spill);
+                try
+                {
+                    string reason;
+                    string message;
+                    for (var index = 0; index < windows.Count; index++)
+                    {
+                        int memoryFirst;
+                        int diskFirst;
+                        FileTransferTests.Assert(memory.AppendWindow(windows[index], out memoryFirst, out reason, out message),
+                            "The memory table must accept window " + index + ": " + reason);
+                        FileTransferTests.Assert(disk.AppendWindow(windows[index], out diskFirst, out reason, out message),
+                            "The disk table must accept window " + index + ": " + reason);
+                        FileTransferTests.Assert(memoryFirst == diskFirst, "Both tables number the first entry the same way.");
+                    }
+                    FileTransferTests.Assert(disk.Count == memory.Count, "Both tables hold the same number of entries.");
+                    FileTransferTests.Assert(disk.ComputeDigest() == memory.ComputeDigest(), "Both tables hash to the same digest.");
+                    FileTransferTests.Assert(disk.TotalBytes() == memory.TotalBytes(), "Both tables add up the same bytes.");
+                    FileTransferTests.Assert(disk.FileCount() == memory.FileCount(), "Both tables count the same files.");
+                    FileTransferTests.Assert(disk.DirectoryCount() == memory.DirectoryCount(), "Both tables count the same folders.");
+
+                    for (var index = 0; index < memory.Count; index++)
+                    {
+                        var left = memory.Get(index);
+                        var right = disk.Get(index);
+                        FileTransferTests.Assert(right != null, "The disk table must return entry " + index + ".");
+                        FileTransferTests.Assert(left.RelativePath == right.RelativePath &&
+                            left.Type == right.Type && left.IsDirectory == right.IsDirectory &&
+                            left.Size == right.Size && left.ModifiedUnix == right.ModifiedUnix &&
+                            left.Index == right.Index,
+                            "The disk table must round-trip entry " + index + " unchanged.");
+                    }
+                    FileTransferTests.Assert(disk.Get(-1) == null && disk.Get(disk.Count) == null, "Out of range reads return nothing.");
+
+                    var duplicate = new FileTransferManifestWindow();
+                    duplicate.Window = windows.Count;
+                    var repeated = new FileTransferStreamEntry();
+                    repeated.EntryId = "x0";
+                    repeated.RelativePath = "资料/文件-0007.txt";
+                    repeated.Type = FileTransferProtocol.EntryFile;
+                    repeated.Size = 1;
+                    duplicate.Entries.Add(repeated);
+                    int ignored;
+                    FileTransferTests.Assert(!disk.AppendWindow(duplicate, out ignored, out reason, out message) && reason == "duplicate_path",
+                        "The disk table still refuses a repeated name, got " + reason);
+                    FileTransferTests.Assert(disk.Count == memory.Count, "A refused window leaves the table alone.");
+
+                    var orphan = new FileTransferManifestWindow();
+                    orphan.Window = windows.Count;
+                    var child = new FileTransferStreamEntry();
+                    child.EntryId = "x1";
+                    child.RelativePath = "缺失/子项.txt";
+                    child.Type = FileTransferProtocol.EntryFile;
+                    child.Size = 1;
+                    orphan.Entries.Add(child);
+                    FileTransferTests.Assert(!disk.AppendWindow(orphan, out ignored, out reason, out message) && reason == "parent_directory_missing",
+                        "The disk table still refuses a child without its folder, got " + reason);
+
+                    var end = memory.BuildEnd();
+                    FileTransferTests.Assert(disk.TryFinish(end, out reason, out message), "The disk table accepts the end this side built: " + reason);
+                }
+                finally
+                {
+                    disk.Dispose();
+                    memory.Dispose();
+                }
+                FileTransferTests.Assert(!Directory.Exists(spill), "Disposing the disk table removes its spill directory.");
+            }
+            finally
+            {
+                FileTransferTests.TryDeleteDirectory(root);
+            }
+        }
+
         private static void WindowsStayBounded()
         {
             var entries = new List<FileTransferStreamEntry>();
@@ -704,7 +888,7 @@ namespace Clipman.Tests
                             "The greeting must parse as v2: " + helloError);
                         FileTransferTests.Assert(hello.Protocol == "file-transfer/2", "The greeting names the v2 protocol.");
                         FileTransferTests.Assert(hello.Mode == "offer", "The greeting names offer mode.");
-                        received = FileTransferOfferReceiver.Receive(pipe.Receiver, hello, receiver, approver,
+                        received = FileTransferOfferReceiver.Receive(pipe.Receiver, hello, receiver, approver, null,
                             FileTransferLimits.V2(), sender.CertificatePin, "127.0.0.1", false, null, null);
                     }
                     catch (Exception ex)
@@ -784,7 +968,7 @@ namespace Clipman.Tests
                         FileTransferHello hello = null;
                         string helloError = string.Empty;
                         FileTransferHello.TryParse(helloFrame.PayloadText, true, out hello, out helloError);
-                        received = FileTransferOfferReceiver.Receive(pipe.Receiver, hello, receiver, approver,
+                        received = FileTransferOfferReceiver.Receive(pipe.Receiver, hello, receiver, approver, null,
                             FileTransferLimits.V2(), sender.CertificatePin, "127.0.0.1", false, null, null);
                     }
                     catch (Exception ex)
@@ -855,7 +1039,7 @@ namespace Clipman.Tests
                 this.destination = destination;
             }
 
-            public FileTransferOfferDecision Ask(FileTransferOffer offer, FileTransferPeerInfo peer)
+            public FileTransferOfferDecision Ask(FileTransferOffer offer, FileTransferPeerInfo peer, FileTransferPendingPartRecord previous)
             {
                 var decision = new FileTransferOfferDecision();
                 if (string.IsNullOrEmpty(destination))

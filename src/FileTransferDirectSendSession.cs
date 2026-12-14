@@ -31,8 +31,10 @@ namespace Clipman
         /// <summary>
         /// Shows the offer to the user. Called on the receiving session's thread; the implementation
         /// is responsible for marshalling to the UI thread and for the 60 second expiry.
+        /// <paramref name="previous"/> is the unfinished attempt of the same transfer, or null; it
+        /// drives the resume hint and the "another folder starts over" confirmation (ADR-010).
         /// </summary>
-        FileTransferOfferDecision Ask(FileTransferOffer offer, FileTransferPeerInfo peer);
+        FileTransferOfferDecision Ask(FileTransferOffer offer, FileTransferPeerInfo peer, FileTransferPendingPartRecord previous);
     }
 
     /// <summary>
@@ -375,9 +377,9 @@ namespace Clipman
     internal static class FileTransferOfferReceiver
     {
         public static FileTransferSessionResult Receive(Stream stream, FileTransferHello hello,
-            FileTransferIdentity identity, IFileTransferOfferApprover approver, FileTransferLimits limits,
-            string peerPin, string peerAddress, bool peerPaired, Action<FileTransferProgress> progress,
-            Func<bool> cancelled)
+            FileTransferIdentity identity, IFileTransferOfferApprover approver, FileTransferPendingPartsStore pending,
+            FileTransferLimits limits, string peerPin, string peerAddress, bool peerPaired,
+            Action<FileTransferProgress> progress, Func<bool> cancelled)
         {
             var result = new FileTransferSessionResult();
             result.State = FileTransferTaskState.Created;
@@ -390,6 +392,7 @@ namespace Clipman
             report.Direction = "receive";
             report.PeerName = result.PeerName;
             FileTransferDirectWriter writer = null;
+            FileTransferStreamIndex streamIndex = null;
             try
             {
                 if (hello == null || identity == null || stream == null)
@@ -462,7 +465,10 @@ namespace Clipman
                 peer.Address = peerAddress ?? string.Empty;
                 peer.Paired = peerPaired;
 
-                var decision = approver == null ? null : approver.Ask(offer, peer);
+                // ADR-010: an unfinished attempt of this very transfer decides whether the dialog talks about a
+                // resume or warns that another folder starts over.
+                var previous = pending == null ? null : pending.Find(offer.TransferId, FileTransferProtocol.NowUnixMs());
+                var decision = approver == null ? null : approver.Ask(offer, peer, previous);
                 if (decision == null || !decision.Accepted)
                 {
                     var declineReason = decision == null ? "offer_timeout" : decision.Reason;
@@ -479,7 +485,7 @@ namespace Clipman
                     return result;
                 }
 
-                var landing = FileTransferDirectWriter.ReserveRoot(decision.DestinationDirectory, offer.RootName);
+                var landing = ResolveLanding(offer, decision.DestinationDirectory, previous);
                 var folder = Path.GetDirectoryName(landing);
                 var landingName = Path.GetFileName(landing);
                 long available;
@@ -505,7 +511,7 @@ namespace Clipman
                 result.DestinationPath = landing;
                 report.TotalBytes = offer.BytesEstimate ?? 0;
 
-                var streamIndex = new FileTransferStreamIndex(limits);
+                streamIndex = new FileTransferStreamIndex(limits, IndexSpillDirectory(offer.TransferId));
                 var receivedBytes = 0L;
 
                 while (true)
@@ -556,7 +562,7 @@ namespace Clipman
                         windowAck.Window = window.Window;
                         for (var position = firstIndex; position < streamIndex.Count; position++)
                         {
-                            var entry = streamIndex.Entries[position];
+                            var entry = streamIndex.Get(position);
                             if (!writer.TryPrepare(entry, out reason, out message))
                             {
                                 Fail(stream, result, reason, message); return result;
@@ -689,6 +695,41 @@ namespace Clipman
                     if (!result.Succeeded) result.PendingParts = writer.PartsOnDisk();
                     writer.Dispose();
                 }
+                if (streamIndex != null) streamIndex.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// ADR-010: the same folder resumes the bytes already on disk instead of reserving a new
+        /// " (2)" name, so the second attempt really continues where the first one stopped. Another
+        /// folder starts a new task and leaves the old parts to the retention sweep.
+        /// </summary>
+        internal static string ResolveLanding(FileTransferOffer offer, string chosenDirectory, FileTransferPendingPartRecord previous)
+        {
+            if (previous != null && previous.Parts.Count > 0 && !string.IsNullOrEmpty(previous.RootPath) &&
+                SameDirectory(previous.RootPath, chosenDirectory))
+            {
+                return previous.RootPath;
+            }
+            return FileTransferDirectWriter.ReserveRoot(chosenDirectory, offer.RootName);
+        }
+
+        /// <summary>True when the recorded landing sits directly in the folder the user just chose.</summary>
+        internal static bool SameDirectory(string rootPath, string chosenDirectory)
+        {
+            if (string.IsNullOrEmpty(rootPath) || string.IsNullOrEmpty(chosenDirectory)) return false;
+            try
+            {
+                var left = Path.GetFullPath(rootPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                var chosen = Path.GetFullPath(chosenDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (string.Equals(left, chosen, StringComparison.OrdinalIgnoreCase)) return true;
+                var parent = Path.GetDirectoryName(left) ?? string.Empty;
+                return string.Equals(parent, chosen, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)) throw;
+                return false;
             }
         }
 
@@ -699,7 +740,7 @@ namespace Clipman
             var remaining = new HashSet<int>();
             for (var position = firstIndex; position < index.Count; position++)
             {
-                var entry = index.Entries[position];
+                var entry = index.Get(position);
                 if (entry.IsDirectory) continue;
                 if (!writer.IsCompleted(entry.Index)) remaining.Add(entry.Index);
             }
@@ -798,8 +839,20 @@ namespace Clipman
         {
             entry = null;
             if (index == null || entryIndex < 0 || entryIndex >= index.Count) return null;
-            entry = index.Entries[entryIndex];
+            entry = index.Get(entryIndex);
             return entry;
+        }
+
+        /// <summary>
+        /// Where the receiving side keeps the entry table while a transfer runs (ADR-003). It lives in
+        /// the temp directory, keyed by transfer, and is removed as soon as the session ends.
+        /// </summary>
+        internal static string IndexSpillDirectory(string transferId)
+        {
+            var name = string.IsNullOrEmpty(transferId)
+                ? Guid.NewGuid().ToString("N")
+                : transferId + "-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            return Path.Combine(Path.GetTempPath(), "paxclip-index", name);
         }
 
         private static bool Fail(Stream stream, FileTransferSessionResult result, string reason, string message)

@@ -126,6 +126,7 @@ cd ClipmanLinuxBackend && go test ./internal/filetransfer/
 - 直传只做文件，文本仍走剪贴板同步。
 - 单文件、单任务没有人工体积上限，只受目标卷剩余空间约束；条目数上限 200,000，超出时提示"先压缩再传"或"按子目录分批发送"。
 - 失败或取消会在落点目录留下 `.clipvault-part` 分片，并记入 `file-transfer-pending.json`。保留期（设置项 **Keep received files for**，默认 24 小时）内可从同一目录续传；过期后由后台维护任务自动删除。**Transfer history…** 窗口底部的 **Clean up unfinished parts** 可立即清理：只删台账里记录的分片，已完成并改名的文件绝不会被碰到。
+- 续传要靠"同一目录"：再次报价时弹窗会写明上次停在哪个目录，保存在那里就接着传（不新建 ` (2)` 目录）；换了目录则先弹一次确认，说明旧分片会在保留期后清理，确认后才按新任务开始。
 
 ---
 

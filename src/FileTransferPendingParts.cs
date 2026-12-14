@@ -54,6 +54,31 @@ namespace Clipman
             get { return filePath; }
         }
 
+        /// <summary>
+        /// How long a record stays resumable. Set from the "Keep received files for" setting; zero
+        /// means records never expire on their own.
+        /// </summary>
+        public long RetentionMilliseconds { get; set; }
+
+        /// <summary>
+        /// The unfinished attempt of one transfer, or null when there is none inside the retention
+        /// window. Used to offer a resume and to warn before a different folder starts over.
+        /// </summary>
+        public FileTransferPendingPartRecord Find(string transferId, long now)
+        {
+            if (string.IsNullOrEmpty(transferId)) return null;
+            lock (sync)
+            {
+                foreach (var record in records)
+                {
+                    if (!string.Equals(record.TransferId, transferId, StringComparison.Ordinal)) continue;
+                    if (RetentionMilliseconds > 0 && record.IsExpired(RetentionMilliseconds, now)) return null;
+                    return Clone(record);
+                }
+                return null;
+            }
+        }
+
         /// <summary>Reads the ledger. A missing or unreadable file leaves an empty ledger behind.</summary>
         public void Load()
         {

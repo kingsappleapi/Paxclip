@@ -84,6 +84,12 @@ namespace Clipman
         /// <summary>Pending offers and the per-device rate limit (ADR-009).</summary>
         public FileTransferOfferQueue OfferQueue { get; private set; }
 
+        /// <summary>
+        /// The unfinished-part ledger. It tells the dialog whether this transfer can resume and lets
+        /// the receiver reuse the same landing folder instead of reserving a new name (ADR-010).
+        /// </summary>
+        public FileTransferPendingPartsStore PendingParts { get; set; }
+
         /// <summary>"This session only" grants for unpaired devices; memory only (ADR-007).</summary>
         public FileTransferSessionGrant SessionGrants { get; private set; }
 
@@ -438,7 +444,7 @@ namespace Clipman
 
             try
             {
-                var result = FileTransferOfferReceiver.Receive(ssl, hello, identity, OfferApprover, FileTransferLimits.V2(),
+                var result = FileTransferOfferReceiver.Receive(ssl, hello, identity, OfferApprover, PendingParts, FileTransferLimits.V2(),
                     peerPin, peerAddress, paired != null, null, null);
 
                 if (result.Succeeded)

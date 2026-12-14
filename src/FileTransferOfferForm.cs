@@ -14,17 +14,19 @@ namespace Clipman
     {
         private readonly FileTransferOffer offer;
         private readonly FileTransferPeerInfo peer;
+        private readonly FileTransferPendingPartRecord previous;
         private readonly Timer countdownTimer;
         private readonly Label countdownLabel;
         private int secondsLeft;
 
         public FileTransferOfferDialogResult Decision { get; private set; }
 
-        public FileTransferOfferForm(FileTransferOffer offer, FileTransferPeerInfo peer, int seconds)
+        public FileTransferOfferForm(FileTransferOffer offer, FileTransferPeerInfo peer, int seconds, FileTransferPendingPartRecord previous)
         {
             if (offer == null) throw new ArgumentNullException("offer");
             this.offer = offer;
             this.peer = peer ?? new FileTransferPeerInfo();
+            this.previous = previous;
             secondsLeft = Math.Max(5, seconds);
             Decision = new FileTransferOfferDialogResult();
 
@@ -72,7 +74,10 @@ namespace Clipman
                 Localization.T("Top level: {0}", top) + "\r\n" +
                 Localization.T("Items: {0}", offer.DescribeCount()) + "\r\n" +
                 Localization.T("Size: {0}", offer.DescribeSize()) +
-                (peer.Paired ? string.Empty : "\r\n\r\n" + Localization.T("This device is not paired yet."));
+                (peer.Paired ? string.Empty : "\r\n\r\n" + Localization.T("This device is not paired yet.")) +
+                (previous == null
+                    ? string.Empty
+                    : "\r\n\r\n" + Localization.T("An earlier attempt stopped at {0}. Save there to continue, or pick another folder to start over.", previous.RootPath));
 
             var details = new Label
             {
@@ -150,7 +155,28 @@ namespace Clipman
             Close();
         }
 
+        /// <summary>
+        /// Asks where to save. A different folder than the recorded unfinished attempt is confirmed
+        /// first: those part files are not reused and only go away with the retention sweep (ADR-010).
+        /// </summary>
         private string PickDestination()
+        {
+            while (true)
+            {
+                var folder = AskForFolder();
+                if (string.IsNullOrEmpty(folder)) return null;
+                if (previous == null || FileTransferOfferReceiver.SameDirectory(previous.RootPath, folder)) return folder;
+
+                var answer = MessageBox.Show(this,
+                    Localization.T("The earlier unfinished parts stay at {0}.", previous.RootPath) + "\r\n\r\n" +
+                    Localization.T("Saving to another folder starts a new send; those parts are cleaned up after the retention window. Continue?"),
+                    Localization.T("Paxclip Direct Send"), MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button2);
+                if (answer == DialogResult.Yes) return folder;
+            }
+        }
+
+        private string AskForFolder()
         {
             if (offer.IsSingleRoot)
             {
@@ -216,7 +242,7 @@ namespace Clipman
             this.log = log;
         }
 
-        public FileTransferOfferDecision Ask(FileTransferOffer offer, FileTransferPeerInfo peer)
+        public FileTransferOfferDecision Ask(FileTransferOffer offer, FileTransferPeerInfo peer, FileTransferPendingPartRecord previous)
         {
             var decision = new FileTransferOfferDecision();
             decision.Accepted = false;
@@ -228,7 +254,7 @@ namespace Clipman
             {
                 var shown = invoker.Invoke(new Func<FileTransferOfferDialogResult>(delegate
                 {
-                    using (var form = new FileTransferOfferForm(offer, peer, FileTransferProtocol.OfferTtlMilliseconds / 1000))
+                    using (var form = new FileTransferOfferForm(offer, peer, FileTransferProtocol.OfferTtlMilliseconds / 1000, previous))
                     {
                         form.ShowDialog(invoker);
                         var result = form.Decision;

@@ -108,9 +108,10 @@
 
 "不限制文件大小"已满足；"不限制文件数量"**不是本次目标**，理由是重复路径检测与续传查询需要常驻索引：
 
-- 条目索引保存在内存（路径 → 条目），单条约 150–200 B；上限提到 **200,000 条目**（约 40 MB），超出返回 `too_many_entries` 并在报价阶段就拒绝（A 的 stat 扫描已知条目数）。
+- 接收端的条目索引**落到磁盘**（ADR-003 后续项已实现）：`entries.jsonl` 追加式行文件 + `offsets.bin`（每行 8 字节小端偏移，支持按序号随机读）+ `slots.bin`（定长哈希槽，回答"这个路径已声明过吗"），内存只剩计数器，不再随条目数线性增长。临时目录在会话结束时删除。
+- 条目数上限**仍是 200,000**：卡点从接收端内存变成了发送端的 stat 扫描与报价（`entries_estimate` 在内存里排窗口）。超出返回 `too_many_entries` 并在报价阶段就拒绝（A 的 stat 扫描已知条目数）。
 - 拒绝文案必须给出两条可行绕路（ADR-012.4）：**先压缩再传**，或**分批发送**（例如按子目录拆成多次上报价）。`too_many_entries` 与 `too_many_files` 共用同一段文案骨架，只替换数量。
-- 500 万文件的目录树会撞到这条线。把索引落到磁盘（追加式 JSONL + 分块偏移）是明确的后续工作，本轮不做，禁止用"不限制"包装它。
+- 放开百万级条目要把发送端的清单也改成流式落盘，属于另一次改造，禁止用"不限制"包装它。
 
 **被否决**
 
@@ -356,13 +357,14 @@
 | 接收端 | `src/FileTransferEndpoint.cs`（v2 分支、三分支 `PeerAllowed`、`device_id` 绑定）、`FileTransferOfferForm.cs` |
 | 发送界面入口 | 托盘「Send files to a device」、`FileTransferDevicesForm` 的发送按钮与拖放、文件历史右键「Send to device…」，共用 `FileTransferSendPrompt` |
 | 未完成分片台账与清理 | `src/FileTransferPendingParts.cs`（`file-transfer-pending.json`）、`Transfer history…` 的「Clean up unfinished parts」、维护任务按保留期清扫 |
+| 同目录续传与换目录确认 | 接收端按 `transfer_id` 查台账：同目录复用原落点（不再新建 ` (2)`），换目录先经 `FileTransferOfferForm` 二次确认（ADR-010 的"向用户明示"） |
+| 条目索引落磁盘 | `src/FileTransferStreamIndexTable.cs`：`entries.jsonl` + `offsets.bin` + `slots.bin`，按 `transfer_id` 放在临时目录，会话结束即删除；摘要改为流式哈希，与内存表逐字节一致 |
 | 文案 | `locales/zh-CN.json`，`tools/check-localization.py --strict` 通过 |
-| 测试 | `tests/FileTransferDirectSendTests.cs`（17 项），Windows 全量回归通过 |
+| 测试 | `tests/FileTransferDirectSendTests.cs`（23 项），Windows 全量回归通过 |
 
 **未落地（下一轮）**
 
-- 未完成分片的"跨设备同名冲突"处理：`transfer_id` 由发送端生成，同一 `transfer_id` 的第二次报价会覆盖旧记录（同一目录续传语义），但"用户换了目录"的提示目前只在文档里，界面没有二次确认。
-- 条目索引落磁盘（支持百万级条目）。
+- 发送端清单流式落盘（放开 200,000 条目上限的前提）。
 - Linux(Go)、Android、iOS 实现。
 
 ---
@@ -470,7 +472,7 @@ CREATED → OFFERED → ACCEPTED → TRANSFERRING → VERIFYING → COMPLETED   
 | --- | --- | --- |
 | 单文件字节 | 无人工上限 | 寻址约 16 PiB（uint32 块 × 4 MiB） |
 | 单任务字节 | 无人工上限 | 只受目标卷剩余空间约束 |
-| 条目数 | 200,000 | 内存索引的现实上限，超出 `too_many_entries`（ADR-003） |
+| 条目数 | 200,000 | 发送端清单与报价仍在内存，超出 `too_many_entries`；接收端索引已落磁盘（ADR-003） |
 | 清单窗口 | ≤512 条目且 ≤1 MiB | 受控制帧 1 MiB 上限约束（ADR-013） |
 | 分片后缀 | `.clipvault-part` | 与 v1 一致，不新增 v2 专属后缀（ADR-013） |
 | 路径 | 沿用 v1 | 深度 64、单段 255 字节、总长 4096 字符 |
@@ -526,7 +528,7 @@ CREATED → OFFERED → ACCEPTED → TRANSFERRING → VERIFYING → COMPLETED   
 
 **刻意不做（本轮明确排除）**
 
-- 条目索引落磁盘（支持百万级条目）。
+- 百万级条目（发送端清单同时流式落盘，见 ADR-003 的诚实边界）。
 - 滑动窗口并发块（当前是"每块确认"，4 MiB 块在千兆网约摊 2% RTT；够用，先不引入乱序与重排）。
 - 多目标广播（一次发给 3 台设备）。
 - 断线自动重连并续传：A 断开后必须重新报价并再次经用户点「保存」，不做后台静默重连（ADR-002 的无人门原则）。
