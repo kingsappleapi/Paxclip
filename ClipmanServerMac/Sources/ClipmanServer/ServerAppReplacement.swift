@@ -7,7 +7,7 @@ enum ServerAppReplacement {
         guard let info = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               info["CFBundleIdentifier"] as? String == "app.paxclip.server",
               let minimum = info["LSMinimumSystemVersion"] as? String else {
-            throw NSError(domain: "ClipVaultServerUpdate", code: 4, userInfo: [NSLocalizedDescriptionKey:
+            throw NSError(domain: "PaxclipServerUpdate", code: 4, userInfo: [NSLocalizedDescriptionKey:
                 "The server update has missing or invalid Mac compatibility information. The installed app has not been changed."])
         }
         let components = minimum.split(separator: ".", omittingEmptySubsequences: false)
@@ -15,13 +15,13 @@ enum ServerAppReplacement {
         guard (1...3).contains(components.count), parts.count == components.count,
               components.allSatisfy({ !$0.isEmpty && $0.allSatisfy({ $0.isASCII && $0.isNumber }) }),
               parts[0] > 0 else {
-            throw NSError(domain: "ClipVaultServerUpdate", code: 4, userInfo: [NSLocalizedDescriptionKey:
+            throw NSError(domain: "PaxclipServerUpdate", code: 4, userInfo: [NSLocalizedDescriptionKey:
                 "The server update has an invalid minimum macOS version. The installed app has not been changed."])
         }
         let required = parts + Array(repeating: 0, count: 3 - parts.count)
         let current = [systemVersion.majorVersion, systemVersion.minorVersion, systemVersion.patchVersion]
         guard !current.lexicographicallyPrecedes(required) else {
-            throw NSError(domain: "ClipVaultServerUpdate", code: 4, userInfo: [NSLocalizedDescriptionKey:
+            throw NSError(domain: "PaxclipServerUpdate", code: 4, userInfo: [NSLocalizedDescriptionKey:
                 "This server update requires macOS \(minimum). This Mac has macOS \(current.map(String.init).joined(separator: ".")). The installed app has not been changed."])
         }
     }

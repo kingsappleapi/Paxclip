@@ -23,6 +23,6 @@ enum ReleaseSignature {
     }
 
     private static func failure(_ message: String) -> NSError {
-        NSError(domain: "ClipVaultServerUpdate", code: 3, userInfo: [NSLocalizedDescriptionKey: message])
+        NSError(domain: "PaxclipServerUpdate", code: 3, userInfo: [NSLocalizedDescriptionKey: message])
     }
 }

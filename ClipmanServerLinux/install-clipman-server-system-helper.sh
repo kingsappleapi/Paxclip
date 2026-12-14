@@ -37,13 +37,13 @@ RUNIT_ACTIVE_DIR="${CLIPMAN_SERVER_RUNIT_ACTIVE_DIR:-/var/service}"
 for value in "$APP_DIR" "$CONFIG_FILE" "$SERVICE" "$SERVICE_FILE" "$HELPER" "$LAUNCHER" "$MANAGER_CONFIG" "$SYSTEMD_DIR" "$SYSTEMCTL" "$SV" "$RUNIT_SERVICE_DIR" "$RUNIT_ACTIVE_DIR"; do
   case "$value" in
     ""|*"'"*|*"
-"*) echo "System-managed ClipVault Server paths and service names must be non-empty and cannot contain quotes or newlines." >&2; exit 2 ;;
+"*) echo "System-managed Paxclip Server paths and service names must be non-empty and cannot contain quotes or newlines." >&2; exit 2 ;;
   esac
 done
 
 case "$APP_DIR:$CONFIG_FILE:$SERVICE_FILE:$HELPER:$LAUNCHER:$MANAGER_CONFIG:$SYSTEMD_DIR:$RUNIT_SERVICE_DIR:$RUNIT_ACTIVE_DIR" in
   /*:/*:/*:/*:/*:/*:/*:/*:/*) ;;
-  *) echo "System-managed ClipVault Server paths must be absolute." >&2; exit 2 ;;
+  *) echo "System-managed Paxclip Server paths must be absolute." >&2; exit 2 ;;
 esac
 case "$SERVICE" in
   *[!A-Za-z0-9_.@-]*|"") echo "Invalid service name: $SERVICE" >&2; exit 2 ;;
@@ -110,7 +110,7 @@ set -eu
 
 MANAGER_CONFIG="${CLIPMAN_SERVER_MANAGER_CONFIG:-$DEFAULT_MANAGER_CONFIG}"
 if [ ! -r "$MANAGER_CONFIG" ]; then
-  echo "ClipVault Server manager configuration is unavailable: $MANAGER_CONFIG" >&2
+  echo "Paxclip Server manager configuration is unavailable: $MANAGER_CONFIG" >&2
   exit 1
 fi
 . "$MANAGER_CONFIG"
@@ -250,7 +250,7 @@ run_offline_maintenance() {
       service_action start || restart_ok=$?
     fi
     if [ "$restart_ok" -ne 0 ]; then
-      echo "ClipVault Server maintenance finished, but the server could not be restarted." >&2
+      echo "Paxclip Server maintenance finished, but the server could not be restarted." >&2
       [ "$maintenance_result" -ne 0 ] || maintenance_result=1
     fi
   fi
@@ -303,7 +303,7 @@ PY
       exit 1
     fi
     service_action start
-    echo "ClipVault Server now uses port $PORT."
+    echo "Paxclip Server now uses port $PORT."
     ;;
   token) require_root; "$SERVER" --show-token ;;
   connection) require_root; "$SERVER" --write-connection-info ;;
@@ -389,7 +389,7 @@ if [ "$INIT_SYSTEM" = systemd ]; then
 mkdir -p "$SYSTEMD_DIR"
 cat > "$SYSTEMD_DIR/$unit_base.service" <<EOF
 [Unit]
-Description=Update system-managed ClipVault Server
+Description=Update system-managed Paxclip Server
 After=network-online.target
 Wants=network-online.target
 
@@ -400,7 +400,7 @@ EOF
 
 cat > "$SYSTEMD_DIR/$unit_base.timer" <<EOF
 [Unit]
-Description=Check daily for system-managed ClipVault Server updates
+Description=Check daily for system-managed Paxclip Server updates
 
 [Timer]
 OnBootSec=15min

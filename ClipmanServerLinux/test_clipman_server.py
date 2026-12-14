@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Focused protocol tests for the shared ClipVault Server implementation."""
+"""Focused protocol tests for the shared Paxclip Server implementation."""
 
 from __future__ import annotations
 
@@ -448,7 +448,7 @@ class TemporarySetupLinkTests(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertIn("On this iPhone or iPad", page)
         self.assertIn("Windows, macOS, Linux and Android downloads", page)
-        self.assertIn("ClipVault for iPhone and iPad", page)
+        self.assertIn("Paxclip for iPhone and iPad", page)
         self.assertIn(f'/setup/{code}/connection.clpconf', page)
         self.assertNotIn(self.settings["AuthToken"], page)
         self.assertEqual("no-store, max-age=0", headers["cache-control"])
@@ -490,7 +490,7 @@ class TemporarySetupLinkTests(unittest.TestCase):
                 self.assertEqual(200, status)
                 self.assertEqual("text/plain; charset=utf-8", headers["content-type"])
                 self.assertNotIn(self.settings["AuthToken"].encode("utf-8"), body)
-                self.assertEqual(b"" if method == "HEAD" else b"ClipVault Server is running.\n", body)
+                self.assertEqual(b"" if method == "HEAD" else b"Paxclip Server is running.\n", body)
 
     def test_final_download_revokes_link(self) -> None:
         _url, code, _state = self.create(downloads=1)

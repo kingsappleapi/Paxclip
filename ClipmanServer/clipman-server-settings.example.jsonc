@@ -1,5 +1,5 @@
 {
-  // ClipVault Server example settings.
+  // Paxclip Server example settings.
   //
   // The real settings file is normal JSON and is created automatically on first
   // run. JSON does not support comments, so do not paste this entire commented
@@ -8,14 +8,14 @@
   //
   // Common locations:
   // Linux:   ~/.config/clipvault-server/clipvault-server-settings.json
-  // Windows: %LOCALAPPDATA%\ClipVault Server\clipvault-server-settings.json
-  // macOS:   ~/Library/Application Support/ClipVault Server/clipvault-server-settings.json
+  // Windows: %LOCALAPPDATA%\Paxclip Server\clipvault-server-settings.json
+  // macOS:   ~/Library/Application Support/Paxclip Server/clipvault-server-settings.json
 
   // Where the server listens.
   //
   // Keep 127.0.0.1 for same-machine testing only.
   // Use a private LAN or VPN address for other devices on your network.
-  // ClipVault Server refuses public non-TLS HTTP listeners unless
+  // Paxclip Server refuses public non-TLS HTTP listeners unless
   // AllowInsecureRemote is deliberately set to true.
   "Host": "127.0.0.1",
 
@@ -40,7 +40,7 @@
   // encrypted .clipdb blobs through the server.
   "DatabasePath": "/home/clipvault/.local/share/clipvault-server/clipvault-history.clipdb",
 
-  // Bearer token used by ClipVault clients.
+  // Bearer token used by Paxclip clients.
   //
   // Keep this private. The first-run connection details file exists so users do
   // not have to manually copy this from JSON.
@@ -49,14 +49,14 @@
   // Rotating server log path.
   //
   // Linux default:   ~/.local/state/clipvault-server/logs/clipvault-server.log
-  // Windows default: %LOCALAPPDATA%\ClipVault Server\logs\clipvault-server.log
-  // macOS default:   ~/Library/Logs/ClipVault Server/logs/clipvault-server.log
+  // Windows default: %LOCALAPPDATA%\Paxclip Server\logs\clipvault-server.log
+  // macOS default:   ~/Library/Logs/Paxclip Server/logs/clipvault-server.log
   "LogPath": "/home/clipvault/.local/state/clipvault-server/logs/clipvault-server.log",
 
   // Direct HTTPS certificate authority, certificate chain, and key.
   //
   // Leave both blank for loopback, private LAN, or VPN use.
-  // For VPS/public use, configure TLS directly here or put ClipVault Server behind
+  // For VPS/public use, configure TLS directly here or put Paxclip Server behind
   // a TLS reverse proxy. If these are set, clients should use https://.
   //
   // The built-in private-CA generator fills all three paths automatically.
@@ -89,7 +89,7 @@
 
   // Backup behavior.
   //
-  // Before writes, ClipVault Server creates rolling backups under:
+  // Before writes, Paxclip Server creates rolling backups under:
   // Databases/<database-id>/ServerBackups/
   //
   // Identical uploads do not rewrite the database and do not create a backup.
@@ -101,7 +101,7 @@
   // Largest database upload the server accepts, in bytes.
   //
   // The default is 64 MiB. This rejects unexpectedly large requests before
-  // they can consume unbounded memory or replace a normal ClipVault database.
+  // they can consume unbounded memory or replace a normal Paxclip database.
   "MaxDatabaseBytes": 67108864,
 
   // Optional stale database cleanup.

@@ -37,12 +37,12 @@ final class ServerController: NSObject, NSApplicationDelegate {
     private var scriptURL: URL { resourceURL.appendingPathComponent("clipman_server.py") }
     private var supportURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("ClipVault Server", isDirectory: true)
+            .appendingPathComponent("Paxclip Server", isDirectory: true)
     }
     private var logsURL: URL {
         FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first!
             .appendingPathComponent("Logs", isDirectory: true)
-            .appendingPathComponent("ClipVault Server", isDirectory: true)
+            .appendingPathComponent("Paxclip Server", isDirectory: true)
     }
     private var settingsURL: URL { supportURL.appendingPathComponent("clipvault-server-settings.json") }
     private var connectionURL: URL { supportURL.appendingPathComponent("clipvault-server-connection.txt") }
@@ -425,7 +425,7 @@ final class ServerController: NSObject, NSApplicationDelegate {
 
     private func runPythonUtility(_ arguments: [String], timeout: TimeInterval, completion: @escaping (Result<String, Error>) -> Void) {
         guard let python = findPython() else {
-            completion(.failure(NSError(domain: "ClipVaultServer", code: 1, userInfo: [NSLocalizedDescriptionKey: "Python 3 was not found."])))
+            completion(.failure(NSError(domain: "PaxclipServer", code: 1, userInfo: [NSLocalizedDescriptionKey: "Python 3 was not found."])))
             return
         }
         DispatchQueue.global(qos: .userInitiated).async { [scriptURL, settingsURL, resourceURL] in
@@ -445,13 +445,13 @@ final class ServerController: NSObject, NSApplicationDelegate {
                 }
                 if process.isRunning {
                     process.terminate()
-                    throw NSError(domain: "ClipVaultServer", code: 2, userInfo: [NSLocalizedDescriptionKey: "The operation did not finish before the time limit."])
+                    throw NSError(domain: "PaxclipServer", code: 2, userInfo: [NSLocalizedDescriptionKey: "The operation did not finish before the time limit."])
                 }
                 let output = String(data: outputPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
                 let error = String(data: errorPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
                 let combined = [output, error].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: "\n")
                 guard process.terminationStatus == 0 else {
-                    throw NSError(domain: "ClipVaultServer", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: combined.isEmpty ? "The operation failed." : combined])
+                    throw NSError(domain: "PaxclipServer", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: combined.isEmpty ? "The operation failed." : combined])
                 }
                 DispatchQueue.main.async { completion(.success(combined.isEmpty ? "The operation completed." : combined)) }
             } catch {
@@ -836,7 +836,7 @@ enum ServerUpdateService {
             try ReleaseSignature.verify(digest: expectedDigest.dropFirst(7).lowercased(), signature: signature)
             try run("/usr/bin/unzip", ["-q", zip.path, "-d", stage.path])
             guard let sourceApp = findMacServerApp(in: stage) else {
-                throw NSError(domain: "ClipVaultServerUpdate", code: 1, userInfo: [NSLocalizedDescriptionKey: "The server update ZIP did not contain macOS/Paxclip Server.app."])
+                throw NSError(domain: "PaxclipServerUpdate", code: 1, userInfo: [NSLocalizedDescriptionKey: "The server update ZIP did not contain macOS/Paxclip Server.app."])
             }
             try ServerAppReplacement.replace(source: sourceApp, destination: URL(fileURLWithPath: appPath))
             try? FileManager.default.removeItem(at: temp)
@@ -900,7 +900,7 @@ enum ServerUpdateService {
         let hash = output.split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? ""
         guard process.terminationStatus == 0,
               expected.caseInsensitiveCompare("sha256:\(hash)") == .orderedSame else {
-            throw NSError(domain: "ClipVaultServerUpdate", code: 2, userInfo: [NSLocalizedDescriptionKey: "The downloaded server update failed its SHA-256 check."])
+            throw NSError(domain: "PaxclipServerUpdate", code: 2, userInfo: [NSLocalizedDescriptionKey: "The downloaded server update failed its SHA-256 check."])
         }
     }
 
@@ -951,7 +951,7 @@ enum ServerUpdateService {
         try process.run()
         process.waitUntilExit()
         if process.terminationStatus != 0 {
-            throw NSError(domain: "ClipVaultServerUpdate", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: "\(executable) failed with exit code \(process.terminationStatus)."])
+            throw NSError(domain: "PaxclipServerUpdate", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: "\(executable) failed with exit code \(process.terminationStatus)."])
         }
     }
 

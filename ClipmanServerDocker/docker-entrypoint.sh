@@ -42,7 +42,7 @@ if [ "${CLIPMAN_SELF_SIGNED_CERT:-}" = "true" ] && [ -z "$CERT_FILE" ] && [ -z "
   fi
   CERT_FILE="$GENERATED_CERT"
   KEY_FILE="$GENERATED_KEY"
-  echo "Private-CA HTTPS is enabled. Import $DATA_DIR/clipvault-server-connection.clpconf in current ClipVault clients; it includes the public authority."
+  echo "Private-CA HTTPS is enabled. Import $DATA_DIR/clipvault-server-connection.clpconf in current Paxclip clients; it includes the public authority."
   echo "The public CA at $DATA_DIR/tls/clipvault-server-ca.crt is retained for older clients and manual recovery."
 fi
 
@@ -71,7 +71,7 @@ else
   case "$HOST" in
     127.0.0.1|localhost|::1) ;;
     *)
-      echo "ClipVault Server will not expose plain HTTP from this container without an explicit trusted transport." >&2
+      echo "Paxclip Server will not expose plain HTTP from this container without an explicit trusted transport." >&2
       echo "Use CLIPMAN_IS_BEHIND_REVERSE_PROXY=true behind an HTTPS reverse proxy, configure direct TLS, or use CLIPMAN_ALLOW_INSECURE_REMOTE=true only on a trusted LAN or VPN." >&2
       exit 2
       ;;
@@ -91,7 +91,7 @@ else
   case "${ADVERTISE_HOST:-$HOST}" in
     0.0.0.0|::|\[::\])
       echo "Connection files were not written because a wildcard listener does not identify an address another device can use." >&2
-      echo "Set CLIPMAN_ADVERTISE_HOST or CLIPMAN_ADVERTISE_URL to the address used by ClipVault clients." >&2
+      echo "Set CLIPMAN_ADVERTISE_HOST or CLIPMAN_ADVERTISE_URL to the address used by Paxclip clients." >&2
       ;;
     *)
       python3 "$@" --write-connection-info >/dev/null

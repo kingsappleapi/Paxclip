@@ -61,7 +61,7 @@ def main():
             parser.error('Server browser bundle marker is missing or ambiguous.')
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(source.replace(marker, 'WEB_BUNDLE = ' + repr(bundle)), encoding='utf-8')
-    print('Built browser assets for ClipVault Server ' + manifest['serverVersion'])
+    print('Built browser assets for Paxclip Server ' + manifest['serverVersion'])
 
 
 if __name__ == '__main__':

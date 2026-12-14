@@ -10,7 +10,7 @@ if ($outputRoot -eq [IO.Path]::GetPathRoot($outputRoot).TrimEnd('\')) {
     throw 'OutputDirectory cannot be a filesystem root.'
 }
 if ($outputRoot -eq $sourceRoot -or $outputRoot.StartsWith($sourceRoot + '\', [StringComparison]::OrdinalIgnoreCase)) {
-    throw 'OutputDirectory must be outside the ClipVault CLI source tree.'
+    throw 'OutputDirectory must be outside the Paxclip CLI source tree.'
 }
 
 $version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'VERSION') -Raw).Trim()
@@ -92,7 +92,7 @@ foreach ($file in $packageFiles) {
     Copy-Item -LiteralPath $file.Source -Destination $destination
 }
 
-$final = Join-Path $outputRoot "ClipVaultCli-$version"
+$final = Join-Path $outputRoot "PaxclipCli-$version"
 if (Test-Path -LiteralPath $final) { Remove-Item -LiteralPath $final -Recurse -Force }
 Move-Item -LiteralPath $staging -Destination $final
 Write-Output "Built $final"

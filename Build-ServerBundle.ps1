@@ -1,5 +1,5 @@
 param(
-    [string]$OutputDirectory = $(if ([string]::IsNullOrWhiteSpace($env:CLIPMAN_SERVER_PACKAGE_DIR)) { Join-Path ([IO.Path]::GetTempPath()) 'ClipVault-server-package' } else { $env:CLIPMAN_SERVER_PACKAGE_DIR }),
+    [string]$OutputDirectory = $(if ([string]::IsNullOrWhiteSpace($env:CLIPMAN_SERVER_PACKAGE_DIR)) { Join-Path ([IO.Path]::GetTempPath()) 'Paxclip-server-package' } else { $env:CLIPMAN_SERVER_PACKAGE_DIR }),
     [string]$MacHost = $(if ([string]::IsNullOrWhiteSpace($env:CLIPMAN_MAC_HOST)) { 'mac' } else { $env:CLIPMAN_MAC_HOST }),
     [string]$MacRepo = $(if ([string]::IsNullOrWhiteSpace($env:CLIPMAN_MAC_REPO)) { '$HOME/clipman' } else { $env:CLIPMAN_MAC_REPO }),
     [string]$GoPath = $(if ([string]::IsNullOrWhiteSpace($env:CLIPMAN_GO)) { 'go' } else { $env:CLIPMAN_GO })
@@ -16,7 +16,7 @@ function Get-ClipmanVersion {
     $versionFile = Join-Path $PSScriptRoot 'ClipmanServer\version.txt'
     $version = (Get-Content -LiteralPath $versionFile -Raw).Trim()
     if ($version -notmatch '^\d+\.\d+\.\d+$') {
-        throw "ClipVault Server version is invalid in $versionFile"
+        throw "Paxclip Server version is invalid in $versionFile"
     }
     return $version
 }
@@ -50,7 +50,7 @@ function Build-WindowsServerWrapper([string]$outputPath, [string]$serverScript) 
     $sources = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'ClipmanServerWindows') -Filter '*.cs' | Sort-Object Name | ForEach-Object { $_.FullName })
     $sources += $generatedAssemblyInfo
     if ($sources.Count -eq 0) {
-        throw 'Windows ClipVault Server wrapper source is missing.'
+        throw 'Windows Paxclip Server wrapper source is missing.'
     }
 
     $references = @(
@@ -73,7 +73,7 @@ function Build-WindowsServerWrapper([string]$outputPath, [string]$serverScript) 
 
     & $csc /nologo /target:winexe /platform:x64 /win32icon:$appIcon /out:$outputPath /reference:$references "/resource:$serverScript,ClipmanServerWrapper.clipman_server.py" $sources
     if ($LASTEXITCODE -ne 0) {
-        throw "Windows ClipVault Server wrapper build failed with exit code $LASTEXITCODE"
+        throw "Windows Paxclip Server wrapper build failed with exit code $LASTEXITCODE"
     }
 
     # Use a child process so loading the EXE for verification does not lock build scratch.
@@ -101,9 +101,9 @@ if ([string]$versionText.Invoke($null, @("server-v$Version")) -ne $Version) {
 }
 
 $version = Get-ClipmanVersion
-$zipPath = Join-Path $OutputDirectory "ClipVaultServer-$version.zip"
-$localBuildDirectory = Join-Path ([IO.Path]::GetTempPath()) ('ClipVault-server-build-' + [guid]::NewGuid().ToString('N'))
-$windowsWrapperDist = Join-Path $localBuildDirectory 'ClipVault Server.exe'
+$zipPath = Join-Path $OutputDirectory "PaxclipServer-$version.zip"
+$localBuildDirectory = Join-Path ([IO.Path]::GetTempPath()) ('Paxclip-server-build-' + [guid]::NewGuid().ToString('N'))
+$windowsWrapperDist = Join-Path $localBuildDirectory 'Paxclip Server.exe'
 $remoteHome = (& ssh $MacHost 'printf %s "$HOME"').Trim()
 if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($remoteHome)) {
     throw "Could not determine the home folder on $MacHost."
@@ -112,7 +112,7 @@ $remoteRunDirectory = "$remoteHome/Projects/Codex/Temp/clipman/server-bundle-$ve
 $remoteTempWindowsExe = "$remoteRunDirectory/windows-wrapper.exe"
 $remoteMacDist = "$remoteRunDirectory/mac-dist"
 $remoteCombinedDist = "$remoteRunDirectory/combined-dist"
-$remoteTempZip = "$remoteRunDirectory/ClipVaultServer-$version.zip"
+$remoteTempZip = "$remoteRunDirectory/PaxclipServer-$version.zip"
 $remoteWebAssets = "$remoteRunDirectory/web"
 $remoteServerScript = "$remoteRunDirectory/clipman_server.py"
 
@@ -123,7 +123,7 @@ try {
     $localWebAssets = Join-Path $localBuildDirectory 'web'
     $localServerScript = Join-Path $localBuildDirectory 'clipman_server.py'
     & python (Join-Path $PSScriptRoot 'ClipmanServer\build_web.py') --output $localWebAssets --go $GoPath --server-output $localServerScript
-    if ($LASTEXITCODE -ne 0) { throw 'ClipVault browser asset build failed.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Paxclip browser asset build failed.' }
     Build-WindowsServerWrapper $windowsWrapperDist $localServerScript
 
     Remove-Item -LiteralPath $zipPath -Force -ErrorAction SilentlyContinue
@@ -142,9 +142,9 @@ try {
     & scp $localServerScript "${MacHost}:$remoteServerScript"
     if ($LASTEXITCODE -ne 0) { throw 'Could not copy the self-contained server to package staging.' }
 
-    & ssh $MacHost "cd `"$MacRepo`" && CLIPMAN_SERVER_SCRIPT='$remoteServerScript' CLIPMAN_WEB_ASSETS='$remoteWebAssets' CLIPMAN_SERVER_MAC_DIST_DIR='$remoteMacDist' zsh ClipmanServerMac/Scripts/package-release.sh && CLIPMAN_SERVER_SCRIPT='$remoteServerScript' CLIPMAN_WEB_ASSETS='$remoteWebAssets' CLIPMAN_SERVER_WINDOWS_EXE='$remoteTempWindowsExe' CLIPMAN_SERVER_MAC_APP='$remoteMacDist/ClipVault Server.app' CLIPMAN_SERVER_COMBINED_OUTPUT_DIR='$remoteCombinedDist' zsh ClipmanServerMac/Scripts/package-combined-server.sh && cp '$remoteCombinedDist/ClipVaultServer-$version.zip' '$remoteTempZip'"
+    & ssh $MacHost "cd `"$MacRepo`" && CLIPMAN_SERVER_SCRIPT='$remoteServerScript' CLIPMAN_WEB_ASSETS='$remoteWebAssets' CLIPMAN_SERVER_MAC_DIST_DIR='$remoteMacDist' zsh ClipmanServerMac/Scripts/package-release.sh && CLIPMAN_SERVER_SCRIPT='$remoteServerScript' CLIPMAN_WEB_ASSETS='$remoteWebAssets' CLIPMAN_SERVER_WINDOWS_EXE='$remoteTempWindowsExe' CLIPMAN_SERVER_MAC_APP='$remoteMacDist/Paxclip Server.app' CLIPMAN_SERVER_COMBINED_OUTPUT_DIR='$remoteCombinedDist' zsh ClipmanServerMac/Scripts/package-combined-server.sh && cp '$remoteCombinedDist/PaxclipServer-$version.zip' '$remoteTempZip'"
     if ($LASTEXITCODE -ne 0) {
-        throw "Mac-side ClipVault Server bundle build failed on $MacHost."
+        throw "Mac-side Paxclip Server bundle build failed on $MacHost."
     }
 
     & scp "${MacHost}:$remoteTempZip" $zipPath
@@ -170,14 +170,14 @@ finally {
         }
         catch {
             if ($attempt -eq 10) {
-                throw "Could not clean local ClipVault Server build scratch: $localBuildDirectory"
+                throw "Could not clean local Paxclip Server build scratch: $localBuildDirectory"
             }
             Start-Sleep -Milliseconds 300
         }
     }
     & ssh $MacHost "/bin/rm -rf '$remoteRunDirectory'" 2>$null
     if ($LASTEXITCODE -ne 0) {
-        Write-Warning "Could not remove one or more remote ClipVault Server scratch paths from $MacHost."
+        Write-Warning "Could not remove one or more remote Paxclip Server scratch paths from $MacHost."
     }
     $LASTEXITCODE = 0
 }

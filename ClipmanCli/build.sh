@@ -10,12 +10,12 @@ fi
 output=${CLIPMAN_CLI_BUILD_DIR:-$default_output}
 version=$(tr -d '\r\n' < "$root/VERSION")
 staging="$output/staging"
-final="$output/ClipVaultCli-$version"
+final="$output/PaxclipCli-$version"
 license="$root/../LICENSE.txt"
 
 case "$output" in
   ''|'/') echo "Output directory cannot be empty or the filesystem root." >&2; exit 1 ;;
-  "$root"|"$root"/*) echo "Output directory must be outside the ClipVault CLI source tree." >&2; exit 1 ;;
+  "$root"|"$root"/*) echo "Output directory must be outside the Paxclip CLI source tree." >&2; exit 1 ;;
 esac
 
 for required in "$root/Manual.html" "$root/clipman-cli.1" "$license" \

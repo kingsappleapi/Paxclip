@@ -1,6 +1,6 @@
-.TH CLIPMAN-CLI 1 "October 5, 2026" "ClipVault CLI 0.10.0" "User Commands"
+.TH CLIPMAN-CLI 1 "October 5, 2026" "Paxclip CLI 0.10.0" "User Commands"
 .SH NAME
-clipvault-cli \- access ClipVault text history from a terminal
+clipvault-cli \- access Paxclip text history from a terminal
 .SH SYNOPSIS
 .B clipvault-cli
 .RI [ global-options ]
@@ -10,12 +10,12 @@ clipvault-cli \- access ClipVault text history from a terminal
 .B clipvault-cli
 .RI [ global-options ]
 .SH DESCRIPTION
-ClipVault CLI is an additional command-line client for ClipVault text history.
+Paxclip CLI is an additional command-line client for Paxclip text history.
 It does not replace the Windows, macOS, Android, or iOS applications.
 This development preview is intended for practical testing and feedback;
 commands and configuration may change before the first stable CLI release.
-It connects to ClipVault Server and reads and writes the same encrypted
-text-history database as the other clients. ClipVault Server requires a
+It connects to Paxclip Server and reads and writes the same encrypted
+text-history database as the other clients. Paxclip Server requires a
 nonblank, preferably unique history password.
 .PP
 Running without a command opens the accessible line menu when a controlling
@@ -69,7 +69,7 @@ describe human-approved scoped searches. The skill does not grant access
 or enforce a sandbox.
 .TP
 .B init
-Configure and test a server profile. A ClipVault Server connection-details file
+Configure and test a server profile. A Paxclip Server connection-details file
 can supply the server address and token without manually extracting JSON. For
 direct private-CA HTTPS, a current connection file also supplies the public
 authority. The CLI validates it, binds it to the HTTPS host, and uses it as the
@@ -81,7 +81,7 @@ Run on a controlling terminal without
 or
 .BR --server ,
 it first asks
-.RB \(dq "Do you have a ClipVault Server connection file (.clpconf)?" \(dq
+.RB \(dq "Do you have a Paxclip Server connection file (.clpconf)?" \(dq
 before prompting for that file's path or, on
 .BR n ,
 falling back to the address and token prompts.
@@ -97,7 +97,7 @@ was given, it shows the server certificate details and authority SHA-256
 fingerprint and asks
 .RB \(dq "Trust this certificate for this server?" \(dq \.
 This is trust-on-first-use, the same model as an SSH host-key prompt; compare
-the authority fingerprint against the one ClipVault Server provides before
+the authority fingerprint against the one Paxclip Server provides before
 answering
 .BR y .
 Trusting it saves the certificate to the configuration file.
@@ -257,7 +257,7 @@ switches kind.
 .IP
 Because the choice is yours to make, each interface says which one it is. The
 line interface opens with
-.BR "ClipVault line interface" ,
+.BR "Paxclip line interface" ,
 the full-screen interface names itself on its status line, and
 .B ?
 in either one describes the other.
@@ -326,7 +326,7 @@ refuses both
 and
 .BR x .
 .IP
-Whenever ClipVault asks something, the line being typed can be edited rather than
+Whenever Paxclip asks something, the line being typed can be edited rather than
 only backspaced.
 .B Left
 and
@@ -372,7 +372,7 @@ untouched; the selected row carries no reverse-video highlight, which would
 resend every character of two rows on each arrow key. Paging and scrolling
 repaint the list, after which the cursor returns to the selected row.
 .IP
-ClipVault does not attempt to detect a screen reader, and a terminal that cannot
+Paxclip does not attempt to detect a screen reader, and a terminal that cannot
 run the full-screen interface is told so by name rather than silently falling
 back.
 .TP
@@ -439,7 +439,7 @@ program, when one is present;
 the per-user default:
 .I ~/.clipman/config.toml
 on Linux and macOS,
-.I %LOCALAPPDATA%\eClipVault CLI\econfig.toml
+.I %LOCALAPPDATA%\ePaxclip CLI\econfig.toml
 on Windows.
 .PP
 On an interactive run,

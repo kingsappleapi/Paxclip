@@ -98,7 +98,7 @@ class WebHostingTests(unittest.TestCase):
 
     def test_browser_api_disable_and_plaintext_upload_are_rejected(self):
         path = '/api/v1/database/' + 'a' * 43
-        headers = {'X-ClipVault-Web':'1', 'Authorization':'Bearer never-in-page'}
+        headers = {'X-Paxclip-Web':'1', 'Authorization':'Bearer never-in-page'}
         self.assertEqual(self.request(path, method='HEAD', **headers)[0], 404)
         self.assertEqual(self.request(path, method='HEAD', Host='evil.example', **headers)[0], 403)
         headers.update({'Origin':'https://clip.example.com', 'If-None-Match':'*'})

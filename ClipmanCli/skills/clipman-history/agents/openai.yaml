@@ -1,4 +1,4 @@
 interface:
-  display_name: "ClipVault History"
-  short_description: "Search approved ClipVault history and draft from clips"
+  display_name: "Paxclip History"
+  short_description: "Search approved Paxclip history and draft from clips"
   default_prompt: "Use $clipvault-history to find clips within my requested term and date scope and summarise the relevant information."

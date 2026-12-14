@@ -84,11 +84,11 @@ ensure_systemd_linger() {
   if command -v loginctl >/dev/null 2>&1 &&
       loginctl --no-ask-password enable-linger "$user_name" >/dev/null 2>&1 &&
       systemd_linger_enabled; then
-    echo "Enabled systemd user lingering so ClipVault Server can start at boot without a login."
+    echo "Enabled systemd user lingering so Paxclip Server can start at boot without a login."
     return 0
   fi
   echo "Warning: systemd user lingering is not enabled for $user_name." >&2
-  echo "ClipVault Server can stop when the last login ends and will not start at boot until lingering is enabled." >&2
+  echo "Paxclip Server can stop when the last login ends and will not start at boot until lingering is enabled." >&2
   echo "Run: sudo loginctl enable-linger $user_name" >&2
   return 1
 }
@@ -97,14 +97,14 @@ for value in "$APP_DIR" "$BIN_DIR" "$CONFIG_DIR" "$SERVICE_FILE" "$UPDATE_SERVIC
   case "$value" in
     *'"'*|*'$'*|*'`'*|*'\'*|*"
 "*)
-      echo "ClipVault Server install paths cannot contain quotes, dollar signs, backticks, backslashes, or newlines." >&2
+      echo "Paxclip Server install paths cannot contain quotes, dollar signs, backticks, backslashes, or newlines." >&2
       exit 2
       ;;
   esac
 done
 case "$APP_DIR:$BIN_DIR:$CONFIG_DIR" in
   /*:/*:/*) ;;
-  *) echo "ClipVault Server install paths must be absolute." >&2; exit 2 ;;
+  *) echo "Paxclip Server install paths must be absolute." >&2; exit 2 ;;
 esac
 
 mkdir -p "$APP_DIR" "$BIN_DIR" "$CONFIG_DIR"
@@ -160,11 +160,11 @@ ensure_systemd_linger() {
   if command -v loginctl >/dev/null 2>&1 &&
       loginctl --no-ask-password enable-linger "\$user_name" >/dev/null 2>&1 &&
       systemd_linger_enabled; then
-    echo "Enabled systemd user lingering so ClipVault Server can start at boot without a login."
+    echo "Enabled systemd user lingering so Paxclip Server can start at boot without a login."
     return 0
   fi
   echo "Warning: systemd user lingering is not enabled for \$user_name." >&2
-  echo "ClipVault Server can stop when the last login ends and will not start at boot until lingering is enabled." >&2
+  echo "Paxclip Server can stop when the last login ends and will not start at boot until lingering is enabled." >&2
   echo "Run: sudo loginctl enable-linger \$user_name" >&2
   return 1
 }
@@ -184,16 +184,16 @@ usage() {
 Usage: clipvaultserver <command>
 
 Commands:
-  start       Start ClipVault Server
-  stop        Stop ClipVault Server
-  restart     Restart ClipVault Server
+  start       Start Paxclip Server
+  stop        Stop Paxclip Server
+  restart     Restart Paxclip Server
   status      Show service or process status
   list        List database buckets
   list-json   List database buckets with full IDs as JSON
   prune       Move database buckets inactive for configured or specified days
   delete      Move an inactive database bucket to DeletedDatabases
   force-delete Move a database bucket even if recently active
-  console     Run ClipVault Server in the current terminal
+  console     Run Paxclip Server in the current terminal
   token       Print the server token
   connection  Write and print the connection details file path
   setup-link  Create a temporary browser setup link [minutes] [downloads]
@@ -309,7 +309,7 @@ stop_for_maintenance() {
       seconds=\$((seconds + 1))
     done
     if pgrep -f "clipman_server.py --config \$CONFIG_FILE" >/dev/null 2>&1; then
-      echo "ClipVault Server did not stop before maintenance." >&2
+      echo "Paxclip Server did not stop before maintenance." >&2
       return 1
     fi
   fi
@@ -341,7 +341,7 @@ run_offline_maintenance() {
 
   if [ "\$was_running" -eq 1 ]; then
     if ! start_after_maintenance; then
-      echo "ClipVault Server maintenance finished, but the server could not be restarted." >&2
+      echo "Paxclip Server maintenance finished, but the server could not be restarted." >&2
       [ "\$maintenance_result" -ne 0 ] || maintenance_result=1
     fi
   fi
@@ -356,7 +356,7 @@ case "\${1:-help}" in
       service_command start
     else
       nohup "\$LAUNCHER" >/dev/null 2>&1 &
-      echo "ClipVault Server started."
+      echo "Paxclip Server started."
     fi
     ;;
   stop)
@@ -374,7 +374,7 @@ case "\${1:-help}" in
     if has_user_service; then
       service_command status
     else
-      pgrep -af "clipman_server.py --config \$CONFIG_FILE" || echo "ClipVault Server is not running."
+      pgrep -af "clipman_server.py --config \$CONFIG_FILE" || echo "Paxclip Server is not running."
     fi
     ;;
   list)
@@ -477,13 +477,13 @@ PY
     "\$0" stop
     "\$LAUNCHER" --port "\$PORT" --write-connection-info
     "\$0" start
-    echo "ClipVault Server now uses port \$PORT. Update each ClipVault client's server address or import the refreshed connection file."
+    echo "Paxclip Server now uses port \$PORT. Update each Paxclip client's server address or import the refreshed connection file."
     ;;
   cert)
     shift 2>/dev/null || true
     "\$LAUNCHER" --create-tls-certificate "\$@"
     echo
-    echo "Restarting ClipVault Server to use HTTPS."
+    echo "Restarting Paxclip Server to use HTTPS."
     "\$0" restart
     ;;
   fingerprint)
@@ -521,7 +521,7 @@ PY
       [ -x "\$UPDATE_SERVICE_FILE/run" ] || { echo "The runit update service is not installed." >&2; exit 2; }
       runit_command start "\$UPDATE_SERVICE_FILE"
     fi
-    echo "Automatic ClipVault Server updates enabled."
+    echo "Automatic Paxclip Server updates enabled."
     ;;
   disable-auto-updates)
     if [ "\$INIT_SYSTEM" = systemd ]; then
@@ -529,7 +529,7 @@ PY
     elif [ "\$INIT_SYSTEM" = runit ] && [ -d "\$UPDATE_SERVICE_FILE" ]; then
       runit_command stop "\$UPDATE_SERVICE_FILE" 2>/dev/null || true
     fi
-    echo "Automatic ClipVault Server updates disabled."
+    echo "Automatic Paxclip Server updates disabled."
     ;;
   update-status)
     if [ "\$INIT_SYSTEM" = systemd ]; then
@@ -554,7 +554,7 @@ chmod 700 "$BIN_DIR/clipvaultserver" 2>/dev/null || true
 
 python3 "$APP_DIR/clipman_server.py" --config "$CONFIG_FILE" --write-connection-info >/dev/null
 
-echo "ClipVault Server installed."
+echo "Paxclip Server installed."
 echo "Program: $APP_DIR/clipman_server.py"
 echo "Launcher: $BIN_DIR/clipvault-server"
 echo "Helper: $BIN_DIR/clipvaultserver"
@@ -572,7 +572,7 @@ if [ "$INIT_SYSTEM" = systemd ]; then
   mkdir -p "$SERVICE_DIR"
   cat > "$SERVICE_FILE" <<EOF
 [Unit]
-Description=ClipVault Server
+Description=Paxclip Server
 After=network-online.target tailscaled.service
 Wants=network-online.target
 
@@ -588,7 +588,7 @@ WantedBy=default.target
 EOF
   cat > "$SERVICE_DIR/clipvault-server-update.service" <<EOF
 [Unit]
-Description=Update ClipVault Server
+Description=Update Paxclip Server
 After=network-online.target
 Wants=network-online.target
 
@@ -598,7 +598,7 @@ ExecStart="$BIN_DIR/clipvaultserver" update --yes
 EOF
   cat > "$SERVICE_DIR/clipvault-server-update.timer" <<EOF
 [Unit]
-Description=Check daily for ClipVault Server updates
+Description=Check daily for Paxclip Server updates
 
 [Timer]
 OnBootSec=15m
@@ -670,7 +670,7 @@ fi
 if [ "$TURNSTILE_MISSING" -eq 1 ]; then
   echo
   echo "runit was detected, but turnstile is not installed."
-  echo "ClipVault Server was installed without a persistent per-user service."
+  echo "Paxclip Server was installed without a persistent per-user service."
   if command -v xbps-install >/dev/null 2>&1; then
     echo "Install it with: sudo xbps-install -S turnstile"
   else

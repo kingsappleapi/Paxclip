@@ -296,5 +296,5 @@ window.addEventListener("pagehide", () => disconnect());
     if (settings.direct && (location.protocol !== "https:" || settings.server !== location.origin || !isSecureContext)) throw new Error("HTTPS required.");
     $("server").textContent = settings.server; $("token").value = settings.token || ""; delete settings.token;
     await startWorker(); if (generation === sessionGeneration) status("Ready to connect.");
-  } catch (_) { if (generation === sessionGeneration) { status("Could not load ClipVault. Server-hosted browser access requires HTTPS."); $("connect").disabled = true; } }
+  } catch (_) { if (generation === sessionGeneration) { status("Could not load Paxclip. Server-hosted browser access requires HTTPS."); $("connect").disabled = true; } }
 })();

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Safe updater for standalone Linux ClipVault Server installations."""
+"""Safe updater for standalone Linux Paxclip Server installations."""
 
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ def version_tuple(value: str) -> Tuple[int, ...]:
 def read_releases(api_url: str = RELEASE_API) -> List[Dict[str, Any]]:
     request = urllib.request.Request(
         api_url,
-        headers={"Accept": "application/vnd.github+json", "User-Agent": "ClipVault-Server-Linux-Updater"},
+        headers={"Accept": "application/vnd.github+json", "User-Agent": "Paxclip-Server-Linux-Updater"},
     )
     with urllib.request.urlopen(request, timeout=30) as response:
         if response.geturl().split(":", 1)[0].lower() != "https":
@@ -98,13 +98,13 @@ def find_update(releases: Iterable[Dict[str, Any]], current_version: str) -> Opt
             if not url.lower().startswith("https://"):
                 raise RuntimeError("The server update download did not use HTTPS.")
             return version, asset
-    raise RuntimeError(f"ClipVault Server {version} is available, but {expected} is missing.")
+    raise RuntimeError(f"Paxclip Server {version} is available, but {expected} is missing.")
 
 
 def download_asset(asset: Dict[str, Any], destination: Path) -> None:
     request = urllib.request.Request(
         str(asset["browser_download_url"]),
-        headers={"Accept": "application/octet-stream", "User-Agent": "ClipVault-Server-Linux-Updater"},
+        headers={"Accept": "application/octet-stream", "User-Agent": "Paxclip-Server-Linux-Updater"},
     )
     digest = hashlib.sha256()
     total = 0
@@ -123,7 +123,7 @@ def download_asset(asset: Dict[str, Any], destination: Path) -> None:
     expected_digest = str(asset.get("digest") or "").strip().lower()
     verify_sha256_digest(expected_digest, digest.hexdigest())
     signature_request = urllib.request.Request(str(asset['browser_download_url']) + '.sig',
-                                               headers={'User-Agent': 'ClipVault-Server-Linux-Updater'})
+                                               headers={'User-Agent': 'Paxclip-Server-Linux-Updater'})
     with urllib.request.urlopen(signature_request, timeout=30) as response:
         if response.geturl().split(':', 1)[0].lower() != 'https':
             raise RuntimeError('The release signature redirected outside HTTPS.')
@@ -144,7 +144,7 @@ def verify_publisher_signature(digest: str, signature: bytes) -> None:
         message = root / 'message'
         key.write_text(RELEASE_PUBLIC_KEY, encoding='ascii')
         signed.write_bytes(signature)
-        message.write_bytes(('ClipVault Server ZIP\n' + digest + '\n').encode('ascii'))
+        message.write_bytes(('Paxclip Server ZIP\n' + digest + '\n').encode('ascii'))
         result = subprocess.run([openssl, 'dgst', '-sha256', '-verify', str(key),
                                  '-signature', str(signed), str(message)],
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=15, check=False)
@@ -180,7 +180,7 @@ def locate_package_root(extracted: Path, expected_version: str) -> Path:
         raise RuntimeError("The server update package did not contain one manifest.")
     root = manifests[0].parent
     manifest = json.loads(manifests[0].read_text(encoding="utf-8"))
-    if manifest.get("Name") != "ClipVault Server" or manifest.get("Version") != expected_version:
+    if manifest.get("Name") != "Paxclip Server" or manifest.get("Version") != expected_version:
         raise RuntimeError("The server update manifest did not match the requested release.")
     required = [root / "clipman_server.py", root / "clipman_server_updater.py", root / "Linux" / "install-clipman-server.sh"]
     if any(not path.is_file() for path in required):
@@ -511,7 +511,7 @@ def change_listen_host(
             "Run: clipvaultserver host <listening-address> <client-address>"
         )
     if host == old_host and (not requested_advertised_host or advertised == old_advertised):
-        print(f"ClipVault Server already listens on {host}.")
+        print(f"Paxclip Server already listens on {host}.")
         return
 
     managed_files: Dict[Path, Optional[Tuple[bytes, int]]] = {
@@ -550,12 +550,12 @@ def change_listen_host(
 
     settings = json.loads(config_file.read_text(encoding="utf-8-sig"))
     address = settings.get("AdvertiseHost") or settings.get("Host")
-    print(f"ClipVault Server now listens on {host}. Client connection address: {address}:{settings['Port']}.")
+    print(f"Paxclip Server now listens on {host}. Client connection address: {address}:{settings['Port']}.")
 
 
 def install_update(args: argparse.Namespace, version: str, asset: Dict[str, Any]) -> None:
     if not args.yes:
-        answer = input(f"Update ClipVault Server {args.current_version} to {version}? [y/N] ").strip().lower()
+        answer = input(f"Update Paxclip Server {args.current_version} to {version}? [y/N] ").strip().lower()
         if answer not in {"y", "yes"}:
             print("Update cancelled.")
             return
@@ -616,11 +616,11 @@ def install_update(args: argparse.Namespace, version: str, asset: Dict[str, Any]
                 restore_program_files(app_dir, helper, launcher, service_file, backup, init_system)
             run([str(helper), "start"], check=False)
             raise RuntimeError(f"{error}\nService status before rollback:\n{diagnostics}") from error
-    print(f"ClipVault Server updated to {version} and passed its health check.")
+    print(f"Paxclip Server updated to {version} and passed its health check.")
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Safely update or reconfigure an installed ClipVault Server.")
+    parser = argparse.ArgumentParser(description="Safely update or reconfigure an installed Paxclip Server.")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true", help="Check whether an update is available.")
     mode.add_argument("--install", action="store_true", help="Install an available update.")
@@ -653,17 +653,17 @@ def main() -> int:
         releases = read_releases(args.release_api_url)
         update = find_update(releases, args.current_version)
         if update is None:
-            print(f"ClipVault Server is up to date. Current version: {args.current_version}.")
+            print(f"Paxclip Server is up to date. Current version: {args.current_version}.")
             return 0
         version, asset = update
         if args.check:
-            print(f"ClipVault Server {version} is available.")
+            print(f"Paxclip Server {version} is available.")
             return 0
         install_update(args, version, asset)
         return 0
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError, zipfile.BadZipFile) as error:
         operation = "host change" if args.set_host is not None else "update"
-        print(f"ClipVault Server {operation} failed: {error}", file=sys.stderr)
+        print(f"Paxclip Server {operation} failed: {error}", file=sys.stderr)
         return 1
 
 

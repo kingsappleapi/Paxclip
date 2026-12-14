@@ -40,7 +40,7 @@ def main():
     server.create_tls_certificate(root / 'settings.json', settings, [], ['127.0.0.1'], False)
     server.validate_web_client(settings)
     key = hashlib.sha256(b'browser-test-token').digest()
-    mac = hmac.new(key, b'ClipVault.ServerDatabaseId.v1\nbrowser-test-password', hashlib.sha256).digest()
+    mac = hmac.new(key, b'Clipman.ServerDatabaseId.v1\nbrowser-test-password', hashlib.sha256).digest()
     bucket = base64.urlsafe_b64encode(mac).decode().rstrip('=')
     database = server.database_path(settings, bucket)
     database.parent.mkdir(parents=True, exist_ok=True)

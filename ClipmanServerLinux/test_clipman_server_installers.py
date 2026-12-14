@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Behavior tests for the Linux ClipVault Server service installers."""
+"""Behavior tests for the Linux Paxclip Server service installers."""
 
 from __future__ import annotations
 

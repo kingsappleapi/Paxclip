@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Small ClipVault history server for Linux, Raspberry Pi, and VPS use."""
+"""Small Paxclip history server for Linux, Raspberry Pi, and VPS use."""
 
 from __future__ import annotations
 
@@ -99,7 +99,7 @@ def find_available_server_port(attempts: int = 256) -> int:
             pass
         finally:
             probe.close()
-    raise RuntimeError("Could not find an available ClipVault Server port.")
+    raise RuntimeError("Could not find an available Paxclip Server port.")
 
 
 def random_token() -> str:
@@ -190,10 +190,10 @@ def default_data_dir() -> Path:
     if os.name == "nt":
         root = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA")
         if root:
-            return Path(root).expanduser() / "ClipVault Server"
-        return Path.home() / "AppData" / "Local" / "ClipVault Server"
+            return Path(root).expanduser() / "Paxclip Server"
+        return Path.home() / "AppData" / "Local" / "Paxclip Server"
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "ClipVault Server"
+        return Path.home() / "Library" / "Application Support" / "Paxclip Server"
     root = os.environ.get("XDG_DATA_HOME", "")
     if root:
         return Path(root).expanduser() / "clipvault-server"
@@ -204,7 +204,7 @@ def default_state_dir() -> Path:
     if os.name == "nt":
         return default_data_dir()
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Logs" / "ClipVault Server"
+        return Path.home() / "Library" / "Logs" / "Paxclip Server"
     root = os.environ.get("XDG_STATE_HOME", "")
     if root:
         return Path(root).expanduser() / "clipvault-server"
@@ -223,20 +223,20 @@ def create_tls_context(settings: Dict[str, Any]) -> ssl.SSLContext | None:
     certificate = str(settings.get("CertFile", "")).strip()
     key = str(settings.get("KeyFile", "")).strip()
     if bool(certificate) != bool(key):
-        raise SystemExit("ClipVault Server HTTPS requires both CertFile and KeyFile. No listener was started.")
+        raise SystemExit("Paxclip Server HTTPS requires both CertFile and KeyFile. No listener was started.")
     if not certificate:
         return None
     certificate_path = Path(certificate).expanduser()
     key_path = Path(key).expanduser()
     if not certificate_path.is_file():
-        raise SystemExit(f"ClipVault Server HTTPS certificate was not found: {certificate_path}")
+        raise SystemExit(f"Paxclip Server HTTPS certificate was not found: {certificate_path}")
     if not key_path.is_file():
-        raise SystemExit(f"ClipVault Server HTTPS private key was not found: {key_path}")
+        raise SystemExit(f"Paxclip Server HTTPS private key was not found: {key_path}")
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     try:
         context.load_cert_chain(str(certificate_path), str(key_path))
     except (OSError, ssl.SSLError) as error:
-        raise SystemExit(f"ClipVault Server could not load its HTTPS certificate and key: {error}")
+        raise SystemExit(f"Paxclip Server could not load its HTTPS certificate and key: {error}")
     return context
 
 
@@ -253,7 +253,7 @@ def advertised_host(settings: Dict[str, Any]) -> str:
     host = value or str(settings["Host"]).strip()
     if host.strip("[]") in {"0.0.0.0", "::"}:
         raise RuntimeError(
-            "A wildcard listening address cannot be used by ClipVault clients. "
+            "A wildcard listening address cannot be used by Paxclip clients. "
             "Set AdvertiseHost to the DNS name or IP address clients use. On installed Linux servers, "
             "run: clipvaultserver host <listening-address> <client-address>"
         )
@@ -426,7 +426,7 @@ def validate_network_security(settings: Dict[str, Any]) -> None:
         logging.warning("Insecure remote HTTP listener allowed by configuration. Use only behind a VPN, firewall, or reverse proxy.")
         return
     raise SystemExit(
-        "Refusing to start an insecure remote ClipVault Server listener.\n"
+        "Refusing to start an insecure remote Paxclip Server listener.\n"
         "Use --cert-file and --key-file for direct HTTPS, run behind a TLS reverse proxy, "
         "bind to localhost/private VPN address, or pass --allow-insecure-remote only for deliberate private-network testing."
     )
@@ -491,7 +491,7 @@ class DataRootLock:
             make_private_file(self.path)
         except OSError as error:
             raise DataRootLockError(
-                f"ClipVault Server could not open its data-root lock at {self.path}: {error}"
+                f"Paxclip Server could not open its data-root lock at {self.path}: {error}"
             ) from error
 
         try:
@@ -513,11 +513,11 @@ class DataRootLock:
             collision_codes = {errno.EACCES, errno.EAGAIN, errno.EDEADLK}
             if isinstance(error, BlockingIOError) or error.errno in collision_codes:
                 raise DataRootLockError(
-                    f"Another ClipVault Server process is already using the data root {self.root}. "
+                    f"Another Paxclip Server process is already using the data root {self.root}. "
                     "Stop that server before starting another one with the same data root."
                 ) from error
             raise DataRootLockError(
-                f"ClipVault Server could not acquire an exclusive lock for data root {self.root}: {error}"
+                f"Paxclip Server could not acquire an exclusive lock for data root {self.root}: {error}"
             ) from error
 
         self._handle = handle
@@ -763,14 +763,14 @@ def warn_if_tls_certificate_expiring(settings: Dict[str, Any], days: int = 30) -
         )
         if completed.returncode == 1:
             logging.warning(
-                "The ClipVault Server HTTPS certificate expires within %s days. Renew it before clients lose access.",
+                "The Paxclip Server HTTPS certificate expires within %s days. Renew it before clients lose access.",
                 days,
             )
         elif completed.returncode != 0:
             detail = (completed.stderr or "").strip()
-            logging.warning("Could not check the ClipVault Server HTTPS certificate expiry: %s", detail or "unknown error")
+            logging.warning("Could not check the Paxclip Server HTTPS certificate expiry: %s", detail or "unknown error")
     except Exception as error:
-        logging.warning("Could not check the ClipVault Server HTTPS certificate expiry: %s", error)
+        logging.warning("Could not check the Paxclip Server HTTPS certificate expiry: %s", error)
 
 
 def tls_certificate_expiry(settings: Dict[str, Any]) -> str:
@@ -967,7 +967,7 @@ def create_tls_certificate(
                 "distinguished_name = subject\n"
                 "x509_extensions = ca_extensions\n"
                 "[subject]\n"
-                "CN = ClipVault Server Private CA\n"
+                "CN = Paxclip Server Private CA\n"
                 "[ca_extensions]\n"
                 "basicConstraints = critical,CA:TRUE,pathlen:0\n"
                 "keyUsage = critical,keyCertSign,cRLSign\n"
@@ -994,7 +994,7 @@ def create_tls_certificate(
         request = staging / "server.csr"
         run_openssl(openssl, [
             "req", "-new", "-newkey", "rsa:2048", "-nodes", "-sha256",
-            "-subj", "/CN=ClipVault Server", "-keyout", str(staged_server_key), "-out", str(request),
+            "-subj", "/CN=Paxclip Server", "-keyout", str(staged_server_key), "-out", str(request),
         ])
         run_openssl(openssl, [
             "x509", "-req", "-in", str(request), "-CA", str(staged_ca_cert), "-CAkey", str(staged_ca_key),
@@ -1206,7 +1206,7 @@ def write_connection_info(config_path: Path, settings: Dict[str, Any]) -> Path:
     authority = inspect_private_ca(settings)
     address, _host, port = client_connection_endpoint(settings)
     lines = [
-        "ClipVault Server connection details",
+        "Paxclip Server connection details",
         "",
         f"Server address: {address}",
         f"Port: {port}",
@@ -1222,7 +1222,7 @@ def write_connection_info(config_path: Path, settings: Dict[str, Any]) -> Path:
         ])
     lines.extend([
         "",
-        "Keep this file private. After every ClipVault client has been configured,",
+        "Keep this file private. After every Paxclip client has been configured,",
         "delete this file or move the details to your password manager.",
     ])
     tmp = target.with_suffix(target.suffix + ".tmp")
@@ -1312,7 +1312,7 @@ def status(settings: Dict[str, Any], server: Any | None = None) -> Dict[str, Any
 
 def validated_database_id(database_id: str) -> str:
     if not DATABASE_ID_PATTERN.fullmatch(database_id):
-        raise ValueError("Invalid ClipVault database ID.")
+        raise ValueError("Invalid Paxclip database ID.")
     return database_id
 
 
@@ -1322,7 +1322,7 @@ def database_bucket_path(settings: Dict[str, Any], database_id: str) -> Path:
     try:
         bucket.relative_to(root)
     except ValueError as error:
-        raise ValueError("ClipVault database path escapes the configured data root.") from error
+        raise ValueError("Paxclip database path escapes the configured data root.") from error
     return bucket
 
 
@@ -1482,7 +1482,7 @@ def start_backup_prune_thread(settings: Dict[str, Any], server: Any) -> None:
             try:
                 removed = prune_all_backup_directories(settings, server.database_lock)
                 if removed:
-                    logging.info("Removed %s expired ClipVault Server backup(s).", removed)
+                    logging.info("Removed %s expired Paxclip Server backup(s).", removed)
             except Exception:
                 logging.exception("Backup retention pass failed.")
             time.sleep(BACKUP_PRUNE_INTERVAL_SECONDS)
@@ -1542,7 +1542,7 @@ def print_database_list(settings: Dict[str, Any], as_json: bool) -> None:
         print(json.dumps({"Databases": items}, indent=2, sort_keys=True))
         return
     if not items:
-        print("No ClipVault Server database buckets found.")
+        print("No Paxclip Server database buckets found.")
         return
     print("Database buckets:")
     for item in items:
@@ -1672,17 +1672,17 @@ def start_database_prune_thread(settings: Dict[str, Any]) -> None:
 def setup_page_html(code: str, state: Dict[str, Any], user_agent: str) -> bytes:
     agent = user_agent.lower()
     if "iphone" in agent or "ipad" in agent:
-        suggestion = "On this iPhone or iPad, download the connection file and choose ClipVault when iOS asks how to open it."
+        suggestion = "On this iPhone or iPad, download the connection file and choose Paxclip when iOS asks how to open it."
     elif "android" in agent:
-        suggestion = "On this Android device, download the connection file and open it with ClipVault."
+        suggestion = "On this Android device, download the connection file and open it with Paxclip."
     elif "macintosh" in agent or "mac os" in agent:
-        suggestion = "On this Mac, download the connection file, then import it from ClipVault Settings."
+        suggestion = "On this Mac, download the connection file, then import it from Paxclip Settings."
     elif "windows" in agent:
-        suggestion = "On this Windows computer, download the connection file, then import it from ClipVault Preferences."
+        suggestion = "On this Windows computer, download the connection file, then import it from Paxclip Preferences."
     elif "linux" in agent:
-        suggestion = "On this Linux computer, download the connection file, then import it from ClipVault Settings."
+        suggestion = "On this Linux computer, download the connection file, then import it from Paxclip Settings."
     else:
-        suggestion = "Download the connection file on the device where you want to configure ClipVault."
+        suggestion = "Download the connection file on the device where you want to configure Paxclip."
     expires = datetime.fromtimestamp(int(state["expires_unix_ms"]) / 1000, tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     download_path = "/setup/" + code + "/connection.clpconf"
     document = f"""<!doctype html>
@@ -1690,7 +1690,7 @@ def setup_page_html(code: str, state: Dict[str, Any], user_agent: str) -> bytes:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Connect ClipVault to this server</title>
+  <title>Connect Paxclip to this server</title>
   <style>
     body {{ margin: 0; font: 1rem/1.55 system-ui, sans-serif; color: #181818; background: #fff; }}
     main {{ max-width: 44rem; margin: 0 auto; padding: 1.25rem; }}
@@ -1702,23 +1702,23 @@ def setup_page_html(code: str, state: Dict[str, Any], user_agent: str) -> bytes:
 </head>
 <body>
 <main>
-  <h1>Connect ClipVault to this server</h1>
+  <h1>Connect Paxclip to this server</h1>
   <p>{html.escape(suggestion)}</p>
-  <p><a class="download" href="{html.escape(download_path, quote=True)}" download>Download ClipVault server connection</a></p>
+  <p><a class="download" href="{html.escape(download_path, quote=True)}" download>Download Paxclip server connection</a></p>
   <p class="notice"><strong>Keep the downloaded file private.</strong> It contains the server token. It does not contain your clipboard history password.</p>
   <p>This temporary page expires at {html.escape(expires)} or after {int(state['remaining_downloads'])} more connection-file downloads.</p>
-  <h2>Finish setup in ClipVault</h2>
+  <h2>Finish setup in Paxclip</h2>
   <ol>
-    <li>Open the downloaded <code>.clpconf</code> file with ClipVault, or use <strong>Import server connection file</strong> in ClipVault Settings or Preferences.</li>
+    <li>Open the downloaded <code>.clpconf</code> file with Paxclip, or use <strong>Import server connection file</strong> in Paxclip Settings or Preferences.</li>
     <li>Review the server address.</li>
     <li>Enter your history password. The server never receives or stores it.</li>
     <li>Save the settings and confirm that history loads.</li>
     <li>Delete the downloaded connection file when setup is complete.</li>
   </ol>
-  <h2>Get ClipVault</h2>
+  <h2>Get Paxclip</h2>
   <ul>
     <li><a href="https://github.com/OnjLouis/Clipman/releases/latest">Windows, macOS, Linux and Android downloads</a></li>
-    <li><a href="https://apps.apple.com/app/clipman/id6793250105">ClipVault for iPhone and iPad on the App Store</a></li>
+    <li><a href="https://apps.apple.com/app/clipman/id6793250105">Paxclip for iPhone and iPad on the App Store</a></li>
   </ul>
   <p>This page does not inspect your device, load external resources or send analytics. Its platform suggestion uses only the browser identification sent with this request.</p>
 </main>
@@ -1823,7 +1823,7 @@ class ThreadingServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     def log_runtime_summary(self, reason: str) -> None:
         summary = self.runtime_summary()
         logging.info(
-            "ClipVault Server runtime summary (%s): uptime=%ss requests=%s database_uploads=%s database_downloads=%s database_polls=%s conflicts=%s "
+            "Paxclip Server runtime summary (%s): uptime=%ss requests=%s database_uploads=%s database_downloads=%s database_polls=%s conflicts=%s "
             "unique_clients=%s bytes_received=%s bytes_sent=%s status_codes=%s",
             reason,
             summary["UptimeSeconds"],
@@ -1875,22 +1875,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.serve_web(parsed)
             return
         if path == "/" and self.command in {"GET", "HEAD"}:
-            self.send_setup_response(200, b"ClipVault Server is running.\n", "text/plain; charset=utf-8")
+            self.send_setup_response(200, b"Paxclip Server is running.\n", "text/plain; charset=utf-8")
             return
         setup_match = SETUP_PATH_PATTERN.fullmatch(path)
         if setup_match and self.command in {"GET", "HEAD"}:
             self.serve_setup(setup_match.group(1), bool(setup_match.group(2)))
             return
         if path.startswith("/setup/"):
-            self.send_setup_response(404, b"This temporary ClipVault setup link is unavailable.\n", "text/plain; charset=utf-8")
+            self.send_setup_response(404, b"This temporary Paxclip setup link is unavailable.\n", "text/plain; charset=utf-8")
             return
         if self.command == "GET" and path == "/api/v1/health":
             self.write_json(status(self.settings, self.server))
             return
 
-        if self.headers.get("X-ClipVault-Web") is not None:
+        if self.headers.get("X-Paxclip-Web") is not None:
             if (self.settings.get("WebClientEnabled") is not True
-                    or self.headers.get("X-ClipVault-Web") != "1"
+                    or self.headers.get("X-Paxclip-Web") != "1"
                     or not self.web_request_allowed()
                     or not database_id_from_path(path)
                     or parsed.query or parsed.params
@@ -1927,12 +1927,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         with self.server.setup_link_lock:  # type: ignore[attr-defined]
             state = load_valid_setup_state(config_path, code)
             if state is None:
-                self.send_setup_response(404, b"This temporary ClipVault setup link is unavailable.\n", "text/plain; charset=utf-8")
+                self.send_setup_response(404, b"This temporary Paxclip setup link is unavailable.\n", "text/plain; charset=utf-8")
                 return
             if download and self.command == "GET":
                 state = consume_setup_download(config_path, code)
                 if state is None:
-                    self.send_setup_response(404, b"This temporary ClipVault setup link is unavailable.\n", "text/plain; charset=utf-8")
+                    self.send_setup_response(404, b"This temporary Paxclip setup link is unavailable.\n", "text/plain; charset=utf-8")
                     return
 
         if download:
@@ -2104,7 +2104,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_text(400, "Request body ended before Content-Length bytes were received")
             return
 
-        if self.headers.get("X-ClipVault-Web") == "1" and not data.startswith(b"CLIPDB2"):
+        if self.headers.get("X-Paxclip-Web") == "1" and not data.startswith(b"CLIPDB2"):
             self.send_web_response(400, b"Encrypted browser upload required.\n", "text/plain")
             return
 
@@ -2200,8 +2200,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run a ClipVault history server.")
-    parser.add_argument("--version", action="store_true", help="Print the ClipVault Server version and exit.")
+    parser = argparse.ArgumentParser(description="Run a Paxclip history server.")
+    parser.add_argument("--version", action="store_true", help="Print the Paxclip Server version and exit.")
     parser.add_argument("--config", default=str(Path.cwd() / "Settings" / DEFAULT_CONFIG), help="Path to server settings JSON.")
     parser.add_argument("--host", help="Override listen host for this run and save it.")
     parser.add_argument("--advertise-host", help="Override the host written to connection details for this run and save it.")
@@ -2261,9 +2261,9 @@ def run_server(
         server = ThreadingServer((host, port), Handler)
     except OSError as error:
         message = (
-            f"ClipVault Server could not open {host}:{port}: {error}. "
+            f"Paxclip Server could not open {host}:{port}: {error}. "
             "The port may already be in use or reserved by the operating system. "
-            "Choose another listening port, then update the address used by ClipVault clients."
+            "Choose another listening port, then update the address used by Paxclip clients."
         )
         logging.error(message)
         print(message, file=sys.stderr)
@@ -2285,17 +2285,17 @@ def run_server(
         nonlocal stop_reason
         name = signal.Signals(signum).name if signum in {sig.value for sig in signal.Signals} else str(signum)
         stop_reason = name
-        logging.info("ClipVault Server received %s.", name)
+        logging.info("Paxclip Server received %s.", name)
         Thread(target=server.shutdown, daemon=True).start()
 
     signal.signal(signal.SIGTERM, request_shutdown)
     signal.signal(signal.SIGINT, request_shutdown)
-    logging.info("ClipVault Server %s listening on %s", APP_VERSION, listen_prefix(settings))
+    logging.info("Paxclip Server %s listening on %s", APP_VERSION, listen_prefix(settings))
     logging.info("Settings: %s", config_path)
     logging.info("Data root: %s", database_root(settings))
     start_backup_prune_thread(settings, server)
     start_database_prune_thread(settings)
-    print(f"ClipVault Server {APP_VERSION} listening on {listen_prefix(settings)}")
+    print(f"Paxclip Server {APP_VERSION} listening on {listen_prefix(settings)}")
     print("Use --show-token to print the bearer token for client setup.")
     if connection_info:
         print(f"Connection details written to {connection_info}")
@@ -2305,9 +2305,9 @@ def run_server(
         server.serve_forever()
     except KeyboardInterrupt:
         print()
-        print("ClipVault Server stopping.")
+        print("Paxclip Server stopping.")
         stop_reason = "keyboard interrupt"
-        logging.info("ClipVault Server stopped by keyboard interrupt.")
+        logging.info("Paxclip Server stopped by keyboard interrupt.")
     finally:
         server.log_runtime_summary(stop_reason)
         server.server_close()
@@ -2383,7 +2383,7 @@ def main() -> int:
         save_settings(config_path, settings)
     if args.enable_web_client or args.disable_web_client:
         print("Browser access " + ("enabled: " + client_server_address(settings) + "/web/" if args.enable_web_client else "disabled."))
-        print("Restart ClipVault Server to apply this setting. History and tokens are unchanged.")
+        print("Restart Paxclip Server to apply this setting. History and tokens are unchanged.")
         return 0
     if args.show_web_url:
         if settings.get("WebClientEnabled") is not True:
@@ -2399,7 +2399,7 @@ def main() -> int:
         connection_info = maybe_write_connection_info(config_path, settings, settings_created, args.write_connection_info)
         connection_config = maybe_write_connection_config(config_path, settings, settings_created, args.write_connection_info)
     except RuntimeError as error:
-        print(f"Could not write the ClipVault Server connection files: {error}", file=sys.stderr)
+        print(f"Could not write the Paxclip Server connection files: {error}", file=sys.stderr)
         return 1
     configure_logging(settings)
 
@@ -2444,7 +2444,7 @@ def main() -> int:
         print(f"Server certificate: {result['certificate']}")
         print(f"Server certificate expires: {result['expires']}")
         print(f"Authority SHA-256 fingerprint: {result['fingerprint']}")
-        print("Import the refreshed .clpconf file in current ClipVault clients, then restart ClipVault Server.")
+        print("Import the refreshed .clpconf file in current Paxclip clients, then restart Paxclip Server.")
         print("Older clients may still require the public authority to be installed in the operating system trust store.")
         return 0
     if args.show_ca_fingerprint:

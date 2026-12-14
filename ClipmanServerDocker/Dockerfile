@@ -10,8 +10,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 \
 
 FROM python:3.11-slim
 
-LABEL org.opencontainers.image.title="ClipVault Server"
-LABEL org.opencontainers.image.description="Self-hosted sync server for ClipVault clipboard history databases."
+LABEL org.opencontainers.image.title="Paxclip Server"
+LABEL org.opencontainers.image.description="Self-hosted sync server for Paxclip clipboard history databases."
 LABEL org.opencontainers.image.source="https://github.com/OnjLouis/Clipman"
 
 ENV PYTHONDONTWRITEBYTECODE=1

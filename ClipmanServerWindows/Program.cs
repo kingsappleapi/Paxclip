@@ -19,7 +19,7 @@ namespace ClipmanServerWrapper
 {
     internal static class Program
     {
-        private const string MutexName = "Local\\ClipVaultPythonServerWrapper";
+        private const string MutexName = "Local\\PaxclipPythonServerWrapper";
 
         [STAThread]
         private static int Main(string[] args)
@@ -49,8 +49,8 @@ namespace ClipmanServerWrapper
 
     internal sealed class ServerTrayContext : ApplicationContext
     {
-        private const string StartupValueName = "ClipVault Server";
-        private const string PreferencesRegistryPath = @"Software\ClipVault Server";
+        private const string StartupValueName = "Paxclip Server";
+        private const string PreferencesRegistryPath = @"Software\Paxclip Server";
         private const string AutomaticUpdatesValueName = "AutomaticUpdates";
         private const int BindErrorExitCode = 20;
         private readonly string appDirectory;
@@ -1103,7 +1103,7 @@ namespace ClipmanServerWrapper
     internal static class ServerUpdateService
     {
         private const string ProjectUrl = "https://github.com/OnjLouis/Clipman";
-        private const string UserAgent = "ClipVault Server updater";
+        private const string UserAgent = "Paxclip Server updater";
 
         public static bool HandleCommandLine(string[] args)
         {
@@ -1181,7 +1181,7 @@ namespace ClipmanServerWrapper
                 var asset = FindServerAsset(release, remoteText);
                 if (asset == null || string.IsNullOrWhiteSpace(asset.BrowserDownloadUrl))
                 {
-                    if (!installSilently) MessageBox.Show(owner, "Paxclip Server " + remote + " is available, but no ClipVaultServer ZIP asset was found.", "Paxclip Server updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    if (!installSilently) MessageBox.Show(owner, "Paxclip Server " + remote + " is available, but no PaxclipServer ZIP asset was found.", "Paxclip Server updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
                 if (!IsValidSha256Digest(asset.Digest))
@@ -1221,9 +1221,9 @@ namespace ClipmanServerWrapper
         private static void StartUpdate(string zipUrl, string expectedDigest, Action exitApp)
         {
             var exePath = Application.ExecutablePath;
-            var tempRoot = Path.Combine(Path.GetTempPath(), "ClipVaultServerUpdater-" + Guid.NewGuid().ToString("N"));
+            var tempRoot = Path.Combine(Path.GetTempPath(), "PaxclipServerUpdater-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tempRoot);
-            var updaterExe = Path.Combine(tempRoot, "ClipVault Server Updater.exe");
+            var updaterExe = Path.Combine(tempRoot, "Paxclip Server Updater.exe");
             File.Copy(exePath, updaterExe, true);
 
             Process.Start(new ProcessStartInfo
@@ -1274,7 +1274,7 @@ namespace ClipmanServerWrapper
                     WaitForProcessExit(pid);
                 }
 
-                var root = Path.Combine(Path.GetTempPath(), "ClipVaultServerUpdate_" + Guid.NewGuid().ToString("N"));
+                var root = Path.Combine(Path.GetTempPath(), "PaxclipServerUpdate_" + Guid.NewGuid().ToString("N"));
                 var zip = Path.Combine(root, "server.zip");
                 var stage = Path.Combine(root, "stage");
                 Directory.CreateDirectory(stage);
@@ -1285,12 +1285,12 @@ namespace ClipmanServerWrapper
                 var signature = File.ReadAllBytes(signaturePath);
                 VerifyPublisherSignature(expectedDigest.Substring(7).ToLowerInvariant(), signature);
                 ZipFile.ExtractToDirectory(zip, stage);
-                var sourceExe = Directory.GetFiles(stage, "ClipVault Server.exe", SearchOption.AllDirectories)
+                var sourceExe = Directory.GetFiles(stage, "Paxclip Server.exe", SearchOption.AllDirectories)
                     .FirstOrDefault(path => path.IndexOf(Path.DirectorySeparatorChar + "Windows" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) >= 0)
-                    ?? Directory.GetFiles(stage, "ClipVault Server.exe", SearchOption.AllDirectories).FirstOrDefault();
+                    ?? Directory.GetFiles(stage, "Paxclip Server.exe", SearchOption.AllDirectories).FirstOrDefault();
                 if (string.IsNullOrWhiteSpace(sourceExe))
                 {
-                    throw new InvalidOperationException("The server update ZIP did not contain Windows\\ClipVault Server.exe.");
+                    throw new InvalidOperationException("The server update ZIP did not contain Windows\\Paxclip Server.exe.");
                 }
 
                 ReplaceServerExecutable(sourceExe, exePath);
@@ -1310,7 +1310,7 @@ namespace ClipmanServerWrapper
                         Process.Start(new ProcessStartInfo(exePath) { UseShellExecute = true });
                 }
                 catch { }
-                MessageBox.Show("Paxclip Server update failed:" + Environment.NewLine + Environment.NewLine + ex.Message, "ClipVault Server updater", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Paxclip Server update failed:" + Environment.NewLine + Environment.NewLine + ex.Message, "Paxclip Server updater", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -1360,7 +1360,7 @@ namespace ClipmanServerWrapper
 
         private static GitHubAsset FindServerAsset(GitHubRelease release, string version)
         {
-            var expectedName = "ClipVaultServer-" + version + ".zip";
+            var expectedName = "PaxclipServer-" + version + ".zip";
             return release == null || release.Assets == null
                 ? null
                 : release.Assets.FirstOrDefault(a =>

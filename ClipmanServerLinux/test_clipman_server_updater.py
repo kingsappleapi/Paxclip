@@ -358,7 +358,7 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
                 package = destination / "ClipmanServer"
                 (package / "Linux").mkdir(parents=True)
                 (package / "manifest.json").write_text(
-                    json.dumps({"Name": "ClipVault Server", "Version": "2.1.1"}), encoding="utf-8"
+                    json.dumps({"Name": "Paxclip Server", "Version": "2.1.1"}), encoding="utf-8"
                 )
                 (package / "clipman_server.py").write_text("new", encoding="utf-8")
                 (package / "clipman_server_updater.py").write_text("new", encoding="utf-8")
@@ -419,7 +419,7 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
                 package = destination / "ClipmanServer"
                 (package / "Linux").mkdir(parents=True)
                 (package / "manifest.json").write_text(
-                    json.dumps({"Name": "ClipVault Server", "Version": "2.1.1"}), encoding="utf-8"
+                    json.dumps({"Name": "Paxclip Server", "Version": "2.1.1"}), encoding="utf-8"
                 )
                 (package / "clipman_server.py").write_text("new", encoding="utf-8")
                 (package / "clipman_server_updater.py").write_text("new", encoding="utf-8")
@@ -493,7 +493,7 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
                 package = destination / "ClipmanServer"
                 (package / "Linux").mkdir(parents=True)
                 (package / "manifest.json").write_text(
-                    json.dumps({"Name": "ClipVault Server", "Version": "2.4.3"}), encoding="utf-8"
+                    json.dumps({"Name": "Paxclip Server", "Version": "2.4.3"}), encoding="utf-8"
                 )
                 (package / "clipman_server.py").write_text("new server", encoding="utf-8")
                 (package / "clipman_server_updater.py").write_text("new updater", encoding="utf-8")
@@ -551,7 +551,7 @@ class ClipmanServerUpdaterTests(unittest.TestCase):
                 package = destination / "ClipmanServer"
                 (package / "Linux").mkdir(parents=True)
                 (package / "manifest.json").write_text(
-                    json.dumps({"Name": "ClipVault Server", "Version": "2.4.3"}), encoding="utf-8"
+                    json.dumps({"Name": "Paxclip Server", "Version": "2.4.3"}), encoding="utf-8"
                 )
                 (package / "clipman_server.py").write_text("broken server", encoding="utf-8")
                 (package / "clipman_server_updater.py").write_text("new updater", encoding="utf-8")

@@ -38,8 +38,8 @@ chmod +x "$PACKAGE_ROOT/Docker/docker-entrypoint.sh"
 cp "$ROOT/ClipmanServer/Manual.html" "$PACKAGE_ROOT/Manual.html"
 cp "$ROOT/ClipmanServer/clipman-server-settings.example.jsonc" "$PACKAGE_ROOT/clipman-server-settings.example.jsonc"
 cp "$ROOT/LICENSE.txt" "$PACKAGE_ROOT/LICENSE.txt"
-WINDOWS_EXE="${CLIPMAN_SERVER_WINDOWS_EXE:-$ROOT/ClipVaultServerWindows/dist/ClipVault Server.exe}"
-cp "$WINDOWS_EXE" "$PACKAGE_ROOT/Windows/ClipVault Server.exe"
+WINDOWS_EXE="${CLIPMAN_SERVER_WINDOWS_EXE:-$ROOT/ClipmanServerWindows/dist/Paxclip Server.exe}"
+cp "$WINDOWS_EXE" "$PACKAGE_ROOT/Windows/Paxclip Server.exe"
 
 cat > "$PACKAGE_ROOT/Linux/run-clipman-server.sh" <<'SH'
 #!/usr/bin/env sh
@@ -71,7 +71,7 @@ cat > "$PACKAGE_ROOT/manifest.json" <<JSON
     "clipman-server-settings.example.jsonc"
   ],
   "Dockerfile": "Docker\\\\Dockerfile",
-  "WindowsApp": "Windows\\\\ClipVault Server.exe",
+  "WindowsApp": "Windows\\\\Paxclip Server.exe",
   "MacApp": "macOS\\\\Paxclip Server.app"
 }
 JSON
