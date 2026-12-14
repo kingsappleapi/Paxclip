@@ -412,6 +412,7 @@ pwsh -NoProfile -File tests/Run-WindowsRegressionTests.ps1
 | the writer reports the parts an interrupted send left behind | 中断后 `PartsOnDisk` 只报未完成分片，完成后清零 |
 | the same folder resumes and another folder starts over | 同目录复用原落点、换目录不覆盖旧落点、`SameDirectory` 判定 |
 | an expired pending record no longer offers a resume | 保留期外的记录不再提供续传，期内仍提供 |
+| the disk entry table matches the in-memory one | 1201 条目：两张表计数、字节、摘要、逐条读回完全一致；重复名与缺父目录仍被拒；释放后临时目录消失 |
 
 **未覆盖**：发送入口的人工点击路径（托盘菜单、设备窗按钮、拖放、文件历史右键）只做了构造与禁用态的自动断言，
 未做窗口级人工验证；**Clean up unfinished parts** 按钮本身（确认对话框与状态文案）同样只做了构造断言。

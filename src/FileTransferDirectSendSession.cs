@@ -392,6 +392,7 @@ namespace Clipman
             report.Direction = "receive";
             report.PeerName = result.PeerName;
             FileTransferDirectWriter writer = null;
+            FileTransferStreamIndex streamIndex = null;
             try
             {
                 if (hello == null || identity == null || stream == null)
@@ -510,7 +511,7 @@ namespace Clipman
                 result.DestinationPath = landing;
                 report.TotalBytes = offer.BytesEstimate ?? 0;
 
-                var streamIndex = new FileTransferStreamIndex(limits);
+                streamIndex = new FileTransferStreamIndex(limits, IndexSpillDirectory(offer.TransferId));
                 var receivedBytes = 0L;
 
                 while (true)
@@ -561,7 +562,7 @@ namespace Clipman
                         windowAck.Window = window.Window;
                         for (var position = firstIndex; position < streamIndex.Count; position++)
                         {
-                            var entry = streamIndex.Entries[position];
+                            var entry = streamIndex.Get(position);
                             if (!writer.TryPrepare(entry, out reason, out message))
                             {
                                 Fail(stream, result, reason, message); return result;
@@ -694,6 +695,7 @@ namespace Clipman
                     if (!result.Succeeded) result.PendingParts = writer.PartsOnDisk();
                     writer.Dispose();
                 }
+                if (streamIndex != null) streamIndex.Dispose();
             }
         }
 
@@ -738,7 +740,7 @@ namespace Clipman
             var remaining = new HashSet<int>();
             for (var position = firstIndex; position < index.Count; position++)
             {
-                var entry = index.Entries[position];
+                var entry = index.Get(position);
                 if (entry.IsDirectory) continue;
                 if (!writer.IsCompleted(entry.Index)) remaining.Add(entry.Index);
             }
@@ -837,8 +839,20 @@ namespace Clipman
         {
             entry = null;
             if (index == null || entryIndex < 0 || entryIndex >= index.Count) return null;
-            entry = index.Entries[entryIndex];
+            entry = index.Get(entryIndex);
             return entry;
+        }
+
+        /// <summary>
+        /// Where the receiving side keeps the entry table while a transfer runs (ADR-003). It lives in
+        /// the temp directory, keyed by transfer, and is removed as soon as the session ends.
+        /// </summary>
+        internal static string IndexSpillDirectory(string transferId)
+        {
+            var name = string.IsNullOrEmpty(transferId)
+                ? Guid.NewGuid().ToString("N")
+                : transferId + "-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            return Path.Combine(Path.GetTempPath(), "paxclip-index", name);
         }
 
         private static bool Fail(Stream stream, FileTransferSessionResult result, string reason, string message)
