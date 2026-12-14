@@ -262,6 +262,13 @@ namespace Clipman
         public bool FileTransferEnabled { get; set; }
         public bool FileTransferAutoReceive { get; set; }
         public bool FileTransferSyncText { get; set; }
+        /// <summary>
+        /// Allow unpaired devices to offer files. Off by default: every offer still asks, and the
+        /// device is never remembered (ADR-012.1).
+        /// </summary>
+        public bool FileTransferAllowUnpairedOffers { get; set; }
+        /// <summary>True once the one-time explanation about unpaired offers has been shown.</summary>
+        public bool FileTransferUnpairedHintShown { get; set; }
         public bool FileTransferDiscoveryEnabled { get; set; }
         public bool FileTransferBroadcastToAll { get; set; }
         public string FileTransferCacheDirectory { get; set; }
