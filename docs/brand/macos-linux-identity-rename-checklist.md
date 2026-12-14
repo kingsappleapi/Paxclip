@@ -1,5 +1,7 @@
 # Paxclip —— macOS / Linux 图标与身份标识改名清单
 
+> **状态更新（2026-12-14）**：项目尚未对外发布任何版本，第三节「阶段 C 高风险」的兼容顾虑已不成立，本清单中的大写 `ClipVault` 标识已在第二轮全量改为 `Paxclip`；小写 `clipvault`（二进制名、数据文件名、Bundle ID、App Group 等）仍待单独一批处理。执行记录见 `Assets/brand/BRAND-RENAME-NOTES.md` 第 8 节。
+
 > 生成日期：2026-12-13
 > 范围：macOS 客户端、macOS 服务端外壳、Linux 客户端。Android / iOS / Windows / 服务端内部标识不在本清单内，见 `Assets/brand/BRAND-RENAME-NOTES.md` 第 4、5 节。
 > 结论前置：当前三处仍沿用旧名 `ClipVault / clipvault` 的图标资源与应用身份标识。本清单按「图标资产 → 显示名 → 内部身份」三层拆分，**越往后风险越高**；在未完成对应平台真实工具链构建、旧数据迁移与重新签名前，不要直接改第三层。

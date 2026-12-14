@@ -75,7 +75,7 @@ obj/
 Thumbs.db
 Desktop.ini
 
-# ClipVault / Clipman CLI caret trace. --debug writes it beside the program and it records
+# Paxclip CLI caret trace. --debug writes it beside the program and it records
 # the text under the cursor, which is clip content.
 clipman-tui-debug.txt
 clipvault-tui-debug.txt
