@@ -45,7 +45,7 @@ struct ClipDraftStore {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         return base
-            .appendingPathComponent("ClipVault", isDirectory: true)
+            .appendingPathComponent("Paxclip", isDirectory: true)
             .appendingPathComponent(filename)
     }
 }

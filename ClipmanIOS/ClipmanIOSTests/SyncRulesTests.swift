@@ -1,5 +1,5 @@
 import XCTest
-@testable import ClipVault
+@testable import Paxclip
 
 final class SyncRulesTests: XCTestCase {
     private let token = "example-token"

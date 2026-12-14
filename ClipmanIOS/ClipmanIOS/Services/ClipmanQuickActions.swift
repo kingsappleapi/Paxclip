@@ -23,7 +23,7 @@ final class ClipmanQuickActionCenter {
     }
 }
 
-final class ClipVaultAppDelegate: NSObject, UIApplicationDelegate {
+final class PaxclipAppDelegate: NSObject, UIApplicationDelegate {
     func application(
         _ application: UIApplication,
         configurationForConnecting connectingSceneSession: UISceneSession,
@@ -36,7 +36,7 @@ final class ClipVaultAppDelegate: NSObject, UIApplicationDelegate {
             }
         }
         let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
-        configuration.delegateClass = ClipVaultSceneDelegate.self
+        configuration.delegateClass = PaxclipSceneDelegate.self
         return configuration
     }
 
@@ -56,7 +56,7 @@ final class ClipVaultAppDelegate: NSObject, UIApplicationDelegate {
     }
 }
 
-final class ClipVaultSceneDelegate: NSObject, UIWindowSceneDelegate {
+final class PaxclipSceneDelegate: NSObject, UIWindowSceneDelegate {
     func windowScene(
         _ windowScene: UIWindowScene,
         performActionFor shortcutItem: UIApplicationShortcutItem,

@@ -70,7 +70,7 @@ final class ServerStorageClient: @unchecked Sendable {
     private let maximumResponseBytes: Int
     private let session: URLSession
     private let sessionDelegate: ServerSessionDelegate
-    private let userAgent = "ClipVaultIOS/" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown")
+    private let userAgent = "PaxclipIOS/" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown")
 
     init(
         settings: some ServerStorageSettingsProviding,

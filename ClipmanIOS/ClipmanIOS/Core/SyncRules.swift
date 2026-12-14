@@ -5,7 +5,7 @@ import Foundation
 
 /// The sync-rules document of `sync-rules-spec.md` section 4: named channels,
 /// the routes that fill them, and per-device subscriptions. It lives in its own
-/// bucket, never inside the history database, because other ClipVault clients drop
+/// bucket, never inside the history database, because other Paxclip clients drop
 /// unknown JSON fields when they save a `ClipDatabase`.
 struct SyncRulesDocument: Codable, Equatable, Sendable {
     var Clipman: String

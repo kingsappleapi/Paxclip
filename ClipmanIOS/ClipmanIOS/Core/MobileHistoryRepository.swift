@@ -1257,7 +1257,7 @@ actor MobileHistoryRepository: MobileHistoryRepositoryProtocol {
             appropriateFor: nil,
             create: createDirectory
         )
-        let directory = base.appendingPathComponent("ClipVault", isDirectory: true)
+        let directory = base.appendingPathComponent("Paxclip", isDirectory: true)
         if createDirectory {
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         }

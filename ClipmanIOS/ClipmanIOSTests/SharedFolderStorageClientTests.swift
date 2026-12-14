@@ -1,5 +1,5 @@
 import XCTest
-@testable import ClipVault
+@testable import Paxclip
 
 final class SharedFolderStorageClientTests: XCTestCase {
     private let password = "shared-folder-test-password"
@@ -184,7 +184,7 @@ final class SharedFolderStorageClientTests: XCTestCase {
 
     private func temporaryDirectory() throws -> URL {
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ClipVaultSharedFolderTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("PaxclipSharedFolderTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory
     }

@@ -12,7 +12,7 @@ struct CreateQuickClipIntent: AppIntent {
     }
 }
 
-struct AddClipboardToClipVaultIntent: AppIntent {
+struct AddClipboardToPaxclipIntent: AppIntent {
     static let title: LocalizedStringResource = "Add Clipboard to Paxclip"
     static let description = IntentDescription("Adds the current iOS clipboard text to Paxclip history.")
     static let openAppWhenRun = true
@@ -24,7 +24,7 @@ struct AddClipboardToClipVaultIntent: AppIntent {
     }
 }
 
-struct CopyLatestClipVaultEntryIntent: AppIntent {
+struct CopyLatestPaxclipEntryIntent: AppIntent {
     static let title: LocalizedStringResource = "Copy Latest Clip"
     static let description = IntentDescription("Copies the newest Paxclip history entry to the iOS clipboard.")
     static let openAppWhenRun = true
@@ -36,7 +36,7 @@ struct CopyLatestClipVaultEntryIntent: AppIntent {
     }
 }
 
-struct ClipVaultAppShortcuts: AppShortcutsProvider {
+struct PaxclipAppShortcuts: AppShortcutsProvider {
     @AppShortcutsBuilder
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
@@ -49,7 +49,7 @@ struct ClipVaultAppShortcuts: AppShortcutsProvider {
             systemImageName: "square.and.pencil"
         )
         AppShortcut(
-            intent: AddClipboardToClipVaultIntent(),
+            intent: AddClipboardToPaxclipIntent(),
             phrases: [
                 "Add clipboard to \(.applicationName)",
                 "Save clipboard in \(.applicationName)",
@@ -59,7 +59,7 @@ struct ClipVaultAppShortcuts: AppShortcutsProvider {
             systemImageName: "clipboard.badge.plus"
         )
         AppShortcut(
-            intent: CopyLatestClipVaultEntryIntent(),
+            intent: CopyLatestPaxclipEntryIntent(),
             phrases: [
                 "Copy latest from \(.applicationName)",
                 "Get latest clip from \(.applicationName)"

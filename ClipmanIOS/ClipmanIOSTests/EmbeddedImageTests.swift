@@ -3,12 +3,12 @@ import CryptoKit
 import UIKit
 import UniformTypeIdentifiers
 import XCTest
-@testable import ClipVault
+@testable import Paxclip
 
 final class EmbeddedImageTests: XCTestCase {
     @MainActor
     func testCopyEmailTextPreservesDigitsAndDoesNotCreateAMailLink() throws {
-        let name = UIPasteboard.Name("ClipVaultIOSTests.\(UUID().uuidString)")
+        let name = UIPasteboard.Name("PaxclipIOSTests.\(UUID().uuidString)")
         let pasteboard = try XCTUnwrap(UIPasteboard(name: name, create: true))
         defer { UIPasteboard.remove(withName: name) }
 
@@ -24,7 +24,7 @@ final class EmbeddedImageTests: XCTestCase {
     @MainActor
     func testURLOnlyClipboardCanBeImported() throws {
         let url = "https://example.com/article?from=safari"
-        let pasteboardName = UIPasteboard.Name("ClipVaultIOSTests.\(UUID().uuidString)")
+        let pasteboardName = UIPasteboard.Name("PaxclipIOSTests.\(UUID().uuidString)")
         let pasteboard = try XCTUnwrap(UIPasteboard(name: pasteboardName, create: true))
         defer { UIPasteboard.remove(withName: pasteboardName) }
         pasteboard.setItems([[UTType.url.identifier: url]])
@@ -37,7 +37,7 @@ final class EmbeddedImageTests: XCTestCase {
     @MainActor
     func testURLObjectClipboardCanBeImported() throws {
         let url = try XCTUnwrap(URL(string: "https://example.com/page"))
-        let pasteboardName = UIPasteboard.Name("ClipVaultIOSTests.\(UUID().uuidString)")
+        let pasteboardName = UIPasteboard.Name("PaxclipIOSTests.\(UUID().uuidString)")
         let pasteboard = try XCTUnwrap(UIPasteboard(name: pasteboardName, create: true))
         defer { UIPasteboard.remove(withName: pasteboardName) }
         pasteboard.setItems([[UTType.url.identifier: url]])
@@ -322,7 +322,7 @@ final class EmbeddedImageTests: XCTestCase {
     func testCopyPublishesNativeImagePlainTextAndSafeHTML() throws {
         let payload = try EmbeddedImageCodec.makePayload(data: try makePNG(width: 8, height: 8))
         let image = try XCTUnwrap(payload.embeddedImage)
-        let pasteboardName = UIPasteboard.Name("ClipVaultIOSTests.\(UUID().uuidString)")
+        let pasteboardName = UIPasteboard.Name("PaxclipIOSTests.\(UUID().uuidString)")
         let pasteboard = try XCTUnwrap(UIPasteboard(name: pasteboardName, create: true))
         defer { UIPasteboard.remove(withName: pasteboardName) }
         let entry = ClipEntry(Text: payload.text, RichText: payload.richText)
@@ -344,7 +344,7 @@ final class EmbeddedImageTests: XCTestCase {
     func testCopyRestoresNativeImageWhenRichTextCaptureIsDisabled() throws {
         let payload = try EmbeddedImageCodec.makePayload(data: try makePNG(width: 8, height: 8))
         let image = try XCTUnwrap(payload.embeddedImage)
-        let pasteboardName = UIPasteboard.Name("ClipVaultIOSTests.\(UUID().uuidString)")
+        let pasteboardName = UIPasteboard.Name("PaxclipIOSTests.\(UUID().uuidString)")
         let pasteboard = try XCTUnwrap(UIPasteboard(name: pasteboardName, create: true))
         defer { UIPasteboard.remove(withName: pasteboardName) }
         let entry = ClipEntry(Text: payload.text, RichText: payload.richText)
@@ -366,7 +366,7 @@ final class EmbeddedImageTests: XCTestCase {
             suggestedFilename: "photo.jpg"
         )
         let image = try XCTUnwrap(payload.embeddedImage)
-        let pasteboardName = UIPasteboard.Name("ClipVaultIOSTests.\(UUID().uuidString)")
+        let pasteboardName = UIPasteboard.Name("PaxclipIOSTests.\(UUID().uuidString)")
         let pasteboard = try XCTUnwrap(UIPasteboard(name: pasteboardName, create: true))
         defer { UIPasteboard.remove(withName: pasteboardName) }
 
@@ -397,7 +397,7 @@ final class EmbeddedImageTests: XCTestCase {
     @MainActor
     func testStandaloneNativeImageWinsOverPlainProviderText() throws {
         let data = try makePNG(width: 10, height: 10)
-        let pasteboardName = UIPasteboard.Name("ClipVaultIOSTests.\(UUID().uuidString)")
+        let pasteboardName = UIPasteboard.Name("PaxclipIOSTests.\(UUID().uuidString)")
         let pasteboard = try XCTUnwrap(UIPasteboard(name: pasteboardName, create: true))
         defer { UIPasteboard.remove(withName: pasteboardName) }
         pasteboard.setItems([[

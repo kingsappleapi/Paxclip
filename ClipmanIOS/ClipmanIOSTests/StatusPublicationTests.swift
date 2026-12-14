@@ -1,6 +1,6 @@
 import Combine
 import XCTest
-@testable import ClipVault
+@testable import Paxclip
 
 final class StatusPublicationTests: XCTestCase {
     @MainActor

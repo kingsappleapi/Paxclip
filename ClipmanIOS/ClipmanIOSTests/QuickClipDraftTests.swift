@@ -1,11 +1,11 @@
 import XCTest
-@testable import ClipVault
+@testable import Paxclip
 
 final class QuickClipDraftTests: XCTestCase {
     @MainActor
     func testBackgroundingPersistsAndRestoresTheActiveDraft() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ClipVaultQuickClipDraftTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("PaxclipQuickClipDraftTests-\(UUID().uuidString)", isDirectory: true)
         let url = root.appendingPathComponent("quick-clip-draft.json")
         defer { try? FileManager.default.removeItem(at: root) }
         let store = ClipDraftStore(fileURL: url)
@@ -22,7 +22,7 @@ final class QuickClipDraftTests: XCTestCase {
 
     func testDraftRoundTripsAndClearsFromPrivateStorage() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ClipVaultQuickClipDraftTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("PaxclipQuickClipDraftTests-\(UUID().uuidString)", isDirectory: true)
         let url = root.appendingPathComponent("quick-clip-draft.json")
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -44,7 +44,7 @@ final class QuickClipDraftTests: XCTestCase {
 
     func testCorruptDraftIsIgnoredWithoutDeletingOtherData() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ClipVaultQuickClipDraftTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("PaxclipQuickClipDraftTests-\(UUID().uuidString)", isDirectory: true)
         let url = root.appendingPathComponent("quick-clip-draft.json")
         defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -58,7 +58,7 @@ final class QuickClipDraftTests: XCTestCase {
     @MainActor
     func testBackgroundingPersistsAndRestoresAnEntryEditDraft() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ClipVaultEntryEditDraftTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("PaxclipEntryEditDraftTests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let quickStore = ClipDraftStore(fileURL: root.appendingPathComponent("quick.json"))
         let editStore = ClipDraftStore(fileURL: root.appendingPathComponent("edit.json"))
@@ -85,7 +85,7 @@ final class QuickClipDraftTests: XCTestCase {
     @MainActor
     func testCancellingAnEntryEditClearsItsPersistedDraft() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ClipVaultEntryEditDraftTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("PaxclipEntryEditDraftTests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let quickStore = ClipDraftStore(fileURL: root.appendingPathComponent("quick.json"))
         let editStore = ClipDraftStore(fileURL: root.appendingPathComponent("edit.json"))
@@ -106,7 +106,7 @@ final class QuickClipDraftTests: XCTestCase {
     @MainActor
     func testUnlockRestoresTheExistingEntryEditor() async throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ClipVaultEntryEditDraftTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("PaxclipEntryEditDraftTests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let quickStore = ClipDraftStore(fileURL: root.appendingPathComponent("quick.json"))
         let editStore = ClipDraftStore(fileURL: root.appendingPathComponent("edit.json"))

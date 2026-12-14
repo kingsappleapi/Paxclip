@@ -197,7 +197,7 @@ struct SettingsView: View {
                 isPresented: $showConnectionExporter,
                 document: connectionDocument,
                 contentType: .clipmanServerConnection,
-                defaultFilename: "ClipVault Server.clpconf"
+                defaultFilename: "Paxclip Server.clpconf"
             ) { result in
                 if case .failure(let error) = result,
                    (error as NSError).code != NSUserCancelledError {

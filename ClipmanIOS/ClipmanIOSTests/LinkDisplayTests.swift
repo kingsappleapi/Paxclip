@@ -1,6 +1,6 @@
 import Darwin
 import XCTest
-@testable import ClipVault
+@testable import Paxclip
 
 final class LinkDisplayTests: XCTestCase {
     func testGeneratedLabelUsesLastMeaningfulDecodedSegmentWithoutDuplicatingHost() throws {

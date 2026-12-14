@@ -101,7 +101,7 @@ struct EmbeddedImageShareFile: Identifiable {
     let directory: URL
 
     static func create(for image: EmbeddedImage, fileManager: FileManager = .default) throws -> EmbeddedImageShareFile {
-        let root = fileManager.temporaryDirectory.appendingPathComponent("ClipVaultImageShare", isDirectory: true)
+        let root = fileManager.temporaryDirectory.appendingPathComponent("PaxclipImageShare", isDirectory: true)
         try fileManager.createDirectory(
             at: root,
             withIntermediateDirectories: true,

@@ -1,12 +1,12 @@
 import SwiftUI
 
 @main
-struct ClipVaultIOSApp: App {
-    @UIApplicationDelegateAdaptor(ClipVaultAppDelegate.self) private var appDelegate
+struct PaxclipIOSApp: App {
+    @UIApplicationDelegateAdaptor(PaxclipAppDelegate.self) private var appDelegate
     @StateObject private var appModel = ClipmanAppModel()
 
     init() {
-        ClipVaultAppShortcuts.updateAppShortcutParameters()
+        PaxclipAppShortcuts.updateAppShortcutParameters()
     }
 
     var body: some Scene {
