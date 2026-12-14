@@ -36,6 +36,7 @@ namespace Clipman
         private readonly Action playSkipSound;
         private readonly Func<string> diagnosticsText;
         private readonly Func<string> steadyStatusText;
+        private readonly FileTransferService fileTransfer;
         private readonly TabControl tabs;
         private readonly TabPage textTab;
         private readonly TabPage linksTab;
@@ -87,10 +88,11 @@ namespace Clipman
             public bool IsSeparator;
         }
 
-        public HistoryForm(ClipStore store, AppSettings settings, Action saveSettings, Action refreshHotkeys, Action<ClipEntry> copyEntry, Action<List<ClipEntry>> copyEntries, Func<string, List<ClipEntry>, bool> copyPlainText, Action pasteIntoPreviousApplication, Action saveCurrentClipboard, Func<List<ClipboardEventSummary>> recentClipboardEvents, Func<List<string>, int> deleteRecentClipboardEvents, Func<int> clearRecentClipboardEvents, Func<int> removeUnavailableRecentClipboardEvents, Func<string, bool> toggleRecentClipboardEventPinned, Action<List<string>, int> moveRecentClipboardEvents, Func<bool> clearTextHistory, Action showPreferences, Action showSecrets, Action toggleActive, Action exitApp, Action playSkipSound, Func<string> diagnosticsText, Func<string> steadyStatusText)
+        public HistoryForm(ClipStore store, AppSettings settings, Action saveSettings, Action refreshHotkeys, Action<ClipEntry> copyEntry, Action<List<ClipEntry>> copyEntries, Func<string, List<ClipEntry>, bool> copyPlainText, Action pasteIntoPreviousApplication, Action saveCurrentClipboard, Func<List<ClipboardEventSummary>> recentClipboardEvents, Func<List<string>, int> deleteRecentClipboardEvents, Func<int> clearRecentClipboardEvents, Func<int> removeUnavailableRecentClipboardEvents, Func<string, bool> toggleRecentClipboardEventPinned, Action<List<string>, int> moveRecentClipboardEvents, Func<bool> clearTextHistory, Action showPreferences, Action showSecrets, Action toggleActive, Action exitApp, Action playSkipSound, Func<string> diagnosticsText, Func<string> steadyStatusText, FileTransferService fileTransfer)
         {
             this.store = store;
             this.settings = settings;
+            this.fileTransfer = fileTransfer;
             this.saveSettings = saveSettings;
             this.refreshHotkeys = refreshHotkeys;
             this.copyEntry = copyEntry;
@@ -929,6 +931,8 @@ namespace Clipman
                 restore.Enabled = hasFiles;
                 var copyPaths = edit.DropDownItems.Add("&Copy file paths\tCtrl+C", null, (s, e) => CopySelectedFileClipboardPaths());
                 copyPaths.Enabled = hasFiles;
+                var sendToDevice = edit.DropDownItems.Add("Send to &device...", null, (s, e) => SendSelectedFileClipboardEventsToDevice());
+                sendToDevice.Enabled = hasFiles && fileTransfer != null;
                 var pin = edit.DropDownItems.Add(FilePinMenuText(), null, (s, e) => ToggleSelectedFileClipboardEventPinned());
                 pin.Enabled = items.Count > 0;
                 var goToFile = edit.DropDownItems.Add("&Go to file\tCtrl+Enter", null, (s, e) => GoToSelectedFileClipboardEvent());
@@ -1030,6 +1034,8 @@ namespace Clipman
             restore.Enabled = hasFiles;
             var copyPaths = menu.Items.Add("&Copy file paths\tCtrl+C", null, (sender, args) => CopySelectedFileClipboardPaths());
             copyPaths.Enabled = hasFiles;
+            var sendToDevice = menu.Items.Add("Send to &device...", null, (sender, args) => SendSelectedFileClipboardEventsToDevice());
+            sendToDevice.Enabled = hasFiles && fileTransfer != null;
             var pin = menu.Items.Add(FilePinMenuText(), null, (sender, args) => ToggleSelectedFileClipboardEventPinned());
             pin.Enabled = items.Count > 0;
             var pinnedShortcutPosition = SelectedPinnedFileEventShortcutPosition();
@@ -2357,6 +2363,24 @@ namespace Clipman
                 .Select(i => i.Tag as ClipboardEventSummary)
                 .Where(e => e != null)
                 .ToList();
+        }
+
+        /// <summary>
+        /// Explicit direct send of the selected file events (ADR-008): the user picks the target
+        /// device here, and the other side still has to press Save before anything is transferred.
+        /// </summary>
+        private void SendSelectedFileClipboardEventsToDevice()
+        {
+            if (fileTransfer == null) return;
+            var paths = ExistingFileClipboardPaths(SelectedFileClipboardEvents());
+            if (paths.Length == 0)
+            {
+                MessageBox.Show(this, Localization.T("None of the selected items is still on disk."),
+                    Localization.T("Paxclip Direct Send"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            var activity = FileTransferSendPrompt.Send(this, fileTransfer, paths, string.Empty);
+            if (activity != null) statusText.Text = FileTransferSendPrompt.QueuedMessage(activity);
         }
 
         private static bool HasRestorableFilePaths(ClipboardEventSummary item)

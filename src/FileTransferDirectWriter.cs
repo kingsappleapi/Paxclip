@@ -421,6 +421,21 @@ namespace Clipman
             }
         }
 
+        /// <summary>
+        /// The part files this session left on disk. The receiver records them so an interrupted
+        /// direct send can be resumed from the same folder or cleaned up later (ADR-006 / ADR-010).
+        /// </summary>
+        public List<string> PartsOnDisk()
+        {
+            var parts = new List<string>();
+            foreach (var direct in entries.Values)
+            {
+                if (direct.Completed || string.IsNullOrEmpty(direct.PartPath)) continue;
+                if (File.Exists(direct.PartPath)) parts.Add(direct.PartPath);
+            }
+            return parts;
+        }
+
         /// <summary>Deletes everything this session created. Used when the transfer fails before accept.</summary>
         public void Discard()
         {

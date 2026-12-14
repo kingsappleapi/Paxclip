@@ -13,6 +13,7 @@ namespace Clipman
         private readonly ListView list;
         private readonly Label status;
         private readonly Timer timer;
+        private readonly Button cleanParts;
 
         public FileTransferHistoryForm(FileTransferService service)
         {
@@ -57,8 +58,13 @@ namespace Clipman
                 RefreshList();
             };
             var close = new Button { Text = "&Close", AutoSize = true, DialogResult = DialogResult.Cancel };
+            cleanParts = new Button { Text = Localization.T("Clean up unfinished &parts"), AutoSize = true };
+            cleanParts.AccessibleName = "Clean up unfinished parts";
+            cleanParts.AccessibleDescription = "Delete the part files that interrupted direct sends left in your folders. Files that already arrived are never touched.";
+            cleanParts.Click += delegate { CleanUpPendingParts(); };
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft };
             buttons.Controls.Add(close);
+            buttons.Controls.Add(cleanParts);
             buttons.Controls.Add(clearHistory);
 
             Controls.Add(list);
@@ -116,6 +122,9 @@ namespace Clipman
             }
             list.EndUpdate();
 
+            var pending = service.PendingParts();
+            cleanParts.Enabled = pending.Count > 0;
+
             if (list.Items.Count == 0)
             {
                 status.Text = Localization.T("No file transfers yet. Copy files on a paired device to start one.");
@@ -139,6 +148,53 @@ namespace Clipman
             var item = list.SelectedItems[0];
             status.Text = item.SubItems[4].Text + "  -  " + item.SubItems[6].Text +
                           (item.SubItems[7].Text.Length > 0 ? "  -  " + item.SubItems[7].Text : string.Empty);
+        }
+
+        /// <summary>
+        /// Deletes the part files that interrupted direct sends left behind. Only what the pending
+        /// ledger recorded is removed: completed files were renamed during the transfer and never
+        /// appear in it (ADR-006 / ADR-010).
+        /// </summary>
+        private void CleanUpPendingParts()
+        {
+            var pending = service.PendingParts();
+            if (pending.Count == 0)
+            {
+                status.Text = Localization.T("There are no unfinished parts to clean up.");
+                RefreshList();
+                return;
+            }
+
+            var files = 0;
+            var bytes = 0L;
+            foreach (var record in pending)
+            {
+                files += record.Parts.Count;
+                foreach (var part in record.Parts)
+                {
+                    try
+                    {
+                        var info = new System.IO.FileInfo(part);
+                        if (info.Exists) bytes += info.Length;
+                    }
+                    catch (Exception ex)
+                    {
+                        if (!(ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is ArgumentException)) throw;
+                    }
+                }
+            }
+
+            var answer = MessageBox.Show(this,
+                Localization.T("Paxclip found {0} unfinished part files from interrupted direct sends, using {1}.",
+                    files, Clipman.FileTransferManifest.FormatBytes(bytes)) +
+                "\r\n\r\n" + Localization.T("Files that already arrived are never touched. Remove these parts?"),
+                Localization.T("Paxclip File Transfer History"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes) return;
+
+            var removed = service.RemovePendingParts();
+            status.Text = Localization.T("Removed {0} unfinished part files.", removed);
+            RefreshList();
         }
 
         private static string Trim(string text, int maximum)

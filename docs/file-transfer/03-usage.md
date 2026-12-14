@@ -103,6 +103,32 @@ cd ClipmanLinuxBackend && go test ./internal/filetransfer/
 
 ---
 
+## 4.1 直传文件：发送到设备（`file-transfer/2`）
+
+直传是显式动作：你自己选源、选目标设备，对方点「保存」之后才开始传字节。它与第 4 节"复制即自动同步"是两条独立路径。
+
+**三个入口（Windows）**
+
+1. 托盘菜单 → **Send files to a device** → `Files…` 或 `Folder…`；
+2. **Manage devices…** 窗口：选中一台设备后点 **Send files…** / **Send folder…**，或把资源管理器里的文件、文件夹直接拖到设备行；
+3. 剪贴板 **Files** 页签：选中文件记录右键 → **Send to device…**。
+
+**流程**
+
+1. 选目标设备（只剩一个设备时自动选中），点「Send here」。
+2. 对端弹出三按钮弹窗：**保存并打开文件夹** / **保存** / **拒绝**，默认焦点在「拒绝」，60 秒未响应自动拒绝。
+3. 对端点「保存」并选定落点后，清单窗口与文件块才开始传输；文件**不进缓存、不写剪贴板**，直接落到对方选定目录。
+4. 单文件走"另存为"，多顶层项走"选择文件夹"，落点冲突时追加 ` (2)`、` (3)`，不合并、不覆盖。
+
+**边界**
+
+- 本机只向**已配对**设备发起直传；未配对设备只能作为入站方向，能否接收由设置项 `FileTransferAllowUnpairedOffers` 决定。
+- 直传只做文件，文本仍走剪贴板同步。
+- 单文件、单任务没有人工体积上限，只受目标卷剩余空间约束；条目数上限 200,000，超出时提示"先压缩再传"或"按子目录分批发送"。
+- 失败或取消会在落点目录留下 `.clipvault-part` 分片，并记入 `file-transfer-pending.json`。保留期（设置项 **Keep received files for**，默认 24 小时）内可从同一目录续传；过期后由后台维护任务自动删除。**Transfer history…** 窗口底部的 **Clean up unfinished parts** 可立即清理：只删台账里记录的分片，已完成并改名的文件绝不会被碰到。
+
+---
+
 ## 5. 设置项参考
 
 | 控件 | 设置键 | 默认 | 作用 |
@@ -115,6 +141,8 @@ cd ClipmanLinuxBackend && go test ./internal/filetransfer/
 | Maximum cache size | `FileTransferCacheMaxBytes` | 5 GB | 超出后按最旧先回收（不碰剪贴板引用） |
 | Keep received files for | `FileTransferRetentionHours` | 24 | 过期后才可能被清理 |
 | Simultaneous transfers | `FileTransferMaxConcurrentTransfers` | 2 | 发送并发上限（1–4） |
+| Allow direct sends from unpaired devices | `FileTransferAllowUnpairedOffers` | off | 关闭时未配对设备在握手期被拒；打开后每次仍需本机点「保存」授权 |
+| （内部）unpaired hint | `FileTransferUnpairedHintShown` | false | 首次启动的一次性提示，只说明能力，不改变上面的开关 |
 | （内部）listen port | `FileTransferListenPort` | 0 | 0 表示按设备派生固定端口，冲突时退回系统分配 |
 
 范围钳制在 `SettingsStore.Normalize` 中完成（例如缓存 ≥ 64 MB、保留 ≥ 1 小时、并发 1–4）。旧版本

@@ -3271,7 +3271,8 @@ namespace Clipman.Tests
                 () => { },
                 () => { },
                 () => string.Empty,
-                () => "Ready. Using local or shared-folder history.");
+                () => "Ready. Using local or shared-folder history.",
+                null);
         }
 
         private static void NameAndContentCopyFormattingIsDeterministic()

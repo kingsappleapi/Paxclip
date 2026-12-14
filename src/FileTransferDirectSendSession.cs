@@ -499,6 +499,7 @@ namespace Clipman
                 FileTransferFrames.WriteJson(stream, FileTransferFrames.OfferResult, FileTransferJson.Write(accepted));
 
                 writer = new FileTransferDirectWriter(folder, landingName, offer.IsSingleRoot, offer.ChunkSize);
+                result.TransferId = offer.TransferId;
                 result.State = FileTransferTaskState.Accepted;
                 result.OpenFolderWhenDone = decision.OpenFolder;
                 result.DestinationPath = landing;
@@ -683,6 +684,9 @@ namespace Clipman
                 if (writer != null)
                 {
                     result.DestinationPath = writer.LandingPath;
+                    // A failed or cancelled session leaves part files behind: hand them to the caller
+                    // so they reach the pending ledger instead of becoming invisible litter.
+                    if (!result.Succeeded) result.PendingParts = writer.PartsOnDisk();
                     writer.Dispose();
                 }
             }

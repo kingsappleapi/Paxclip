@@ -94,6 +94,10 @@ namespace Clipman
         public long BytesTransferred;
         /// <summary>"clipboard" or "direct"; a direct result never reaches the clipboard (ADR-006).</summary>
         public string Delivery;
+        /// <summary>Direct send: the offer's transfer id, used as the key of the pending-part ledger.</summary>
+        public string TransferId;
+        /// <summary>Direct send: the part files that survived a failed or cancelled session.</summary>
+        public List<string> PendingParts;
 
         public FileTransferSessionResult()
         {
@@ -106,6 +110,8 @@ namespace Clipman
             TlsVersion = string.Empty;
             DestinationPath = string.Empty;
             Delivery = FileTransferStates.DeliveryClipboard;
+            TransferId = string.Empty;
+            PendingParts = new List<string>();
         }
     }
 
