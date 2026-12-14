@@ -130,6 +130,7 @@ namespace Clipman
                 PublishReceivedFiles, Program.WriteRuntimeLog, CurrentDeviceName);
             fileTransfer.PublishTextClipboard = PublishReceivedText;
             fileTransfer.PairRequestApprover = ApprovePairRequest;
+            fileTransfer.OfferApprover = new FileTransferOfferApprover(invoker, Program.WriteRuntimeLog);
             try
             {
                 fileTransfer.ApplySettings();
@@ -536,6 +537,7 @@ namespace Clipman
             settings.LastPreferencesTab = updated.LastPreferencesTab;
             settings.FileTransferEnabled = updated.FileTransferEnabled;
             settings.FileTransferAutoReceive = updated.FileTransferAutoReceive;
+            settings.FileTransferAllowUnpairedOffers = updated.FileTransferAllowUnpairedOffers;
             settings.FileTransferSyncText = updated.FileTransferSyncText;
             settings.FileTransferDiscoveryEnabled = updated.FileTransferDiscoveryEnabled;
             settings.FileTransferBroadcastToAll = updated.FileTransferBroadcastToAll;
@@ -556,6 +558,13 @@ namespace Clipman
                 }
             }
             store.SetMachineName(CurrentDeviceName());
+            if (settings.FileTransferAllowUnpairedOffers && !settings.FileTransferUnpairedHintShown)
+            {
+                // ADR-012.1: explain the choice once, and never flip the option back on by itself.
+                settings.FileTransferUnpairedHintShown = true;
+                settingsStore.Save(settings);
+                ShowUnpairedOfferHint();
+            }
             if (saveListPositionTurnedOff)
             {
                 settings.LastSelectedIndex = -1;
@@ -1869,6 +1878,26 @@ namespace Clipman
         private void SaveSettings()
         {
             settingsStore.Save(settings);
+        }
+
+        /// <summary>
+        /// The one-time panel that explains what allowing unpaired offers means. It is not a modal
+        /// question: the setting is already on, and this only makes the consequence explicit.
+        /// </summary>
+        private void ShowUnpairedOfferHint()
+        {
+            try
+            {
+                using (var hint = new FileTransferUnpairedHintForm())
+                {
+                    hint.ShowDialog();
+                    if (hint.OpenSettings) ShowPreferences();
+                }
+            }
+            catch (Exception ex)
+            {
+                Program.WriteRuntimeLog("Paxclip could not show the unpaired direct-send note.", ex);
+            }
         }
 
         private void PlayLaunchStateSound()
