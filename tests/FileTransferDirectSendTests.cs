@@ -37,6 +37,85 @@ namespace Clipman.Tests
             run("unfinished parts are recorded, reloaded and removed", PendingPartsRoundTrip);
             run("the pending sweep only removes parts past retention", PendingPartsSweep);
             run("the writer reports the parts an interrupted send left behind", WriterReportsParts);
+            run("the same folder resumes and another folder starts over", LandingFollowsTheFolder);
+            run("an expired pending record no longer offers a resume", ExpiredRecordStopsTheResume);
+        }
+
+        private static void LandingFollowsTheFolder()
+        {
+            var root = NewTempDirectory("landing");
+            try
+            {
+                var offer = new FileTransferOffer();
+                offer.TransferId = "transfer-landing";
+                offer.RootName = "资料";
+                offer.ChunkSize = FileTransferProtocol.DefaultChunkSize;
+
+                var previous = new FileTransferPendingPartRecord();
+                previous.TransferId = offer.TransferId;
+                previous.RootPath = Path.Combine(root, "资料 (2)");
+                previous.Parts.Add(Path.Combine(root, "资料 (2)", "报告.txt" + FileTransferProtocol.PartSuffix));
+                previous.CreatedAtUnixMs = FileTransferProtocol.NowUnixMs();
+
+                FileTransferTests.Assert(
+                    string.Equals(FileTransferOfferReceiver.ResolveLanding(offer, root, previous), previous.RootPath, StringComparison.OrdinalIgnoreCase),
+                    "The recorded folder is reused so the parts already on disk can resume.");
+
+                var elsewhere = NewTempDirectory("landing-other");
+                try
+                {
+                    var landing = FileTransferOfferReceiver.ResolveLanding(offer, elsewhere, previous);
+                    FileTransferTests.Assert(!string.Equals(landing, previous.RootPath, StringComparison.OrdinalIgnoreCase),
+                        "Another folder never reuses the old landing.");
+                    FileTransferTests.Assert(
+                        string.Equals(Path.GetDirectoryName(landing), Path.GetFullPath(elsewhere).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase),
+                        "The new landing sits in the folder the user picked.");
+                }
+                finally
+                {
+                    TryDeleteDirectory(elsewhere);
+                }
+
+                FileTransferTests.Assert(FileTransferOfferReceiver.SameDirectory(previous.RootPath, root),
+                    "A landing directly inside the chosen folder counts as the same place.");
+                FileTransferTests.Assert(!FileTransferOfferReceiver.SameDirectory(previous.RootPath, elsewhere),
+                    "A different folder is not the same place.");
+            }
+            finally
+            {
+                TryDeleteDirectory(root);
+            }
+        }
+
+        private static void ExpiredRecordStopsTheResume()
+        {
+            var root = NewTempDirectory("landing-expired");
+            try
+            {
+                var ledger = Path.Combine(root, "file-transfer-pending.json");
+                var part = Path.Combine(root, "甲.txt" + FileTransferProtocol.PartSuffix);
+                File.WriteAllText(part, "abc");
+                var now = FileTransferProtocol.NowUnixMs();
+                var retention = 24L * 3600000L;
+
+                var store = new FileTransferPendingPartsStore(ledger);
+                store.RetentionMilliseconds = retention;
+                store.Load();
+                store.Add("transfer-expired", root, new[] { part }, now - retention - 5000);
+                store.Add("transfer-fresh", root, new[] { part }, now);
+
+                FileTransferTests.Assert(store.Find("transfer-expired", now) == null,
+                    "A record past the window no longer offers a resume.");
+                var fresh = store.Find("transfer-fresh", now);
+                FileTransferTests.Assert(fresh != null && fresh.Parts.Count == 1,
+                    "A record inside the window is offered for a resume.");
+                FileTransferTests.Assert(store.Find("unknown-transfer", now) == null,
+                    "An unknown transfer has nothing to resume.");
+            }
+            finally
+            {
+                TryDeleteDirectory(root);
+            }
         }
 
         private static void PendingPartsRoundTrip()
@@ -704,7 +783,7 @@ namespace Clipman.Tests
                             "The greeting must parse as v2: " + helloError);
                         FileTransferTests.Assert(hello.Protocol == "file-transfer/2", "The greeting names the v2 protocol.");
                         FileTransferTests.Assert(hello.Mode == "offer", "The greeting names offer mode.");
-                        received = FileTransferOfferReceiver.Receive(pipe.Receiver, hello, receiver, approver,
+                        received = FileTransferOfferReceiver.Receive(pipe.Receiver, hello, receiver, approver, null,
                             FileTransferLimits.V2(), sender.CertificatePin, "127.0.0.1", false, null, null);
                     }
                     catch (Exception ex)
@@ -784,7 +863,7 @@ namespace Clipman.Tests
                         FileTransferHello hello = null;
                         string helloError = string.Empty;
                         FileTransferHello.TryParse(helloFrame.PayloadText, true, out hello, out helloError);
-                        received = FileTransferOfferReceiver.Receive(pipe.Receiver, hello, receiver, approver,
+                        received = FileTransferOfferReceiver.Receive(pipe.Receiver, hello, receiver, approver, null,
                             FileTransferLimits.V2(), sender.CertificatePin, "127.0.0.1", false, null, null);
                     }
                     catch (Exception ex)
@@ -855,7 +934,7 @@ namespace Clipman.Tests
                 this.destination = destination;
             }
 
-            public FileTransferOfferDecision Ask(FileTransferOffer offer, FileTransferPeerInfo peer)
+            public FileTransferOfferDecision Ask(FileTransferOffer offer, FileTransferPeerInfo peer, FileTransferPendingPartRecord previous)
             {
                 var decision = new FileTransferOfferDecision();
                 if (string.IsNullOrEmpty(destination))

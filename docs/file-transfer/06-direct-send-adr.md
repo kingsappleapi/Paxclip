@@ -356,13 +356,13 @@
 | 接收端 | `src/FileTransferEndpoint.cs`（v2 分支、三分支 `PeerAllowed`、`device_id` 绑定）、`FileTransferOfferForm.cs` |
 | 发送界面入口 | 托盘「Send files to a device」、`FileTransferDevicesForm` 的发送按钮与拖放、文件历史右键「Send to device…」，共用 `FileTransferSendPrompt` |
 | 未完成分片台账与清理 | `src/FileTransferPendingParts.cs`（`file-transfer-pending.json`）、`Transfer history…` 的「Clean up unfinished parts」、维护任务按保留期清扫 |
+| 同目录续传与换目录确认 | 接收端按 `transfer_id` 查台账：同目录复用原落点（不再新建 ` (2)`），换目录先经 `FileTransferOfferForm` 二次确认（ADR-010 的"向用户明示"） |
 | 文案 | `locales/zh-CN.json`，`tools/check-localization.py --strict` 通过 |
 | 测试 | `tests/FileTransferDirectSendTests.cs`（17 项），Windows 全量回归通过 |
 
 **未落地（下一轮）**
 
-- 未完成分片的"跨设备同名冲突"处理：`transfer_id` 由发送端生成，同一 `transfer_id` 的第二次报价会覆盖旧记录（同一目录续传语义），但"用户换了目录"的提示目前只在文档里，界面没有二次确认。
-- 条目索引落磁盘（支持百万级条目）。
+- 条目索引落磁盘（支持百万级条目）：见 ADR-003 的"把索引落到磁盘"一项，仍按该条估算（200k 条目内存上限）运行。
 - Linux(Go)、Android、iOS 实现。
 
 ---

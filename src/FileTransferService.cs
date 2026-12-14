@@ -242,6 +242,7 @@ namespace Clipman
                         local.PairRequestApprover = ApprovePairRequest;
                         local.OfferApprover = OfferApprover;
                         local.AllowUnpairedOffers = delegate { return settings.FileTransferAllowUnpairedOffers; };
+                        local.PendingParts = PendingStore();
                         StartEndpointLocked(local);
                         endpoint = local;
                         Running = true;
@@ -614,6 +615,7 @@ namespace Clipman
                     local.PairRequestApprover = ApprovePairRequest;
                         local.OfferApprover = OfferApprover;
                         local.AllowUnpairedOffers = delegate { return settings.FileTransferAllowUnpairedOffers; };
+                        local.PendingParts = PendingStore();
                     StartEndpointLocked(local);
                     endpoint = local;
                     Running = true;
@@ -1208,6 +1210,9 @@ namespace Clipman
                 if (pendingParts == null)
                 {
                     var store = new FileTransferPendingPartsStore(Path.Combine(dataDirectory, "file-transfer-pending.json"));
+                    var hours = settings.FileTransferRetentionHours;
+                    if (hours <= 0) hours = 24;
+                    store.RetentionMilliseconds = hours * 3600000L;
                     store.Load();
                     pendingParts = store;
                 }
