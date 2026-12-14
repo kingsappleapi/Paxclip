@@ -225,7 +225,7 @@ namespace Clipman
             var created = false;
             if (historyForm == null || historyForm.IsDisposed)
             {
-                historyForm = new HistoryForm(store, settings, SaveSettings, RegisterHotkeys, CopyEntryToClipboard, CopyEntriesToClipboard, CopyPlainTextToClipboard, PasteClipboardIntoPreviousApplication, SaveCurrentClipboardToHistory, GetRecentClipboardEvents, DeleteRecentClipboardEvents, ClearRecentClipboardEvents, RemoveUnavailableRecentClipboardEvents, ToggleRecentClipboardEventPinned, MoveRecentClipboardEvents, ClearTextHistory, ShowPreferences, ShowSecrets, ToggleActive, ExitThread, () => sounds.Skip(settings.SoundsEnabled), BuildDiagnosticsText, HistorySteadyStatusText);
+                historyForm = new HistoryForm(store, settings, SaveSettings, RegisterHotkeys, CopyEntryToClipboard, CopyEntriesToClipboard, CopyPlainTextToClipboard, PasteClipboardIntoPreviousApplication, SaveCurrentClipboardToHistory, GetRecentClipboardEvents, DeleteRecentClipboardEvents, ClearRecentClipboardEvents, RemoveUnavailableRecentClipboardEvents, ToggleRecentClipboardEventPinned, MoveRecentClipboardEvents, ClearTextHistory, ShowPreferences, ShowSecrets, ToggleActive, ExitThread, () => sounds.Skip(settings.SoundsEnabled), BuildDiagnosticsText, HistorySteadyStatusText, fileTransfer);
                 created = true;
             }
 
@@ -1647,12 +1647,39 @@ namespace Clipman
                 quickClipText += "\t" + settings.QuickClipHotkey;
             }
             menu.Items.Add(quickClipText, null, (s, e) => ShowQuickClip());
+            var sendToDevice = new ToolStripMenuItem(Localization.T("Send &files to a device"));
+            sendToDevice.DropDownItems.Add(Localization.T("&Files..."), null, (s, e) => SendFilesToDevice(false));
+            sendToDevice.DropDownItems.Add(Localization.T("F&older..."), null, (s, e) => SendFilesToDevice(true));
+            menu.Items.Add(sendToDevice);
             menu.Items.Add(Localization.T("&Secrets...") + "\tCtrl+Shift+E", null, (s, e) => ShowSecrets());
             menu.Items.Add(Localization.T("&Preferences..."), null, (s, e) => ShowPreferencesFromTray());
             menu.Items.Add(Localization.T("Open &settings folder") + "\tCtrl+Shift+O", null, (s, e) => OpenSettingsFolder());
             menu.Items.Add("-");
             menu.Items.Add(Localization.T("E&xit"), null, (s, e) => ExitThread());
             return menu;
+        }
+
+        /// <summary>
+        /// Explicit direct send from the tray menu (ADR-008). The user always picks the source and
+        /// the target device; nothing is offered automatically.
+        /// </summary>
+        private void SendFilesToDevice(bool folder)
+        {
+            var service = fileTransfer;
+            if (service == null) return;
+            var owner = historyForm != null && historyForm.Visible ? (IWin32Window)historyForm : null;
+            var paths = folder ? FileTransferSendPrompt.PickFolder(owner) : FileTransferSendPrompt.PickFiles(owner);
+            if (paths == null || paths.Length == 0) return;
+            var activity = FileTransferSendPrompt.Send(owner, service, paths, string.Empty);
+            if (activity == null) return;
+            try
+            {
+                notifyIcon.ShowBalloonTip(5000, Localization.T("Paxclip Direct Send"),
+                    FileTransferSendPrompt.QueuedMessage(activity), ToolTipIcon.Info);
+            }
+            catch (InvalidOperationException)
+            {
+            }
         }
 
         private void OpenSettingsFolder()

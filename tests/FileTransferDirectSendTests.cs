@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
+using System.Windows.Forms;
 using Clipman;
 
 namespace Clipman.Tests
@@ -29,6 +31,48 @@ namespace Clipman.Tests
             run("direct send writes files only after the offer is accepted", TransferEndToEnd);
             run("declining an offer leaves the destination untouched", DeclineTouchesNothing);
             run("the too-many-entries message offers both detours", TooManyEntriesMessage);
+            run("the direct send entry stays inert without a service", EntryRefusesMissingService);
+            run("the send target dialog cannot start without a paired device", TargetDialogNeedsADevice);
+            run("the queued-offer message names the device and the item count", QueuedMessageNamesTarget);
+        }
+
+        private static void EntryRefusesMissingService()
+        {
+            FileTransferTests.Assert(
+                FileTransferSendPrompt.Send(null, null, new[] { Path.Combine(Path.GetTempPath(), "never-sent.txt") }, "device-a") == null,
+                "Without a service nothing is queued.");
+        }
+
+        private static void TargetDialogNeedsADevice()
+        {
+            using (var dialog = new FileTransferSendTargetForm(null, new[] { Path.Combine(Path.GetTempPath(), "never-sent.txt") }, string.Empty))
+            {
+                FileTransferTests.Assert(dialog.SelectedDeviceId == string.Empty, "No device is selected up front.");
+                var send = AllControls(dialog).OfType<Button>()
+                    .FirstOrDefault(button => button.Text.Replace("&", string.Empty).IndexOf("here", StringComparison.OrdinalIgnoreCase) >= 0);
+                FileTransferTests.Assert(send != null, "The dialog offers a send button.");
+                FileTransferTests.Assert(!send.Enabled, "The send button stays disabled while no device is paired.");
+            }
+        }
+
+        private static void QueuedMessageNamesTarget()
+        {
+            var activity = new FileTransferActivity();
+            activity.PeerName = "MAC-MINI";
+            activity.TotalEntries = 3;
+            var message = FileTransferSendPrompt.QueuedMessage(activity);
+            FileTransferTests.Assert(message.Contains("MAC-MINI"), "The message names the target device.");
+            FileTransferTests.Assert(message.Contains("3"), "The message reports how many items were offered.");
+            FileTransferTests.Assert(message.Contains("Save"), "The message states that the other device must press Save.");
+        }
+
+        private static IEnumerable<Control> AllControls(Control root)
+        {
+            foreach (Control child in root.Controls)
+            {
+                yield return child;
+                foreach (var nested in AllControls(child)) yield return nested;
+            }
         }
 
         private static string VectorRoot()

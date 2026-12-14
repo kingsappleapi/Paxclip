@@ -377,6 +377,40 @@ go test ./internal/filetransfer/ -count=1
 - 接收文本在发布确认后删除临时文件，传输历史里的路径不再可打开；文件传输的缓存路径可重新复制。
 - 跨平台真机（Windows ↔ Linux）的文件粘贴仍需人工验证一次。
 
+## 直传（`file-transfer/2`）测试记录（2026-12-14）
+
+**执行**：
+
+```
+cd <repo>
+pwsh -NoProfile -File tests/Run-WindowsRegressionTests.ps1
+```
+
+**结果**：全部通过。其中直传相关 17 项：
+
+| 测试 | 覆盖 |
+| --- | --- |
+| direct send frames stay out of the v1 pairing range | 帧 21–25 不与 v1 的 16–20 冲突 |
+| direct send adds OFFERED and DECLINED plus a delivery dimension | 新状态与 `delivery` 终态判定 |
+| offer vectors agree with the contract | `offer-cases.json` 与 C# 实现一致 |
+| stream manifest vectors agree with the contract | `stream-manifest-cases.json` 与 C# 实现一致 |
+| manifest windows stay within 512 entries and 1 MiB | 窗口上限 |
+| the scanner plans a stat-only quote with a stable digest | 报价不读文件内容、摘要稳定 |
+| the direct writer renames a part file only after the digest matches | 摘要通过后才改名 |
+| the direct writer resumes from an aligned prefix and re-hashes it | 续传回读前缀重建滚动值 |
+| a file digest mismatch deletes the part file | 摘要不符删除分片 |
+| the offer queue enforces pending and rate limits | 2 个待决、60 秒 3 次 |
+| session grants live in memory and expire | 会话授权只存内存并到期 |
+| direct send writes files only after the offer is accepted | 未点保存前 0 字节落地 |
+| declining an offer leaves the destination untouched | 拒绝后目标目录为空 |
+| the too-many-entries message offers both detours | 文案含"压缩"与"分批" |
+| the direct send entry stays inert without a service | `FileTransferSendPrompt` 的空服务兜底 |
+| the send target dialog cannot start without a paired device | 目标选择窗在无配对设备时禁用发送 |
+| the queued-offer message names the device and the item count | 报价后的状态文案 |
+
+**未覆盖**：发送入口的人工点击路径（托盘菜单、设备窗按钮、拖放、文件历史右键）只做了构造与禁用态的自动断言，
+未做窗口级人工验证；未完成分片清理尚未实现，因此没有对应用例。
+
 内容由AI生成
 
 ---

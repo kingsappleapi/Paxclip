@@ -1,6 +1,6 @@
 # 直传（Direct Send）决策记录
 
-- 状态：**已决策，待实现**（本轮只出决策，代码下一轮）
+- 状态：**已决策，Windows 与 macOS 已实现**（2026-12-14 更新；Windows 侧发送入口已接入，见「实现状态」）
 - 决策日期：2026-12-14
 - 范围：Windows（C#）优先；Linux（Go）后续按同一契约跟进
 - 权威前提：`01-protocol.md`（`file-transfer/1`）继续有效且**行为不改**；本文只描述新增的 `file-transfer/2` 直传模式
@@ -342,9 +342,33 @@
 
 ---
 
-## 3. 线缆契约（`file-transfer/2`）
+## 实现状态（2026-12-14 更新）
+
+**已落地**
+
+| 面 | 载体 |
+| --- | --- |
+| 契约冻结与共享向量 | `08-contract-freeze.md`、`tools/file-transfer-vectors/`（`gen-v2-vectors.ps1` 生成，勿手改） |
+| 报价模型、队列、会话授权 | `src/FileTransferOffer.cs`、`FileTransferOfferQueue.cs`（内含 `FileTransferSessionGrant`） |
+| stat-only 扫描与窗口化清单 | `src/FileTransferStreamScanner.cs`、`FileTransferStreamManifest.cs` |
+| 直写落盘 | `src/FileTransferDirectWriter.cs`（part、滚动哈希、续传回读、`\\?\` 长路径、三段磁盘检查） |
+| 发送会话 | `src/FileTransferDirectSendSession.cs`，入口 `FileTransferService.QueueDirectSend` |
+| 接收端 | `src/FileTransferEndpoint.cs`（v2 分支、三分支 `PeerAllowed`、`device_id` 绑定）、`FileTransferOfferForm.cs` |
+| 发送界面入口 | 托盘「Send files to a device」、`FileTransferDevicesForm` 的发送按钮与拖放、文件历史右键「Send to device…」，共用 `FileTransferSendPrompt` |
+| 文案 | `locales/zh-CN.json`，`tools/check-localization.py --strict` 通过 |
+| 测试 | `tests/FileTransferDirectSendTests.cs`（17 项），Windows 全量回归通过 |
+
+**未落地（下一轮）**
+
+- 未完成分片的记录与清理：`file-transfer-pending.json`、"清理未完成的分片"入口、孤儿 `.clipvault-part` 枚举均未实现，失败/取消留下的分片目前无人管理。
+- 条目索引落磁盘（支持百万级条目）。
+- Linux(Go)、Android、iOS 实现。
+
+---
 
 本节是下一轮实现的唯一依据；与 `01-protocol.md` 冲突处以本节为准，只在 v2 路径生效。
+
+## 3. 线缆契约（`file-transfer/2`）
 
 ### 3.1 帧表（新增部分）
 
