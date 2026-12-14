@@ -88,6 +88,12 @@ namespace Clipman
         public string PeerName;
         public string TlsVersion;
         public long PeakBytesPerSecond;
+        /// <summary>Direct send: where the files landed, and whether the folder should open once done.</summary>
+        public string DestinationPath;
+        public bool OpenFolderWhenDone;
+        public long BytesTransferred;
+        /// <summary>"clipboard" or "direct"; a direct result never reaches the clipboard (ADR-006).</summary>
+        public string Delivery;
 
         public FileTransferSessionResult()
         {
@@ -98,11 +104,15 @@ namespace Clipman
             PeerDeviceId = string.Empty;
             PeerName = string.Empty;
             TlsVersion = string.Empty;
+            DestinationPath = string.Empty;
+            Delivery = FileTransferStates.DeliveryClipboard;
         }
     }
 
     internal sealed class FileTransferHello
     {
+        /// <summary>"file-transfer/1" or "file-transfer/2"; drives which handler owns the socket.</summary>
+        public string Protocol;
         public string Mode;
         public string DeviceId;
         public string DeviceName;
@@ -113,6 +123,7 @@ namespace Clipman
 
         public FileTransferHello()
         {
+            Protocol = FileTransferProtocol.ProtocolId;
             Mode = "transfer";
             DeviceId = string.Empty;
             DeviceName = string.Empty;
@@ -123,7 +134,7 @@ namespace Clipman
         public string ToJson()
         {
             var map = FileTransferJson.NewObject();
-            map["protocol"] = FileTransferProtocol.ProtocolId;
+            map["protocol"] = string.IsNullOrEmpty(Protocol) ? FileTransferProtocol.ProtocolId : Protocol;
             map["mode"] = Mode;
             map["device_id"] = DeviceId;
             map["device_name"] = DeviceName;
@@ -136,28 +147,46 @@ namespace Clipman
         public static FileTransferHello FromJson(string json, out string error)
         {
             error = string.Empty;
+            FileTransferHello hello;
+            var accepted = TryParse(json, false, out hello, out error);
+            return accepted ? hello : null;
+        }
+
+        /// <summary>
+        /// Parses a greeting and keeps the protocol it named. <paramref name="allowV2"/> is what the
+        /// v1-only path leaves false: an old receiver must still refuse file-transfer/2 cleanly.
+        /// </summary>
+        public static bool TryParse(string json, bool allowV2, out FileTransferHello hello, out string error)
+        {
+            hello = null;
+            error = string.Empty;
             try
             {
                 var source = FileTransferJson.ParseObject(json);
-                var hello = new FileTransferHello();
                 var protocol = FileTransferJson.GetString(source, "protocol", string.Empty);
                 if (!string.Equals(protocol, FileTransferProtocol.ProtocolId, StringComparison.Ordinal))
                 {
-                    error = "unsupported_protocol";
-                    return null;
+                    if (!allowV2 || !string.Equals(protocol, FileTransferProtocol.ProtocolIdV2, StringComparison.Ordinal))
+                    {
+                        error = "unsupported_protocol";
+                        return false;
+                    }
                 }
-                hello.Mode = FileTransferJson.GetString(source, "mode", "transfer");
-                hello.DeviceId = FileTransferJson.GetString(source, "device_id", string.Empty);
-                hello.DeviceName = FileTransferJson.GetString(source, "device_name", string.Empty);
-                hello.TransferId = FileTransferJson.GetString(source, "transfer_id", string.Empty);
-                hello.EphemeralKey = FileTransferJson.GetString(source, "eph", string.Empty);
-                hello.ListenPort = FileTransferJson.GetInt(source, "listen_port", 0);
-                return hello;
+                var parsed = new FileTransferHello();
+                parsed.Protocol = protocol;
+                parsed.Mode = FileTransferJson.GetString(source, "mode", "transfer");
+                parsed.DeviceId = FileTransferJson.GetString(source, "device_id", string.Empty);
+                parsed.DeviceName = FileTransferJson.GetString(source, "device_name", string.Empty);
+                parsed.TransferId = FileTransferJson.GetString(source, "transfer_id", string.Empty);
+                parsed.EphemeralKey = FileTransferJson.GetString(source, "eph", string.Empty);
+                parsed.ListenPort = FileTransferJson.GetInt(source, "listen_port", 0);
+                hello = parsed;
+                return true;
             }
             catch (InvalidDataException ex)
             {
                 error = ex.Message;
-                return null;
+                return false;
             }
         }
     }
@@ -381,7 +410,7 @@ namespace Clipman
             }
         }
 
-        internal static IDictionary<string, object> ReadControl(SslStream stream, byte expectedType, FileTransferSessionResult result)
+        internal static IDictionary<string, object> ReadControl(Stream stream, byte expectedType, FileTransferSessionResult result)
         {
             while (true)
             {
@@ -592,6 +621,31 @@ namespace Clipman
             var certificates = new X509CertificateCollection();
             certificates.Add(identity.Certificate);
             stream.AuthenticateAsClient(peer.Address, certificates, FileTransferTls.Protocols(), false);
+            return stream;
+        }
+
+        /// <summary>
+        /// Opens TLS to a peer and reports the certificate pin actually presented. The direct-send path
+        /// needs that pin to enforce ADR-011 (the greeting's device id must derive from it), which the
+        /// paired-device send path does not because it already pins inside the handshake.
+        /// </summary>
+        internal static SslStream OpenTlsCapturing(TcpClient client, FileTransferIdentity identity,
+            string expectedPin, out string observedPin)
+        {
+            var captured = string.Empty;
+            var stream = new SslStream(client.GetStream(), false, delegate(object sender, X509Certificate certificate,
+                X509Chain chain, SslPolicyErrors errors)
+            {
+                var pin = FileTransferIdentity.PinOf(certificate == null ? null : new X509Certificate2(certificate));
+                captured = pin;
+                if (string.IsNullOrEmpty(pin)) return false;
+                if (string.IsNullOrEmpty(expectedPin)) return true; // first contact: pin for this session only
+                return string.Equals(pin, expectedPin, StringComparison.OrdinalIgnoreCase);
+            });
+            var certificates = new X509CertificateCollection();
+            certificates.Add(identity.Certificate);
+            stream.AuthenticateAsClient("paxclip.local", certificates, FileTransferTls.Protocols(), false);
+            observedPin = captured;
             return stream;
         }
 

@@ -10,8 +10,10 @@
 | `05-localization.md` | 界面多语言：语言包格式、如何新增语言、已知约束 |
 | `06-direct-send-adr.md` | 直传（类 feiq，`file-transfer/2`）决策记录：12 条 ADR、线缆契约、实现清单、残余风险 |
 | `07-glossary.md` | 直传术语表：模式、报价、窗口化清单、滚动摘要、落点与"无人工上限"的准确说法 |
+| `08-contract-freeze.md` | `file-transfer/2` 契约冻结：冻结项、reason 表、验收向量、分支与共享面归属 |
 
-共享测试向量：`tools/file-transfer-vectors/`（C# 与 Go 实现均已通过）。
+共享测试向量：`tools/file-transfer-vectors/`。v1 两份（`manifest-basic.json`、`path-cases.json`）已由 C# 与 Go 同时通过；
+v2 两份（`offer-cases.json`、`stream-manifest-cases.json`）由 `gen-v2-vectors.ps1` 生成，**不要手改**。
 
 其它工具：
 

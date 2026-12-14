@@ -5,6 +5,9 @@ import Foundation
 /// on the wire. Ported from `src/FileTransferProtocol.cs`.
 public enum FileTransferProtocol {
     public static let protocolID = "file-transfer/1"
+    /// `file-transfer/2` adds the offer/streaming direct-send mode. v1 keeps its own id so
+    /// existing handshakes and discovery filters are untouched.
+    public static let protocolIDV2 = "file-transfer/2"
     public static let defaultChunkSize = 4 * 1024 * 1024
     public static let minimumChunkSize = 64 * 1024
     public static let maximumChunkSize = 4 * 1024 * 1024
@@ -19,6 +22,41 @@ public enum FileTransferProtocol {
     public static let entryDirectory = "directory"
     public static let payloadText = "text"
     public static let payloadFiles = "files"
+
+    // MARK: - file-transfer/2 modes, capabilities and discovery
+
+    public static let modeTransfer = "transfer"
+    public static let modeOffer = "offer"
+    public static let capabilityOffer = "offer"
+    public static let capabilityDirectSave = "direct-save"
+    public static let capabilityStreamManifest = "stream-manifest"
+    /// Advertised in `HELLO_ACK.capabilities`; the sender treats a missing array as v1-only.
+    public static let capabilitiesV2: [String] = [
+        capabilityOffer, capabilityDirectSave, capabilityStreamManifest
+    ]
+    /// mDNS TXT key added in v2; older clients ignore unknown keys.
+    public static let txtCapabilityKey = "cap"
+
+    // MARK: - file-transfer/2 limits, windows and timeouts (ADR §3.8)
+
+    /// Memory-index ceiling for one direct send. There is deliberately no artificial byte cap.
+    public static let maximumEntriesV2 = 200_000
+    /// One manifest window is at most 512 entries and stays inside the 1 MiB control-frame
+    /// budget. `06-direct-send-adr.md` §3.1 mentions 8 MiB, but `FileTransferFrames` rejects
+    /// non-chunk payloads above `maximumControlBytes`; see docs/file-transfer/09 §5.2 (owner
+    /// ruling pending). Until then the smaller of the two bounds applies.
+    public static let maximumWindowEntries = 512
+    public static let maximumWindowBytes = maximumControlBytes
+    public static let offerTTLMilliseconds: Int64 = 60_000
+    public static let offerWaitMilliseconds: Int64 = 120_000
+    public static let offerKeepAliveMilliseconds: Int64 = 15_000
+    public static let diskHeadroomBytes: Int64 = 256 * 1024 * 1024
+    public static let diskRecheckIntervalBytes: Int64 = 64 * 1024 * 1024
+
+    /// `*.clipman-part` appears throughout the v2 documents, but both existing implementations
+    /// use `.clipvault-part` (`FileTransferReceiver.swift`, Windows `FileTransferReceiver.cs`).
+    /// Reuse the existing suffix so cleanup and resume keep working; see docs/file-transfer/09 §5.3.
+    public static let pendingPartSuffix = ".clipvault-part"
 
     public static let serviceType = "_clipman-file._tcp"
     public static let serviceDomain = "local"
@@ -77,6 +115,15 @@ public struct FileTransferLimits: Sendable {
         self.maximumPathLength = maximumPathLength
         self.maximumSegmentBytes = maximumSegmentBytes
         self.chunkSize = chunkSize
+    }
+
+    /// v2 keeps the v1 path limits intact and only raises the entry ceiling. Byte caps are
+    /// deliberately absent on the direct-send path (ADR-005); this preset exists so callers do
+    /// not accidentally apply the clipboard-cache caps to a direct write.
+    public static func limitsV2() -> FileTransferLimits {
+        var limits = FileTransferLimits()
+        limits.maximumEntries = FileTransferProtocol.maximumEntriesV2
+        return limits
     }
 }
 

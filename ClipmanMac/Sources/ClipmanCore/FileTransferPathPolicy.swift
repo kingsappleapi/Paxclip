@@ -49,6 +49,23 @@ public enum FileTransferPathPolicy {
         return validateSegment(name, limits: limits)
     }
 
+    /// v2 offer `root_name` check. The frozen vector `offer-cases.json` expects
+    /// `path_traversal` for a name such as `../etc` while still expecting
+    /// `wrong_separator` for `资料/子`; `validateRootName` alone returns
+    /// `wrong_separator` for both because it rejects separators first. Run the relative-path
+    /// check first so dot-dot segments keep their dedicated reason, then fall back to the
+    /// single-segment root rule. The vocabulary is unchanged; see the delivery report for
+    /// the discrepancy against `docs/file-transfer/06-direct-send-adr.md` §3.3.
+    public static func validateOfferRootName(
+        _ name: String,
+        limits: FileTransferLimits = FileTransferLimits()
+    ) -> String? {
+        if let reason = validateRelativePath(name, limits: limits), reason != reasonBlank {
+            return reason
+        }
+        return validateRootName(name, limits: limits)
+    }
+
     private static func validateSegment(_ segment: String, limits: FileTransferLimits) -> String? {
         if segment.isEmpty { return reasonEmptySegment }
         if segment == "." || segment == ".." { return reasonTraversal }

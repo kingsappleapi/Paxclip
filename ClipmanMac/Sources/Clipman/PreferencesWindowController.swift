@@ -142,6 +142,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
     private let fileTransferDiscoveryCheckbox = NSButton(checkboxWithTitle: "Discover nearby Paxclip devices automatically", target: nil, action: nil)
     private let fileTransferSyncTextCheckbox = NSButton(checkboxWithTitle: "Also send copied text to the paired device", target: nil, action: nil)
     private let fileTransferBroadcastCheckbox = NSButton(checkboxWithTitle: "Send copies to every paired device", target: nil, action: nil)
+    private let fileTransferAllowUnpairedCheckbox = NSButton(checkboxWithTitle: "Ask before receiving files from devices that are not paired", target: nil, action: nil)
     private let fileTransferCacheDirectoryField = NSTextField()
     private let fileTransferBrowseButton = NSButton(title: "Browse...", target: nil, action: nil)
     private let fileTransferCacheSizeField = NSTextField()
@@ -418,6 +419,15 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         fileTransferBroadcastCheckbox.setContextHelp("When enabled, a copied selection goes to every paired device. Otherwise it goes only to the preferred device.")
         grid.addRow(with: [NSGridCell.emptyContentView, fileTransferBroadcastCheckbox])
 
+        fileTransferAllowUnpairedCheckbox.setAccessibilityLabel("Ask before receiving files from devices that are not paired")
+        fileTransferAllowUnpairedCheckbox.setContextHelp("When enabled, a nearby Paxclip device that is not paired can ask you to accept its files. Every offer still needs your approval, and accepting one never adds the sender to the paired list.")
+        grid.addRow(with: [NSGridCell.emptyContentView, fileTransferAllowUnpairedCheckbox])
+
+        let fileTransferUnpairedNote = NSTextField(wrappingLabelWithString: "A direct send always waits for you to choose Save and pick a folder. The sender name comes from the other device; only its certificate pin is verified.")
+        fileTransferUnpairedNote.textColor = .secondaryLabelColor
+        fileTransferUnpairedNote.maximumNumberOfLines = 3
+        grid.addRow(with: [NSGridCell.emptyContentView, fileTransferUnpairedNote])
+
         fileTransferCacheDirectoryField.setAccessibilityLabel("File transfer cache folder")
         fileTransferCacheDirectoryField.setContextHelp("Folder where received files wait until you paste them or the retention period passes. Empty means the default FileTransferCache folder inside the Paxclip data folder.")
         fileTransferBrowseButton.target = self
@@ -549,6 +559,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         fileTransferAutoReceiveCheckbox.state = settings.fileTransferAutoReceive ? .on : .off
         fileTransferSyncTextCheckbox.state = settings.fileTransferSyncText ? .on : .off
         fileTransferBroadcastCheckbox.state = settings.fileTransferBroadcastToAll ? .on : .off
+        fileTransferAllowUnpairedCheckbox.state = settings.fileTransferAllowUnpairedOffers ? .on : .off
         fileTransferCacheDirectoryField.stringValue = settings.fileTransferCacheDirectory
         let cacheGigabytes = Int((Double(settings.fileTransferCacheMaxBytes) / 1_073_741_824).rounded())
         fileTransferCacheSizeField.integerValue = min(max(cacheGigabytes, 1), 1024)
@@ -566,6 +577,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
             fileTransferAutoReceiveCheckbox,
             fileTransferSyncTextCheckbox,
             fileTransferBroadcastCheckbox,
+            fileTransferAllowUnpairedCheckbox,
             fileTransferCacheDirectoryField,
             fileTransferBrowseButton,
             fileTransferCacheSizeField,
@@ -965,6 +977,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         settings.fileTransferAutoReceive = fileTransferAutoReceiveCheckbox.state == .on
         settings.fileTransferSyncText = fileTransferSyncTextCheckbox.state == .on
         settings.fileTransferBroadcastToAll = fileTransferBroadcastCheckbox.state == .on
+        settings.fileTransferAllowUnpairedOffers = fileTransferAllowUnpairedCheckbox.state == .on
         settings.fileTransferCacheDirectory = ClipmanSettings.normalizeFileTransferCacheDirectory(fileTransferCacheDirectoryField.stringValue)
         let cacheGigabytes = min(max(fileTransferCacheSizeField.integerValue, 1), 1024)
         settings.fileTransferCacheMaxBytes = Int64(cacheGigabytes) * 1_073_741_824

@@ -14,7 +14,21 @@ namespace Clipman
         Failed,
         Cancelled,
         Paused,
-        Expired
+        Expired,
+        /// <summary>Direct send: the offer was sent or shown and nobody has decided yet.</summary>
+        Offered,
+        /// <summary>Direct send: the other person pressed Decline. Nothing was written to disk.</summary>
+        Declined
+    }
+
+    /// <summary>
+    /// How a task ends its life. A clipboard task still has to publish CLIPBOARD_READY; a direct
+    /// task is finished at COMPLETED because the files already sit where the user chose (ADR-006).
+    /// </summary>
+    internal enum FileTransferDelivery
+    {
+        Clipboard,
+        Direct
     }
 
     /// <summary>
@@ -35,6 +49,25 @@ namespace Clipman
         public const string Cancelled = "CANCELLED";
         public const string Paused = "PAUSED";
         public const string Expired = "EXPIRED";
+        public const string Offered = "OFFERED";
+        public const string Declined = "DECLINED";
+        public const string DeliveryClipboard = "clipboard";
+        public const string DeliveryDirect = "direct";
+
+        public static string ToWire(FileTransferDelivery delivery)
+        {
+            return delivery == FileTransferDelivery.Direct ? DeliveryDirect : DeliveryClipboard;
+        }
+
+        public static bool TryParseDelivery(string wire, out FileTransferDelivery delivery)
+        {
+            switch ((wire ?? string.Empty).Trim().ToLowerInvariant())
+            {
+                case DeliveryDirect: delivery = FileTransferDelivery.Direct; return true;
+                case DeliveryClipboard: delivery = FileTransferDelivery.Clipboard; return true;
+                default: delivery = FileTransferDelivery.Clipboard; return false;
+            }
+        }
 
         public static string ToWire(FileTransferTaskState state)
         {
@@ -50,6 +83,8 @@ namespace Clipman
                 case FileTransferTaskState.Cancelled: return Cancelled;
                 case FileTransferTaskState.Paused: return Paused;
                 case FileTransferTaskState.Expired: return Expired;
+                case FileTransferTaskState.Offered: return Offered;
+                case FileTransferTaskState.Declined: return Declined;
                 default: return Created;
             }
         }
@@ -69,16 +104,36 @@ namespace Clipman
                 case Cancelled: state = FileTransferTaskState.Cancelled; return true;
                 case Paused: state = FileTransferTaskState.Paused; return true;
                 case Expired: state = FileTransferTaskState.Expired; return true;
+                case Offered: state = FileTransferTaskState.Offered; return true;
+                case Declined: state = FileTransferTaskState.Declined; return true;
                 default: state = FileTransferTaskState.Created; return false;
             }
         }
 
         public static bool IsTerminal(FileTransferTaskState state)
         {
-            return state == FileTransferTaskState.Failed ||
-                   state == FileTransferTaskState.Cancelled ||
-                   state == FileTransferTaskState.Expired ||
-                   state == FileTransferTaskState.ClipboardReady;
+            return IsTerminal(state, FileTransferDelivery.Clipboard);
+        }
+
+        /// <summary>
+        /// Terminal depends on how the files left the wire. A clipboard task is only finished once
+        /// the files are on the clipboard; a direct task is finished at COMPLETED, because the files
+        /// already sit in the folder the user picked (ADR-006, ADR §3.7).
+        /// </summary>
+        public static bool IsTerminal(FileTransferTaskState state, FileTransferDelivery delivery)
+        {
+            if (state == FileTransferTaskState.Failed ||
+                state == FileTransferTaskState.Cancelled ||
+                state == FileTransferTaskState.Expired ||
+                state == FileTransferTaskState.Declined)
+            {
+                return true;
+            }
+            if (delivery == FileTransferDelivery.Direct)
+            {
+                return state == FileTransferTaskState.Completed;
+            }
+            return state == FileTransferTaskState.ClipboardReady;
         }
 
         public static bool CanTransition(FileTransferTaskState from, FileTransferTaskState to)
@@ -88,6 +143,13 @@ namespace Clipman
             {
                 case FileTransferTaskState.Created:
                     return to == FileTransferTaskState.ManifestSent ||
+                           to == FileTransferTaskState.Offered ||
+                           to == FileTransferTaskState.Failed ||
+                           to == FileTransferTaskState.Cancelled ||
+                           to == FileTransferTaskState.Expired;
+                case FileTransferTaskState.Offered:
+                    return to == FileTransferTaskState.Accepted ||
+                           to == FileTransferTaskState.Declined ||
                            to == FileTransferTaskState.Failed ||
                            to == FileTransferTaskState.Cancelled ||
                            to == FileTransferTaskState.Expired;

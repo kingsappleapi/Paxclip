@@ -18,6 +18,7 @@ namespace Clipman
         private readonly FileTransferService service;
         private readonly CheckBox enabled;
         private readonly CheckBox autoReceive;
+        private readonly CheckBox allowUnpairedOffers;
         private readonly CheckBox syncText;
         private readonly CheckBox broadcast;
         private readonly CheckBox discoveryEnabled;
@@ -61,6 +62,10 @@ namespace Clipman
             autoReceive = NewCheck("Automatically receive files from &paired devices", settings.FileTransferAutoReceive);
             autoReceive.AccessibleDescription = "When enabled, files sent by a paired device are downloaded, checked and put on this clipboard automatically. Only paired devices can send. Turn this off to refuse incoming files instead of preparing them.";
             AddFullRow(layout, autoReceive);
+
+            allowUnpairedOffers = NewCheck("Allow &unpaired devices to offer files", settings.FileTransferAllowUnpairedOffers);
+            allowUnpairedOffers.AccessibleDescription = "When enabled, a device that is not paired can offer files when you share the same network. Every offer asks before anything is saved, and the device is never added to the paired list.";
+            AddFullRow(layout, allowUnpairedOffers);
 
             syncText = NewCheck("Also send copied &text to the paired device", settings.FileTransferSyncText);
             syncText.AccessibleDescription = "When enabled, text you copy goes to the paired device and is pasted there with Ctrl+V, without saving a file. Text that looks like a password, key or other sensitive value is never sent.";
@@ -142,6 +147,7 @@ namespace Clipman
             if (target == null) return;
             target.FileTransferEnabled = enabled.Checked;
             target.FileTransferAutoReceive = autoReceive.Checked;
+            target.FileTransferAllowUnpairedOffers = allowUnpairedOffers.Checked;
             target.FileTransferSyncText = syncText.Checked;
             target.FileTransferBroadcastToAll = broadcast.Checked;
             target.FileTransferDiscoveryEnabled = discoveryEnabled.Checked;

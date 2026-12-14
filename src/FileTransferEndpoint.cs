@@ -69,6 +69,24 @@ namespace Clipman
         /// </summary>
         public Func<FileTransferPairRequest, bool> PairRequestApprover { get; set; }
 
+        /// <summary>
+        /// Direct send: shows an offer and collects the answer. Required for both paired and unpaired
+        /// senders, because a direct send always asks (ADR-002).
+        /// </summary>
+        public IFileTransferOfferApprover OfferApprover { get; set; }
+
+        /// <summary>
+        /// True when the user allowed unpaired devices to offer files. The offer still asks every
+        /// time; this only controls whether an unknown device reaches the dialog at all (ADR-007).
+        /// </summary>
+        public Func<bool> AllowUnpairedOffers { get; set; }
+
+        /// <summary>Pending offers and the per-device rate limit (ADR-009).</summary>
+        public FileTransferOfferQueue OfferQueue { get; private set; }
+
+        /// <summary>"This session only" grants for unpaired devices; memory only (ADR-007).</summary>
+        public FileTransferSessionGrant SessionGrants { get; private set; }
+
         public event EventHandler<FileTransferCompletedEventArgs> Completed;
         public event EventHandler<FileTransferPairedEventArgs> Paired;
         public event EventHandler<FileTransferPairedDevice> DeviceSeen;
@@ -89,6 +107,8 @@ namespace Clipman
             MaximumInboundSessions = 2;
             pairingCode = string.Empty;
             pairingUntilUtc = DateTime.MinValue;
+            OfferQueue = new FileTransferOfferQueue();
+            SessionGrants = new FileTransferSessionGrant();
         }
 
         public bool IsRunning
@@ -269,8 +289,8 @@ namespace Clipman
                     return;
                 }
                 string helloError;
-                var hello = FileTransferHello.FromJson(frame.PayloadText, out helloError);
-                if (hello == null)
+                FileTransferHello hello;
+                if (!FileTransferHello.TryParse(frame.PayloadText, true, out hello, out helloError))
                 {
                     FileTransferSession.WriteError(ssl, "hello_invalid", "The connecting device sent an unusable greeting.");
                     return;
@@ -279,6 +299,12 @@ namespace Clipman
                 var peerCertificate = ssl.RemoteCertificate == null ? null : new X509Certificate2(ssl.RemoteCertificate);
                 if (peerCertificate == null) return;
                 var peerPin = FileTransferIdentity.PinOf(peerCertificate);
+
+                if (string.Equals(hello.Protocol, FileTransferProtocol.ProtocolIdV2, StringComparison.Ordinal))
+                {
+                    HandleOffer(ssl, hello, peerPin, peerAddress);
+                    return;
+                }
 
                 if (string.Equals(hello.Mode, "pair", StringComparison.Ordinal))
                 {
@@ -360,6 +386,102 @@ namespace Clipman
                 try { client.Close(); } catch { }
                 Interlocked.Decrement(ref activeSessions);
             }
+        }
+
+        /// <summary>
+        /// A direct-send offer. The three PeerAllowed branches live here: paired devices always reach
+        /// the dialog, unpaired devices reach it only when the user allowed that, everyone else is
+        /// refused at the handshake so nothing on disk is touched (ADR-007).
+        /// </summary>
+        private void HandleOffer(SslStream ssl, FileTransferHello hello, string peerPin, string peerAddress)
+        {
+            if (!string.Equals(hello.Mode, FileTransferProtocol.ModeOffer, StringComparison.Ordinal))
+            {
+                FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck,
+                    RefusalJson("mode_not_supported", "This device only accepts offers over file-transfer/2."));
+                return;
+            }
+            if (OfferApprover == null)
+            {
+                FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck,
+                    RefusalJson("receive_disabled", "This device is not accepting direct sends."));
+                return;
+            }
+
+            var paired = trust.FindByPin(peerPin);
+            var allowUnpaired = AllowUnpairedOffers != null && AllowUnpairedOffers();
+            if (paired == null && !allowUnpaired)
+            {
+                FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck,
+                    RefusalJson("pair_required",
+                        "This device only accepts direct sends from paired devices. Allow unknown devices in File transfer settings, or pair first."));
+                return;
+            }
+
+            // ADR-011: the greeting may not claim an identity its certificate does not back.
+            if (!string.IsNullOrEmpty(hello.DeviceId) &&
+                !string.Equals(FileTransferIdentity.DeviceIdFor(peerPin), hello.DeviceId, StringComparison.OrdinalIgnoreCase))
+            {
+                FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck,
+                    RefusalJson("device_id_mismatch", "The device claimed an identity its certificate does not back."));
+                if (log != null) log("Paxclip refused a direct-send greeting whose device id did not match its certificate.", null);
+                return;
+            }
+
+            string queueReason;
+            string queueMessage;
+            if (!OfferQueue.TryBegin(hello.DeviceId, FileTransferProtocol.NowUnixMs(), out queueReason, out queueMessage))
+            {
+                FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck, RefusalJson(queueReason, queueMessage));
+                return;
+            }
+
+            try
+            {
+                var result = FileTransferOfferReceiver.Receive(ssl, hello, identity, OfferApprover, FileTransferLimits.V2(),
+                    peerPin, peerAddress, paired != null, null, null);
+
+                if (result.Succeeded)
+                {
+                    // An unpaired device that was allowed this once gets a session-only grant; its
+                    // certificate pin is never written to paired-devices.json.
+                    if (paired == null) SessionGrants.Grant(peerPin, FileTransferProtocol.NowUnixMs(),
+                        FileTransferProtocol.OfferTtlMilliseconds);
+                    trust.NoteAddress(hello.DeviceId, peerAddress, Port);
+                }
+
+                var handler = Completed;
+                if (handler != null)
+                {
+                    try
+                    {
+                        handler(this, new FileTransferCompletedEventArgs(result, peerAddress));
+                    }
+                    catch (Exception ex)
+                    {
+                        if (log != null) log("Paxclip could not announce a direct-send result.", ex);
+                    }
+                }
+                else if (!result.Succeeded && log != null && result.State != FileTransferTaskState.Cancelled &&
+                         result.State != FileTransferTaskState.Declined)
+                {
+                    log("Paxclip did not receive a direct send: " + result.Message, null);
+                }
+            }
+            finally
+            {
+                OfferQueue.End();
+            }
+        }
+
+        private static string RefusalJson(string reason, string message)
+        {
+            var refusal = FileTransferJson.NewObject();
+            refusal["ok"] = false;
+            refusal["reason"] = reason ?? string.Empty;
+            refusal["message"] = message ?? string.Empty;
+            refusal["capabilities"] = new List<object>(FileTransferProtocol.Capabilities());
+            return FileTransferJson.Write(refusal);
         }
 
         private void HandlePairing(SslStream ssl, FileTransferHello hello, X509Certificate2 peerCertificate,

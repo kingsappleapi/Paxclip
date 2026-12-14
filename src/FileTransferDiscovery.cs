@@ -18,6 +18,11 @@ namespace Clipman
         public string Address;
         public int Port;
         public DateTime SeenUtc;
+        /// <summary>
+        /// True when the peer advertised the direct-send capability in its TXT record. Discovery alone
+        /// decides whether the Send to device action is offered; it never implies trust.
+        /// </summary>
+        public bool SupportsOffer;
 
         public FileTransferDiscoveredPeer()
         {
@@ -501,6 +506,17 @@ namespace Clipman
             }
         }
 
+        private static bool HasCapability(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return false;
+            var parts = value.Split(',');
+            for (var index = 0; index < parts.Length; index++)
+            {
+                if (string.Equals(parts[index].Trim(), FileTransferProtocol.CapabilityOffer, StringComparison.Ordinal)) return true;
+            }
+            return false;
+        }
+
         private void MergeLocked(string instance, IPAddress from)
         {
             string id;
@@ -509,14 +525,19 @@ namespace Clipman
             if (string.Equals(id, deviceId, StringComparison.OrdinalIgnoreCase)) return;
             string version;
             if (texts.TryGetValue("v", out version) &&
-                !string.Equals(version, FileTransferProtocol.ProtocolId, StringComparison.Ordinal))
+                !string.Equals(version, FileTransferProtocol.ProtocolId, StringComparison.Ordinal) &&
+                !string.Equals(version, FileTransferProtocol.ProtocolIdV2, StringComparison.Ordinal))
             {
+                // v1 peers stay visible for clipboard sync, v2 peers add direct send; anything else
+                // belongs to a build this one does not speak.
                 return;
             }
 
             var peer = peers.ContainsKey(instance) ? peers[instance] : new FileTransferDiscoveredPeer();
             peer.Instance = instance;
             peer.DeviceId = id;
+            string capabilities;
+            peer.SupportsOffer = texts.TryGetValue("cap", out capabilities) && HasCapability(capabilities);
             string name;
             peer.Name = texts.TryGetValue("name", out name) && name.Length > 0
                 ? name
@@ -620,6 +641,7 @@ namespace Clipman
             txt.Texts.Add("v=" + FileTransferProtocol.ProtocolId);
             txt.Texts.Add("id=" + deviceId);
             txt.Texts.Add("name=" + safeName);
+            txt.Texts.Add("cap=" + string.Join(",", FileTransferProtocol.Capabilities()));
             message.Answers.Add(txt);
 
             var address = LocalAddress();

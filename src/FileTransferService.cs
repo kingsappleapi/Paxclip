@@ -24,6 +24,8 @@ namespace Clipman
         public int TotalEntries;
         public DateTime StartedUtc;
         public DateTime UpdatedUtc;
+        /// <summary>"clipboard" for the automatic sync, "direct" for a save-to-folder send (ADR-006).</summary>
+        public string Delivery;
 
         public FileTransferActivity()
         {
@@ -36,6 +38,7 @@ namespace Clipman
             ErrorMessage = string.Empty;
             StartedUtc = DateTime.UtcNow;
             UpdatedUtc = StartedUtc;
+            Delivery = FileTransferStates.DeliveryClipboard;
         }
 
         public bool IsFinished
@@ -46,7 +49,8 @@ namespace Clipman
                        State == FileTransferStates.ClipboardReady ||
                        State == FileTransferStates.Failed ||
                        State == FileTransferStates.Cancelled ||
-                       State == FileTransferStates.Expired;
+                       State == FileTransferStates.Expired ||
+                       State == FileTransferStates.Declined;
             }
         }
 
@@ -67,6 +71,8 @@ namespace Clipman
                     case FileTransferStates.Cancelled: return Localization.T("Cancelled");
                     case FileTransferStates.Paused: return Localization.T("Interrupted");
                     case FileTransferStates.Expired: return Localization.T("Expired");
+                    case FileTransferStates.Offered: return Localization.T("Waiting for the other device");
+                    case FileTransferStates.Declined: return Localization.T("Declined");
                     default: return State ?? string.Empty;
                 }
             }
@@ -79,10 +85,17 @@ namespace Clipman
         public string TransferId;
         public List<string> Paths;
         public string Text;
+        /// <summary>Set for a direct send: the device the user picked in the save dialog.</summary>
+        public string DirectDeviceId;
 
         public bool IsText
         {
             get { return Text != null; }
+        }
+
+        public bool IsDirect
+        {
+            get { return !string.IsNullOrEmpty(DirectDeviceId); }
         }
     }
 
@@ -128,6 +141,24 @@ namespace Clipman
         /// prompt on its UI thread and returns the user's answer.
         /// </summary>
         public Func<FileTransferPairRequest, bool> PairRequestApprover { get; set; }
+
+        /// <summary>
+        /// Called on a background thread when a device offers files. The application shows the save
+        /// dialog on its UI thread and returns the chosen folder (ADR-002).
+        /// </summary>
+        public IFileTransferOfferApprover OfferApprover { get; set; }
+
+        /// <summary>
+        /// True when unpaired devices may offer files. Read live from the settings so toggling the
+        /// option takes effect without restarting the listener.
+        /// </summary>
+        public Func<bool> AllowUnpairedOffers { get; set; }
+
+        /// <summary>
+        /// Opens the folder a direct send landed in. Called once, after a completed transfer, and only
+        /// when the user pressed "Save and open folder".
+        /// </summary>
+        public Action<string> OpenReceivedFolder { get; set; }
 
         public event EventHandler Changed;
 
@@ -207,6 +238,8 @@ namespace Clipman
                         local.Completed += EndpointCompleted;
                         local.Paired += EndpointPaired;
                         local.PairRequestApprover = ApprovePairRequest;
+                        local.OfferApprover = OfferApprover;
+                        local.AllowUnpairedOffers = delegate { return settings.FileTransferAllowUnpairedOffers; };
                         StartEndpointLocked(local);
                         endpoint = local;
                         Running = true;
@@ -231,6 +264,160 @@ namespace Clipman
                 }
                 OnChanged();
             }
+        }
+
+        /// <summary>
+        /// Direct send: quote first, then let the other person decide where the files go. Nothing is
+        /// transferred until they press Save, and the file bytes never touch this device's cache.
+        /// </summary>
+        public FileTransferActivity QueueDirectSend(IList<string> paths, string deviceId)
+        {
+            if (paths == null || paths.Count == 0) return null;
+            var copy = paths.Where(path => !string.IsNullOrWhiteSpace(path)).Select(path => path.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (copy.Count == 0) return null;
+            if (string.IsNullOrEmpty(deviceId))
+            {
+                LastError = "Choose the device to send to.";
+                OnChanged();
+                return null;
+            }
+
+            var activity = new FileTransferActivity();
+            activity.TransferId = FileTransferManifest.NewTransferId();
+            activity.Delivery = FileTransferStates.DeliveryDirect;
+            activity.State = FileTransferStates.Created;
+            activity.TotalEntries = copy.Count;
+            lock (sync) activities[activity.TransferId] = activity;
+
+            lock (sync)
+            {
+                pending.Enqueue(new FileTransferJob
+                {
+                    TransferId = activity.TransferId,
+                    Paths = copy,
+                    DirectDeviceId = deviceId
+                });
+                Monitor.PulseAll(sync);
+                EnsureWorkerLocked();
+            }
+            OnChanged();
+            return activity;
+        }
+
+        private void ExecuteDirectSend(FileTransferJob job)
+        {
+            var localIdentity = identity;
+            var activity = ActivityFor(job.TransferId);
+            if (activity == null) return;
+
+            FileTransferPairedDevice target = null;
+            foreach (var candidate in Devices())
+            {
+                if (string.Equals(candidate.DeviceId, job.DirectDeviceId, StringComparison.OrdinalIgnoreCase))
+                {
+                    target = candidate;
+                    break;
+                }
+            }
+
+            if (localIdentity == null || target == null)
+            {
+                LastError = "That device is no longer paired. Pair it again in File transfer settings.";
+                activity.State = FileTransferStates.Failed;
+                activity.ErrorMessage = LastError;
+                RecordHistory(activity, target == null ? new List<FileTransferPairedDevice>() : new List<FileTransferPairedDevice> { target });
+                OnChanged();
+                return;
+            }
+
+            activity.PeerName = target.Name;
+
+            string reason;
+            string message;
+            var plan = FileTransferStreamScanner.Plan(job.Paths, FileTransferLimits.V2(),
+                FileTransferProtocol.DefaultChunkSize, FileTransferProtocol.NowUnixMs(), out reason, out message);
+            if (plan == null)
+            {
+                activity.State = FileTransferStates.Failed;
+                activity.ErrorMessage = message;
+                activity.Summary = message;
+                LastError = message;
+                RecordHistory(activity, new List<FileTransferPairedDevice> { target });
+                OnChanged();
+                return;
+            }
+
+            activity.TotalBytes = plan.TotalBytes();
+            activity.TotalEntries = plan.Entries.Count;
+            activity.Summary = plan.Offer.RootName + " · " + plan.FileCount() + " file(s)";
+            activity.CurrentEntry = plan.Offer.RootName;
+            activity.State = FileTransferStates.Offered;
+            activity.UpdatedUtc = DateTime.UtcNow;
+            OnChanged();
+
+            var report = new Action<FileTransferProgress>(delegate(FileTransferProgress progress)
+            {
+                lock (sync)
+                {
+                    activity.BytesTransferred = progress.BytesTransferred;
+                    if (progress.TotalBytes > 0) activity.TotalBytes = progress.TotalBytes;
+                    activity.EntriesCompleted = progress.EntriesCompleted;
+                    if (!string.IsNullOrEmpty(progress.CurrentEntry)) activity.CurrentEntry = progress.CurrentEntry;
+                    activity.UpdatedUtc = DateTime.UtcNow;
+                    if (progress.BytesTransferred > 0 && activity.StartedUtc != default(DateTime))
+                    {
+                        var seconds = Math.Max(0.001, (DateTime.UtcNow - activity.StartedUtc).TotalSeconds);
+                        activity.BytesPerSecond = (long)(progress.BytesTransferred / seconds);
+                    }
+                }
+            });
+
+            System.Net.Sockets.TcpClient client = null;
+            System.Net.Security.SslStream ssl = null;
+            try
+            {
+                client = FileTransferSession.Connect(target.Address, target.Port, FileTransferSession.DefaultTimeoutMilliseconds);
+                string observedPin;
+                ssl = FileTransferSession.OpenTlsCapturing(client, localIdentity, target.CertificatePin, out observedPin);
+                var result = FileTransferOfferSender.Send(ssl, localIdentity, plan, target.DeviceId, observedPin,
+                    target.Address, report, null);
+
+                activity.State = FileTransferStates.ToWire(result.State);
+                if (!result.Succeeded)
+                {
+                    activity.ErrorMessage = result.Message;
+                }
+                else
+                {
+                    activity.BytesTransferred = plan.TotalBytes();
+                    activity.State = FileTransferStates.Completed;
+                    LastError = string.Empty;
+                    trust.NoteAddress(target.DeviceId, target.Address, target.Port);
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is System.Net.Sockets.SocketException ||
+                      ex is System.Security.Authentication.AuthenticationException ||
+                      ex is System.Security.Cryptography.CryptographicException || ex is InvalidDataException ||
+                      ex is EndOfStreamException || ex is UnauthorizedAccessException ||
+                      ex is ObjectDisposedException || ex is ArgumentException))
+                {
+                    throw;
+                }
+                activity.State = FileTransferStates.Failed;
+                activity.ErrorMessage = "The direct send could not finish: " + ex.Message;
+                LastError = activity.ErrorMessage;
+            }
+            finally
+            {
+                if (ssl != null) try { ssl.Dispose(); } catch { }
+                if (client != null) try { client.Close(); } catch { }
+            }
+            activity.UpdatedUtc = DateTime.UtcNow;
+            RecordHistory(activity, new List<FileTransferPairedDevice> { target });
+            OnChanged();
         }
 
         /// <summary>
@@ -374,6 +561,15 @@ namespace Clipman
             return trust == null ? new List<FileTransferPairedDevice>() : trust.Snapshot();
         }
 
+        private FileTransferActivity ActivityFor(string transferId)
+        {
+            lock (sync)
+            {
+                FileTransferActivity activity;
+                return activities.TryGetValue(transferId ?? string.Empty, out activity) ? activity : null;
+            }
+        }
+
         public void RemoveDevice(string deviceId)
         {
             if (trust == null || string.IsNullOrEmpty(deviceId)) return;
@@ -414,6 +610,8 @@ namespace Clipman
                     local.Completed += EndpointCompleted;
                     local.Paired += EndpointPaired;
                     local.PairRequestApprover = ApprovePairRequest;
+                        local.OfferApprover = OfferApprover;
+                        local.AllowUnpairedOffers = delegate { return settings.FileTransferAllowUnpairedOffers; };
                     StartEndpointLocked(local);
                     endpoint = local;
                     Running = true;
@@ -693,7 +891,8 @@ namespace Clipman
                     var job = (FileTransferJob)state;
                     try
                     {
-                        ExecuteSend(job);
+                        if (job.IsDirect) ExecuteDirectSend(job);
+                else ExecuteSend(job);
                     }
                     catch (Exception ex)
                     {
@@ -870,7 +1069,6 @@ namespace Clipman
                 if (!result.Succeeded)
                 {
                     activity.ErrorMessage = result.Message;
-                    LastError = result.Message;
                 }
                 else
                 {
@@ -947,10 +1145,63 @@ namespace Clipman
             }
         }
 
+        /// <summary>
+        /// A direct-send result never touches the clipboard: the files are already where the user put
+        /// them. The folder opens at most once, and only after a completed transfer (ADR-012.2).
+        /// </summary>
+        private void FinishDirectReceive(FileTransferSessionResult result)
+        {
+            var activity = new FileTransferActivity
+            {
+                TransferId = result.PeerDeviceId + "/direct",
+                Direction = FileTransferTaskRecord.DirectionReceive,
+                Delivery = FileTransferStates.DeliveryDirect,
+                PeerName = result.PeerName,
+                State = FileTransferStates.ToWire(result.State),
+                BytesTransferred = result.BytesTransferred,
+                TotalBytes = result.BytesTransferred,
+                CurrentEntry = result.DestinationPath ?? string.Empty,
+                Summary = result.DestinationPath ?? string.Empty
+            };
+            if (!result.Succeeded)
+            {
+                activity.ErrorMessage = result.Message;
+                if (result.State != FileTransferTaskState.Declined) LastError = result.Message;
+            }
+            lock (sync) activities[activity.TransferId] = activity;
+            if (!result.Succeeded)
+            {
+                RecordHistory(activity, new List<FileTransferPairedDevice>());
+                OnChanged();
+                return;
+            }
+
+            if (result.OpenFolderWhenDone && !string.IsNullOrEmpty(result.DestinationPath))
+            {
+                var open = OpenReceivedFolder;
+                if (open != null)
+                {
+                    try { open(result.DestinationPath); }
+                    catch (Exception ex)
+                    {
+                        if (log != null) log("Paxclip could not open the received folder.", ex);
+                    }
+                }
+            }
+            RecordHistory(activity, new List<FileTransferPairedDevice>());
+            OnChanged();
+        }
+
         private void EndpointCompleted(object sender, FileTransferCompletedEventArgs args)
         {
             var result = args.Result;
-            if (result == null || result.Receiver == null) return;
+            if (result == null) return;
+            if (result.Delivery == FileTransferStates.DeliveryDirect)
+            {
+                FinishDirectReceive(result);
+                return;
+            }
+            if (result.Receiver == null) return;
             var local = cache;
             var store = history;
             var activity = new FileTransferActivity
@@ -1210,3 +1461,4 @@ namespace Clipman
         }
     }
 }
+

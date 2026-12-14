@@ -53,9 +53,10 @@ public struct FTHello: Codable, Sendable, Equatable {
         deviceName: String,
         transferID: String? = nil,
         eph: String? = nil,
-        listenPort: Int? = nil
+        listenPort: Int? = nil,
+        protocolID: String = FileTransferProtocol.protocolID
     ) {
-        protocolID = FileTransferProtocol.protocolID
+        self.protocolID = protocolID
         self.mode = mode
         self.deviceID = deviceID
         self.deviceName = deviceName
@@ -76,6 +77,9 @@ public struct FTHelloAck: Codable, Sendable, Equatable {
     public var eph: String?
     public var alreadyPaired: Bool?
     public var state: String?
+    /// `HELLO_ACK.capabilities` of `file-transfer/2`. A missing array means the peer only
+    /// speaks v1, so direct send must stop with `direct_send_unsupported`.
+    public var capabilities: [String]?
 
     private enum CodingKeys: String, CodingKey {
         case protocolID = "protocol"
@@ -88,6 +92,7 @@ public struct FTHelloAck: Codable, Sendable, Equatable {
         case eph
         case alreadyPaired = "already_paired"
         case state
+        case capabilities
     }
 
     public init(
@@ -99,9 +104,11 @@ public struct FTHelloAck: Codable, Sendable, Equatable {
         deviceName: String? = nil,
         eph: String? = nil,
         alreadyPaired: Bool? = nil,
-        state: String? = nil
+        state: String? = nil,
+        capabilities: [String]? = nil,
+        protocolID: String = FileTransferProtocol.protocolID
     ) {
-        protocolID = FileTransferProtocol.protocolID
+        self.protocolID = protocolID
         self.mode = mode
         self.ok = ok
         self.reason = reason
@@ -111,6 +118,7 @@ public struct FTHelloAck: Codable, Sendable, Equatable {
         self.eph = eph
         self.alreadyPaired = alreadyPaired
         self.state = state
+        self.capabilities = capabilities
     }
 
     public static func refusal(mode: String, reason: String, message: String) -> FTHelloAck {
@@ -245,11 +253,63 @@ public struct FTEntryComplete: Codable, Sendable, Equatable {
     public var ok: Bool
     public var reason: String?
     public var message: String?
+    /// v2 rolling digest over the bytes the sender actually read. Absent on v1, whose
+    /// integrity came from the pre-hashed manifest instead.
+    public var sha256: String?
+    public var size: Int64?
+    public var modifiedUnix: Int64?
 
-    public init(entry: Int, ok: Bool, reason: String? = nil, message: String? = nil) {
+    private enum CodingKeys: String, CodingKey {
+        case entry
+        case ok
+        case reason
+        case message
+        case sha256
+        case size
+        case modifiedUnix = "modified_unix"
+    }
+
+    public init(
+        entry: Int,
+        ok: Bool,
+        reason: String? = nil,
+        message: String? = nil,
+        sha256: String? = nil,
+        size: Int64? = nil,
+        modifiedUnix: Int64? = nil
+    ) {
         self.entry = entry
         self.ok = ok
         self.reason = reason
         self.message = message
+        self.sha256 = sha256
+        self.size = size
+        self.modifiedUnix = modifiedUnix
+    }
+}
+
+/// `OFFER_RESULT` of `file-transfer/2`: the receiver's answer. Only `accepted: true`
+/// unlocks the manifest and chunk frames.
+public struct FTOfferResult: Codable, Sendable, Equatable {
+    public var accepted: Bool
+    public var reason: String?
+    public var message: String?
+
+    public init(accepted: Bool, reason: String? = nil, message: String? = nil) {
+        self.accepted = accepted
+        self.reason = reason
+        self.message = message
+    }
+}
+
+/// `MANIFEST_WINDOW_ACK`: the chunk indexes the receiver already holds for this window.
+/// The sender uses it to skip resume blocks without waiting for the whole table.
+public struct FTManifestWindowAck: Codable, Sendable, Equatable {
+    public var window: Int
+    public var received: [FTReceivedEntry]
+
+    public init(window: Int, received: [FTReceivedEntry] = []) {
+        self.window = window
+        self.received = received
     }
 }

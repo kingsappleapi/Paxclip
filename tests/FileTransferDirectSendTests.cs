@@ -1,0 +1,767 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Threading;
+using Clipman;
+
+namespace Clipman.Tests
+{
+    /// <summary>
+    /// Phase 2 tests: file-transfer/2 direct send. The wire contract itself is covered by the shared
+    /// vectors in tools/file-transfer-vectors; the write path is covered here against a real folder.
+    /// </summary>
+    internal static class FileTransferDirectSendTests
+    {
+        public static void RunAll(Action<string, Action> run)
+        {
+            run("direct send frames stay out of the v1 pairing range", FramesStayOutOfTheV1Range);
+            run("direct send adds OFFERED and DECLINED plus a delivery dimension", StatesCarryDelivery);
+            run("offer vectors agree with the contract", OfferVectorsAgree);
+            run("stream manifest vectors agree with the contract", StreamManifestVectorsAgree);
+            run("manifest windows stay within 512 entries and 1 MiB", WindowsStayBounded);
+            run("the scanner plans a stat-only quote with a stable digest", ScannerPlansWithoutReading);
+            run("the direct writer renames a part file only after the digest matches", WriterRenamesAfterDigest);
+            run("the direct writer resumes from an aligned prefix and re-hashes it", WriterResumesPrefix);
+            run("a file digest mismatch deletes the part file", WriterDeletesOnMismatch);
+            run("the offer queue enforces pending and rate limits", QueueEnforcesLimits);
+            run("session grants live in memory and expire", GrantsExpire);
+            run("direct send writes files only after the offer is accepted", TransferEndToEnd);
+            run("declining an offer leaves the destination untouched", DeclineTouchesNothing);
+            run("the too-many-entries message offers both detours", TooManyEntriesMessage);
+        }
+
+        private static string VectorRoot()
+        {
+            var root = Environment.GetEnvironmentVariable("CLIPMAN_REPO_ROOT");
+            if (string.IsNullOrEmpty(root))
+            {
+                throw new InvalidOperationException("CLIPMAN_REPO_ROOT must point at the repository root.");
+            }
+            return Path.Combine(root, "tools", "file-transfer-vectors");
+        }
+
+        private static void FramesStayOutOfTheV1Range()
+        {
+            FileTransferTests.Assert(FileTransferFrames.PairAccepted == 16, "v1 pairing keeps frame 16.");
+            FileTransferTests.Assert(FileTransferFrames.Offer == 21, "OFFER is frame 21 (ADR-013).");
+            FileTransferTests.Assert(FileTransferFrames.OfferResult == 22, "OFFER_RESULT is frame 22.");
+            FileTransferTests.Assert(FileTransferFrames.ManifestPart == 23, "MANIFEST_PART is frame 23.");
+            FileTransferTests.Assert(FileTransferFrames.ManifestWindowAck == 24, "MANIFEST_WINDOW_ACK is frame 24.");
+            FileTransferTests.Assert(FileTransferFrames.ManifestEnd == 25, "MANIFEST_END is frame 25.");
+            FileTransferTests.Assert(FileTransferProtocol.ProtocolIdV2 == "file-transfer/2", "The v2 protocol id is stable.");
+            FileTransferTests.Assert(FileTransferProtocol.PartSuffix == ".clipvault-part", "The part suffix stays .clipvault-part.");
+            FileTransferTests.Assert(FileTransferProtocol.ManifestWindowMaximumEntries == 512, "A window holds at most 512 entries.");
+        }
+
+        private static void StatesCarryDelivery()
+        {
+            FileTransferTests.Assert(FileTransferStates.ToWire(FileTransferTaskState.Offered) == "OFFERED", "OFFERED is on the wire.");
+            FileTransferTests.Assert(FileTransferStates.ToWire(FileTransferTaskState.Declined) == "DECLINED", "DECLINED is on the wire.");
+
+            FileTransferTaskState parsed;
+            FileTransferTests.Assert(FileTransferStates.TryParse("OFFERED", out parsed) && parsed == FileTransferTaskState.Offered, "OFFERED parses back.");
+            FileTransferTests.Assert(FileTransferStates.TryParse("DECLINED", out parsed) && parsed == FileTransferTaskState.Declined, "DECLINED parses back.");
+
+            FileTransferTests.Assert(
+                FileTransferStates.CanTransition(FileTransferTaskState.Created, FileTransferTaskState.Offered),
+                "A direct send goes Created -> Offered.");
+            FileTransferTests.Assert(
+                FileTransferStates.CanTransition(FileTransferTaskState.Offered, FileTransferTaskState.Accepted),
+                "Offered -> Accepted must be allowed.");
+            FileTransferTests.Assert(
+                FileTransferStates.CanTransition(FileTransferTaskState.Offered, FileTransferTaskState.Declined),
+                "Offered -> Declined must be allowed.");
+            FileTransferTests.Assert(
+                FileTransferStates.CanTransition(FileTransferTaskState.Offered, FileTransferTaskState.Expired),
+                "An unanswered offer may expire.");
+            FileTransferTests.Assert(
+                !FileTransferStates.CanTransition(FileTransferTaskState.Declined, FileTransferTaskState.Transferring),
+                "Declined is a dead end; nothing is ever transferred.");
+
+            FileTransferTests.Assert(
+                FileTransferStates.IsTerminal(FileTransferTaskState.Completed, FileTransferDelivery.Direct),
+                "A direct transfer ends at COMPLETED.");
+            FileTransferTests.Assert(
+                !FileTransferStates.IsTerminal(FileTransferTaskState.Completed, FileTransferDelivery.Clipboard),
+                "A clipboard transfer still needs CLIPBOARD_READY.");
+            FileTransferTests.Assert(
+                FileTransferStates.IsTerminal(FileTransferTaskState.Declined, FileTransferDelivery.Direct),
+                "Declined is terminal for a direct send.");
+            FileTransferTests.Assert(
+                !FileTransferStates.IsTerminal(FileTransferTaskState.Completed),
+                "The public entry point keeps the clipboard meaning.");
+        }
+
+        private static void OfferVectorsAgree()
+        {
+            var path = Path.Combine(VectorRoot(), "offer-cases.json");
+            FileTransferTests.Assert(File.Exists(path), "offer-cases.json is required.");
+            var json = File.ReadAllText(path, Encoding.UTF8);
+            var doc = FileTransferJson.ParseObject(json);
+            var cases = FileTransferJson.GetArray(doc, "cases");
+            FileTransferTests.Assert(cases.Count == 15, "The offer vector keeps 15 cases.");
+            var failures = new List<string>();
+            var seen = 0;
+            for (var index = 0; index < cases.Count; index++)
+            {
+                var item = cases[index] as IDictionary<string, object>;
+                if (item == null) continue;
+                var name = FileTransferJson.GetString(item, "name", "#" + index);
+                var offerMap = item["offer"] as IDictionary<string, object>;
+                FileTransferTests.Assert(offerMap != null, "Every offer case carries an offer object.");
+                var expect = item["expect"] as IDictionary<string, object>;
+                var expectedOk = FileTransferJson.GetBool(expect, "ok", false);
+                var expectedReason = FileTransferJson.GetString(expect, "reason", string.Empty);
+
+                string error;
+                var offer = FileTransferOffer.FromJson(FileTransferJson.Write(offerMap), out error);
+                if (offer == null)
+                {
+                    failures.Add(name + ": unparsable offer: " + error);
+                    continue;
+                }
+                string reason;
+                string message;
+                var ok = offer.TryValidate(FileTransferLimits.V2(), FileTransferProtocol.NowUnixMs(), null, out reason, out message);
+                seen++;
+                if (ok != expectedOk)
+                {
+                    failures.Add(name + ": expected ok=" + expectedOk + " but got " + ok + " (" + reason + ")");
+                    continue;
+                }
+                if (!expectedOk && !string.Equals(reason, expectedReason, StringComparison.Ordinal))
+                {
+                    failures.Add(name + ": expected reason " + expectedReason + " but got " + reason);
+                }
+            }
+            FileTransferTests.Assert(seen == cases.Count, "Every offer case must be exercised.");
+            FileTransferTests.Assert(failures.Count == 0, "Offer vectors disagree: " + string.Join("; ", failures.ToArray()));
+
+            // The free-space rule is not in the vectors because it needs a destination volume.
+            var full = new FileTransferOffer();
+            full.TransferId = "0123456789abcdef0123456789abcdef";
+            full.RootName = "资料";
+            full.TopLevel.Add("资料");
+            full.EntriesEstimate = 1;
+            full.BytesEstimate = 10L * 1024 * 1024 * 1024;
+            full.CreatedUnixMs = FileTransferProtocol.NowUnixMs();
+            full.ExpiresUnixMs = FileTransferProtocol.NowUnixMs() + FileTransferProtocol.OfferTtlMilliseconds;
+            string tightReason;
+            string tightMessage;
+            FileTransferTests.Assert(
+                !full.TryValidate(FileTransferLimits.V2(), FileTransferProtocol.NowUnixMs(), 1024L, out tightReason, out tightMessage) &&
+                tightReason == "no_disk_space",
+                "A full destination must be refused with no_disk_space.");
+            FileTransferTests.Assert(
+                full.TryValidate(FileTransferLimits.V2(), FileTransferProtocol.NowUnixMs(), long.MaxValue, out tightReason, out tightMessage),
+                "An unknown estimate never blocks on free space.");
+        }
+
+        private static void StreamManifestVectorsAgree()
+        {
+            var path = Path.Combine(VectorRoot(), "stream-manifest-cases.json");
+            FileTransferTests.Assert(File.Exists(path), "stream-manifest-cases.json is required.");
+            var doc = FileTransferJson.ParseObject(File.ReadAllText(path, Encoding.UTF8));
+            var cases = FileTransferJson.GetArray(doc, "cases");
+            FileTransferTests.Assert(cases.Count == 9, "The stream manifest vector keeps 9 cases.");
+            var failures = new List<string>();
+            for (var index = 0; index < cases.Count; index++)
+            {
+                var item = cases[index] as IDictionary<string, object>;
+                if (item == null) continue;
+                var name = FileTransferJson.GetString(item, "name", "#" + index);
+                var expect = item["expect"] as IDictionary<string, object>;
+                var expectedOk = FileTransferJson.GetBool(expect, "ok", false);
+                var expectedReason = FileTransferJson.GetString(expect, "reason", string.Empty);
+                var endMap = item["end"] as IDictionary<string, object>;
+
+                var table = new FileTransferStreamIndex(FileTransferLimits.V2());
+                string reason = string.Empty;
+                string message = string.Empty;
+                var failed = false;
+                var windows = FileTransferJson.GetArray(item, "windows");
+                for (var w = 0; w < windows.Count && !failed; w++)
+                {
+                    var windowMap = windows[w] as IDictionary<string, object>;
+                    var window = FileTransferManifestWindow.FromJson(FileTransferJson.Write(windowMap), out message);
+                    if (window == null)
+                    {
+                        failures.Add(name + ": unparsable window: " + message);
+                        failed = true;
+                        break;
+                    }
+                    int firstIndex;
+                    if (!table.AppendWindow(window, out firstIndex, out reason, out message))
+                    {
+                        failed = true;
+                    }
+                }
+
+                var ok = false;
+                if (!failed)
+                {
+                    var end = FileTransferManifestEnd.FromJson(FileTransferJson.Write(endMap), out message);
+                    ok = end != null && table.TryFinish(end, out reason, out message);
+                }
+                if (ok != expectedOk)
+                {
+                    failures.Add(name + ": expected ok=" + expectedOk + " but got " + ok + " (" + reason + ")");
+                    continue;
+                }
+                if (!expectedOk)
+                {
+                    if (!string.Equals(reason, expectedReason, StringComparison.Ordinal))
+                    {
+                        failures.Add(name + ": expected reason " + expectedReason + " but got " + reason);
+                    }
+                    continue;
+                }
+                var expectedDigest = FileTransferJson.GetString(endMap, "manifest_digest", string.Empty);
+                if (!string.Equals(table.ComputeDigest(), expectedDigest, StringComparison.Ordinal))
+                {
+                    failures.Add(name + ": digest mismatch, got " + table.ComputeDigest());
+                }
+            }
+            FileTransferTests.Assert(failures.Count == 0, "Stream manifest vectors disagree: " + string.Join("; ", failures.ToArray()));
+        }
+
+        private static void WindowsStayBounded()
+        {
+            var entries = new List<FileTransferStreamEntry>();
+            for (var index = 0; index < 1200; index++)
+            {
+                var entry = new FileTransferStreamEntry();
+                entry.EntryId = "e" + index;
+                entry.RelativePath = "资料/文件-" + index.ToString("D5") + ".txt";
+                entry.Type = FileTransferProtocol.EntryFile;
+                entry.Size = 1024;
+                entry.ModifiedUnix = 1765000000;
+                entry.Index = index;
+                entries.Add(entry);
+            }
+            var windows = FileTransferStreamScanner.BuildWindows(entries);
+            FileTransferTests.Assert(windows.Count == 3, "1200 entries need three windows, got " + windows.Count);
+            var total = 0;
+            for (var index = 0; index < windows.Count; index++)
+            {
+                total += windows[index].Entries.Count;
+                FileTransferTests.Assert(windows[index].Entries.Count <= 512, "A window never exceeds 512 entries.");
+                FileTransferTests.Assert(windows[index].Window == index, "Windows are numbered in order.");
+                var bytes = Encoding.UTF8.GetByteCount(windows[index].ToJson());
+                FileTransferTests.Assert(bytes <= FileTransferProtocol.ManifestWindowMaximumBytes,
+                    "A window never exceeds the 1 MiB control-frame ceiling, got " + bytes);
+            }
+            FileTransferTests.Assert(total == entries.Count, "Every entry must land in exactly one window.");
+        }
+
+        private static void ScannerPlansWithoutReading()
+        {
+            var root = NewTempDirectory("plan");
+            try
+            {
+                var tree = Path.Combine(root, "资料");
+                Directory.CreateDirectory(Path.Combine(tree, "空目录"));
+                File.WriteAllText(Path.Combine(tree, "alpha.txt"), "abc");
+                File.WriteAllText(Path.Combine(tree, "中文 名称.txt"), string.Empty);
+
+                string reason;
+                string message;
+                var plan = FileTransferStreamScanner.Plan(new[] { tree }, FileTransferLimits.V2(),
+                    FileTransferProtocol.DefaultChunkSize, FileTransferProtocol.NowUnixMs(), out reason, out message);
+                FileTransferTests.Assert(plan != null, "The plan must exist: " + reason + " " + message);
+                FileTransferTests.Assert(plan.Entries.Count == 4, "Two folders and two files, got " + plan.Entries.Count);
+                FileTransferTests.Assert(plan.Offer.Layout == "single_root", "One folder is a single-root send.");
+                FileTransferTests.Assert(plan.Offer.RootName == "资料", "The root name is the folder name.");
+                FileTransferTests.Assert(plan.Offer.EntriesEstimate == 4, "The quote counts every entry.");
+                FileTransferTests.Assert(plan.Offer.BytesEstimate == 3, "The quote adds up the file sizes.");
+                FileTransferTests.Assert(plan.Entries[0].RelativePath == "资料", "The root folder is declared first.");
+                FileTransferTests.Assert(plan.Entries[0].IsDirectory, "The root folder is a directory entry.");
+
+                var index = new FileTransferStreamIndex(FileTransferLimits.V2());
+                int firstIndex;
+                var window = new FileTransferManifestWindow();
+                window.Entries = plan.Entries;
+                FileTransferTests.Assert(index.AppendWindow(window, out firstIndex, out reason, out message),
+                    "The plan must be a valid manifest: " + reason);
+                FileTransferTests.Assert(index.ComputeDigest() == plan.BuildEnd(1).ManifestDigest,
+                    "Both sides must agree on the digest.");
+            }
+            finally
+            {
+                FileTransferTests.TryDeleteDirectory(root);
+            }
+        }
+
+        private static void WriterRenamesAfterDigest()
+        {
+            var root = NewTempDirectory("writer");
+            try
+            {
+                var content = Encoding.UTF8.GetBytes("abcdefgh");
+                var entry = new FileTransferStreamEntry();
+                entry.EntryId = "e0";
+                entry.RelativePath = "资料.txt";
+                entry.Type = FileTransferProtocol.EntryFile;
+                entry.Size = content.Length;
+                entry.ModifiedUnix = 1765000000;
+                entry.Index = 0;
+
+                using (var writer = new FileTransferDirectWriter(root, "资料.txt", false, 4))
+                {
+                    string reason;
+                    string message;
+                    FileTransferTests.Assert(writer.TryPrepare(entry, out reason, out message), "Prepare must succeed: " + reason);
+                    long resume;
+                    FileTransferTests.Assert(writer.TryOpen(entry, out resume, out reason, out message), "Open must succeed: " + reason);
+                    FileTransferTests.Assert(resume == 0, "A fresh file starts at zero.");
+
+                    var chunk = new byte[Math.Min(content.Length, 4)];
+                    Array.Copy(content, chunk, chunk.Length);
+                    var digest = FileTransferHashing.HashBytes(chunk, 0, chunk.Length);
+                    FileTransferTests.Assert(writer.TryWriteChunk(entry, 0, digest, chunk, chunk.Length, out reason, out message),
+                        "The first chunk must be written: " + reason);
+
+                    var second = new byte[content.Length - chunk.Length];
+                    Array.Copy(content, chunk.Length, second, 0, second.Length);
+                    var secondDigest = FileTransferHashing.HashBytes(second, 0, second.Length);
+                    FileTransferTests.Assert(writer.TryWriteChunk(entry, 1, secondDigest, second, second.Length, out reason, out message),
+                        "The second chunk must be written: " + reason);
+
+                    var partPath = Path.Combine(root, "资料.txt" + FileTransferProtocol.PartSuffix);
+                    FileTransferTests.Assert(File.Exists(partPath), "Data lives in the part file first.");
+                    FileTransferTests.Assert(!File.Exists(Path.Combine(root, "资料.txt")), "The final name stays free until the end.");
+
+                    var finalDigest = FileTransferHashing.HashBytes(content, 0, content.Length);
+                    FileTransferTests.Assert(writer.TryComplete(entry, FileTransferProtocol.Hex(finalDigest), content.Length, 1765000000,
+                        out reason, out message), "Complete must succeed: " + reason);
+                    FileTransferTests.Assert(!File.Exists(partPath), "The part file is renamed away.");
+                    FileTransferTests.Assert(File.ReadAllText(Path.Combine(root, "资料.txt")) == "abcdefgh",
+                        "The file content survives the round trip.");
+
+                    var wrong = FileTransferHashing.HashBytes(Encoding.UTF8.GetBytes("other"), 0, 5);
+                    var secondEntry = new FileTransferStreamEntry();
+                    secondEntry.EntryId = "e1";
+                    secondEntry.RelativePath = "again.txt";
+                    secondEntry.Type = FileTransferProtocol.EntryFile;
+                    secondEntry.Size = 5;
+                    secondEntry.Index = 1;
+                    FileTransferTests.Assert(writer.TryPrepare(secondEntry, out reason, out message), "Prepare the second file: " + reason);
+                    FileTransferTests.Assert(writer.TryOpen(secondEntry, out resume, out reason, out message), "Open the second file: " + reason);
+                    FileTransferTests.Assert(writer.TryWriteChunk(secondEntry, 0, wrong, Encoding.UTF8.GetBytes("other"), 5, out reason, out message),
+                        "The chunk itself matches its own digest.");
+                    FileTransferTests.Assert(!writer.TryComplete(secondEntry, FileTransferProtocol.Hex(finalDigest), 5, 1765000000, out reason, out message),
+                        "A wrong digest must fail the file.");
+                    FileTransferTests.Assert(reason == "file_digest_mismatch" || reason == "source_changed",
+                        "A mismatch reports a stable reason, got " + reason);
+                }
+            }
+            finally
+            {
+                FileTransferTests.TryDeleteDirectory(root);
+            }
+        }
+
+        private static void WriterResumesPrefix()
+        {
+            var root = NewTempDirectory("resume");
+            try
+            {
+                var content = new byte[1024];
+                for (var index = 0; index < content.Length; index++) content[index] = (byte)(index % 251);
+                var entry = new FileTransferStreamEntry();
+                entry.EntryId = "e0";
+                entry.RelativePath = "big.bin";
+                entry.Type = FileTransferProtocol.EntryFile;
+                entry.Size = content.Length;
+                entry.Index = 0;
+
+                var partPath = Path.Combine(root, "big.bin" + FileTransferProtocol.PartSuffix);
+                var prefix = new byte[600];
+                Array.Copy(content, prefix, 600);
+                File.WriteAllBytes(partPath, prefix); // 600 bytes, chunk size 512 -> aligned to 512
+
+                using (var writer = new FileTransferDirectWriter(root, "big.bin", false, 512))
+                {
+                    string reason;
+                    string message;
+                    FileTransferTests.Assert(writer.TryPrepare(entry, out reason, out message), "Prepare must succeed: " + reason);
+                    long resume;
+                    FileTransferTests.Assert(writer.TryOpen(entry, out resume, out reason, out message), "Open must succeed: " + reason);
+                    FileTransferTests.Assert(resume == 512, "A misaligned tail is cut back to a chunk boundary, got " + resume);
+                    FileTransferTests.Assert(writer.WasResumed(0), "The writer must report that it resumed.");
+
+                    var second = new byte[512];
+                    Array.Copy(content, 512, second, 0, 512);
+                    var digest = FileTransferHashing.HashBytes(second, 0, 512);
+                    FileTransferTests.Assert(writer.TryWriteChunk(entry, 1, digest, second, 512, out reason, out message),
+                        "The remaining chunk must be written: " + reason);
+                    var full = FileTransferHashing.HashBytes(content, 0, content.Length);
+                    FileTransferTests.Assert(writer.TryComplete(entry, FileTransferProtocol.Hex(full), content.Length, 0, out reason, out message),
+                        "Complete must succeed after a resume: " + reason);
+                    FileTransferTests.Assert(Directory.GetFiles(root, "big.bin").Length == 1, "The finished file exists once.");
+                }
+            }
+            finally
+            {
+                FileTransferTests.TryDeleteDirectory(root);
+            }
+        }
+
+        private static void WriterDeletesOnMismatch()
+        {
+            var root = NewTempDirectory("mismatch");
+            try
+            {
+                var entry = new FileTransferStreamEntry();
+                entry.EntryId = "e0";
+                entry.RelativePath = "bad.bin";
+                entry.Type = FileTransferProtocol.EntryFile;
+                entry.Size = 4;
+                entry.Index = 0;
+                using (var writer = new FileTransferDirectWriter(root, "bad.bin", false, 4096))
+                {
+                    string reason;
+                    string message;
+                    FileTransferTests.Assert(writer.TryPrepare(entry, out reason, out message), "Prepare: " + reason);
+                    long resume;
+                    FileTransferTests.Assert(writer.TryOpen(entry, out resume, out reason, out message), "Open: " + reason);
+                    var data = new byte[] { 1, 2, 3, 4 };
+                    var digest = FileTransferHashing.HashBytes(data, 0, 4);
+                    FileTransferTests.Assert(writer.TryWriteChunk(entry, 0, digest, data, 4, out reason, out message), "Write: " + reason);
+                    var wrong = FileTransferHashing.HashBytes(new byte[] { 9 }, 0, 1);
+                    FileTransferTests.Assert(!writer.TryComplete(entry, FileTransferProtocol.Hex(wrong), 4, 1, out reason, out message),
+                        "A bad digest must not finish the file.");
+                    FileTransferTests.Assert(reason == "file_digest_mismatch", "The reason is file_digest_mismatch, got " + reason);
+                    FileTransferTests.Assert(!File.Exists(Path.Combine(root, "bad.bin" + FileTransferProtocol.PartSuffix)),
+                        "A rejected file leaves no part behind for a resume.");
+                }
+            }
+            finally
+            {
+                FileTransferTests.TryDeleteDirectory(root);
+            }
+        }
+
+        private static void QueueEnforcesLimits()
+        {
+            var queue = new FileTransferOfferQueue();
+            var now = FileTransferProtocol.NowUnixMs();
+            string reason;
+            string message;
+            FileTransferTests.Assert(queue.TryBegin("device-a", now, out reason, out message), "The first offer is accepted.");
+            FileTransferTests.Assert(queue.TryBegin("device-b", now, out reason, out message), "The second offer is accepted.");
+            FileTransferTests.Assert(!queue.TryBegin("device-c", now, out reason, out message), "A third pending offer is refused.");
+            FileTransferTests.Assert(reason == "busy", "The third pending offer reports busy.");
+            queue.End();
+            queue.End();
+
+            FileTransferTests.Assert(queue.TryBegin("device-d", now, out reason, out message), "Slots are reusable.");
+            queue.End();
+            FileTransferTests.Assert(queue.TryBegin("device-d", now + 10, out reason, out message), "Second offer from one device.");
+            queue.End();
+            FileTransferTests.Assert(queue.TryBegin("device-d", now + 20, out reason, out message), "Third offer from one device.");
+            queue.End();
+            FileTransferTests.Assert(!queue.TryBegin("device-d", now + 30, out reason, out message), "A fourth offer in a minute is refused.");
+            FileTransferTests.Assert(reason == "too_many_offers", "The rate limit reports too_many_offers.");
+            FileTransferTests.Assert(queue.TryBegin("device-d", now + FileTransferProtocol.OfferRateLimitWindowMilliseconds + 100, out reason, out message),
+                "The rate limit window slides.");
+            queue.End();
+        }
+
+        private static void GrantsExpire()
+        {
+            var grants = new FileTransferSessionGrant();
+            var now = FileTransferProtocol.NowUnixMs();
+            grants.Grant("pin-a", now, 60000);
+            FileTransferTests.Assert(grants.IsGranted("pin-a", now + 1000), "A fresh grant is valid.");
+            FileTransferTests.Assert(!grants.IsGranted("pin-a", now + 61000), "An expired grant is refused.");
+            FileTransferTests.Assert(!grants.IsGranted("pin-b", now + 1000), "An unknown pin is refused.");
+            grants.Revoke("pin-a");
+            FileTransferTests.Assert(grants.Count == 0, "Revoking removes the grant.");
+        }
+
+        private static void TransferEndToEnd()
+        {
+            var source = NewTempDirectory("source");
+            var destination = NewTempDirectory("destination");
+            FileTransferIdentity sender = null;
+            FileTransferIdentity receiver = null;
+            try
+            {
+                var tree = Path.Combine(source, "资料");
+                Directory.CreateDirectory(Path.Combine(tree, "空目录"));
+                File.WriteAllText(Path.Combine(tree, "alpha.txt"), "abc");
+                File.WriteAllText(Path.Combine(tree, "中文 名称.txt"), string.Empty);
+
+                string reason;
+                string message;
+                var plan = FileTransferStreamScanner.Plan(new[] { tree }, FileTransferLimits.V2(),
+                    64 * 1024, FileTransferProtocol.NowUnixMs(), out reason, out message);
+                FileTransferTests.Assert(plan != null, "The plan must exist: " + reason);
+
+                sender = FileTransferIdentity.LoadOrCreate(NewTempDirectory("idsender"), "Sender");
+                receiver = FileTransferIdentity.LoadOrCreate(NewTempDirectory("idreceiver"), "Receiver");
+
+                var pipe = new DuplexPipe();
+                FileTransferSessionResult received = null;
+                Exception receiverFailure = null;
+                var approver = new FixedApprover(destination);
+                var thread = new Thread(delegate()
+                {
+                    try
+                    {
+                        var helloFrame = FileTransferFrames.Read(pipe.Receiver);
+                        FileTransferHello hello = null;
+                        string helloError = string.Empty;
+                        FileTransferTests.Assert(helloFrame != null &&
+                            FileTransferHello.TryParse(helloFrame.PayloadText, true, out hello, out helloError),
+                            "The greeting must parse as v2: " + helloError);
+                        FileTransferTests.Assert(hello.Protocol == "file-transfer/2", "The greeting names the v2 protocol.");
+                        FileTransferTests.Assert(hello.Mode == "offer", "The greeting names offer mode.");
+                        received = FileTransferOfferReceiver.Receive(pipe.Receiver, hello, receiver, approver,
+                            FileTransferLimits.V2(), sender.CertificatePin, "127.0.0.1", false, null, null);
+                    }
+                    catch (Exception ex)
+                    {
+                        receiverFailure = ex;
+                    }
+                });
+                thread.IsBackground = true;
+                thread.Start();
+
+                var sent = FileTransferOfferSender.Send(pipe.Sender, sender, plan, receiver.DeviceId, null, "127.0.0.1", null, null);
+                FileTransferTests.Assert(thread.Join(30000), "The receiving side must finish.");
+                if (receiverFailure != null) throw new InvalidOperationException("Receiver failed: " + receiverFailure.Message, receiverFailure);
+                FileTransferTests.Assert(received != null, "The receiver must produce a result.");
+                FileTransferTests.Assert(sent.State == FileTransferTaskState.Completed,
+                    "The sender must finish COMPLETED, got " + sent.State + " / " + sent.Reason + " " + sent.Message);
+                FileTransferTests.Assert(received.State == FileTransferTaskState.Completed,
+                    "The receiver must finish COMPLETED, got " + received.State + " / " + received.Reason + " " + received.Message);
+
+                var landed = Path.Combine(destination, "资料");
+                FileTransferTests.Assert(File.Exists(Path.Combine(landed, "alpha.txt")), "The first file must land.");
+                FileTransferTests.Assert(File.ReadAllText(Path.Combine(landed, "alpha.txt")) == "abc", "The content must match.");
+                FileTransferTests.Assert(File.Exists(Path.Combine(landed, "中文 名称.txt")), "The empty file must land too.");
+                FileTransferTests.Assert(Directory.Exists(Path.Combine(landed, "空目录")), "Empty folders are recreated.");
+                FileTransferTests.Assert(Directory.GetFiles(destination, "*" + FileTransferProtocol.PartSuffix, SearchOption.AllDirectories).Length == 0,
+                    "No part file survives a completed transfer.");
+
+                var retry = FileTransferStreamScanner.Plan(new[] { tree }, FileTransferLimits.V2(),
+                    64 * 1024, FileTransferProtocol.NowUnixMs(), out reason, out message);
+                FileTransferTests.Assert(retry != null, "The second plan must exist.");
+                var sameDigestWindows = FileTransferStreamScanner.BuildWindows(retry.Entries);
+                FileTransferTests.Assert(sameDigestWindows.Count == FileTransferStreamScanner.BuildWindows(plan.Entries).Count,
+                    "An unchanged tree keeps the same window split.");
+                FileTransferTests.Assert(retry.BuildEnd(sameDigestWindows.Count).ManifestDigest == plan.BuildEnd(sameDigestWindows.Count).ManifestDigest,
+                    "A repeated quote over an unchanged tree yields the same digest.");
+            }
+            finally
+            {
+                if (sender != null) sender.Dispose();
+                if (receiver != null) receiver.Dispose();
+                FileTransferTests.TryDeleteDirectory(source);
+                FileTransferTests.TryDeleteDirectory(destination);
+            }
+        }
+
+        private static void DeclineTouchesNothing()
+        {
+            var source = NewTempDirectory("decline-source");
+            var destination = NewTempDirectory("decline-destination");
+            FileTransferIdentity sender = null;
+            FileTransferIdentity receiver = null;
+            try
+            {
+                var tree = Path.Combine(source, "资料");
+                Directory.CreateDirectory(tree);
+                File.WriteAllText(Path.Combine(tree, "alpha.txt"), "abc");
+
+                string reason;
+                string message;
+                var plan = FileTransferStreamScanner.Plan(new[] { tree }, FileTransferLimits.V2(),
+                    64 * 1024, FileTransferProtocol.NowUnixMs(), out reason, out message);
+                FileTransferTests.Assert(plan != null, "The plan must exist: " + reason);
+                var before = Directory.GetFileSystemEntries(destination, "*", SearchOption.AllDirectories).Length;
+
+                sender = FileTransferIdentity.LoadOrCreate(NewTempDirectory("decline-idsender"), "Sender");
+                receiver = FileTransferIdentity.LoadOrCreate(NewTempDirectory("decline-idreceiver"), "Receiver");
+
+                var pipe = new DuplexPipe();
+                FileTransferSessionResult received = null;
+                Exception receiverFailure = null;
+                var approver = new FixedApprover(null); // declining
+                var thread = new Thread(delegate()
+                {
+                    try
+                    {
+                        var helloFrame = FileTransferFrames.Read(pipe.Receiver);
+                        FileTransferHello hello = null;
+                        string helloError = string.Empty;
+                        FileTransferHello.TryParse(helloFrame.PayloadText, true, out hello, out helloError);
+                        received = FileTransferOfferReceiver.Receive(pipe.Receiver, hello, receiver, approver,
+                            FileTransferLimits.V2(), sender.CertificatePin, "127.0.0.1", false, null, null);
+                    }
+                    catch (Exception ex)
+                    {
+                        receiverFailure = ex;
+                    }
+                });
+                thread.IsBackground = true;
+                thread.Start();
+
+                var sent = FileTransferOfferSender.Send(pipe.Sender, sender, plan, receiver.DeviceId, null, "127.0.0.1", null, null);
+                FileTransferTests.Assert(thread.Join(30000), "The receiving side must finish.");
+                if (receiverFailure != null) throw new InvalidOperationException("Receiver failed: " + receiverFailure.Message, receiverFailure);
+                FileTransferTests.Assert(sent.State == FileTransferTaskState.Declined,
+                    "The sender must end DECLINED, got " + sent.State + " / " + sent.Reason);
+                FileTransferTests.Assert(received.State == FileTransferTaskState.Declined, "The receiver must report DECLINED.");
+                var after = Directory.GetFileSystemEntries(destination, "*", SearchOption.AllDirectories).Length;
+                FileTransferTests.Assert(before == after, "A declined offer creates nothing on disk.");
+            }
+            finally
+            {
+                if (sender != null) sender.Dispose();
+                if (receiver != null) receiver.Dispose();
+                FileTransferTests.TryDeleteDirectory(source);
+                FileTransferTests.TryDeleteDirectory(destination);
+            }
+        }
+
+        /// <summary>
+        /// ADR §4.10: the refusal must name both detours and must never say the files are "too large".
+        /// </summary>
+        private static void TooManyEntriesMessage()
+        {
+            var offer = new FileTransferOffer();
+            offer.TransferId = "0123456789abcdef0123456789abcdef";
+            offer.RootName = "资料";
+            offer.TopLevel.Add("资料");
+            offer.EntriesEstimate = FileTransferProtocol.MaximumEntriesV2 + 1;
+            offer.CreatedUnixMs = FileTransferProtocol.NowUnixMs();
+            offer.ExpiresUnixMs = FileTransferProtocol.NowUnixMs() + FileTransferProtocol.OfferTtlMilliseconds;
+            string reason;
+            string message;
+            FileTransferTests.Assert(!offer.TryValidate(FileTransferLimits.V2(), FileTransferProtocol.NowUnixMs(), null, out reason, out message),
+                "An oversized selection must be refused.");
+            FileTransferTests.Assert(reason == "too_many_entries", "The reason is too_many_entries, got " + reason);
+            var lower = message.ToLowerInvariant();
+            FileTransferTests.Assert(lower.Contains("archive") || lower.Contains("compress"),
+                "The message must suggest compressing into one archive: " + message);
+            FileTransferTests.Assert(lower.Contains("subfolder") || lower.Contains("split"),
+                "The message must suggest sending per subfolder: " + message);
+            FileTransferTests.Assert(!lower.Contains("too large") && !lower.Contains("larger"),
+                "The message must not claim the files are too large: " + message);
+        }
+
+        private static string NewTempDirectory(string tag)
+        {
+            var path = Path.Combine(Path.GetTempPath(), "clipman-direct-" + tag + "-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(path);
+            return path;
+        }
+
+        private sealed class FixedApprover : IFileTransferOfferApprover
+        {
+            private readonly string destination;
+
+            public FixedApprover(string destination)
+            {
+                this.destination = destination;
+            }
+
+            public FileTransferOfferDecision Ask(FileTransferOffer offer, FileTransferPeerInfo peer)
+            {
+                var decision = new FileTransferOfferDecision();
+                if (string.IsNullOrEmpty(destination))
+                {
+                    decision.Accepted = false;
+                    decision.Reason = "user_declined";
+                    decision.Message = "The other person declined this transfer.";
+                    return decision;
+                }
+                decision.Accepted = true;
+                decision.OpenFolder = false;
+                decision.DestinationDirectory = destination;
+                return decision;
+            }
+        }
+
+        /// <summary>Two connected in-memory streams, so the v2 sessions can be tested without TLS.</summary>
+        private sealed class DuplexPipe
+        {
+            private readonly PipeEnd sender;
+            private readonly PipeEnd receiver;
+
+            public DuplexPipe()
+            {
+                sender = new PipeEnd();
+                receiver = new PipeEnd();
+                sender.Peer = receiver;
+                receiver.Peer = sender;
+            }
+
+            public Stream Sender
+            {
+                get { return sender; }
+            }
+
+            public Stream Receiver
+            {
+                get { return receiver; }
+            }
+        }
+
+        private sealed class PipeEnd : Stream
+        {
+            private readonly Queue<byte[]> incoming = new Queue<byte[]>();
+            private byte[] current;
+            private int offset;
+
+            public PipeEnd Peer;
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                if (current == null || this.offset >= current.Length)
+                {
+                    lock (incoming)
+                    {
+                        while (incoming.Count == 0) Monitor.Wait(incoming);
+                        current = incoming.Dequeue();
+                    }
+                    this.offset = 0;
+                }
+                var available = current.Length - this.offset;
+                var copied = Math.Min(count, available);
+                Buffer.BlockCopy(current, this.offset, buffer, offset, copied);
+                this.offset += copied;
+                return copied;
+            }
+
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                if (count <= 0) return;
+                var copy = new byte[count];
+                Buffer.BlockCopy(buffer, offset, copy, 0, count);
+                lock (Peer.incoming)
+                {
+                    Peer.incoming.Enqueue(copy);
+                    Monitor.PulseAll(Peer.incoming);
+                }
+            }
+
+            public override bool CanRead { get { return true; } }
+            public override bool CanSeek { get { return false; } }
+            public override bool CanWrite { get { return true; } }
+            public override long Length { get { throw new NotSupportedException(); } }
+            public override long Position
+            {
+                get { throw new NotSupportedException(); }
+                set { throw new NotSupportedException(); }
+            }
+            public override void Flush() { }
+            public override long Seek(long offset, SeekOrigin origin) { throw new NotSupportedException(); }
+            public override void SetLength(long value) { throw new NotSupportedException(); }
+        }
+    }
+}

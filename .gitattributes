@@ -1,4 +1,8 @@
 *.sh text eol=lf
+# Shared file-transfer vectors and their generator must be byte-identical on
+# Windows and macOS, so "regenerate then git diff" means the same thing there.
+tools/file-transfer-vectors/*.json text eol=lf
+tools/file-transfer-vectors/*.ps1 text eol=lf
 # Signed fixture bytes must be identical on every platform.
 *.sig binary
 ClipmanServerLinux/signature-fixture.txt -text

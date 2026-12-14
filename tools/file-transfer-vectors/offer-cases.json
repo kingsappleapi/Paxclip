@@ -1,0 +1,351 @@
+{
+  "protocol": "file-transfer/2",
+  "frame": "OFFER (type 21)",
+  "validated_at": "B 侧收到 OFFER 时，按 06-direct-send-adr.md §3.3 的顺序校验",
+  "defaults": {
+    "transfer_id": "0123456789abcdef0123456789abcdef",
+    "operation": "copy",
+    "payload": "files",
+    "layout": "single_root",
+    "root_name": "资料",
+    "top_level": [
+      "资料"
+    ],
+    "entries_estimate": 12,
+    "bytes_estimate": 1288490188,
+    "chunk_size": 4194304,
+    "created_unix_ms": 1790000000000,
+    "expires_unix_ms": 4102444800000
+  },
+  "reason_source": "自报名称/路径类 reason 复用 src/FileTransferPathPolicy.cs 的词汇，不新增同义词",
+  "cases": [
+    {
+      "name": "ok-single-root",
+      "offer": {
+        "transfer_id": "0123456789abcdef0123456789abcdef",
+        "operation": "copy",
+        "payload": "files",
+        "layout": "single_root",
+        "root_name": "资料",
+        "top_level": [
+          "资料"
+        ],
+        "entries_estimate": 12,
+        "bytes_estimate": 1288490188,
+        "chunk_size": 4194304,
+        "created_unix_ms": 1790000000000,
+        "expires_unix_ms": 4102444800000
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "ok-flat-multi-top",
+      "offer": {
+        "transfer_id": "0123456789abcdef0123456789abcdef",
+        "operation": "copy",
+        "payload": "files",
+        "layout": "flat",
+        "root_name": "报告.pdf",
+        "top_level": [
+          "报告.pdf",
+          "图片"
+        ],
+        "entries_estimate": 12,
+        "bytes_estimate": 1288490188,
+        "chunk_size": 4194304,
+        "created_unix_ms": 1790000000000,
+        "expires_unix_ms": 4102444800000
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "ok-estimates-null",
+      "offer": {
+        "transfer_id": "0123456789abcdef0123456789abcdef",
+        "operation": "copy",
+        "payload": "files",
+        "layout": "single_root",
+        "root_name": "资料",
+        "top_level": [
+          "资料"
+        ],
+        "entries_estimate": null,
+        "bytes_estimate": null,
+        "chunk_size": 4194304,
+        "created_unix_ms": 1790000000000,
+        "expires_unix_ms": 4102444800000
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "reject-payload-text",
+      "offer": {
+        "transfer_id": "0123456789abcdef0123456789abcdef",
+        "operation": "copy",
+        "payload": "text",
+        "layout": "single_root",
+        "root_name": "资料",
+        "top_level": [
+          "资料"
+        ],
+        "entries_estimate": 12,
+        "bytes_estimate": 1288490188,
+        "chunk_size": 4194304,
+        "created_unix_ms": 1790000000000,
+        "expires_unix_ms": 4102444800000
+      },
+      "expect": {
+        "ok": false,
+        "reason": "payload_not_supported"
+      }
+    },
+    {
+      "name": "reject-payload-unknown",
+      "offer": {
+        "transfer_id": "0123456789abcdef0123456789abcdef",
+        "operation": "copy",
+        "payload": "files+text",
+        "layout": "single_root",
+        "root_name": "资料",
+        "top_level": [
+          "资料"
+        ],
+        "entries_estimate": 12,
+        "bytes_estimate": 1288490188,
+        "chunk_size": 4194304,
+        "created_unix_ms": 1790000000000,
+        "expires_unix_ms": 4102444800000
+      },
+      "expect": {
+        "ok": false,
+        "reason": "payload_not_supported"
+      }
+    },
+    {
+      "name": "reject-layout-unknown",
+      "offer": {
+        "transfer_id": "0123456789abcdef0123456789abcdef",
+        "operation": "copy",
+        "payload": "files",
+        "layout": "nested",
+        "root_name": "资料",
+        "top_level": [
+          "资料"
+        ],
+        "entries_estimate": 12,
+        "bytes_estimate": 1288490188,
+        "chunk_size": 4194304,
+        "created_unix_ms": 1790000000000,
+        "expires_unix_ms": 4102444800000
+      },
+      "expect": {
+        "ok": false,
+        "reason": "layout_not_supported"
+      }
+    },
+    {
+      "name": "reject-root-traversal",
+      "offer": {
+        "transfer_id": "0123456789abcdef0123456789abcdef",
+        "operation": "copy",
+        "payload": "files",
+        "layout": "single_root",
+        "root_name": "../etc",
+        "top_level": [
+          "../etc"
+        ],
+        "entries_estimate": 12,
+        "bytes_estimate": 1288490188,
+        "chunk_size": 4194304,
+        "created_unix_ms": 1790000000000,
+        "expires_unix_ms": 4102444800000
+      },
+      "expect": {
+        "ok": false,
+        "reason": "path_traversal"
+      }
+    },
+    {
+      "name": "reject-root-reserved",
+      "offer": {
+        "transfer_id": "0123456789abcdef0123456789abcdef",
+        "operation": "copy",
+        "payload": "files",
+        "layout": "single_root",
+        "root_name": "CON",
+        "top_level": [
+          "CON"
+        ],
+        "entries_estimate": 12,
+        "bytes_estimate": 1288490188,
+        "chunk_size": 4194304,
+        "created_unix_ms": 1790000000000,
+        "expires_unix_ms": 4102444800000
+      },
+      "expect": {
+        "ok": false,
+        "reason": "reserved_name"
+      }
+    },
+    {
+      "name": "reject-root-blank",
+      "offer": {
+        "transfer_id": "0123456789abcdef0123456789abcdef",
+        "operation": "copy",
+        "payload": "files",
+        "layout": "single_root",
+        "root_name": "",
+        "top_level": [
+          ""
+        ],
+        "entries_estimate": 12,
+        "bytes_estimate": 1288490188,
+        "chunk_size": 4194304,
+        "created_unix_ms": 1790000000000,
+        "expires_unix_ms": 4102444800000
+      },
+      "expect": {
+        "ok": false,
+        "reason": "blank_name"
+      }
+    },
+    {
+      "name": "reject-root-trailing-dot",
+      "offer": {
+        "transfer_id": "0123456789abcdef0123456789abcdef",
+        "operation": "copy",
+        "payload": "files",
+        "layout": "single_root",
+        "root_name": "资料.",
+        "top_level": [
+          "资料."
+        ],
+        "entries_estimate": 12,
+        "bytes_estimate": 1288490188,
+        "chunk_size": 4194304,
+        "created_unix_ms": 1790000000000,
+        "expires_unix_ms": 4102444800000
+      },
+      "expect": {
+        "ok": false,
+        "reason": "trailing_dot_or_space"
+      }
+    },
+    {
+      "name": "reject-root-separator",
+      "offer": {
+        "transfer_id": "0123456789abcdef0123456789abcdef",
+        "operation": "copy",
+        "payload": "files",
+        "layout": "single_root",
+        "root_name": "资料/子",
+        "top_level": [
+          "资料/子"
+        ],
+        "entries_estimate": 12,
+        "bytes_estimate": 1288490188,
+        "chunk_size": 4194304,
+        "created_unix_ms": 1790000000000,
+        "expires_unix_ms": 4102444800000
+      },
+      "expect": {
+        "ok": false,
+        "reason": "wrong_separator"
+      }
+    },
+    {
+      "name": "reject-chunk-too-small",
+      "offer": {
+        "transfer_id": "0123456789abcdef0123456789abcdef",
+        "operation": "copy",
+        "payload": "files",
+        "layout": "single_root",
+        "root_name": "资料",
+        "top_level": [
+          "资料"
+        ],
+        "entries_estimate": 12,
+        "bytes_estimate": 1288490188,
+        "chunk_size": 32768,
+        "created_unix_ms": 1790000000000,
+        "expires_unix_ms": 4102444800000
+      },
+      "expect": {
+        "ok": false,
+        "reason": "chunk_size_out_of_range"
+      }
+    },
+    {
+      "name": "reject-chunk-too-large",
+      "offer": {
+        "transfer_id": "0123456789abcdef0123456789abcdef",
+        "operation": "copy",
+        "payload": "files",
+        "layout": "single_root",
+        "root_name": "资料",
+        "top_level": [
+          "资料"
+        ],
+        "entries_estimate": 12,
+        "bytes_estimate": 1288490188,
+        "chunk_size": 8388608,
+        "created_unix_ms": 1790000000000,
+        "expires_unix_ms": 4102444800000
+      },
+      "expect": {
+        "ok": false,
+        "reason": "chunk_size_out_of_range"
+      }
+    },
+    {
+      "name": "reject-expired",
+      "offer": {
+        "transfer_id": "0123456789abcdef0123456789abcdef",
+        "operation": "copy",
+        "payload": "files",
+        "layout": "single_root",
+        "root_name": "资料",
+        "top_level": [
+          "资料"
+        ],
+        "entries_estimate": 12,
+        "bytes_estimate": 1288490188,
+        "chunk_size": 4194304,
+        "created_unix_ms": 1764900000000,
+        "expires_unix_ms": 1765000000000
+      },
+      "expect": {
+        "ok": false,
+        "reason": "offer_expired"
+      }
+    },
+    {
+      "name": "reject-too-many-entries",
+      "offer": {
+        "transfer_id": "0123456789abcdef0123456789abcdef",
+        "operation": "copy",
+        "payload": "files",
+        "layout": "single_root",
+        "root_name": "资料",
+        "top_level": [
+          "资料"
+        ],
+        "entries_estimate": 250000,
+        "bytes_estimate": 1288490188,
+        "chunk_size": 4194304,
+        "created_unix_ms": 1790000000000,
+        "expires_unix_ms": 4102444800000
+      },
+      "expect": {
+        "ok": false,
+        "reason": "too_many_entries"
+      }
+    }
+  ]
+}

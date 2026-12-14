@@ -26,6 +26,25 @@ public enum FileTransferFrameType {
     public static let chunkHeaderBytes = 44
 }
 
+/// Frame types introduced by `file-transfer/2`.
+///
+/// **Provisional numbers — do not rely on them until the contract owner rules.**
+/// `docs/file-transfer/08-contract-freeze.md` §2 and `06-direct-send-adr.md` §3.1 assign
+/// OFFER/OFFER_RESULT/MANIFEST_PART/MANIFEST_WINDOW_ACK/MANIFEST_END to types 16–20, but
+/// type 16 is already `PAIR_ACCEPTED` in this package (asserted by
+/// `FileTransferProtocolTests.testFrameNumbersMatchWindowsNotGo`) and in the Windows client.
+/// `docs/file-transfer/09-macos-implementation-prompt.md` §5.1 forbids reusing 16–20 before
+/// the owner decides between renumbering to 21–25 (option A) or mode-scoped sharing (option B).
+/// This implementation keeps v1 untouched and uses 21–25 so that no two meanings share a
+/// type byte; the conclusion report flags the conflict and asks for the ruling.
+public enum FileTransferFrameTypeV2 {
+    public static let offer: UInt8 = 21
+    public static let offerResult: UInt8 = 22
+    public static let manifestPart: UInt8 = 23
+    public static let manifestWindowAck: UInt8 = 24
+    public static let manifestEnd: UInt8 = 25
+}
+
 public struct FileTransferFrame: Sendable, Equatable {
     public let type: UInt8
     public let payload: Data

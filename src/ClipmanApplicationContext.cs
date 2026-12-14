@@ -130,6 +130,8 @@ namespace Clipman
                 PublishReceivedFiles, Program.WriteRuntimeLog, CurrentDeviceName);
             fileTransfer.PublishTextClipboard = PublishReceivedText;
             fileTransfer.PairRequestApprover = ApprovePairRequest;
+            fileTransfer.OfferApprover = new FileTransferOfferApprover(invoker, Program.WriteRuntimeLog);
+            fileTransfer.OpenReceivedFolder = OpenReceivedFolder;
             try
             {
                 fileTransfer.ApplySettings();
@@ -536,6 +538,7 @@ namespace Clipman
             settings.LastPreferencesTab = updated.LastPreferencesTab;
             settings.FileTransferEnabled = updated.FileTransferEnabled;
             settings.FileTransferAutoReceive = updated.FileTransferAutoReceive;
+            settings.FileTransferAllowUnpairedOffers = updated.FileTransferAllowUnpairedOffers;
             settings.FileTransferSyncText = updated.FileTransferSyncText;
             settings.FileTransferDiscoveryEnabled = updated.FileTransferDiscoveryEnabled;
             settings.FileTransferBroadcastToAll = updated.FileTransferBroadcastToAll;
@@ -556,6 +559,13 @@ namespace Clipman
                 }
             }
             store.SetMachineName(CurrentDeviceName());
+            if (settings.FileTransferAllowUnpairedOffers && !settings.FileTransferUnpairedHintShown)
+            {
+                // ADR-012.1: explain the choice once, and never flip the option back on by itself.
+                settings.FileTransferUnpairedHintShown = true;
+                settingsStore.Save(settings);
+                ShowUnpairedOfferHint();
+            }
             if (saveListPositionTurnedOff)
             {
                 settings.LastSelectedIndex = -1;
@@ -1869,6 +1879,54 @@ namespace Clipman
         private void SaveSettings()
         {
             settingsStore.Save(settings);
+        }
+
+        /// <summary>
+        /// Opens the folder a direct send landed in. Runs on the UI thread and only once per transfer:
+        /// the caller is the completion path, which fires a single time.
+        /// </summary>
+        private void OpenReceivedFolder(string path)
+        {
+            if (string.IsNullOrEmpty(path) || invoker == null || invoker.IsDisposed || !invoker.IsHandleCreated) return;
+            invoker.BeginInvoke(new Action(delegate
+            {
+                try
+                {
+                    var arguments = System.IO.File.Exists(path)
+                        ? "/select,\"" + path + "\""
+                        : "\"" + path + "\"";
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = "explorer.exe",
+                        Arguments = arguments,
+                        UseShellExecute = true
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Program.WriteRuntimeLog("Paxclip could not open the received folder: " + path, ex);
+                }
+            }));
+        }
+
+        /// <summary>
+        /// The one-time panel that explains what allowing unpaired offers means. It is not a modal
+        /// question: the setting is already on, and this only makes the consequence explicit.
+        /// </summary>
+        private void ShowUnpairedOfferHint()
+        {
+            try
+            {
+                using (var hint = new FileTransferUnpairedHintForm())
+                {
+                    hint.ShowDialog();
+                    if (hint.OpenSettings) ShowPreferences();
+                }
+            }
+            catch (Exception ex)
+            {
+                Program.WriteRuntimeLog("Paxclip could not show the unpaired direct-send note.", ex);
+            }
         }
 
         private void PlayLaunchStateSound()
