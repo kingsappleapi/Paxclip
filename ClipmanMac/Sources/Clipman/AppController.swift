@@ -37,6 +37,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 	private var fileTransferPairingWindow: FileTransferPairingWindowController?
 	private var fileTransferDevicesWindow: FileTransferDevicesWindowController?
 	private var fileTransferHistoryWindow: FileTransferHistoryWindowController?
+	private var fileTransferSendWindow: FileTransferSendWindowController?
 	/// Live receiver-side direct-send dialogs keyed by transfer id, plus the one-shot unpaired
 	/// guidance panel (ADR-012.1).
 	private var directSendDialogs: [String: FileTransferOfferDialog] = [:]
@@ -399,9 +400,65 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         }
     }
 
+    /// Explicit direct-send entry (ADR-008): the user picks the target device first, then the
+    /// files. The picker blocks an unpaired target while the unpaired switch is off and there is
+    /// never a silent fallback to the v1 clipboard path.
+    @objc private func showFileTransferSend(_ sender: Any?) {
+        let service = ensureFileTransferService()
+        if fileTransferSendWindow == nil {
+            fileTransferSendWindow = FileTransferSendWindowController(
+                service: service,
+                allowsUnpairedOffers: { [weak self] in self?.settings.fileTransferAllowUnpairedOffers == true },
+                onSend: { [weak self] urls, target in
+                    self?.runDirectSend(urls: urls, to: target)
+                }
+            )
+        }
+        presentManagedWindow(fileTransferSendWindow?.window) {
+            self.fileTransferSendWindow?.showWindow(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+
+    /// Runs one explicit direct send and reports the outcome in plain language. The service owns
+    /// the wire protocol and the history record; the UI only explains what happened.
+    private func runDirectSend(urls: [URL], to target: FileTransferSendTarget) {
+        guard settings.fileTransferEnabled else {
+            showInformationalAlert(
+                title: "File Transfer Is Off",
+                message: "Turn on “Enable cross-device file clipboard” in File transfer preferences before sending files."
+            )
+            return
+        }
+        RuntimeLogger.debug("Direct send requested.", details: "target=\(target.name) items=\(urls.count)")
+        Task { @MainActor [weak self] in
+            guard let self, let service = self.fileTransfer else { return }
+            let result = await service.queueDirectSend(urls: urls, deviceID: target.deviceID)
+            switch result.outcome {
+            case .completed:
+                self.showInformationalAlert(
+                    title: "Files Sent",
+                    message: "Sent \(urls.count) item(s) to \(target.name)."
+                )
+            case .declined:
+                self.showInformationalAlert(
+                    title: "Not Accepted",
+                    message: result.message.isEmpty ? "\(target.name) did not accept the files." : result.message
+                )
+            case .failed:
+                self.showInformationalAlert(
+                    title: "Could Not Send",
+                    message: result.message.isEmpty ? "The transfer to \(target.name) could not be completed." : result.message
+                )
+            }
+            self.fileTransferSendWindow?.refreshTargets()
+        }
+    }
+
     private func makeFileTransferMenu() -> NSMenu {
         let menu = NSMenu(title: "File Transfer")
         menu.addItem(mainMenuItem("Pair a Device...", action: #selector(showFileTransferPairing(_:))))
+        menu.addItem(mainMenuItem("Send Files to Device...", action: #selector(showFileTransferSend(_:))))
         menu.addItem(mainMenuItem("Manage Devices...", action: #selector(showFileTransferDevices(_:))))
         menu.addItem(mainMenuItem("Transfer History...", action: #selector(showFileTransferHistory(_:))))
         menu.addItem(.separator())
@@ -500,10 +557,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 			preferencesWindow?.window,
 			secretsWindow?.window,
 			syncRulesWindow?.window,
-			fileTransferPairingWindow?.window,
-			fileTransferDevicesWindow?.window,
-			fileTransferHistoryWindow?.window
-		].compactMap { $0 }
+		fileTransferPairingWindow?.window,
+		fileTransferDevicesWindow?.window,
+		fileTransferHistoryWindow?.window,
+		fileTransferSendWindow?.window
+	].compactMap { $0 }
 	}
 
 	private func scheduleEmptyActivationDismissal() {
