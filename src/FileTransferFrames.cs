@@ -39,6 +39,21 @@ namespace Clipman
         /// <summary>The other person approved the request; the proof exchange may start now.</summary>
         public const byte PairAccepted = 16;
 
+        // ---- file-transfer/2 ---------------------------------------------------------------
+        // 16-20 belong to v1 pairing, so the direct-send frames start at 21 (ADR-013). Renumbering
+        // them back into the v1 range would make one byte value mean two different things.
+
+        /// <summary>Sending device offers a selection; nothing beyond the estimates is sent yet.</summary>
+        public const byte Offer = 21;
+        /// <summary>Receiving device answers an offer: accepted plus a stable reason.</summary>
+        public const byte OfferResult = 22;
+        /// <summary>One manifest window: at most 512 entries and 1 MiB of JSON.</summary>
+        public const byte ManifestPart = 23;
+        /// <summary>The chunks this side already has inside the window that was just declared.</summary>
+        public const byte ManifestWindowAck = 24;
+        /// <summary>Exact counters plus the manifest-digest/2 of the whole entry table.</summary>
+        public const byte ManifestEnd = 25;
+
         public const int ChunkHeaderBytes = 44;
 
         public static void Write(Stream stream, byte type, byte[] payload)

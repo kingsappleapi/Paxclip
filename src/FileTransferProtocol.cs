@@ -11,6 +11,11 @@ namespace Clipman
     internal static class FileTransferProtocol
     {
         public const string ProtocolId = "file-transfer/1";
+        /// <summary>
+        /// Direct send. v1 keeps its own identifier and its own behaviour; only the frames in
+        /// <see cref="FileTransferFrames"/> 21-25 belong to this protocol (ADR-013).
+        /// </summary>
+        public const string ProtocolIdV2 = "file-transfer/2";
         public const int DefaultChunkSize = 4 * 1024 * 1024;
         public const int MinimumChunkSize = 64 * 1024;
         public const int MaximumChunkSize = 4 * 1024 * 1024;
@@ -24,6 +29,48 @@ namespace Clipman
         /// <summary>Marks a one-file manifest whose content is clipboard text, not a file to keep.</summary>
         public const string PayloadText = "text";
         public const string PayloadFiles = "files";
+
+        // ---- file-transfer/2 (direct send) -------------------------------------------------
+        // ADR-013 pinned the frame numbers, the window size and the pending-part suffix; do not
+        // "improve" any of these three without changing the contract branch and the vectors.
+
+        public const string ModeTransfer = "transfer";
+        public const string ModeOffer = "offer";
+        public const string CapabilityOffer = "offer";
+        public const string CapabilityDirectSave = "direct-save";
+        public const string CapabilityStreamManifest = "stream-manifest";
+        /// <summary>Memory index ceiling for the entry table (ADR-003, ADR §3.8).</summary>
+        public const int MaximumEntriesV2 = 200000;
+        /// <summary>A manifest window never exceeds 512 entries (ADR-003).</summary>
+        public const int ManifestWindowMaximumEntries = 512;
+        /// <summary>
+        /// A manifest window also never exceeds the 1 MiB control-frame ceiling; ADR-013 refused a
+        /// larger exception so the v1 read path keeps its constant.
+        /// </summary>
+        public const int ManifestWindowMaximumBytes = MaximumControlBytes;
+        /// <summary>Offers older than this are refused as offer_expired (ADR-009).</summary>
+        public const int OfferTtlMilliseconds = 60000;
+        /// <summary>The sender gives the receiver this long to answer an offer (ADR-009).</summary>
+        public const int OfferWaitMilliseconds = 120000;
+        /// <summary>How long the receiver keeps the decision dialog alive between PINGs (ADR-009).</summary>
+        public const int OfferKeepAliveMilliseconds = 15000;
+        public const int OfferPendingLimit = 2;
+        public const int OfferRateLimitCount = 3;
+        public const int OfferRateLimitWindowMilliseconds = 60000;
+        /// <summary>Free space kept in reserve on the destination volume (ADR-005).</summary>
+        public const long DiskHeadroomBytes = 256L * 1024L * 1024L;
+        /// <summary>How often the free-space check repeats during a direct transfer (ADR-005).</summary>
+        public const long DiskRecheckBytes = 64L * 1024L * 1024L;
+        /// <summary>
+        /// Pending-part suffix. ADR-013 keeps the v1 spelling so half-received files stay resumable.
+        /// </summary>
+        public const string PartSuffix = ".clipvault-part";
+
+        public static string[] Capabilities()
+        {
+            return new[] { CapabilityOffer, CapabilityDirectSave, CapabilityStreamManifest };
+        }
+
         public const string ServiceType = "_clipman-file._tcp";
         public const string ServiceDomain = "local";
         /// <summary>Standard mDNS multicast group and port. Responders only answer on 5353, so the
@@ -98,6 +145,21 @@ namespace Clipman
         public static FileTransferLimits Default()
         {
             return new FileTransferLimits();
+        }
+
+        /// <summary>
+        /// Limits for the direct-send path. Byte and file-count ceilings are deliberately absent: a
+        /// direct transfer is bounded by the destination volume, not by a Paxclip constant (ADR-005).
+        /// The entry ceiling is the in-memory index limit (ADR-003).
+        /// </summary>
+        public static FileTransferLimits V2()
+        {
+            var limits = new FileTransferLimits();
+            limits.MaximumEntries = FileTransferProtocol.MaximumEntriesV2;
+            limits.MaximumFiles = FileTransferProtocol.MaximumEntriesV2;
+            limits.MaximumFileBytes = long.MaxValue;
+            limits.MaximumTransferBytes = long.MaxValue;
+            return limits;
         }
     }
 }
