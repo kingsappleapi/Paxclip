@@ -211,6 +211,13 @@ public struct FileTransferManifest: Sendable, Equatable {
         return manifest
     }
 
+    /// The shared refusal copy for the two entry-count limits (ADR-012.4): it names the real
+    /// constraint (item count, not size) and offers both workarounds — compress into one archive,
+    /// or send per subfolder in batches.
+    private static func tooManyAdvice(count: Int, limit: Int, noun: String) -> String {
+        "This selection has \(count) \(noun), over the \(limit)-\(noun) limit for one direct send. Compress them into a single archive first, or send them in batches by subfolder."
+    }
+
     /// Mirrors `TryValidate`: returns nil on success, otherwise the stable
     /// reason and a user-facing message, in that order.
     public func validate(
@@ -234,10 +241,10 @@ public struct FileTransferManifest: Sendable, Equatable {
             return ("empty_manifest", "There was nothing to copy.")
         }
         if entries.count > limits.maximumEntries {
-            return ("too_many_entries", "This selection has more items than Paxclip can transfer at once.")
+            return ("too_many_entries", Self.tooManyAdvice(count: entries.count, limit: limits.maximumEntries, noun: "items"))
         }
         if totalFiles > limits.maximumFiles {
-            return ("too_many_files", "This selection has more files than Paxclip can transfer at once.")
+            return ("too_many_files", Self.tooManyAdvice(count: totalFiles, limit: limits.maximumFiles, noun: "files"))
         }
         if totalBytes > limits.maximumTransferBytes {
             return ("transfer_too_large", "This selection is larger than the configured transfer limit.")

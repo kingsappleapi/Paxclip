@@ -16,7 +16,8 @@ extension ClipmanSettings {
             cacheMaxBytes: fileTransferCacheMaxBytes,
             retentionHours: fileTransferRetentionHours,
             maxConcurrentTransfers: fileTransferMaxConcurrentTransfers,
-            listenPort: fileTransferListenPort
+            listenPort: fileTransferListenPort,
+            allowUnpairedOffers: fileTransferAllowUnpairedOffers
         )
     }
 }

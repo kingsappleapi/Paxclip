@@ -17,6 +17,9 @@ final class FileTransferSettingsTests: XCTestCase {
         XCTAssertEqual(settings.fileTransferRetentionHours, 24)
         XCTAssertEqual(settings.fileTransferMaxConcurrentTransfers, 2)
         XCTAssertEqual(settings.fileTransferListenPort, 0)
+        // ADR-008/ADR-012.1: the unpaired delivery surface and its one-shot hint stay off.
+        XCTAssertFalse(settings.fileTransferAllowUnpairedOffers)
+        XCTAssertFalse(settings.fileTransferUnpairedHintShown)
 
         let configuration = settings.fileTransferConfiguration
         XCTAssertFalse(configuration.enabled)
@@ -26,6 +29,7 @@ final class FileTransferSettingsTests: XCTestCase {
         XCTAssertEqual(configuration.cacheMaxBytes, 5 * 1024 * 1024 * 1024)
         XCTAssertEqual(configuration.retentionHours, 24)
         XCTAssertEqual(configuration.maxConcurrentTransfers, 2)
+        XCTAssertFalse(configuration.allowUnpairedOffers)
     }
 
     func testOldSettingsWithoutFileTransferKeysDecodeWithDefaults() throws {
@@ -38,6 +42,8 @@ final class FileTransferSettingsTests: XCTestCase {
         XCTAssertTrue(settings.fileTransferSyncText)
         XCTAssertEqual(settings.fileTransferRetentionHours, 24)
         XCTAssertEqual(settings.fileTransferMaxConcurrentTransfers, 2)
+        XCTAssertFalse(settings.fileTransferAllowUnpairedOffers)
+        XCTAssertFalse(settings.fileTransferUnpairedHintShown)
     }
 
     func testPersistedValuesRoundTripAndClamp() throws {
@@ -51,6 +57,8 @@ final class FileTransferSettingsTests: XCTestCase {
         settings.fileTransferRetentionHours = -5
         settings.fileTransferMaxConcurrentTransfers = 99
         settings.fileTransferListenPort = 100_000
+        settings.fileTransferAllowUnpairedOffers = true
+        settings.fileTransferUnpairedHintShown = true
 
         let data = try JSONEncoder().encode(settings)
         let decoded = try JSONDecoder().decode(ClipmanSettings.self, from: data)
@@ -63,10 +71,24 @@ final class FileTransferSettingsTests: XCTestCase {
         XCTAssertEqual(decoded.fileTransferRetentionHours, 1)
         XCTAssertEqual(decoded.fileTransferMaxConcurrentTransfers, 4)
         XCTAssertEqual(decoded.fileTransferListenPort, 65_535)
+        XCTAssertTrue(decoded.fileTransferAllowUnpairedOffers)
+        XCTAssertTrue(decoded.fileTransferUnpairedHintShown)
 
         let configuration = decoded.fileTransferConfiguration
         XCTAssertTrue(configuration.enabled)
         XCTAssertFalse(configuration.autoReceive)
         XCTAssertTrue(configuration.broadcastToAll)
+        XCTAssertTrue(configuration.allowUnpairedOffers)
+    }
+
+    /// Acceptance #9: marking the one-shot hint as seen never changes the unpaired switch.
+    func testHintShownFlagNeverTogglesTheUnpairedSwitch() throws {
+        var settings = ClipmanSettings.defaults(applicationSupport: supportURL)
+        let before = settings.fileTransferAllowUnpairedOffers
+        settings.fileTransferUnpairedHintShown = true
+        let data = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(ClipmanSettings.self, from: data)
+        XCTAssertTrue(decoded.fileTransferUnpairedHintShown)
+        XCTAssertEqual(decoded.fileTransferAllowUnpairedOffers, before)
     }
 }

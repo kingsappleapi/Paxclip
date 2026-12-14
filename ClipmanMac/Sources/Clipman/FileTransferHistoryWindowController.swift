@@ -175,6 +175,8 @@ final class FileTransferHistoryWindowController: NSWindowController, NSTableView
     private static func stateLabel(_ wire: String) -> String {
         switch FileTransferTaskState.parse(wire) {
         case .created: return "Waiting"
+        case .offered: return "Waiting for answer"
+        case .declined: return "Declined"
         case .manifestSent: return "Contacting device"
         case .accepted: return "Accepted"
         case .transferring: return "Transferring"
