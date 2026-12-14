@@ -34,7 +34,7 @@ final class EmbeddedImagePasteboardFile {
 
     private static var rootDirectory: URL {
         FileManager.default.temporaryDirectory
-            .appendingPathComponent("ClipVault Clipboard Files", isDirectory: true)
+            .appendingPathComponent("Paxclip Clipboard Files", isDirectory: true)
     }
 
     private static func validCapturedDate(_ capturedUnixMs: Int64?, now: Date = Date()) -> Date? {

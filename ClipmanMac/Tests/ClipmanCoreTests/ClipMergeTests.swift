@@ -45,7 +45,7 @@ final class ClipMergeTests: XCTestCase {
         XCTAssertTrue(detector.observe(text("B", source: "Thunderbird", changeIdentifier: 31), nowMilliseconds: 2250, enabled: true, windowMilliseconds: 1000, deliberate: false).suppressDuplicate)
         XCTAssertTrue(detector.observe(text("B", source: "Thunderbird", changeIdentifier: 32), nowMilliseconds: 2800, enabled: true, windowMilliseconds: 1000, deliberate: false).shouldMerge)
 
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ClipVaultCutMerge-\(UUID().uuidString)")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("PaxclipCutMerge-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let oldURL = directory.appendingPathComponent("old.txt")

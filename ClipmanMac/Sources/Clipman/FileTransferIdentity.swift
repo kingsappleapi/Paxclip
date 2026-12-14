@@ -37,7 +37,7 @@ enum FileTransferIdentityError: Error, LocalizedError {
 /// (`kSecClassKey`) and the certificate DER is stored as a generic password
 /// item through the existing `KeychainPasswordStore` service convention.
 final class FileTransferKeychainStore: FileTransferIdentityKeyStoring {
-    private let certificateStore = KeychainPasswordStore(service: "ClipVault.filetransfer.identity")
+    private let certificateStore = KeychainPasswordStore(service: "Paxclip.filetransfer.identity")
 
     func privateKey(tag: Data) throws -> SecKey? {
         let query: [String: Any] = [

@@ -19,7 +19,7 @@ final class MacReleaseAssetSelectorTests: XCTestCase {
             "Paxclip-macOS-Intel-3.1.5.zip"
         )
         XCTAssertNil(MacReleaseAssetSelector.preferredName(
-            in: ["Paxclip-macOS-3.1.5.zip", "ClipVaultMac-3.1.5.zip"],
+            in: ["Paxclip-macOS-3.1.5.zip", "PaxclipMac-3.1.5.zip"],
             version: "3.1.5",
             architecture: .intel
         ))
@@ -36,7 +36,7 @@ final class MacReleaseAssetSelectorTests: XCTestCase {
     func testFetchesReleaseAssetsWhenEmbeddedListIsStale() async throws {
         var fetchCount = 0
         let selected = try await MacReleaseAssetSelector.preferredAsset(
-            in: ["ClipVault-3.1.5.zip"],
+            in: ["Paxclip-3.1.5.zip"],
             name: \.self,
             version: "3.1.5",
             architecture: .intel

@@ -14,7 +14,7 @@ enum RuntimeLogger {
 
     static var logURL: URL {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("ClipVault", isDirectory: true)
+            .appendingPathComponent("Paxclip", isDirectory: true)
         return support.appendingPathComponent("Logs", isDirectory: true)
             .appendingPathComponent("Runtime.log")
     }

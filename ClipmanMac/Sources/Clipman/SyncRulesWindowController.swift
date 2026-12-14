@@ -4,7 +4,7 @@ import ClipmanCore
 
 /// The sync rules editor of `sync-rules-spec.md` sections 3 and 4: the global
 /// switch, the channel list with its routes, and the per-device subscription
-/// list. A document written by a newer ClipVault is shown but never edited here.
+/// list. A document written by a newer Paxclip is shown but never edited here.
 @MainActor
 final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource, NSTableViewDelegate {
     private let store: ClipStore

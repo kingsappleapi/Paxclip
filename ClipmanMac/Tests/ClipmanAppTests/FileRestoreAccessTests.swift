@@ -62,7 +62,7 @@ final class FileRestoreAccessTests: XCTestCase {
     private func withFixture(_ body: (URL) throws -> Void) throws {
         let parent = ProcessInfo.processInfo.environment["CLIPMAN_TEST_TEMP"].map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.temporaryDirectory
-        let root = parent.appendingPathComponent("ClipVaultFileAccess-\(UUID().uuidString)")
+        let root = parent.appendingPathComponent("PaxclipFileAccess-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         try body(root)

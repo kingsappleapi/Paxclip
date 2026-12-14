@@ -2,17 +2,17 @@ import Foundation
 import Security
 
 final class KeychainPasswordStore {
-    /// Services used before the Clipman → ClipVault rename. Items saved by an
+    /// Services used before the Clipman → Paxclip rename. Items saved by an
     /// older install are still readable, and reading one re-saves it under the
     /// current service so the fallback only has to happen once.
     private static let legacyServiceNames = [
-        "ClipVault.clipdb.password": "Clipman.clipdb.password",
-        "ClipVault.server.token": "Clipman.server.token"
+        "Paxclip.clipdb.password": "Clipman.clipdb.password",
+        "Paxclip.server.token": "Clipman.server.token"
     ]
 
     private let service: String
 
-    init(service: String = "ClipVault.clipdb.password") {
+    init(service: String = "Paxclip.clipdb.password") {
         self.service = service
     }
 

@@ -16,7 +16,7 @@ private let f1KeyEquivalent = String(UnicodeScalar(NSF1FunctionKey)!)
 final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, ClipStoreDelegate, FileHistoryStoreDelegate, ClipboardMonitorDelegate, HistoryWindowControllerDelegate, PreferencesWindowControllerDelegate, SecretsWindowControllerDelegate {
     private let settingsStore = SettingsStore()
     private let keychain = KeychainPasswordStore()
-    private let serverTokenKeychain = KeychainPasswordStore(service: "ClipVault.server.token")
+    private let serverTokenKeychain = KeychainPasswordStore(service: "Paxclip.server.token")
     private let monitor = ClipboardMonitor()
     private var clipMergeDetector = ClipMergeDetector()
     private let hotkeys = HotkeyManager()

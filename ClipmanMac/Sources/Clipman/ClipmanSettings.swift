@@ -241,7 +241,7 @@ struct ClipmanSettings: Codable, Equatable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let fallback = ClipmanSettings.defaults(applicationSupport: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!.appendingPathComponent("ClipVault", isDirectory: true))
+        let fallback = ClipmanSettings.defaults(applicationSupport: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!.appendingPathComponent("Paxclip", isDirectory: true))
         machineName = try container.decodeIfPresent(String.self, forKey: .machineName) ?? fallback.machineName
         deviceName = try container.decodeIfPresent(String.self, forKey: .deviceName) ?? machineName
         databasePath = try container.decodeIfPresent(String.self, forKey: .databasePath) ?? fallback.databasePath

@@ -645,19 +645,19 @@ final class HistoryWindow: NSWindow {
     var onHide: (() -> Void)?
 
     override func keyDown(with event: NSEvent) {
-        if handleClipVaultShortcut(event) { return }
+        if handlePaxclipShortcut(event) { return }
         if handleWindowCommand(event) { return }
         super.keyDown(with: event)
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if handleClipVaultShortcut(event) { return true }
+        if handlePaxclipShortcut(event) { return true }
         if handleListNavigationShortcut(event) { return true }
         if handleFunctionKeyShortcut(event) { return true }
         return super.performKeyEquivalent(with: event)
     }
 
-    private func handleClipVaultShortcut(_ event: NSEvent) -> Bool {
+    private func handlePaxclipShortcut(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
         if let digitIndex = Self.digitIndex(for: event.keyCode) {
 			if modifiers == [.control] {

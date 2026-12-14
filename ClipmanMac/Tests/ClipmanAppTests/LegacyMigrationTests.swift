@@ -7,7 +7,7 @@ final class LegacyMigrationTests: XCTestCase {
 
     override func setUpWithError() throws {
         root = fileManager.temporaryDirectory
-            .appendingPathComponent("ClipVaultLegacyMigration-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("PaxclipLegacyMigration-\(UUID().uuidString)", isDirectory: true)
         try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
     }
 
@@ -18,7 +18,7 @@ final class LegacyMigrationTests: XCTestCase {
     }
 
     func testMovesLegacyFolderAndRenamesHistoryDatabase() throws {
-        let support = root.appendingPathComponent("ClipVault", isDirectory: true)
+        let support = root.appendingPathComponent("Paxclip", isDirectory: true)
         let legacy = root.appendingPathComponent("Clipman", isDirectory: true)
         try fileManager.createDirectory(at: legacy, withIntermediateDirectories: true)
 
@@ -48,7 +48,7 @@ final class LegacyMigrationTests: XCTestCase {
     }
 
     func testRenamesHistoryDatabaseInTheConfiguredDataFolder() throws {
-        let support = root.appendingPathComponent("ClipVault", isDirectory: true)
+        let support = root.appendingPathComponent("Paxclip", isDirectory: true)
         let shared = root.appendingPathComponent("Shared", isDirectory: true)
         try fileManager.createDirectory(at: support, withIntermediateDirectories: true)
         try fileManager.createDirectory(at: shared, withIntermediateDirectories: true)
@@ -69,8 +69,8 @@ final class LegacyMigrationTests: XCTestCase {
         XCTAssertEqual(settings["databasePath"] as? String, migratedDatabase.path)
     }
 
-    func testAdoptsHistoryWhenClipVaultFolderWasAlreadyCreated() throws {
-        let support = root.appendingPathComponent("ClipVault", isDirectory: true)
+    func testAdoptsHistoryWhenPaxclipFolderWasAlreadyCreated() throws {
+        let support = root.appendingPathComponent("Paxclip", isDirectory: true)
         let legacy = root.appendingPathComponent("Clipman", isDirectory: true)
         try fileManager.createDirectory(at: support, withIntermediateDirectories: true)
         try fileManager.createDirectory(at: legacy, withIntermediateDirectories: true)
@@ -90,7 +90,7 @@ final class LegacyMigrationTests: XCTestCase {
     }
 
     func testMarkerPreventsASecondRun() throws {
-        let support = root.appendingPathComponent("ClipVault", isDirectory: true)
+        let support = root.appendingPathComponent("Paxclip", isDirectory: true)
         let legacy = root.appendingPathComponent("Clipman", isDirectory: true)
         try fileManager.createDirectory(at: support, withIntermediateDirectories: true)
         try fileManager.createDirectory(at: legacy, withIntermediateDirectories: true)

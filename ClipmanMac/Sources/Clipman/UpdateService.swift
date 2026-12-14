@@ -112,7 +112,7 @@ final class UpdateService {
         let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            throw NSError(domain: "ClipVaultUpdate", code: 2, userInfo: [
+            throw NSError(domain: "PaxclipUpdate", code: 2, userInfo: [
                 NSLocalizedDescriptionKey: "GitHub could not provide the release assets. Try again later."
             ])
         }
@@ -193,9 +193,9 @@ final class UpdateService {
         try fileManager.copyItem(at: zipURL, to: copiedZip)
         try run("/usr/bin/ditto", arguments: ["-x", "-k", copiedZip.path, extract.path])
 
-        let stagedApp = findClipVaultApp(in: extract)
+        let stagedApp = findPaxclipApp(in: extract)
         guard let stagedApp else {
-            throw NSError(domain: "ClipVaultUpdate", code: 1, userInfo: [NSLocalizedDescriptionKey: "The update ZIP did not contain Paxclip.app."])
+            throw NSError(domain: "PaxclipUpdate", code: 1, userInfo: [NSLocalizedDescriptionKey: "The update ZIP did not contain Paxclip.app."])
         }
 
         try validateUpdate(of: stagedApp, architecture: .current)
@@ -264,7 +264,7 @@ final class UpdateService {
         // Foundation reads Mach-O architecture metadata without developer tools
         // or executing the downloaded app (including Intel apps on Apple Silicon).
         guard let supported = Bundle(url: appURL)?.executableArchitectures, !supported.isEmpty else {
-            throw NSError(domain: "ClipVaultUpdate", code: 3, userInfo: [
+            throw NSError(domain: "PaxclipUpdate", code: 3, userInfo: [
                 NSLocalizedDescriptionKey: "The update does not contain a readable Mac executable. The installed Paxclip app has not been changed."
             ])
         }
@@ -274,7 +274,7 @@ final class UpdateService {
         case .intel: required = NSBundleExecutableArchitectureX86_64
         }
         guard supported.contains(where: { $0.intValue == required }) else {
-            throw NSError(domain: "ClipVaultUpdate", code: 4, userInfo: [
+            throw NSError(domain: "PaxclipUpdate", code: 4, userInfo: [
                 NSLocalizedDescriptionKey: "The update does not support this Mac's processor (\(architecture.machOName)). The installed Paxclip app has not been changed. Download the matching Mac package from Version History."
             ])
         }
@@ -288,7 +288,7 @@ final class UpdateService {
         )
     }
 
-    private func findClipVaultApp(in folder: URL) -> URL? {
+    private func findPaxclipApp(in folder: URL) -> URL? {
         guard let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey]) else {
             return nil
         }
@@ -305,7 +305,7 @@ final class UpdateService {
         try process.run()
         process.waitUntilExit()
         guard process.terminationStatus == 0 else {
-            throw NSError(domain: "ClipVaultUpdate", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: "\(executable) failed with exit code \(process.terminationStatus)."])
+            throw NSError(domain: "PaxclipUpdate", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: "\(executable) failed with exit code \(process.terminationStatus)."])
         }
     }
 

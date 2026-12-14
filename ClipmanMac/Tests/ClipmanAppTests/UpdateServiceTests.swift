@@ -20,7 +20,7 @@ final class UpdateServiceTests: XCTestCase {
     @MainActor private func exerciseInstaller(failure: String?) throws {
         let temporary = ProcessInfo.processInfo.environment["CLIPMAN_TEST_TEMP"].map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.temporaryDirectory
-        let root = temporary.appendingPathComponent("ClipVaultUpdateTests-\(UUID().uuidString)").appendingPathComponent("Owner's update")
+        let root = temporary.appendingPathComponent("PaxclipUpdateTests-\(UUID().uuidString)").appendingPathComponent("Owner's update")
         let target = root.appendingPathComponent("Applications/Paxclip.app")
         let staging = root.appendingPathComponent("staging")
         let source = staging.appendingPathComponent("extract/Paxclip.app")
@@ -138,7 +138,7 @@ final class UpdateServiceTests: XCTestCase {
     private func makeApp(architectures: [MacReleaseAssetSelector.Architecture]) throws -> URL {
         let temporary = ProcessInfo.processInfo.environment["CLIPMAN_TEST_TEMP"].map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.temporaryDirectory
-        let root = temporary.appendingPathComponent("ClipVaultUpdateTests-\(UUID().uuidString)")
+        let root = temporary.appendingPathComponent("PaxclipUpdateTests-\(UUID().uuidString)")
         let app = root.appendingPathComponent("Paxclip.app")
         let executables = app.appendingPathComponent("Contents/MacOS")
         try FileManager.default.createDirectory(at: executables, withIntermediateDirectories: true)

@@ -4,7 +4,7 @@ import XCTest
 @testable import Paxclip
 
 final class FileTransferSettingsTests: XCTestCase {
-    private let supportURL = URL(fileURLWithPath: "/tmp/Paxclip-Tests/ClipVault", isDirectory: true)
+    private let supportURL = URL(fileURLWithPath: "/tmp/Paxclip-Tests/Paxclip", isDirectory: true)
 
     func testDefaultsMapToServiceConfiguration() {
         let settings = ClipmanSettings.defaults(applicationSupport: supportURL)

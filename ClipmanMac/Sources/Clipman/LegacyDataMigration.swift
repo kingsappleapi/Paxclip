@@ -1,6 +1,6 @@
 import Foundation
 
-/// One-time migration from the pre-rename Clipman on-disk layout to ClipVault.
+/// One-time migration from the pre-rename Clipman on-disk layout to Paxclip.
 ///
 /// Renaming the product changed three persistent identities at the same time:
 /// the Application Support folder, the default history database file name, and

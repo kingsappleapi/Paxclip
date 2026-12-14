@@ -220,7 +220,7 @@ final class ClipboardMonitor: @unchecked Sendable {
             )
             return
         }
-        if !deliberate && isClipVaultForegroundApplication() {
+        if !deliberate && isPaxclipForegroundApplication() {
             lastClipboardDiagnostic = clipboardDiagnostic(
                 result: "Skipped because Paxclip itself was the foreground application.",
                 appDiagnostic: appDiagnostic,
@@ -515,7 +515,7 @@ final class ClipboardMonitor: @unchecked Sendable {
         }
     }
 
-    private func isClipVaultForegroundApplication() -> Bool {
+    private func isPaxclipForegroundApplication() -> Bool {
         NSWorkspace.shared.frontmostApplication?.processIdentifier == NSRunningApplication.current.processIdentifier
     }
 

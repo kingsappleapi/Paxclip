@@ -10,7 +10,7 @@ final class SettingsStore {
 
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("ClipVault", isDirectory: true)
+            .appendingPathComponent("Paxclip", isDirectory: true)
         LegacyDataMigration.run(applicationSupportURL: support, log: { RuntimeLogger.write($0) })
         applicationSupportURL = support
         machine = Host.current().localizedName ?? ProcessInfo.processInfo.hostName
