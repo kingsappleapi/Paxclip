@@ -25,12 +25,14 @@
 | 项 | 冻结内容 | 载体 |
 | --- | --- | --- |
 | 协议号 | `file-transfer/2`；v1 的 `file-transfer/1` 行为不变 | ADR §3.2 |
-| 帧号与方向 | 16 `OFFER`→ / 17 `OFFER_RESULT`← / 18 `MANIFEST_PART`→ / 19 `MANIFEST_WINDOW_ACK`← / 20 `MANIFEST_END`→ | ADR §3.1 |
+| 帧号与方向 | 21 `OFFER`→ / 22 `OFFER_RESULT`← / 23 `MANIFEST_PART`→ / 24 `MANIFEST_WINDOW_ACK`← / 25 `MANIFEST_END`→ | ADR §3.1 |
 | `HELLO` 字段 | `protocol`、`mode`（`offer`）、`device_id`、`device_name`、`transfer_id`；`HELLO_ACK` 增加 `capabilities` 数组 | ADR §3.2 |
 | `OFFER` 字段 | `transfer_id`、`operation`（固定 `copy`）、`payload`、`layout`、`root_name`、`top_level`（数组）、`entries_estimate`、`bytes_estimate`、`chunk_size`、`created_unix_ms`、`expires_unix_ms`；两个 `*_estimate` 允许 `null` | `offer-cases.json` 的 `defaults` |
 | `payload` 枚举 | 只允许 `files`；缺失按 `files`；其他值 → `payload_not_supported` | `offer-cases.json` |
 | 清单摘要 | `manifest-digest/2`：`<index> US <path> US <type> US <size> US <is_dir ? "" : modified_unix>`，行间 U+000A，SHA-256 小写十六进制；**序号在整张表内连续** | `stream-manifest-cases.json` 的 `digest_algorithm` |
 | 分块帧 | `CHUNK_DATA` 44 字节头部（`entry|chunk|len|sha256`）与每块 SHA-256 校验不变 | `01-protocol.md §4.1` |
+| 清单窗口 | ≤512 条目且 ≤1 MiB；逐窗口回 ACK | ADR-013 |
+| 分片后缀 | `.clipvault-part`，v2 不新增后缀 | ADR-013 |
 | 状态机 | 新增 `OFFERED`、`DECLINED`；`COMPLETED` 仅在 `delivery=direct` 时是终态 | ADR §3.7 |
 | 限额 | 字节无人工上限；条目 200,000；块 4 MiB；路径沿用 v1 | ADR §3.8 |
 | 超时 | 报价 60 秒 / 等待 120 秒 / 弹窗期每 15 秒 PING | ADR §3.7、ADR-009 |
@@ -97,5 +99,5 @@ main
 
 1. **窗口 ACK 必须逐窗口回**：发送端靠它释放窗口内存，攒批会让发送端在大目录上失控。
 2. **只接受已声明条目的块**：窗口外或未声明的 `entry_index` → `chunk_before_declaration`，不做"宽容处理"。
-3. **滚动摘要比对在 `ENTRY_COMPLETE`**：晚于块落盘、早于 `*.clipman-part` 改名；顺序颠倒会让半成品出现在最终文件名下。
+3. **滚动摘要比对在 `ENTRY_COMPLETE`**：晚于块落盘、早于 `*.clipvault-part` 改名；顺序颠倒会让半成品出现在最终文件名下。
 4. **拒绝路径不建任何目录**：`OFFER_RESULT{accepted:false}` 之后 B 侧磁盘必须零变化（验收断言里有这一条）。

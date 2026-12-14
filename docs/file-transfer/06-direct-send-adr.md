@@ -52,7 +52,7 @@
 **决策**
 
 - `HELLO.protocol = "file-transfer/2"`，`mode = "offer"`；新接收端**同时**接受 `file-transfer/1`（走原样 v1 代码路径）与 `file-transfer/2`。
-- v1 的帧 1–15 语义一字不改；v2 只新增帧 16–20。
+- v1 的帧 1–15 语义一字不改；v2 只新增帧 21–25（16–20 在 v1 已被 `PAIR_ACCEPTED` 与配对结果占用，v2 不得复用）。
 - 旧接收端收到 `protocol: file-transfer/2` 会在 `FileTransferHello.FromJson` 直接返回 `unsupported_protocol`（`src/FileTransferSession.cs:143-148`），即**握手期干净拒绝**，不会产生半个任务目录。
 - 新发送端向旧设备直传时会看到 `unsupported_protocol`，映射为可读提示"对方版本不支持直传"。
 - mDNS TXT 增加 `cap=offer`；旧客户端忽略未知键。发送端选路顺序：TXT 声明 `cap=offer` → 尝试 v2；无声明或 v2 被拒 → 仅提示，**不静默降级为 v1 自动接收**（降级会把"用户没点保存"变成"已经在传"）。
@@ -74,11 +74,11 @@
 
 1. A 连接并 `HELLO{protocol:file-transfer/2, mode:"offer"}`。
 2. B 回 `HELLO_ACK{ok:true, capabilities:["offer","direct-save","stream-manifest"]}`（不表示接受，只表示"我听懂你要报价"）。
-3. A 发 `OFFER`（帧 16）：顶层名称、布局、条目数估算、字节数估算、分块大小、有效期。
+3. A 发 `OFFER`（帧 21）：顶层名称、布局、条目数估算、字节数估算、分块大小、有效期。
 4. B 弹窗（三按钮，见 ADR-012.2）：「保存」或「保存并打开文件夹」→ 选择落点目录 → `OFFER_RESULT{accepted:true}`；「拒绝」→ `{accepted:false, reason:"user_declined"}` 并关闭连接。两个接受按钮的唯一差别是**完成后是否自动打开落点文件夹**，协议上没有任何区别。
 5. 只有收到 `accepted:true` 之后，A 才允许发送清单窗口与任何 `CHUNK_DATA`。
 
-**不变量（必须写进测试）**：B 未回 `OFFER_RESULT{accepted:true}` 之前，A 侧 `bytes_sent` 恒为 0；B 侧磁盘上不得出现任何 `.clipman-part`。
+**不变量（必须写进测试）**：B 未回 `OFFER_RESULT{accepted:true}` 之前，A 侧 `bytes_sent` 恒为 0；B 侧磁盘上不得出现任何 `.clipvault-part`。
 
 **被否决**
 
@@ -99,7 +99,7 @@
 
 - 报价阶段的扫描**只做 `stat`**：文件名、类型、大小、修改时间、条目数。绝不读取内容。
 - 报价`bytes_estimate` 允许为 `null`（权限不足的子树、网络盘延迟过高时），UI 显示"大小未知"。
-- 接受后，发送端**按目录深度优先遍历**，每攒够一个**窗口**（默认 ≤ 512 条目 且 ≤ 8 MiB JSON）就发 `MANIFEST_PART`，随即推送该窗口内文件的块，再发下一个窗口。
+- 接受后，发送端**按目录深度优先遍历**，每攒够一个**窗口**（默认 ≤ 512 条目 且 ≤ 1 MiB JSON（控制帧上限，ADR-013））就发 `MANIFEST_PART`，随即推送该窗口内文件的块，再发下一个窗口。
 - 接收端每窗口回 `MANIFEST_WINDOW_ACK`（帧 19），带该窗口内"已收块"清单，使发送端能立刻跳过续传块，而**不必等全表扫完**。
 - 最后一个窗口后发 `MANIFEST_END`（帧 20）：精确 `total_files` / `total_directories` / `total_bytes` / `windows` / `manifest_digest`。接收端在此刻做 v1 同款计数一致性校验。
 - 条目表**只追加**：父目录必须先于子项声明（沿用 v1 的 `parent_directory_missing` 规则，`src/FileTransferManifestRules.cs:147-160`）。窗口内出现未声明父目录 → `parent_directory_missing`，立即中止。
@@ -173,11 +173,11 @@
 **决策**
 
 - 弹窗按钮语义：**「保存」→ 目标路径选择 → 开始传输**。会话结束后文件就在用户选的位置，**不进剪贴板缓存**（`FileTransferCache` 完全不参与直传路径），也**不自动写剪贴板**。
-- 「保存并打开文件夹」（ADR-012.2）：与「保存」走完全相同的路径与协议，唯一差别是**传输到达 `COMPLETED` 后**打开资源管理器并定位到落点。传输中、校验中都不打开——不让用户对着 `*.clipman-part` 操作。
+- 「保存并打开文件夹」（ADR-012.2）：与「保存」走完全相同的路径与协议，唯一差别是**传输到达 `COMPLETED` 后**打开资源管理器并定位到落点。传输中、校验中都不打开——不让用户对着 `*.clipvault-part` 操作。
 - 单文件报价 → 走"另存为"（带文件名）；单根目录或多顶层项 → 走"选择文件夹"，落点 = `<选定目录>/<root_name>`。
 - 根名冲突：**不合并、不覆盖**。若 `<选定目录>/<root_name>` 已存在，追加 ` (2)`、` (3)`…，并在对话框里显示最终落点全路径，让用户当场看见。
 - 直传任务的终态是 `COMPLETED`（**不是** `CLIPBOARD_READY`）。任务记录新增 `delivery: "clipboard" | "direct"` 维度，`IsTerminal` 按 delivery 判定（`src/FileTransferStates.cs:76-82`）。
-- 失败/取消留下的 `*.clipman-part` 记入 `file-transfer-pending.json`，保留期内可续传，过期由清理器删除；「活动」窗口提供"清理未完成的分片"。
+- 失败/取消留下的 `*.clipvault-part` 记入 `file-transfer-pending.json`，保留期内可续传，过期由清理器删除；「活动」窗口提供"清理未完成的分片"。
 
 **被否决**
 
@@ -318,6 +318,30 @@
 
 ---
 
+### ADR-013 帧号、窗口体积、分片后缀三条裁决
+
+**状态**：已决策（2026-12-14；冻结后发现与两端既有实现冲突，回填契约）
+
+**背景**：`contract-v2-freeze` 把 v2 帧定成 16–20、窗口定成 ≤8 MiB、分片后缀写作 `.clipman-part`。macOS 侧实现（`feature/direct-send-mac`）暴露三处与现有代码不符：`PAIR_ACCEPTED` 已占用 16（`src/FileTransferFrames.cs:40`、`ClipmanCore/FileTransferFrames.swift`）；控制帧硬上限是 1 MiB（`maximumControlBytes`）；分片后缀实际是 `.clipvault-part`（`src/FileTransferReceiver.cs:16`、`ClipmanCore/FileTransferReceiver.swift`）。
+
+**裁决**
+
+| 项 | 裁决 | 理由 |
+| --- | --- | --- |
+| 帧号 | `OFFER` 21、`OFFER_RESULT` 22、`MANIFEST_PART` 23、`MANIFEST_WINDOW_ACK` 24、`MANIFEST_END` 25 | v1 的 16–20 已被配对与配对结果占用，且 v1 语义不可改；顺延是唯一不碰 v1 读码路径的做法 |
+| 窗口体积 | ≤512 条目且 ≤1 MiB（沿用 `maximumControlBytes`） | 不为 v2 给控制帧开例外；512 条约 100 KB，实际上限落在条目数而非体积 |
+| 分片后缀 | 统一 `.clipvault-part`，v2 不新增后缀 | 现存 v1 半成品以此命名，改名等于让所有未完成传输失去续传资格 |
+
+**被否决**
+
+- 复用 16 并在 `mode` 上区分：同一个字节值两套含义，v1 接收端无法判断，等于把兼容性交给运气。
+- 给 `MANIFEST_PART` 单独 8 MiB 上限：要改 `FileTransferFrames` 的常量语义，v1 读码路径跟着动。
+- 新后缀 `.clipman-part` 并双后缀兼容：多一条永久兼容分支，收益只是文档好看。
+
+**后果**：§3.1/§3.8、`07-glossary.md`、`08-contract-freeze.md`、`01-protocol.md` 与向量生成脚本同步修正；tag `contract-v2-freeze` 保持指向旧提交，新基线打 `contract-v2-freeze-r2`，两端 rebase 到 r2。
+
+---
+
 ## 3. 线缆契约（`file-transfer/2`）
 
 本节是下一轮实现的唯一依据；与 `01-protocol.md` 冲突处以本节为准，只在 v2 路径生效。
@@ -326,13 +350,14 @@
 
 | type | 名称 | 方向 | 说明 |
 | --- | --- | --- | --- |
-| 16 | `OFFER` | A → B | 报价：顶层名称、估算量、有效期 |
-| 17 | `OFFER_RESULT` | B → A | `accepted` + 稳定 `reason`；接受后才允许后续帧 |
-| 18 | `MANIFEST_PART` | A → B | 一个清单窗口（≤512 条目且 ≤8 MiB） |
-| 19 | `MANIFEST_WINDOW_ACK` | B → A | 该窗口内已收块索引（续传用） |
-| 20 | `MANIFEST_END` | A → B | 精确计数 + `manifest_digest`，声明阶段结束 |
+| 21 | `OFFER` | A → B | 报价：顶层名称、估算量、有效期 |
+| 22 | `OFFER_RESULT` | B → A | `accepted` + 稳定 `reason`；接受后才允许后续帧 |
+| 23 | `MANIFEST_PART` | A → B | 一个清单窗口（≤512 条目且 ≤1 MiB） |
+| 24 | `MANIFEST_WINDOW_ACK` | B → A | 该窗口内已收块索引（续传用） |
+| 25 | `MANIFEST_END` | A → B | 精确计数 + `manifest_digest`，声明阶段结束 |
 
 帧 1–15 完全沿用。`HELLO.protocol` 决定走 v1 还是 v2；`mode:"offer"` 只在 v2 出现。
+16–20 在 v1 已被配对帧与配对结果占用，因此 v2 从 21 起编号，一律不复用（ADR-013）。
 
 ### 3.2 `HELLO` / `HELLO_ACK`（v2）
 
@@ -399,7 +424,7 @@ manifest_digest = hex(SHA-256(join("\n", line_i)))
 
 - `sha256` 是发送端对该文件**实际发送字节**的滚动摘要。
 - 接收端比对本机滚动摘要；同时比对 `size`/`modified_unix` 与报价 stat 快照（`source_changed`）。
-- 通过后才从 `*.clipman-part` 改名到最终名称（同卷 rename，与 v1 同一策略）。
+- 通过后才从 `*.clipvault-part` 改名到最终名称（同卷 rename，与 v1 同一策略）。
 
 ### 3.7 状态机增量
 
@@ -421,6 +446,8 @@ CREATED → OFFERED → ACCEPTED → TRANSFERRING → VERIFYING → COMPLETED   
 | 单文件字节 | 无人工上限 | 寻址约 16 PiB（uint32 块 × 4 MiB） |
 | 单任务字节 | 无人工上限 | 只受目标卷剩余空间约束 |
 | 条目数 | 200,000 | 内存索引的现实上限，超出 `too_many_entries`（ADR-003） |
+| 清单窗口 | ≤512 条目且 ≤1 MiB | 受控制帧 1 MiB 上限约束（ADR-013） |
+| 分片后缀 | `.clipvault-part` | 与 v1 一致，不新增 v2 专属后缀（ADR-013） |
 | 路径 | 沿用 v1 | 深度 64、单段 255 字节、总长 4096 字符 |
 | 分块 | 4 MiB | 沿用 v1；每块仍做 SHA-256 与单独确认 |
 | 报价有效期 | 60 秒 | ADR-009 |
@@ -444,7 +471,7 @@ CREATED → OFFERED → ACCEPTED → TRANSFERRING → VERIFYING → COMPLETED   
 | 修改 | `src/FileTransferSession.cs` | 新增 v2 发送会话（`SendOffer`），v1 方法原样保留 |
 | 修改 | `src/FileTransferEndpoint.cs` | 接受 `file-transfer/2`、`mode:"offer"` 分支、三分支 `PeerAllowed`、`device_id` 绑定校验（ADR-011） |
 | 修改 | `src/FileTransferStates.cs` | `OFFERED`/`DECLINED` + `delivery` 维度终态判定 |
-| 修改 | `src/FileTransferProtocol.cs` | 帧 16–20 常量、`ProtocolIdV2`、TXT `cap=offer` |
+| 修改 | `src/FileTransferProtocol.cs` | 帧 21–25 常量、`ProtocolIdV2`、TXT `cap=offer` |
 | 修改 | `src/FileTransferManifest.cs` | `manifest-digest/2` 计算与窗口合并校验 |
 | 修改 | `src/FileTransferService.cs` | `QueueDirectSend`、待报价任务、`delivery` 记录 |
 | 修改 | `src/ClipmanApplicationContext.cs` | 「发送到设备…」命令、失败清理、`pending` 记录、首次启动的未配对能力提示（ADR-012.1，一次性） |
@@ -498,7 +525,7 @@ CREATED → OFFERED → ACCEPTED → TRANSFERRING → VERIFYING → COMPLETED   
 | 陌生设备直传面打开 | 用户点错「保存」即接受陌生文件 | 默认关闭；弹窗默认拒绝；显示 pin 前 8 位与"名称由对方自报"；频率限制 |
 | 首启提示被误读为"已经打开" | 用户以为本机已能收陌生文件 | 提示文案写明"还需要在设置页主动打开"，且设置页开关状态随手可见 |
 | 无预扫描 | 报价时只有估算大小，装不下要到传输中才发现 | 三段磁盘检查 + 保留 part + 明确 `no_disk_space` |
-| 直接落盘 | 用户目录出现 `*.clipman-part` | 记入 `pending`，活动窗口可清理，保留期后自动删 |
+| 直接落盘 | 用户目录出现 `*.clipvault-part` | 记入 `pending`，活动窗口可清理，保留期后自动删 |
 | 条目上限 | 百万文件目录被拒，与"不限制"的直觉有落差 | 文档写死这条边界，文案给出替代路径 |
 | 滚动哈希回读 | 1 TB 文件续传要先读一遍已有部分 | 只在续传发生；进度条如实显示"正在校验已有数据" |
 | 报价等待占会话槽 | 同时最多 2 个待决 | 第 3 个 `busy`；不与传输并发抢占 |

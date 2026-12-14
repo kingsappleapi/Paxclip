@@ -108,7 +108,7 @@ $offerCases = @(
 
 $offerDoc = [ordered]@{
     protocol      = 'file-transfer/2'
-    frame         = 'OFFER (type 16)'
+    frame         = 'OFFER (type 21)'
     validated_at  = 'B 侧收到 OFFER 时，按 06-direct-send-adr.md §3.3 的顺序校验'
     defaults      = $offerDefaults
     reason_source = '自报名称/路径类 reason 复用 src/FileTransferPathPolicy.cs 的词汇，不新增同义词'

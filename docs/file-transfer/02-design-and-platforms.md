@@ -85,7 +85,7 @@ Explorer 在**粘贴时**才读取文件内容。因此：
 | `identity.json` | `<data>/Identity/` | `device_id`、`certificate_pin`、名字、创建时间 |
 | `paired-devices.json` | `<data>/` | 已配对设备：id、名字、pin、地址、端口、首选标记、时间 |
 | `file-transfer-history.json` | `<data>/` | 最多 100 条传输记录（方向、设备、大小、状态、原因、峰值速度） |
-| `FileTransferCache/incoming/<transfer_id>/` | 用户可配置 | 接收中的 `*.clipman-part` 与已校验文件 |
+| `FileTransferCache/incoming/<transfer_id>/` | 用户可配置 | 接收中的 `*.clipvault-part` 与已校验文件 |
 | `FileTransferCache/incoming/<transfer_id>/transfer-state.json` | 同上 | Manifest、已收块、已完成条目、待发布路径、状态 |
 
 `<data>` 即 `SettingsStore.SettingsDirectory`（便携版为 `Settings/`，否则为用户选择的资料夹）。

@@ -1,6 +1,6 @@
 {
   "protocol": "file-transfer/2",
-  "frame": "OFFER (type 16)",
+  "frame": "OFFER (type 21)",
   "validated_at": "B 侧收到 OFFER 时，按 06-direct-send-adr.md §3.3 的顺序校验",
   "defaults": {
     "transfer_id": "0123456789abcdef0123456789abcdef",

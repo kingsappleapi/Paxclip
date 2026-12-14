@@ -197,11 +197,11 @@ manifest_digest = hex(SHA-256(join("\n", line_i)))
 
 - 块大小默认 **4 MiB**（可下调到 64 KiB）。
 - `chunk_count = ceil(size / chunk_size)`；**0 字节文件仍算 1 个 0 长度块**。
-- 接收方按条目把块写在 `…/<名称>.clipman-part` 的目标偏移处；每块先校验 SHA-256 再写入。
+- 接收方按条目把块写在 `…/<名称>.clipvault-part` 的目标偏移处；每块先校验 SHA-256 再写入。
 - `MANIFEST_RESULT.received` 回传 `[{"entry":n,"chunks":[…]}]`，发送方跳过这些块。
 - 接收方**以磁盘为准**恢复进度：`Resume` 根据 part 文件长度重算已收块，状态文件只作提示。因此
   崩溃在「写块」与「写状态」之间既不会丢失进度，也不会伪造进度。
-- 整文件校验通过后才从 `.clipman-part` 改名为最终名称（同卷重命名），并设置修改时间。
+- 整文件校验通过后才从 `.clipvault-part` 改名为最终名称（同卷重命名），并设置修改时间。
 
 ---
 
