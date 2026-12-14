@@ -364,7 +364,7 @@ namespace Clipman.Tests
 
         private static string NewWorkspace(string label)
         {
-            var path = Path.Combine(Path.GetTempPath(), "ClipVaultTransfer-" + label + "-" + Guid.NewGuid().ToString("N"));
+            var path = Path.Combine(Path.GetTempPath(), "PaxclipTransfer-" + label + "-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(path);
             return path;
         }

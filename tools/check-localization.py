@@ -22,7 +22,7 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Strings that are deliberately identical in every language.
-IGNORED = {"ClipVault", "ClipVault ", "GB"}
+IGNORED = {"GB"}
 
 PATTERNS = [
     r'Localization\.T\(\s*"((?:[^"\\]|\\.)*)"',

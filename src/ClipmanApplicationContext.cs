@@ -166,14 +166,14 @@ namespace Clipman
             toggleEvent = new EventWaitHandle(false, EventResetMode.ManualReset, Program.ToggleEventName);
             historyChangedEvent = new EventWaitHandle(false, EventResetMode.ManualReset, Program.HistoryChangedEventName);
             historyAddedEvent = new EventWaitHandle(false, EventResetMode.ManualReset, Program.HistoryAddedEventName);
-            closeThread = new Thread(WaitForClose) { IsBackground = true, Name = "ClipVault close event listener" };
-            showThread = new Thread(WaitForShow) { IsBackground = true, Name = "ClipVault show event listener" };
-            recoverThread = new Thread(WaitForRecover) { IsBackground = true, Name = "ClipVault storage recovery listener" };
-            pauseThread = new Thread(() => WaitForState(pauseEvent, false)) { IsBackground = true, Name = "ClipVault pause event listener" };
-            resumeThread = new Thread(() => WaitForState(resumeEvent, true)) { IsBackground = true, Name = "ClipVault resume event listener" };
-            toggleThread = new Thread(WaitForToggle) { IsBackground = true, Name = "ClipVault toggle event listener" };
-            historyChangedThread = new Thread(WaitForHistoryChanged) { IsBackground = true, Name = "ClipVault history-change event listener" };
-            historyAddedThread = new Thread(WaitForHistoryAdded) { IsBackground = true, Name = "ClipVault history-add event listener" };
+            closeThread = new Thread(WaitForClose) { IsBackground = true, Name = "Paxclip close event listener" };
+            showThread = new Thread(WaitForShow) { IsBackground = true, Name = "Paxclip show event listener" };
+            recoverThread = new Thread(WaitForRecover) { IsBackground = true, Name = "Paxclip storage recovery listener" };
+            pauseThread = new Thread(() => WaitForState(pauseEvent, false)) { IsBackground = true, Name = "Paxclip pause event listener" };
+            resumeThread = new Thread(() => WaitForState(resumeEvent, true)) { IsBackground = true, Name = "Paxclip resume event listener" };
+            toggleThread = new Thread(WaitForToggle) { IsBackground = true, Name = "Paxclip toggle event listener" };
+            historyChangedThread = new Thread(WaitForHistoryChanged) { IsBackground = true, Name = "Paxclip history-change event listener" };
+            historyAddedThread = new Thread(WaitForHistoryAdded) { IsBackground = true, Name = "Paxclip history-add event listener" };
             closeThread.Start();
             showThread.Start();
             recoverThread.Start();
@@ -3569,7 +3569,7 @@ namespace Clipman
             if (!SharedUpdateStateStore.CanCoordinateExecutable(sharedExecutableSettingsDirectory, Application.ExecutablePath)) return;
             try
             {
-                var tempRoot = Path.Combine(Path.GetTempPath(), "ClipVaultRestart-" + Guid.NewGuid().ToString("N"));
+                var tempRoot = Path.Combine(Path.GetTempPath(), "PaxclipRestart-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(tempRoot);
                 var helperExe = Path.Combine(tempRoot, "clipvault-restart-helper.exe");
                 File.Copy(Application.ExecutablePath, helperExe, true);

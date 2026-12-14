@@ -908,7 +908,6 @@
   "Every offer still asks before anything is written, and an unpaired device is never added to the paired list. Turn this off in File transfer settings if you do not want it.": "每次发送仍会在写入任何内容前询问，未配对设备也不会被加入已配对列表。如果不希望这样，可在文件传输设置中关闭。",
   "Waiting for the other device": "等待对方确认",
   "Declined": "已拒绝",
-  "ClipVault updater": "ClipVault 更新程序",
   "Paxclip ": "Paxclip ",
   "Enter a host and port such as home-server:49152. Paxclip will infer the local server protocol. Server mode stores the raw clipvault-history.clipdb on a Paxclip Server. The server never knows the history password; encryption still happens on this computer.": "输入主机和端口，例如 home-server:49152。Paxclip 会自动推断本地服务器的协议。服务器模式会把原始的 clipvault-history.clipdb 保存在 Paxclip Server 上。服务器不会知道历史记录密码，加密仍在本机完成。",
   "Also send copied &text to the paired device": "同时把复制的&文本发送到已配对设备",

@@ -7,7 +7,7 @@ namespace Clipman
     internal static class StartupRegistration
     {
         private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        private const string ValueName = "ClipVault";
+        private const string ValueName = "Paxclip";
 
         public static void SetEnabled(bool enabled)
         {

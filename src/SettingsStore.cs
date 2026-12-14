@@ -793,7 +793,7 @@ namespace Clipman
             {
                 root = Path.GetTempPath();
             }
-            return Path.Combine(root, "ClipVault", "ServerCache", Environment.MachineName, "clipvault-history.clipdb");
+            return Path.Combine(root, "Paxclip", "ServerCache", Environment.MachineName, "clipvault-history.clipdb");
         }
 
         public string DefaultFileTransferCacheDirectory()

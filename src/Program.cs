@@ -16,15 +16,15 @@ namespace Clipman
         private const int RetainedLogGenerations = 3;
         private static readonly object LogWriteLock = new object();
 
-        public const string MutexName = "Local\\ClipVaultPortableSingleInstance";
-        public const string CloseEventName = "Local\\ClipVaultCloseRequest";
-        public const string ShowEventName = "Local\\ClipVaultShowHistoryRequest";
-        public const string RecoverEventName = "Local\\ClipVaultRecoverStorageRequest";
-        public const string PauseEventName = "Local\\ClipVaultPauseRequest";
-        public const string ResumeEventName = "Local\\ClipVaultResumeRequest";
-        public const string ToggleEventName = "Local\\ClipVaultToggleRequest";
-        public const string HistoryChangedEventName = "Local\\ClipVaultHistoryChangedRequest";
-        public const string HistoryAddedEventName = "Local\\ClipVaultHistoryAddedRequest";
+        public const string MutexName = "Local\\PaxclipPortableSingleInstance";
+        public const string CloseEventName = "Local\\PaxclipCloseRequest";
+        public const string ShowEventName = "Local\\PaxclipShowHistoryRequest";
+        public const string RecoverEventName = "Local\\PaxclipRecoverStorageRequest";
+        public const string PauseEventName = "Local\\PaxclipPauseRequest";
+        public const string ResumeEventName = "Local\\PaxclipResumeRequest";
+        public const string ToggleEventName = "Local\\PaxclipToggleRequest";
+        public const string HistoryChangedEventName = "Local\\PaxclipHistoryChangedRequest";
+        public const string HistoryAddedEventName = "Local\\PaxclipHistoryAddedRequest";
         private static readonly HashSet<string> SupportedTextExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             ".txt", ".log", ".md", ".markdown",

@@ -13,7 +13,7 @@ namespace Clipman
     {
         public const string ProjectUrl = "https://github.com/OnjLouis/Clipman";
 
-        private const string UserAgent = "ClipVault updater";
+        private const string UserAgent = "Paxclip updater";
 
         public static void CheckForUpdates(IWin32Window owner, string currentVersion, Action exitApp)
         {
@@ -279,9 +279,9 @@ namespace Clipman
                 var appDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
                 var exePath = Application.ExecutablePath;
                 var updaterTempDir = GetUpdaterTempDirectory();
-                var updaterRoot = Path.Combine(updaterTempDir, "ClipVaultUpdater-" + Guid.NewGuid().ToString("N"));
+                var updaterRoot = Path.Combine(updaterTempDir, "PaxclipUpdater-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(updaterRoot);
-                var updaterExe = Path.Combine(updaterRoot, "ClipVault Updater.exe");
+                var updaterExe = Path.Combine(updaterRoot, "Paxclip Updater.exe");
                 File.Copy(exePath, updaterExe, true);
                 Process.Start(new ProcessStartInfo
                 {

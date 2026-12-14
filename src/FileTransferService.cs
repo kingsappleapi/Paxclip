@@ -833,7 +833,7 @@ namespace Clipman
         {
             if (worker != null) return;
             stopping = false;
-            worker = new Thread(WorkerLoop) { IsBackground = true, Name = "ClipVault file transfer sender" };
+            worker = new Thread(WorkerLoop) { IsBackground = true, Name = "Paxclip file transfer sender" };
             worker.Start();
         }
 

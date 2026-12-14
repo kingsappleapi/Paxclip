@@ -1,5 +1,5 @@
 param(
-    [string]$OutputPath = $(Join-Path ([IO.Path]::GetTempPath()) 'ClipVault-portable\clipvault.exe'),
+    [string]$OutputPath = $(Join-Path ([IO.Path]::GetTempPath()) 'Paxclip-portable\clipvault.exe'),
     [switch]$DesktopOnly,
     [switch]$PreserveBuildStamp
 )
@@ -197,11 +197,11 @@ Remove-Item -LiteralPath (Join-Path $portable 'README.md') -Force -ErrorAction S
 Remove-Item -LiteralPath (Join-Path $portable 'clipvault-history.clipdb') -Force -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath (Join-Path $portable 'clipvault-history.json') -Force -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath (Join-Path $portable 'clipvault-settings.json') -Force -ErrorAction SilentlyContinue
-Remove-Item -LiteralPath (Join-Path $portable 'ClipVaultServer.exe') -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath (Join-Path $portable 'PaxclipServer.exe') -Force -ErrorAction SilentlyContinue
 foreach ($folderName in @('Settings', 'Logs', 'Reports', 'Backups')) {
     Remove-Item -LiteralPath (Join-Path $portable $folderName) -Recurse -Force -ErrorAction SilentlyContinue
 }
-Remove-Item -LiteralPath (Join-Path $portable 'ClipVaultServerLinux') -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath (Join-Path $portable 'PaxclipServerLinux') -Recurse -Force -ErrorAction SilentlyContinue
 
 Assert-PortableShape
 

@@ -142,7 +142,7 @@ namespace Clipman
                 listener.Start();
                 Port = ((IPEndPoint)listener.LocalEndpoint).Port;
                 running = true;
-                acceptThread = new Thread(AcceptLoop) { IsBackground = true, Name = "ClipVault file transfer listener" };
+                acceptThread = new Thread(AcceptLoop) { IsBackground = true, Name = "Paxclip file transfer listener" };
                 acceptThread.Start();
             }
         }
@@ -243,7 +243,7 @@ namespace Clipman
                 {
                     if (!running) return;
                     if (!(ex is SocketException || ex is ObjectDisposedException || ex is InvalidOperationException)) throw;
-                    if (log != null) log("ClipVault file transfer listener stopped accepting connections.", ex);
+                    if (log != null) log("Paxclip file transfer listener stopped accepting connections.", ex);
                     continue;
                 }
 

@@ -576,7 +576,7 @@ namespace Clipman.Tests
 
         private static string NewWorkspace(string label)
         {
-            var path = Path.Combine(Path.GetTempPath(), "ClipVaultWire-" + label + "-" + Guid.NewGuid().ToString("N"));
+            var path = Path.Combine(Path.GetTempPath(), "PaxclipWire-" + label + "-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(path);
             return path;
         }

@@ -157,7 +157,7 @@ namespace Clipman
             request.ReadWriteTimeout = 8000;
             request.AllowAutoRedirect = false;
             request.Headers["Authorization"] = "Bearer " + token.Trim();
-            request.UserAgent = "ClipVault/" + VersionString();
+            request.UserAgent = "Paxclip/" + VersionString();
             if (privateAuthority != null)
             {
                 request.ServerCertificateValidationCallback = ValidatePrivateAuthority;

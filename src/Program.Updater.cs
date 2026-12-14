@@ -63,7 +63,7 @@ namespace Clipman
                 if (canRestart && !(ex is UpdateRollbackException)) TryRestartUpdatedApp(exePath, targetDir);
                 if (noRestart) return;
                 MessageBox.Show(Localization.T("Paxclip update failed:") + Environment.NewLine + Environment.NewLine + ex.Message,
-                    Localization.T("ClipVault updater"),
+                    Localization.T("Paxclip updater"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
@@ -86,7 +86,7 @@ namespace Clipman
             }
             CheckUpdatePath(tempBase, true);
             Directory.CreateDirectory(tempBase);
-            var root = Path.Combine(tempBase, "ClipVaultUpdate_" + Guid.NewGuid().ToString("N"));
+            var root = Path.Combine(tempBase, "PaxclipUpdate_" + Guid.NewGuid().ToString("N"));
             var zip = Path.Combine(root, "update.zip");
             var stage = Path.Combine(root, "stage");
             Directory.CreateDirectory(root);
@@ -170,7 +170,7 @@ namespace Clipman
                 try
                 {
                     if (!Directory.Exists(root)) continue;
-                    foreach (var folder in Directory.GetDirectories(root, "ClipVaultUpdater-*", SearchOption.TopDirectoryOnly))
+                    foreach (var folder in Directory.GetDirectories(root, "PaxclipUpdater-*", SearchOption.TopDirectoryOnly))
                     {
                         try
                         {
@@ -240,7 +240,7 @@ namespace Clipman
                 }
 
                 var request = (HttpWebRequest)WebRequest.Create(url);
-                request.UserAgent = "ClipVault updater";
+                request.UserAgent = "Paxclip updater";
                 request.AllowAutoRedirect = false;
                 request.Timeout = 30000;
                 request.ReadWriteTimeout = 30000;
@@ -332,7 +332,7 @@ namespace Clipman
                     Environment.NewLine +
                     Environment.NewLine +
                     ex.Message,
-                    Localization.T("ClipVault updater"),
+                    Localization.T("Paxclip updater"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
             }
@@ -414,7 +414,7 @@ namespace Clipman
                 File.AppendAllText(
                     Path.Combine(logRoot, "Updater.log"),
                     DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") +
-                    " ClipVault updater error" +
+                    " Paxclip updater error" +
                     Environment.NewLine +
                     (exception == null ? "(No exception object.)" : exception.ToString()) +
                     Environment.NewLine +

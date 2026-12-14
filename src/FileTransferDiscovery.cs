@@ -168,7 +168,7 @@ namespace Clipman
                     running = true;
                     nextAnnounceUtc = DateTime.UtcNow;
                     nextQueryUtc = DateTime.UtcNow;
-                    thread = new Thread(Loop) { IsBackground = true, Name = "ClipVault file transfer discovery" };
+                    thread = new Thread(Loop) { IsBackground = true, Name = "Paxclip file transfer discovery" };
                     thread.Start();
                     LastError = string.Empty;
                 }

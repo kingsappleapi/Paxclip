@@ -2,7 +2,7 @@ param(
     [string]$ComputerName = '',
     [string]$ExecutablePath = '',
     [string]$UserId = '',
-    [string]$TaskPrefix = 'ClipVault One Shot Launcher',
+    [string]$TaskPrefix = 'Paxclip One Shot Launcher',
     [int]$WaitSeconds = 3
 )
 
@@ -23,14 +23,14 @@ $launcher = {
             return [Environment]::ExpandEnvironmentVariables($ConfiguredPath)
         }
 
-        $defaultPath = Join-Path $env:APPDATA 'ClipVault\clipvault.exe'
+        $defaultPath = Join-Path $env:APPDATA 'Paxclip\clipvault.exe'
         if (Test-Path -LiteralPath $defaultPath) {
             return $defaultPath
         }
 
         $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
         try {
-            $runValue = (Get-ItemProperty -Path $runKey -Name 'ClipVault' -ErrorAction Stop).ClipVault
+            $runValue = (Get-ItemProperty -Path $runKey -Name 'Paxclip' -ErrorAction Stop).Paxclip
             if ($runValue -match '^\s*"([^"]+)"') {
                 return [Environment]::ExpandEnvironmentVariables($Matches[1])
             }
@@ -55,7 +55,7 @@ $launcher = {
 
     $resolvedExe = Resolve-ClipmanExecutable $ExecutablePath
     if (!(Test-Path -LiteralPath $resolvedExe)) {
-        throw "ClipVault executable was not found: $resolvedExe"
+        throw "Paxclip executable was not found: $resolvedExe"
     }
 
     $existing = @(Get-ClipmanProcessByPath $resolvedExe)
@@ -74,7 +74,7 @@ $launcher = {
         $UserId = (Get-CimInstance Win32_ComputerSystem).UserName
     }
     if ([string]::IsNullOrWhiteSpace($UserId)) {
-        throw 'No interactive user is logged on, so ClipVault cannot be started interactively.'
+        throw 'No interactive user is logged on, so Paxclip cannot be started interactively.'
     }
 
     $taskName = ('{0} {1}' -f $TaskPrefix, ([guid]::NewGuid().ToString('N')))
@@ -93,7 +93,7 @@ $launcher = {
 
         $started = @(Get-ClipmanProcessByPath $resolvedExe)
         if ($started.Count -eq 0) {
-            throw "ClipVault did not appear to start from $resolvedExe."
+            throw "Paxclip did not appear to start from $resolvedExe."
         }
 
         return [pscustomobject]@{

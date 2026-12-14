@@ -264,7 +264,7 @@ namespace Clipman.Tests
 
         private static void PathCombineStaysInsideRoot()
         {
-            var root = Path.Combine(Path.GetTempPath(), "ClipVaultPathRoot-" + Guid.NewGuid().ToString("N"));
+            var root = Path.Combine(Path.GetTempPath(), "PaxclipPathRoot-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
             try
             {
@@ -397,7 +397,7 @@ namespace Clipman.Tests
 
         private static void ScannerBuildsSingleRootManifest()
         {
-            var root = Path.Combine(Path.GetTempPath(), "ClipVaultScan-" + Guid.NewGuid().ToString("N"));
+            var root = Path.Combine(Path.GetTempPath(), "PaxclipScan-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
             var folder = Path.Combine(root, "我的文件夹");
             Directory.CreateDirectory(folder);
@@ -451,7 +451,7 @@ namespace Clipman.Tests
 
         private static void ScannerBuildsFlatManifest()
         {
-            var root = Path.Combine(Path.GetTempPath(), "ClipVaultScanFlat-" + Guid.NewGuid().ToString("N"));
+            var root = Path.Combine(Path.GetTempPath(), "PaxclipScanFlat-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
             var first = Path.Combine(root, "one.txt");
             var second = Path.Combine(root, "two.bin");
@@ -486,7 +486,7 @@ namespace Clipman.Tests
 
         private static void ScannerSkipsLinks()
         {
-            var root = Path.Combine(Path.GetTempPath(), "ClipVaultScanLink-" + Guid.NewGuid().ToString("N"));
+            var root = Path.Combine(Path.GetTempPath(), "PaxclipScanLink-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
             var folder = Path.Combine(root, "tree");
             Directory.CreateDirectory(folder);
@@ -520,7 +520,7 @@ namespace Clipman.Tests
 
         private static void ScannerEnforcesItemLimits()
         {
-            var root = Path.Combine(Path.GetTempPath(), "ClipVaultScanLimit-" + Guid.NewGuid().ToString("N"));
+            var root = Path.Combine(Path.GetTempPath(), "PaxclipScanLimit-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
             try
             {
@@ -543,7 +543,7 @@ namespace Clipman.Tests
 
         private static void SettingsPersistWithSafeDefaults()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultTransferSettings-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipTransferSettings-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -586,7 +586,7 @@ namespace Clipman.Tests
             settings.FileTransferRetentionHours = 12;
             settings.FileTransferMaxConcurrentTransfers = 3;
             settings.FileTransferBroadcastToAll = true;
-            settings.FileTransferCacheDirectory = Path.Combine(Path.GetTempPath(), "ClipVaultCacheFolder");
+            settings.FileTransferCacheDirectory = Path.Combine(Path.GetTempPath(), "PaxclipCacheFolder");
             var page = new FileTransferPreferencesPage(settings, null);
             try
             {
@@ -634,7 +634,7 @@ namespace Clipman.Tests
 
         private static void FileDropPayloadLooksNative()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultFileDrop-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipFileDrop-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             var file = Path.Combine(directory, "receipt.txt");
             WriteTextFile(file, "payload");
@@ -681,7 +681,7 @@ namespace Clipman.Tests
         /// </summary>
         private static void PairingWorksWhileDisabled()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultTransferService-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipTransferService-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             var settings = new AppSettings();
             settings.FileTransferEnabled = false;
@@ -703,7 +703,7 @@ namespace Clipman.Tests
         /// </summary>
         private static void PairButtonEnabledWhileOff()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultTransferService-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipTransferService-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             var settings = new AppSettings();
             settings.FileTransferEnabled = false;
@@ -739,7 +739,7 @@ namespace Clipman.Tests
 
         private static void ServiceLifecycle()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultTransferService-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipTransferService-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             var published = new List<string>();
             var settings = new AppSettings();

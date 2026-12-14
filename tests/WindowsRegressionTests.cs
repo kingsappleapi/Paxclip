@@ -142,7 +142,7 @@ namespace Clipman.Tests
         private static void MultiCopyMarksEntriesWithOneSave()
         {
             const string password = "synthetic multi-copy password";
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultMultiCopy-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipMultiCopy-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -545,7 +545,7 @@ namespace Clipman.Tests
 
         private static void WithCustomDataFolder(Action<SettingsStore, string> action)
         {
-            var root = Path.Combine(Path.GetTempPath(), "ClipVaultCustomSettings-" + Guid.NewGuid().ToString("N"));
+            var root = Path.Combine(Path.GetTempPath(), "PaxclipCustomSettings-" + Guid.NewGuid().ToString("N"));
             var folder = Path.Combine(root, "Shared data", "Settings");
             Directory.CreateDirectory(folder);
             try { action(new SettingsStore(Path.Combine(root, "Portable")), folder); }
@@ -565,7 +565,7 @@ namespace Clipman.Tests
 
             internal StartupUnlockFixture()
             {
-                root = Path.Combine(Path.GetTempPath(), "ClipVaultStartupUnlock-" + Guid.NewGuid().ToString("N"));
+                root = Path.Combine(Path.GetTempPath(), "PaxclipStartupUnlock-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(root);
                 Store = new SettingsStore(root);
                 Settings = new AppSettings { StorageMode = "Server", DatabasePath = Store.DefaultDatabasePath(), UseDefaultDatabasePath = true };
@@ -714,7 +714,7 @@ namespace Clipman.Tests
 
         private static void QuickClipRestoresOneExistingDraft()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -791,7 +791,7 @@ namespace Clipman.Tests
 
         private static void QuickClipSavesAndCancelsDraft()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -876,7 +876,7 @@ namespace Clipman.Tests
 
         private static void EncryptedDatabaseRoundTrip()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -1122,7 +1122,7 @@ namespace Clipman.Tests
 
         private static void EmbeddedImageClipboardIncludesExplorerFileDrop()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             var capturedUtc = new DateTime(2026, 8, 2, 13, 5, 6, DateTimeKind.Utc);
             byte[] png;
@@ -1170,7 +1170,7 @@ namespace Clipman.Tests
 
         private static void EmbeddedImageFileDropCacheCleanupIsBounded()
         {
-            var root = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var root = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
             var now = new DateTime(2026, 8, 2, 14, 5, 6, DateTimeKind.Utc);
             try
@@ -1204,7 +1204,7 @@ namespace Clipman.Tests
 
         private static void CopiedImageFilesUseBoundedRichTextPath()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             var pngPath = Path.Combine(directory, "Holiday photo.png");
             var mismatchedPath = Path.Combine(directory, "not-really-jpeg.jpg");
@@ -1253,7 +1253,7 @@ namespace Clipman.Tests
 
         private static void StorageRecoveryPublishesAvailabilityTransitions()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultStorageState-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipStorageState-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -1287,7 +1287,7 @@ namespace Clipman.Tests
         private static void FailedServerUploadsRecoverAndRefreshStorageState()
         {
             const string password = "server recovery test password";
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultServerRecovery-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipServerRecovery-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -1378,7 +1378,7 @@ namespace Clipman.Tests
 
         private static void CommandLineHistoryOperationsUseActiveStorageDatabase()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -1409,7 +1409,7 @@ namespace Clipman.Tests
             Assert(!Program.IsSupportedTextFile("unknown-extensionless-file"),
                 "An arbitrary extensionless file should not be assumed to contain text.");
 
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -1448,7 +1448,7 @@ namespace Clipman.Tests
 
         private static void RunningHistoryReloadsExplicitExternalChanges()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -1475,7 +1475,7 @@ namespace Clipman.Tests
 
         private static void CommandLineEntriesRetainConfiguredDeviceIdentity()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -1499,7 +1499,7 @@ namespace Clipman.Tests
 
         private static void CommandLineClipboardHandoffIsBounded()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -1835,7 +1835,7 @@ namespace Clipman.Tests
 
         private static string NewRegressionDirectory()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             return directory;
         }
@@ -2543,7 +2543,7 @@ namespace Clipman.Tests
 
         private static void HistoryStatusRespectsTransientServerGrace()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultPollStatus-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipPollStatus-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -2586,7 +2586,7 @@ namespace Clipman.Tests
 
         private static void MetadataSuccessCannotMaskFailedDownloads()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultPollDownload-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipPollDownload-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -2632,7 +2632,7 @@ namespace Clipman.Tests
 
         private static void RuntimeLogsRotateWithBoundedGenerations()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultLogRotation-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipLogRotation-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -2660,7 +2660,7 @@ namespace Clipman.Tests
 
         private static void EmbeddedImagePropertiesPreserveImageContent()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -2746,9 +2746,9 @@ namespace Clipman.Tests
             var assets = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(assetType));
             foreach (var name in new[]
             {
-                "ClipVault-3.1.15-Source.zip",
-                "ClipVault-3.1.15.zip", "ClipVault-Windows-x64-3.1.15.zip", "ClipVault-Windows-x64-3.1.15.zip.sig",
-                "ClipVault-macOS-3.1.15.zip"
+                "Paxclip-3.1.15-Source.zip",
+                "Paxclip-3.1.15.zip", "Paxclip-Windows-x64-3.1.15.zip", "Paxclip-Windows-x64-3.1.15.zip.sig",
+                "Paxclip-macOS-3.1.15.zip"
             })
             {
                 var asset = Activator.CreateInstance(assetType);
@@ -2760,7 +2760,7 @@ namespace Clipman.Tests
 
             var selected = selector.Invoke(null, new[] { release });
             var selectedName = selected == null ? string.Empty : (string)assetType.GetProperty("Name").GetValue(selected, null);
-            Assert(selectedName == "ClipVault-Windows-x64-3.1.15.zip",
+            Assert(selectedName == "Paxclip-Windows-x64-3.1.15.zip",
                 "The updater selected '" + selectedName + "' instead of the Windows program ZIP.");
         }
 
@@ -2776,9 +2776,9 @@ namespace Clipman.Tests
             var releases = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(releaseType));
             foreach (var fixture in new[]
             {
-                new { Tag = "v3.1.17", Assets = new[] { "ClipVault-Windows-x64-3.1.17.zip" } },
-                new { Tag = "v3.1.16", Assets = new[] { "ClipVault-3.1.16.zip", "ClipVault-Android-3.1.16.apk" } },
-                new { Tag = "v3.1.15", Assets = new[] { "ClipVault-Windows-x64-3.1.15.zip", "ClipVault-Windows-x64-3.1.15.zip.sig" } }
+                new { Tag = "v3.1.17", Assets = new[] { "Paxclip-Windows-x64-3.1.17.zip" } },
+                new { Tag = "v3.1.16", Assets = new[] { "Paxclip-3.1.16.zip", "Paxclip-Android-3.1.16.apk" } },
+                new { Tag = "v3.1.15", Assets = new[] { "Paxclip-Windows-x64-3.1.15.zip", "Paxclip-Windows-x64-3.1.15.zip.sig" } }
             })
             {
                 var release = Activator.CreateInstance(releaseType);
@@ -2805,7 +2805,7 @@ namespace Clipman.Tests
         {
             var package = Encoding.ASCII.GetBytes("exact package bytes");
             var version = new Version(3, 1, 15);
-            var url = "https://github.com/OnjLouis/Clipman/releases/download/v3.1.15/ClipVault-Windows-x64-3.1.15.zip";
+            var url = "https://github.com/OnjLouis/Clipman/releases/download/v3.1.15/Paxclip-Windows-x64-3.1.15.zip";
             Assert(WindowsUpdateSignature.DownloadVersion(url) == version, "A current Windows release must resolve to its exact version.");
             foreach (var badUrl in new[]
             {
@@ -2820,7 +2820,7 @@ namespace Clipman.Tests
             {
                 var algorithm = CryptoConfig.MapNameToOID("SHA256");
                 var digest = BitConverter.ToString(hash.ComputeHash(package)).Replace("-", "").ToLowerInvariant();
-                var message = Encoding.ASCII.GetBytes("ClipVault Windows x64 ZIP\n3.1.15\n" + digest + "\n");
+                var message = Encoding.ASCII.GetBytes("Paxclip Windows x64 ZIP\n3.1.15\n" + digest + "\n");
                 var signature = rsa.SignData(message, algorithm);
                 var publicKey = rsa.ToXmlString(false);
                 using (var input = new MemoryStream(package))
@@ -2855,7 +2855,7 @@ namespace Clipman.Tests
 
         private static void WindowsUpdateRestoresPreviousFiles()
         {
-            var root = Path.Combine(Path.GetTempPath(), "ClipVaultUpdateTest-" + Guid.NewGuid().ToString("N"));
+            var root = Path.Combine(Path.GetTempPath(), "PaxclipUpdateTest-" + Guid.NewGuid().ToString("N"));
             var target = Path.Combine(root, "install");
             var stage = Path.Combine(root, "stage");
             try
@@ -2916,7 +2916,7 @@ namespace Clipman.Tests
             Assert(restored.QuickClipHotkey == "Ctrl+Shift+N",
                 "The Quick Clip global hotkey did not survive settings serialization.");
 
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -2960,7 +2960,7 @@ namespace Clipman.Tests
 
         private static void FilteredPinnedLinksMoveWithinVisibleSection()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -3097,7 +3097,7 @@ namespace Clipman.Tests
 
         private static void HistoryWindowConstructsWithoutSelection()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -3468,7 +3468,7 @@ namespace Clipman.Tests
             Assert(detector.Observe(mozillaDeliberateRepeat, 2800, true, 1000, false).ShouldMerge,
                 "A later deliberate Mozilla copy remained blocked after the fixed duplicate guard expired.");
 
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultCutMerge-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipCutMerge-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -3519,11 +3519,11 @@ namespace Clipman.Tests
 
         private static void SharedExecutableUpdatesRequireInstallLocalSettings()
         {
-            var root = Path.Combine(Path.GetTempPath(), "ClipVaultSharedUpdate-" + Guid.NewGuid().ToString("N"));
-            var appDirectory = Path.Combine(root, "ClipVault");
+            var root = Path.Combine(Path.GetTempPath(), "PaxclipSharedUpdate-" + Guid.NewGuid().ToString("N"));
+            var appDirectory = Path.Combine(root, "Paxclip");
             var executablePath = Path.Combine(appDirectory, "clipvault.exe");
             var localSettings = Path.Combine(appDirectory, "Settings");
-            var externalSettings = Path.Combine(root, "Syncthing", "ClipVault");
+            var externalSettings = Path.Combine(root, "Syncthing", "Paxclip");
             Directory.CreateDirectory(appDirectory);
             Directory.CreateDirectory(localSettings);
             Directory.CreateDirectory(externalSettings);
@@ -3589,7 +3589,7 @@ namespace Clipman.Tests
 
         private static void ClipMergePreservesPinnedEntriesAndRemovesPartials()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -3614,7 +3614,7 @@ namespace Clipman.Tests
 
         private static void ClipMergeCombinesFileEvents()
         {
-            var directory = Path.Combine(Path.GetTempPath(), "ClipVaultWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
@@ -3755,7 +3755,7 @@ namespace Clipman.Tests
                 listener = new HttpListener();
                 listener.Prefixes.Add(Url);
                 listener.Start();
-                thread = new Thread(Listen) { IsBackground = true, Name = "ClipVault regression HTTP server" };
+                thread = new Thread(Listen) { IsBackground = true, Name = "Paxclip regression HTTP server" };
                 thread.Start();
             }
 
