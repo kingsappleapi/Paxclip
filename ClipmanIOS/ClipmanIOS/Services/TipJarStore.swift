@@ -39,9 +39,9 @@ final class TipJarStore: ObservableObject {
                 let right = Self.productIDs.firstIndex(of: $1.id) ?? Int.max
                 return left < right
             }
-            message = products.isEmpty ? "Tip options are currently unavailable." : ""
+            message = products.isEmpty ? Localization.t("Tip options are currently unavailable.") : ""
         } catch {
-            message = "Tip options are currently unavailable."
+            message = Localization.t("Tip options are currently unavailable.")
         }
     }
 
@@ -55,19 +55,19 @@ final class TipJarStore: ObservableObject {
                 switch verification {
                 case .verified(let transaction):
                     await transaction.finish()
-                    message = "Thank you for supporting Paxclip."
+                    message = Localization.t("Thank you for supporting Paxclip.")
                 case .unverified:
-                    message = "The purchase could not be verified."
+                    message = Localization.t("The purchase could not be verified.")
                 }
             case .pending:
-                message = "The tip is awaiting approval."
+                message = Localization.t("The tip is awaiting approval.")
             case .userCancelled:
                 message = ""
             @unknown default:
-                message = "The tip could not be completed."
+                message = Localization.t("The tip could not be completed.")
             }
         } catch {
-            message = "The tip could not be completed."
+            message = Localization.t("The tip could not be completed.")
         }
     }
 }

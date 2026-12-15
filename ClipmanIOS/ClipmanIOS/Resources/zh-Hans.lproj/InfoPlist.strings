@@ -1,0 +1,8 @@
+/* App name, privacy usage descriptions and home-screen quick actions. */
+"CFBundleDisplayName" = "Paxclip";
+"NSFaceIDUsageDescription" = "Paxclip 使用 Face ID 保护对本设备剪贴板历史记录的访问。";
+"NSPhotoLibraryAddUsageDescription" = "只有在你选择“存储到照片”时，Paxclip 才会将图像条目保存到照片图库。";
+"NSLocalNetworkUsageDescription" = "Paxclip 连接本地或专用网络上的 Paxclip Server，以同步剪贴板历史记录。";
+"Quick Clip" = "快速剪贴";
+"Add Clipboard to Paxclip" = "添加剪贴板到 Paxclip";
+"Copy Latest Clip" = "拷贝最新剪辑";

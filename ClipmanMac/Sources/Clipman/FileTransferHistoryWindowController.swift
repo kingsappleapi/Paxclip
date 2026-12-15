@@ -22,7 +22,7 @@ final class FileTransferHistoryWindowController: NSWindowController, NSTableView
     private var rows: [Row] = []
     private let tableView = NSTableView()
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
-    private let clearButton = NSButton(title: "Clear History", target: nil, action: nil)
+    private let clearButton = NSButton(title: Localization.t("Clear History"), target: nil, action: nil)
     private var refreshTimer: Timer?
 
     init(service: FileTransferService) {
@@ -33,7 +33,7 @@ final class FileTransferHistoryWindowController: NSWindowController, NSTableView
             backing: .buffered,
             defer: false
         )
-        window.title = "Paxclip File Transfer History"
+        window.title = Localization.t("Paxclip File Transfer History")
         super.init(window: window)
         buildUI()
         window.delegate = self
@@ -94,8 +94,8 @@ final class FileTransferHistoryWindowController: NSWindowController, NSTableView
         clearButton.target = self
         clearButton.action = #selector(clearHistory)
         clearButton.bezelStyle = .rounded
-        clearButton.setAccessibilityLabel("Clear the transfer history")
-        clearButton.setContextHelp("Remove the transfer log. Received files stay in the cache and on the clipboard until they expire or are cleared there.")
+        clearButton.setAccessibilityLabel(Localization.t("Clear the transfer history"))
+        clearButton.setContextHelp(Localization.t("Remove the transfer log. Received files stay in the cache and on the clipboard until they expire or are cleared there."))
         let buttons = NSStackView(views: [clearButton])
         buttons.orientation = .horizontal
         buttons.alignment = .trailing
@@ -103,7 +103,7 @@ final class FileTransferHistoryWindowController: NSWindowController, NSTableView
 
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.maximumNumberOfLines = 2
-        statusLabel.setAccessibilityLabel("File transfer history detail")
+        statusLabel.setAccessibilityLabel(Localization.t("File transfer history detail"))
         root.addArrangedSubview(statusLabel)
     }
 
@@ -126,7 +126,7 @@ final class FileTransferHistoryWindowController: NSWindowController, NSTableView
             tableView.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
         }
         if rows.isEmpty {
-            statusLabel.stringValue = "No file transfers yet. Copy files on a paired device to start one."
+            statusLabel.stringValue = Localization.t("No file transfers yet. Copy files on a paired device to start one.")
         } else if tableView.selectedRow >= 0, tableView.selectedRow < rows.count {
             let row = rows[tableView.selectedRow]
             statusLabel.stringValue = "\(FileTransferManifest.formatBytes(row.totalBytes)) — \(Self.stateLabel(row.state))"
@@ -174,30 +174,30 @@ final class FileTransferHistoryWindowController: NSWindowController, NSTableView
 
     private static func stateLabel(_ wire: String) -> String {
         switch FileTransferTaskState.parse(wire) {
-        case .created: return "Waiting"
-        case .offered: return "Waiting for answer"
-        case .declined: return "Declined"
-        case .manifestSent: return "Contacting device"
-        case .accepted: return "Accepted"
-        case .transferring: return "Transferring"
-        case .verifying: return "Checking files"
-        case .completed: return "Completed"
-        case .clipboardReady: return "On the clipboard"
-        case .failed: return "Failed"
-        case .cancelled: return "Cancelled"
-        case .paused: return "Interrupted"
-        case .expired: return "Expired"
+        case .created: return Localization.t("Waiting")
+        case .offered: return Localization.t("Waiting for answer")
+        case .declined: return Localization.t("Declined")
+        case .manifestSent: return Localization.t("Contacting device")
+        case .accepted: return Localization.t("Accepted")
+        case .transferring: return Localization.t("Transferring")
+        case .verifying: return Localization.t("Checking files")
+        case .completed: return Localization.t("Completed")
+        case .clipboardReady: return Localization.t("On the clipboard")
+        case .failed: return Localization.t("Failed")
+        case .cancelled: return Localization.t("Cancelled")
+        case .paused: return Localization.t("Interrupted")
+        case .expired: return Localization.t("Expired")
         case nil: return wire
         }
     }
 
     @objc private func clearHistory() {
         let alert = NSAlert()
-        alert.messageText = "Clear the transfer history?"
-        alert.informativeText = "Received files are not deleted. Only this list is removed."
+        alert.messageText = Localization.t("Clear the transfer history?")
+        alert.informativeText = Localization.t("Received files are not deleted. Only this list is removed.")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Clear History")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: Localization.t("Clear History"))
+        alert.addButton(withTitle: Localization.t("Cancel"))
         alert.buttons.first?.keyEquivalent = ""
         alert.buttons.last?.keyEquivalent = "\r"
         guard alert.runModal() == .alertFirstButtonReturn else { return }

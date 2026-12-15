@@ -7,9 +7,9 @@ final class FileTransferDevicesWindowController: NSWindowController, NSTableView
     private let service: FileTransferService
     private var devices: [FileTransferPairedDevice] = []
     private let tableView = NSTableView()
-    private let refreshButton = NSButton(title: "Refresh", target: nil, action: nil)
-    private let preferredButton = NSButton(title: "Make Preferred", target: nil, action: nil)
-    private let removeButton = NSButton(title: "Remove Device", target: nil, action: nil)
+    private let refreshButton = NSButton(title: Localization.t("Refresh"), target: nil, action: nil)
+    private let preferredButton = NSButton(title: Localization.t("Make Preferred"), target: nil, action: nil)
+    private let removeButton = NSButton(title: Localization.t("Remove Device"), target: nil, action: nil)
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
 
     init(service: FileTransferService) {
@@ -20,7 +20,7 @@ final class FileTransferDevicesWindowController: NSWindowController, NSTableView
             backing: .buffered,
             defer: false
         )
-        window.title = "Paired Paxclip Devices"
+        window.title = Localization.t("Paired Paxclip Devices")
         super.init(window: window)
         buildUI()
         refresh()
@@ -80,7 +80,7 @@ final class FileTransferDevicesWindowController: NSWindowController, NSTableView
 
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.maximumNumberOfLines = 3
-        statusLabel.setAccessibilityLabel("Paired device status")
+        statusLabel.setAccessibilityLabel(Localization.t("Paired device status"))
         root.addArrangedSubview(statusLabel)
 
         refreshButton.target = self
@@ -105,9 +105,9 @@ final class FileTransferDevicesWindowController: NSWindowController, NSTableView
         tableView.reloadData()
         updateButtonState()
         if devices.isEmpty {
-            statusLabel.stringValue = "No paired devices yet. Use Pair a Device… to add one."
+            statusLabel.stringValue = Localization.t("No paired devices yet. Use Pair a Device… to add one.")
         } else {
-            statusLabel.stringValue = "\(devices.count) paired device(s). Copies go to the preferred device unless “Send copies to every paired device” is on."
+            statusLabel.stringValue = Localization.format("{0} paired device(s). Copies go to the preferred device unless “Send copies to every paired device” is on.", devices.count)
         }
     }
 
@@ -127,7 +127,7 @@ final class FileTransferDevicesWindowController: NSWindowController, NSTableView
         guard let device = selectedDevice() else { return }
         do {
             try service.setPreferredDevice(deviceID: device.deviceID)
-            statusLabel.stringValue = "\(device.name) is now the preferred device."
+            statusLabel.stringValue = Localization.format("{0} is now the preferred device.", device.name)
             refresh()
         } catch {
             statusLabel.stringValue = error.localizedDescription
@@ -137,17 +137,17 @@ final class FileTransferDevicesWindowController: NSWindowController, NSTableView
     @objc private func removeDevice() {
         guard let device = selectedDevice() else { return }
         let alert = NSAlert()
-        alert.messageText = "Remove \(device.name)?"
-        alert.informativeText = "The other device must pair again before it can send files to this Mac."
+        alert.messageText = Localization.format("Remove {0}?", device.name)
+        alert.informativeText = Localization.t("The other device must pair again before it can send files to this Mac.")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Remove")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: Localization.t("Remove"))
+        alert.addButton(withTitle: Localization.t("Cancel"))
         alert.buttons.first?.keyEquivalent = ""
         alert.buttons.last?.keyEquivalent = "\r"
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         do {
             try service.forgetDevice(deviceID: device.deviceID)
-            statusLabel.stringValue = "Removed \(device.name)."
+            statusLabel.stringValue = Localization.format("Removed {0}.", device.name)
             refresh()
         } catch {
             statusLabel.stringValue = error.localizedDescription

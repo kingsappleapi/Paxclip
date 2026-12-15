@@ -10,12 +10,12 @@ final class FileTransferPairingWindowController: NSWindowController {
     private let localPortLabel = NSTextField(labelWithString: "")
     private let localCodeLabel = NSTextField(labelWithString: "")
     private let nearbyPeerPopup = NSPopUpButton()
-    private let refreshPeersButton = NSButton(title: "Refresh", target: nil, action: nil)
+    private let refreshPeersButton = NSButton(title: Localization.t("Refresh"), target: nil, action: nil)
     private let remoteAddressField = NSTextField()
     private let remotePortField = NSTextField()
     private let remoteCodeField = NSTextField()
-    private let createCodeButton = NSButton(title: "Create Pairing Code", target: nil, action: nil)
-    private let sendButton = NSButton(title: "Send Pairing Request", target: nil, action: nil)
+    private let createCodeButton = NSButton(title: Localization.t("Create Pairing Code"), target: nil, action: nil)
+    private let sendButton = NSButton(title: Localization.t("Send Pairing Request"), target: nil, action: nil)
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
     private var isPairing = false
     private var discoveredPeers: [FileTransferDiscoveredPeer] = []
@@ -29,7 +29,7 @@ final class FileTransferPairingWindowController: NSWindowController {
             backing: .buffered,
             defer: false
         )
-        window.title = "Pair a Paxclip Device"
+        window.title = Localization.t("Pair a Paxclip Device")
         super.init(window: window)
         buildUI()
         window.delegate = self
@@ -60,13 +60,13 @@ final class FileTransferPairingWindowController: NSWindowController {
             stack.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor, constant: -16)
         ])
 
-        let intro = NSTextField(wrappingLabelWithString: "Open this window on both Macs. Create a code on one Mac, then enter it on the other Mac together with the address and port shown here.")
+        let intro = NSTextField(wrappingLabelWithString: Localization.t("Open this window on both Macs. Create a code on one Mac, then enter it on the other Mac together with the address and port shown here."))
         intro.textColor = .secondaryLabelColor
         stack.addArrangedSubview(intro)
 
-        localAddressLabel.setAccessibilityLabel("This Mac address")
+        localAddressLabel.setAccessibilityLabel(Localization.t("This Mac address"))
         stack.addArrangedSubview(labeledRow("This Mac address", localAddressLabel))
-        localPortLabel.setAccessibilityLabel("This Mac listening port")
+        localPortLabel.setAccessibilityLabel(Localization.t("This Mac listening port"))
         stack.addArrangedSubview(labeledRow("This Mac port", localPortLabel))
 
         createCodeButton.target = self
@@ -76,30 +76,30 @@ final class FileTransferPairingWindowController: NSWindowController {
 
         localCodeLabel.font = .monospacedSystemFont(ofSize: 32, weight: .semibold)
         localCodeLabel.alignment = .center
-        localCodeLabel.setAccessibilityLabel("Pairing code shown by this Mac")
+        localCodeLabel.setAccessibilityLabel(Localization.t("Pairing code shown by this Mac"))
         stack.addArrangedSubview(localCodeLabel)
 
-        nearbyPeerPopup.setAccessibilityLabel("Nearby Paxclip devices")
-        nearbyPeerPopup.setContextHelp("Devices found automatically on this local network. Pick one to fill in its address and port; still enter the six-digit code shown on that device.")
+        nearbyPeerPopup.setAccessibilityLabel(Localization.t("Nearby Paxclip devices"))
+        nearbyPeerPopup.setContextHelp(Localization.t("Devices found automatically on this local network. Pick one to fill in its address and port; still enter the six-digit code shown on that device."))
         nearbyPeerPopup.target = self
         nearbyPeerPopup.action = #selector(nearbyPeerSelected)
         refreshPeersButton.target = self
         refreshPeersButton.action = #selector(refreshNearbyPeers)
         refreshPeersButton.bezelStyle = .rounded
-        refreshPeersButton.setAccessibilityLabel("Search for nearby devices again")
-        refreshPeersButton.setContextHelp("Ask nearby Paxclip devices to announce themselves and rebuild the list.")
+        refreshPeersButton.setAccessibilityLabel(Localization.t("Search for nearby devices again"))
+        refreshPeersButton.setContextHelp(Localization.t("Ask nearby Paxclip devices to announce themselves and rebuild the list."))
         stack.addArrangedSubview(nearbyDevicesRow())
 
-        remoteAddressField.placeholderString = "Other Mac address"
-        remoteAddressField.setAccessibilityLabel("Other Mac address")
+        remoteAddressField.placeholderString = Localization.t("Other Mac address")
+        remoteAddressField.setAccessibilityLabel(Localization.t("Other Mac address"))
         stack.addArrangedSubview(labeledRow("Other Mac address", remoteAddressField))
 
-        remotePortField.placeholderString = "Other Mac port"
-        remotePortField.setAccessibilityLabel("Other Mac port")
+        remotePortField.placeholderString = Localization.t("Other Mac port")
+        remotePortField.setAccessibilityLabel(Localization.t("Other Mac port"))
         stack.addArrangedSubview(labeledRow("Other Mac port", remotePortField))
 
-        remoteCodeField.placeholderString = "Six-digit code from the other Mac"
-        remoteCodeField.setAccessibilityLabel("Pairing code from the other Mac")
+        remoteCodeField.placeholderString = Localization.t("Six-digit code from the other Mac")
+        remoteCodeField.setAccessibilityLabel(Localization.t("Pairing code from the other Mac"))
         stack.addArrangedSubview(labeledRow("Other Mac code", remoteCodeField))
 
         sendButton.target = self
@@ -110,7 +110,7 @@ final class FileTransferPairingWindowController: NSWindowController {
 
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.maximumNumberOfLines = 4
-        statusLabel.setAccessibilityLabel("Pairing status")
+        statusLabel.setAccessibilityLabel(Localization.t("Pairing status"))
         stack.addArrangedSubview(statusLabel)
     }
 
@@ -128,7 +128,7 @@ final class FileTransferPairingWindowController: NSWindowController {
     /// The discovery picker sits between the local details and the manual fields so selecting a
     /// nearby device fills the same address/port boxes a user could type by hand.
     private func nearbyDevicesRow() -> NSView {
-        let label = NSTextField(labelWithString: "Nearby devices")
+        let label = NSTextField(labelWithString: Localization.t("Nearby devices"))
         label.alignment = .right
         label.widthAnchor.constraint(greaterThanOrEqualToConstant: 130).isActive = true
         nearbyPeerPopup.widthAnchor.constraint(greaterThanOrEqualToConstant: 260).isActive = true
@@ -162,7 +162,7 @@ final class FileTransferPairingWindowController: NSWindowController {
             if let port = self.service.currentPort ?? self.service.ensureRunningForPairing() {
                 self.localPortLabel.stringValue = "\(port)"
             } else {
-                self.localPortLabel.stringValue = "unavailable"
+                self.localPortLabel.stringValue = Localization.t("unavailable")
             }
         }
     }
@@ -204,50 +204,50 @@ final class FileTransferPairingWindowController: NSWindowController {
         guard !peer.address.isEmpty, peer.port > 0 else { return }
         remoteAddressField.stringValue = peer.address
         remotePortField.stringValue = "\(peer.port)"
-        statusLabel.stringValue = "Filled in \(peer.name). Enter the six-digit code shown on that device."
+        statusLabel.stringValue = Localization.format("Filled in {0}. Enter the six-digit code shown on that device.", peer.name)
     }
 
     @objc private func createCode() {
         guard service.ensureRunningForPairing() != nil else {
-            statusLabel.stringValue = "Paxclip could not start the file-transfer listener. Check the network or firewall settings."
+            statusLabel.stringValue = Localization.t("Paxclip could not start the file-transfer listener. Check the network or firewall settings.")
             return
         }
         let code = service.beginPairing()
         guard !code.isEmpty else {
-            statusLabel.stringValue = "Paxclip could not create a pairing code. Try again."
+            statusLabel.stringValue = Localization.t("Paxclip could not create a pairing code. Try again.")
             return
         }
         localCodeLabel.stringValue = code
-        statusLabel.stringValue = "This code works for 60 seconds. Enter it on the other Mac."
+        statusLabel.stringValue = Localization.t("This code works for 60 seconds. Enter it on the other Mac.")
         refreshLocalInfo()
     }
 
     @objc private func sendRequest() {
         let address = remoteAddressField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !address.isEmpty else {
-            statusLabel.stringValue = "Enter the address shown on the other Mac."
+            statusLabel.stringValue = Localization.t("Enter the address shown on the other Mac.")
             return
         }
         guard let port = Int(remotePortField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)),
               port > 0, port <= 65535 else {
-            statusLabel.stringValue = "Enter the port shown on the other Mac (1–65535)."
+            statusLabel.stringValue = Localization.t("Enter the port shown on the other Mac (1–65535).")
             return
         }
         let code = remoteCodeField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard code.count == 6, code.allSatisfy(\.isNumber) else {
-            statusLabel.stringValue = "Enter the six-digit code shown on the other Mac."
+            statusLabel.stringValue = Localization.t("Enter the six-digit code shown on the other Mac.")
             return
         }
         isPairing = true
         updateActionState()
-        statusLabel.stringValue = "Sending the pairing request…"
+        statusLabel.stringValue = Localization.t("Sending the pairing request…")
         Task { @MainActor [weak self] in
             guard let self else { return }
             let result = await self.service.pairWith(address: address, port: UInt16(port), code: code)
             self.isPairing = false
             self.updateActionState()
             if result.succeeded {
-                self.statusLabel.stringValue = "Paxclip paired with \(result.peerName). You can copy files to it now."
+                self.statusLabel.stringValue = Localization.format("Paxclip paired with {0}. You can copy files to it now.", result.peerName)
             } else {
                 self.statusLabel.stringValue = result.message.isEmpty
                     ? "The pairing request failed."

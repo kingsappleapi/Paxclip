@@ -33,7 +33,7 @@ final class HotkeyCaptureField: NSTextField {
         isSelectable = false
         focusRingType = .default
         setAccessibilityRole(.textField)
-        setContextHelp("Press a valid global shortcut. Two modifiers are safest. One modifier is allowed only with function keys, Grave, Backslash, or ISO section. Press Delete or Backspace to clear this hotkey. Plain F1 opens help without changing the shortcut.")
+        setContextHelp(Localization.t("Press a valid global shortcut. Two modifiers are safest. One modifier is allowed only with function keys, Grave, Backslash, or ISO section. Press Delete or Backspace to clear this hotkey. Plain F1 opens help without changing the shortcut."))
     }
 
     override func becomeFirstResponder() -> Bool {

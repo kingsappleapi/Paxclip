@@ -20,16 +20,16 @@ final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource
     private var storeSubscribedKeys: Set<String>?
     private var baselineStatusText = ""
 
-    private let enabledCheckbox = NSButton(checkboxWithTitle: "Enable sync rules", target: nil, action: nil)
+    private let enabledCheckbox = NSButton(checkboxWithTitle: Localization.t("Enable sync rules"), target: nil, action: nil)
     private let warningLabel = NSTextField(wrappingLabelWithString: syncRulesGuidanceText)
     private let channelsTable = NSTableView()
     private let devicesTable = NSTableView()
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
-    private let addChannelButton = NSButton(title: "Add Channel", target: nil, action: nil)
-    private let editChannelButton = NSButton(title: "Edit Channel", target: nil, action: nil)
-    private let removeChannelButton = NSButton(title: "Remove Channel", target: nil, action: nil)
-    private let editSubscriptionsButton = NSButton(title: "Edit Subscriptions", target: nil, action: nil)
-    private let saveButton = NSButton(title: "Save and Close", target: nil, action: nil)
+    private let addChannelButton = NSButton(title: Localization.t("Add Channel"), target: nil, action: nil)
+    private let editChannelButton = NSButton(title: Localization.t("Edit Channel"), target: nil, action: nil)
+    private let removeChannelButton = NSButton(title: Localization.t("Remove Channel"), target: nil, action: nil)
+    private let editSubscriptionsButton = NSButton(title: Localization.t("Edit Subscriptions"), target: nil, action: nil)
+    private let saveButton = NSButton(title: Localization.t("Save and Close"), target: nil, action: nil)
 
     private let channelNameColumn = NSUserInterfaceItemIdentifier("channelName")
     private let channelRuleColumn = NSUserInterfaceItemIdentifier("channelRule")
@@ -44,7 +44,7 @@ final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource
             backing: .buffered,
             defer: false
         )
-        window.title = "Paxclip Sync Rules"
+        window.title = Localization.t("Paxclip Sync Rules")
         window.center()
         super.init(window: window)
         window.saveShortcutHandler = { [weak self] in
@@ -104,12 +104,12 @@ final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource
 
         enabledCheckbox.target = self
         enabledCheckbox.action = #selector(enabledChanged(_:))
-        enabledCheckbox.setAccessibilityLabel("Enable sync rules")
-        enabledCheckbox.setContextHelp("When unchecked, every device behaves exactly as it would without sync rules, even if channels are defined. This is the instant global off switch.")
+        enabledCheckbox.setAccessibilityLabel(Localization.t("Enable sync rules"))
+        enabledCheckbox.setContextHelp(Localization.t("When unchecked, every device behaves exactly as it would without sync rules, even if channels are defined. This is the instant global off switch."))
 
         warningLabel.textColor = .secondaryLabelColor
         warningLabel.maximumNumberOfLines = 3
-        warningLabel.setAccessibilityLabel("Sync rules guidance")
+        warningLabel.setAccessibilityLabel(Localization.t("Sync rules guidance"))
 
         configure(
             table: channelsTable,
@@ -130,21 +130,21 @@ final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource
 
         addChannelButton.target = self
         addChannelButton.action = #selector(addChannel(_:))
-        addChannelButton.setAccessibilityLabel("Add channel")
+        addChannelButton.setAccessibilityLabel(Localization.t("Add channel"))
         editChannelButton.target = self
         editChannelButton.action = #selector(editChannel(_:))
-        editChannelButton.setAccessibilityLabel("Edit channel")
+        editChannelButton.setAccessibilityLabel(Localization.t("Edit channel"))
         removeChannelButton.target = self
         removeChannelButton.action = #selector(removeChannel(_:))
-        removeChannelButton.setAccessibilityLabel("Remove channel")
+        removeChannelButton.setAccessibilityLabel(Localization.t("Remove channel"))
         editSubscriptionsButton.target = self
         editSubscriptionsButton.action = #selector(editSubscriptions(_:))
-        editSubscriptionsButton.setAccessibilityLabel("Edit subscriptions")
+        editSubscriptionsButton.setAccessibilityLabel(Localization.t("Edit subscriptions"))
         saveButton.target = self
         saveButton.action = #selector(saveAndClose(_:))
-        saveButton.setAccessibilityLabel("Save sync rules and close")
-        let closeButton = NSButton(title: "Close", target: self, action: #selector(closeWindow(_:)))
-        closeButton.setAccessibilityLabel("Close without saving")
+        saveButton.setAccessibilityLabel(Localization.t("Save sync rules and close"))
+        let closeButton = NSButton(title: Localization.t("Close"), target: self, action: #selector(closeWindow(_:)))
+        closeButton.setAccessibilityLabel(Localization.t("Close without saving"))
         for button in [addChannelButton, editChannelButton, removeChannelButton, editSubscriptionsButton, saveButton, closeButton] {
             button.bezelStyle = .rounded
         }
@@ -166,7 +166,7 @@ final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource
 
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.maximumNumberOfLines = 3
-        statusLabel.setAccessibilityLabel("Sync rules status")
+        statusLabel.setAccessibilityLabel(Localization.t("Sync rules status"))
 
         let stack = NSStackView(views: [
             enabledCheckbox,
@@ -268,25 +268,25 @@ final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource
     private func routeSummary(_ route: SyncRoute) -> String {
         var parts: [String] = []
         if let groups = route.Groups, !groups.isEmpty {
-            parts.append("Groups: " + groups.joined(separator: ", "))
+            parts.append(Localization.format("Groups: {0}", groups.joined(separator: ", ")))
         }
         if let devices = route.SourceDevices, !devices.isEmpty {
-            parts.append("Source devices: " + devices.joined(separator: ", "))
+            parts.append(Localization.format("Source devices: {0}", devices.joined(separator: ", ")))
         }
         if let kind = route.Kind, !kind.isEmpty {
             parts.append(kind == SyncRuleEngine.richTextImagesKind
-                ? "Rich text containing images"
-                : "Condition this version does not understand: \(kind)")
+                ? Localization.t("Rich text containing images")
+                : Localization.format("Condition this version does not understand: {0}", kind))
         }
-        guard !parts.isEmpty else { return "No condition, so this channel never matches" }
+        guard !parts.isEmpty else { return Localization.t("No condition, so this channel never matches") }
         return parts.joined(separator: "; and ")
     }
 
     private func subscriptionSummary(_ device: SyncDevice) -> String {
         if device.Channels.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines) == "*" }) {
-            return "All channels"
+            return Localization.t("All channels")
         }
-        guard !device.Channels.isEmpty else { return "Main history only" }
+        guard !device.Channels.isEmpty else { return Localization.t("Main history only") }
         return device.Channels.joined(separator: ", ")
     }
 
@@ -362,7 +362,7 @@ final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource
         rulesDocument.Channels.append(channel)
         channelsTable.reloadData()
         select(row: rulesDocument.Channels.count - 1, in: channelsTable)
-        statusLabel.stringValue = "Added the \(channel.Name) channel. Choose Save and Close to apply it."
+        statusLabel.stringValue = Localization.format("Added the {0} channel. Choose Save and Close to apply it.", channel.Name)
     }
 
     @objc private func editChannel(_ sender: Any?) {
@@ -393,11 +393,11 @@ final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource
         }
 
         let alert = NSAlert()
-        alert.messageText = "Remove the \(channel.Name) channel?"
-        alert.informativeText = "Entries in this channel will move to the next matching channel or to the main history. No entries are deleted."
+        alert.messageText = Localization.format("Remove the {0} channel?", channel.Name)
+        alert.informativeText = Localization.t("Entries in this channel will move to the next matching channel or to the main history. No entries are deleted.")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Remove")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: Localization.t("Remove"))
+        alert.addButton(withTitle: Localization.t("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
         let key = SyncRuleEngine.channelKey(channel.Name)
@@ -406,7 +406,7 @@ final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource
         channelsTable.reloadData()
         devicesTable.reloadData()
         select(row: min(row, rulesDocument.Channels.count - 1), in: channelsTable)
-        statusLabel.stringValue = "Removed the \(channel.Name) channel. Choose Save and Close to move its entries."
+        statusLabel.stringValue = Localization.format("Removed the {0} channel. Choose Save and Close to move its entries.", channel.Name)
     }
 
     @objc private func editSubscriptions(_ sender: Any?) {
@@ -485,28 +485,28 @@ final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource
     private func runChannelSheet(_ channel: inout SyncChannel, replacing: Int?) -> Bool {
         let alert = NSAlert()
         alert.messageText = replacing == nil ? "Add Sync Channel" : "Edit Sync Channel"
-        alert.informativeText = "Conditions are combined: an entry must satisfy every condition you fill in. The first channel whose rule matches wins."
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Cancel")
+        alert.informativeText = Localization.t("Conditions are combined: an entry must satisfy every condition you fill in. The first channel whose rule matches wins.")
+        alert.addButton(withTitle: Localization.t("OK"))
+        alert.addButton(withTitle: Localization.t("Cancel"))
 
         let nameField = NSTextField(string: channel.Name)
-        nameField.setAccessibilityLabel("Channel name")
-        nameField.setContextHelp("1 to 32 letters, digits, spaces, dashes or underscores, starting and ending with a letter or digit. The names core, all, pinned and sync-rules are reserved.")
+        nameField.setAccessibilityLabel(Localization.t("Channel name"))
+        nameField.setContextHelp(Localization.t("1 to 32 letters, digits, spaces, dashes or underscores, starting and ending with a letter or digit. The names core, all, pinned and sync-rules are reserved."))
         let groupsField = NSTextField(string: (channel.Route.Groups ?? []).joined(separator: ", "))
-        groupsField.setAccessibilityLabel("Groups")
-        groupsField.setContextHelp("Comma-separated group names. Leave blank to ignore the group.")
+        groupsField.setAccessibilityLabel(Localization.t("Groups"))
+        groupsField.setContextHelp(Localization.t("Comma-separated group names. Leave blank to ignore the group."))
         let devicesField = NSTextField(string: (channel.Route.SourceDevices ?? []).joined(separator: ", "))
-        devicesField.setAccessibilityLabel("Source devices")
-        devicesField.setContextHelp("Comma-separated device names. Leave blank to ignore which device captured the entry.")
-        let imagesCheckbox = NSButton(checkboxWithTitle: "Only rich text containing images", target: nil, action: nil)
+        devicesField.setAccessibilityLabel(Localization.t("Source devices"))
+        devicesField.setContextHelp(Localization.t("Comma-separated device names. Leave blank to ignore which device captured the entry."))
+        let imagesCheckbox = NSButton(checkboxWithTitle: Localization.t("Only rich text containing images"), target: nil, action: nil)
         imagesCheckbox.state = (channel.Route.Kind ?? "") == SyncRuleEngine.richTextImagesKind ? .on : .off
-        imagesCheckbox.setAccessibilityLabel("Only rich text containing images")
-        imagesCheckbox.setContextHelp("When checked, only entries whose formatted text embeds an image match this channel.")
+        imagesCheckbox.setAccessibilityLabel(Localization.t("Only rich text containing images"))
+        imagesCheckbox.setContextHelp(Localization.t("When checked, only entries whose formatted text embeds an image match this channel."))
 
         let grid = NSGridView(views: [
-            [NSTextField(labelWithString: "Name"), nameField],
-            [NSTextField(labelWithString: "Groups"), groupsField],
-            [NSTextField(labelWithString: "Source devices"), devicesField],
+            [NSTextField(labelWithString: Localization.t("Name")), nameField],
+            [NSTextField(labelWithString: Localization.t("Groups")), groupsField],
+            [NSTextField(labelWithString: Localization.t("Source devices")), devicesField],
             [NSGridCell.emptyContentView, imagesCheckbox]
         ])
         grid.column(at: 0).xPlacement = .trailing
@@ -547,14 +547,14 @@ final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource
 
     private func runSubscriptionsSheet(_ device: inout SyncDevice) -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Subscriptions for \(device.Name)"
-        alert.informativeText = "The main history is always downloaded. Choose the extra channels this device downloads."
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = Localization.format("Subscriptions for {0}", device.Name)
+        alert.informativeText = Localization.t("The main history is always downloaded. Choose the extra channels this device downloads.")
+        alert.addButton(withTitle: Localization.t("OK"))
+        alert.addButton(withTitle: Localization.t("Cancel"))
 
-        let allCheckbox = NSButton(checkboxWithTitle: "All channels", target: nil, action: nil)
-        allCheckbox.setAccessibilityLabel("All channels")
-        allCheckbox.setContextHelp("When checked, this device downloads every channel, including channels added later.")
+        let allCheckbox = NSButton(checkboxWithTitle: Localization.t("All channels"), target: nil, action: nil)
+        allCheckbox.setAccessibilityLabel(Localization.t("All channels"))
+        allCheckbox.setContextHelp(Localization.t("When checked, this device downloads every channel, including channels added later."))
         allCheckbox.state = device.Channels.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines) == "*" }) ? .on : .off
 
         let subscribed = Set(device.Channels.map { SyncRuleEngine.normalized($0) })
@@ -611,9 +611,9 @@ final class SyncRulesWindowController: NSWindowController, NSTableViewDataSource
 
     private func showError(_ message: String) {
         let alert = NSAlert()
-        alert.messageText = "Paxclip Sync Rules"
+        alert.messageText = Localization.t("Paxclip Sync Rules")
         alert.informativeText = message
-        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: Localization.t("OK"))
         alert.runModal()
     }
 }

@@ -5,6 +5,13 @@ import XCTest
 final class EmbeddedImageActionTests: XCTestCase {
     private let coreActionLabels = ["View", "Edit", "Pin", "Delete"]
 
+    override func setUp() {
+        super.setUp()
+        // Action labels are localized at runtime; pin the lookup to the English key so
+        // assertions stay independent of the simulator language.
+        Localization.installLookup { $0 }
+    }
+
     func testImageActionsAppearOnceAfterCoreActionsInExpectedOrder() {
         let labels = EmbeddedImageHistoryActionPolicy.labels(
             appendingTo: coreActionLabels,

@@ -8,9 +8,9 @@ enum MobileStorageMode: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .local: "Local"
-        case .server: "Server"
-        case .sharedFolder: "Shared folder"
+        case .local: Localization.t("Local")
+        case .server: Localization.t("Server")
+        case .sharedFolder: Localization.t("Shared folder")
         }
     }
 
@@ -18,9 +18,9 @@ enum MobileStorageMode: String, CaseIterable, Identifiable, Sendable {
 
     var syncName: String {
         switch self {
-        case .local: "local history"
-        case .server: "Paxclip Server"
-        case .sharedFolder: "shared folder"
+        case .local: Localization.t("local history")
+        case .server: Localization.t("Paxclip Server")
+        case .sharedFolder: Localization.t("shared folder")
         }
     }
 }
@@ -35,14 +35,14 @@ enum HistorySortMode: String, CaseIterable, Identifiable, Sendable {
 
     var label: String {
         switch self {
-        case .manual: return "Manual"
-        case .newest: return "Newest first"
-        case .oldest: return "Oldest first"
-        case .text: return "Text"
+        case .manual: return Localization.t("Manual")
+        case .newest: return Localization.t("Newest first")
+        case .oldest: return Localization.t("Oldest first")
+        case .text: return Localization.t("Text")
         }
     }
 
-    var accessibilityActionLabel: String { "Set sort to \(label)" }
+    var accessibilityActionLabel: String { Localization.format("Set sort to {0}", label) }
 
     var next: HistorySortMode {
         switch self {

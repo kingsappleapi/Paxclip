@@ -51,6 +51,20 @@ If XcodeGen is not installed:
 
 The iOS Tip Jar expects three consumable in-app purchase products in App Store Connect: `app.paxclip.ios.tip.small`, `app.paxclip.ios.tip.medium`, and `app.paxclip.ios.tip.large`. Their customer-facing names and prices come from App Store Connect.
 
+### Localizations
+
+The shared language pack is `locales/zh-CN.json`. After changing user-facing strings, regenerate
+the bundle catalogs and audit coverage:
+
+```bash
+python3 tools/build-apple-localizations.py catalog
+python3 tools/check-localization.py --strict
+```
+
+The generated `ClipmanIOS/Resources/zh-Hans.lproj/Localizable.strings` is bundled automatically;
+XcodeGen also lists it through the `ClipmanIOS/Resources` resource path. Runtime strings built on the
+fly (enum labels, status messages) go through `Localization.t` / `Localization.format`.
+
 ## Accessibility Notes
 
 Rows expose a compact VoiceOver label and custom actions for common operations. Double-tap copies the selected entry to the clipboard. Use the Actions rotor for View, Edit, Pin or Unpin, and Delete.

@@ -324,9 +324,9 @@ private final class ReadOnlyTextPanelController: NSObject, NSWindowDelegate {
         }
         textView.setAccessibilityLabel(accessibilityLabel)
         if copySelection != nil {
-            textView.setContextHelp("Use Command+C to copy highlighted text. Tab moves to Links when the clip contains web links.")
+            textView.setContextHelp(Localization.t("Use Command+C to copy highlighted text. Tab moves to Links when the clip contains web links."))
         } else {
-            textView.setContextHelp("Read the selected clip without editing it. Text can be selected and copied; Tab moves to its details or Close.")
+            textView.setContextHelp(Localization.t("Read the selected clip without editing it. Text can be selected and copied; Tab moves to its details or Close."))
         }
 
         let textScroll = NSScrollView()
@@ -351,10 +351,10 @@ private final class ReadOnlyTextPanelController: NSObject, NSWindowDelegate {
             imageView.imageAlignment = .alignCenter
             imageView.setAccessibilityElement(true)
             imageView.setAccessibilityRole(.image)
-            imageView.setContextHelp("Read-only preview of this embedded image. Copy the history entry to retain its image data; editing the name does not alter the image.")
+            imageView.setContextHelp(Localization.t("Read-only preview of this embedded image. Copy the history entry to retain its image data; editing the name does not alter the image."))
             imageView.setAccessibilityLabel(embeddedImage.altText.isEmpty
-                ? "Image \(embeddedImage.filename), \(embeddedImage.width) by \(embeddedImage.height) pixels"
-                : "\(embeddedImage.altText), \(embeddedImage.width) by \(embeddedImage.height) pixels")
+                ? Localization.format("Image {0}, {1} by {2} pixels", embeddedImage.filename, embeddedImage.width, embeddedImage.height)
+                : Localization.format("{0}, {1} by {2} pixels", embeddedImage.altText, embeddedImage.width, embeddedImage.height))
             rootStack.addArrangedSubview(imageView)
             imageView.heightAnchor.constraint(equalToConstant: 220).isActive = true
         }
@@ -372,7 +372,7 @@ private final class ReadOnlyTextPanelController: NSObject, NSWindowDelegate {
         if destinations.isEmpty {
             linksDataSource = nil
         } else {
-            let linksLabel = NSTextField(labelWithString: "Links")
+            let linksLabel = NSTextField(labelWithString: Localization.t("Links"))
             linksLabel.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
             rootStack.addArrangedSubview(linksLabel)
             let table = PreviewLinksTable(frame: NSRect(x: 0, y: 0, width: 640, height: 105))
@@ -383,8 +383,8 @@ private final class ReadOnlyTextPanelController: NSObject, NSWindowDelegate {
             table.destinations = destinations
             table.copyAddress = copySelection
             table.allowsMultipleSelection = false
-            table.setAccessibilityLabel("Links")
-            table.setContextHelp("Use the arrow keys to select a link, Command+C to copy its address, or Return to open it.")
+            table.setAccessibilityLabel(Localization.t("Links"))
+            table.setContextHelp(Localization.t("Use the arrow keys to select a link, Command+C to copy its address, or Return to open it."))
             table.target = table
             table.doubleAction = #selector(PreviewLinksTable.openSelectedLink(_:))
             let dataSource = MetadataTableDataSource(rows: destinations.map { ($0.absoluteString, "") })
@@ -406,7 +406,7 @@ private final class ReadOnlyTextPanelController: NSObject, NSWindowDelegate {
             detailsTable = nil
             detailsDataSource = nil
         } else {
-            let detailsLabel = NSTextField(labelWithString: "Clip details")
+            let detailsLabel = NSTextField(labelWithString: Localization.t("Clip details"))
             detailsLabel.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
             rootStack.addArrangedSubview(detailsLabel)
 
@@ -416,15 +416,15 @@ private final class ReadOnlyTextPanelController: NSObject, NSWindowDelegate {
             table.allowsMultipleSelection = false
             table.usesAlternatingRowBackgroundColors = true
             table.rowHeight = 24
-            table.setAccessibilityLabel("Clip details")
-            table.setContextHelp("Use the arrow keys to select a detail. F1 explains the selected detail.")
+            table.setAccessibilityLabel(Localization.t("Clip details"))
+            table.setContextHelp(Localization.t("Use the arrow keys to select a detail. F1 explains the selected detail."))
             table.propertyNames = details.map { $0.0 }
             let nameColumn = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("name"))
-            nameColumn.title = "Property"
+            nameColumn.title = Localization.t("Property")
             nameColumn.width = 180
             nameColumn.minWidth = 120
             let valueColumn = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("value"))
-            valueColumn.title = "Value"
+            valueColumn.title = Localization.t("Value")
             valueColumn.width = 450
             valueColumn.minWidth = 200
             table.addTableColumn(nameColumn)
@@ -444,7 +444,7 @@ private final class ReadOnlyTextPanelController: NSObject, NSWindowDelegate {
             detailsScroll.heightAnchor.constraint(equalToConstant: 160).isActive = true
         }
 
-        closeButton = NSButton(title: "Close", target: nil, action: nil)
+        closeButton = NSButton(title: Localization.t("Close"), target: nil, action: nil)
         closeButton.keyEquivalent = "\u{1b}"
         closeButton.keyEquivalentModifierMask = []
         let buttonRow = NSStackView()
@@ -920,17 +920,17 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
     private var modeButtons: [String: HistoryModeButton] = [:]
     private let toolbarStack = NSStackView()
     private var entryEditor: NSAlert?
-    private let statusLabel = NSTextField(labelWithString: "Text History: no entries.")
+    private let statusLabel = NSTextField(labelWithString: Localization.t("Text History: no entries."))
     private var steadyStatusProvider: () -> String = { "Ready." }
     private var transientStatusResetWorkItem: DispatchWorkItem?
     private var transientStatusActive = false
-    private let groupButton = NSButton(title: "Set Group...", target: nil, action: nil)
-    private let setToFilterButton = NSButton(title: "Set to Filter", target: nil, action: nil)
-    private let groupFilterButton = NSButton(title: "Filter: All", target: nil, action: nil)
-    private let selectedGroupLabel = NSTextField(labelWithString: "Selected group: None")
-    private let sortButton = NSButton(title: "Sort: Last used", target: nil, action: nil)
-    private let directionButton = NSButton(title: "Newest first", target: nil, action: nil)
-    private let preferencesButton = NSButton(title: "Preferences...", target: nil, action: nil)
+    private let groupButton = NSButton(title: Localization.t("Set Group..."), target: nil, action: nil)
+    private let setToFilterButton = NSButton(title: Localization.t("Set to Filter"), target: nil, action: nil)
+    private let groupFilterButton = NSButton(title: Localization.t("Filter: All"), target: nil, action: nil)
+    private let selectedGroupLabel = NSTextField(labelWithString: Localization.t("Selected group: None"))
+    private let sortButton = NSButton(title: Localization.t("Sort: Last used"), target: nil, action: nil)
+    private let directionButton = NSButton(title: Localization.t("Newest first"), target: nil, action: nil)
+    private let preferencesButton = NSButton(title: Localization.t("Preferences..."), target: nil, action: nil)
     private var mode: Mode = .text
     private var linksHistoryEnabled = false
     private var richTextHistoryEnabled = false
@@ -976,7 +976,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
             backing: .buffered,
             defer: false
         )
-        window.title = "Paxclip History"
+        window.title = Localization.t("Paxclip History")
         super.init(window: window)
         window.onEnter = { [weak self] in self?.chooseSelectedEntry(triggeredByEnter: true) }
         window.onShiftEnter = { [weak self] in self?.toggleSelectedPin() }
@@ -1191,11 +1191,11 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
             stack.bottomAnchor.constraint(equalTo: content.bottomAnchor)
         ])
 
-        searchField.placeholderString = "Search"
+        searchField.placeholderString = Localization.t("Search")
         searchField.delegate = self
         searchField.target = self
         searchField.action = #selector(searchChanged)
-        searchField.setAccessibilityLabel("Search history, Command+F")
+        searchField.setAccessibilityLabel(Localization.t("Search history, Command+F"))
         stack.addArrangedSubview(searchField)
 
         configureModeControl()
@@ -1205,7 +1205,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         stack.addArrangedSubview(toolbarStack)
 
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("entry"))
-        column.title = "Clipboard history"
+        column.title = Localization.t("Clipboard history")
         column.width = 720
         tableView.addTableColumn(column)
         tableView.headerView = nil
@@ -1228,7 +1228,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
 
         statusLabel.lineBreakMode = .byTruncatingTail
         statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        statusLabel.setAccessibilityLabel("History status")
+        statusLabel.setAccessibilityLabel(Localization.t("History status"))
         stack.addArrangedSubview(statusLabel)
         updateToolbarState()
         updateStatusBar()
@@ -1281,7 +1281,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         modeTabStack.orientation = .horizontal
         modeTabStack.spacing = 6
         modeTabStack.distribution = .fillEqually
-        modeTabStack.setAccessibilityLabel("History sections")
+        modeTabStack.setAccessibilityLabel(Localization.t("History sections"))
 
         if !modes.contains(mode) {
             mode = .text
@@ -1293,9 +1293,9 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
             button.setButtonType(.toggle)
             button.bezelStyle = .rounded
             button.state = visibleMode == mode ? .on : .off
-			button.toolTip = "\(title), Command+\(index + 1)"
+			button.toolTip = Localization.format("{0}, Command+{1}", title, index + 1)
 			button.setAccessibilityLabel(title)
-			button.setContextHelp("Command+\(index + 1). Use Left or Right Arrow to switch sections. Use Option+Left or Option+Right to move this section.")
+			button.setContextHelp(Localization.format("Command+{0}. Use Left or Right Arrow to switch sections. Use Option+Left or Option+Right to move this section.", index + 1))
             button.onNavigate = { [weak self] direction in
                 self?.navigateModeTabs(from: visibleMode.tabID, direction: direction)
             }
@@ -1351,7 +1351,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         toolbarStack.orientation = .horizontal
         toolbarStack.alignment = .centerY
         toolbarStack.spacing = 8
-        toolbarStack.setAccessibilityLabel("Paxclip toolbar")
+        toolbarStack.setAccessibilityLabel(Localization.t("Paxclip toolbar"))
 
         configureToolbarButton(groupButton, title: "Set Group...", action: #selector(groupToolbarClicked), accessibilityLabel: "Set selected entries group, Command+G")
         configureToolbarButton(setToFilterButton, title: "Set to Filter", action: #selector(setToFilterToolbarClicked), accessibilityLabel: "Set selected entries to current group filter")
@@ -1367,7 +1367,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         toolbarStack.addArrangedSubview(sortButton)
         toolbarStack.addArrangedSubview(directionButton)
         toolbarStack.addArrangedSubview(preferencesButton)
-        selectedGroupLabel.setAccessibilityLabel("Selected entry group")
+        selectedGroupLabel.setAccessibilityLabel(Localization.t("Selected entry group"))
     }
 
     private func configureToolbarButton(_ button: NSButton, title: String, action: Selector, accessibilityLabel: String) {
@@ -1385,26 +1385,27 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         setToFilterButton.isHidden = !textMode || isDeviceFilterActive || isReservedGroupFilter(groupFilter)
         groupFilterButton.isHidden = !textMode
         selectedGroupLabel.isHidden = !textMode
-        setToFilterButton.title = "Set to \(groupFilter)"
-        setToFilterButton.setAccessibilityLabel("Set selected entries to \(groupFilter)")
-        setToFilterButton.setContextHelp("Assign the current group filter to the selected clips. Device filters cannot be assigned as groups.")
-        let filterLabel = isDeviceFilterActive ? "Device: \(deviceFilter)" : groupFilter
-        groupFilterButton.title = "Filter: \(filterLabel.isEmpty ? "All" : filterLabel)"
-        groupFilterButton.setAccessibilityLabel("Filter by group or device, Option+G, current filter \(filterLabel.isEmpty ? "All" : filterLabel)")
-        groupFilterButton.setContextHelp("Show entries from a group or device. All removes this filter; your search and selected history section still apply.")
+        setToFilterButton.title = Localization.format("Set to {0}", groupFilter)
+        setToFilterButton.setAccessibilityLabel(Localization.format("Set selected entries to {0}", groupFilter))
+        setToFilterButton.setContextHelp(Localization.t("Assign the current group filter to the selected clips. Device filters cannot be assigned as groups."))
+        let filterLabel = isDeviceFilterActive ? Localization.format("Device: {0}", deviceFilter) : groupFilter
+        let filterValue = filterLabel.isEmpty ? Localization.t("All") : filterLabel
+        groupFilterButton.title = Localization.format("Filter: {0}", filterValue)
+        groupFilterButton.setAccessibilityLabel(Localization.format("Filter by group or device, Option+G, current filter {0}", filterValue))
+        groupFilterButton.setContextHelp(Localization.t("Show entries from a group or device. All removes this filter; your search and selected history section still apply."))
         updateSelectedGroupStatus()
 
         let selectedSort = sortOptions().first {
             $0.value.caseInsensitiveCompare(currentSortMode()) == .orderedSame
         }?.title ?? currentSortMode()
-        sortButton.title = "Sort: \(selectedSort)"
-        sortButton.setAccessibilityLabel("Sort \(modeTitle(for: mode).lowercased()), current sort \(selectedSort)")
-        sortButton.setContextHelp("Choose the ordering for this history section. Manual order preserves positions you arrange yourself.")
+        sortButton.title = Localization.format("Sort: {0}", selectedSort)
+        sortButton.setAccessibilityLabel(Localization.format("Sort {0}, current sort {1}", modeTitle(for: mode).lowercased(), selectedSort))
+        sortButton.setContextHelp(Localization.t("Choose the ordering for this history section. Manual order preserves positions you arrange yourself."))
 
         let direction = sortDirectionTitle(descending: currentSortDescending())
         directionButton.title = direction
-        directionButton.setAccessibilityLabel("Sort direction, \(direction)")
-        directionButton.setContextHelp("Reverse the current sort direction. This does not change clip creation or last-used dates.")
+        directionButton.setAccessibilityLabel(Localization.format("Sort direction, {0}", direction))
+        directionButton.setContextHelp(Localization.t("Reverse the current sort direction. This does not change clip creation or last-used dates."))
         configureMainKeyViewLoop()
     }
 
@@ -1612,19 +1613,19 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         let itemDescription: String
         switch mode {
         case .files:
-            itemDescription = totalCount == 1 ? "file history event" : "file history events"
+            itemDescription = totalCount == 1 ? Localization.t("file history event") : Localization.t("file history events")
         case .richText:
-            itemDescription = totalCount == 1 ? "rich text entry" : "rich text entries"
+            itemDescription = totalCount == 1 ? Localization.t("rich text entry") : Localization.t("rich text entries")
         case .links:
-            itemDescription = totalCount == 1 ? "link entry" : "link entries"
+            itemDescription = totalCount == 1 ? Localization.t("link entry") : Localization.t("link entries")
         case .text:
-            itemDescription = totalCount == 1 ? "clipboard entry" : "clipboard entries"
+            itemDescription = totalCount == 1 ? Localization.t("clipboard entry") : Localization.t("clipboard entries")
         }
         let countText: String
         if visibleCount == totalCount {
-            countText = "\(visibleCount) \(itemDescription)."
+            countText = Localization.format("{0} {1}.", visibleCount, itemDescription)
         } else {
-            countText = "Showing \(visibleCount) of \(totalCount) \(itemDescription)."
+            countText = Localization.format("Showing {0} of {1} {2}.", visibleCount, totalCount, itemDescription)
         }
         let state = steadyStatusProvider().trimmingCharacters(in: .whitespacesAndNewlines)
         let normalizedState = state.isEmpty || state.hasSuffix(".") ? state : state + "."
@@ -1762,26 +1763,26 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
 		let hasSelection = hasTextSelection || hasFileSelection
 		switch menu.title {
 		case "File":
-			addNativeItem("Import...", action: #selector(menuImport), to: menu, key: "i", enabled: enabled)
-			addNativeItem("Export...", action: #selector(menuExport), to: menu, key: "e", enabled: enabled)
+			addNativeItem(Localization.t("Import..."), action: #selector(menuImport), to: menu, key: "i", enabled: enabled)
+			addNativeItem(Localization.t("Export..."), action: #selector(menuExport), to: menu, key: "e", enabled: enabled)
 		case "Edit":
-			addNativeItem("Copy", action: #selector(menuCopySelected), to: menu, key: "c", enabled: hasSelection)
-			addNativeItem("Copy Name and Content", action: #selector(menuCopyNameAndContent), to: menu, key: "\r", enabled: hasTextSelection)
-			addNativeItem("Cut", action: #selector(menuCutSelected), to: menu, key: "x", enabled: hasTextSelection)
-			addNativeItem("Paste After Selected", action: #selector(menuPasteAfterSelected), to: menu, key: "v", enabled: enabled && mode != .files)
+			addNativeItem(Localization.t("Copy"), action: #selector(menuCopySelected), to: menu, key: "c", enabled: hasSelection)
+			addNativeItem(Localization.t("Copy Name and Content"), action: #selector(menuCopyNameAndContent), to: menu, key: "\r", enabled: hasTextSelection)
+			addNativeItem(Localization.t("Cut"), action: #selector(menuCutSelected), to: menu, key: "x", enabled: hasTextSelection)
+			addNativeItem(Localization.t("Paste After Selected"), action: #selector(menuPasteAfterSelected), to: menu, key: "v", enabled: enabled && mode != .files)
 			menu.addItem(.separator())
-			addNativeItem("Entry Properties...", action: #selector(menuEditSelected), to: menu, key: HistoryMenuKey.f2, modifiers: [], enabled: hasTextSelection)
+			addNativeItem(Localization.t("Entry Properties..."), action: #selector(menuEditSelected), to: menu, key: HistoryMenuKey.f2, modifiers: [], enabled: hasTextSelection)
 			addNativeItem(mode == .files ? "View File Event Details" : "View Selected Text", action: #selector(menuViewSelected), to: menu, key: HistoryMenuKey.f4, modifiers: [], enabled: hasSelection)
 			menu.addItem(.separator())
-			addNativeItem("Find...", action: #selector(menuFind), to: menu, key: "f", enabled: enabled)
-			addNativeItem("Find Next", action: #selector(menuFindNext), to: menu, key: HistoryMenuKey.f3, modifiers: [], enabled: enabled)
-			addNativeItem("Find Previous", action: #selector(menuFindPrevious), to: menu, key: HistoryMenuKey.f3, modifiers: [.shift], enabled: enabled)
+			addNativeItem(Localization.t("Find..."), action: #selector(menuFind), to: menu, key: "f", enabled: enabled)
+			addNativeItem(Localization.t("Find Next"), action: #selector(menuFindNext), to: menu, key: HistoryMenuKey.f3, modifiers: [], enabled: enabled)
+			addNativeItem(Localization.t("Find Previous"), action: #selector(menuFindPrevious), to: menu, key: HistoryMenuKey.f3, modifiers: [.shift], enabled: enabled)
 		case "Actions":
-			addNativeItem("Choose Selected", action: #selector(menuChooseSelected), to: menu, enabled: hasSelection)
-			addNativeItem("Pin or Unpin Selected", action: #selector(menuTogglePin), to: menu, key: "\r", modifiers: [.shift], enabled: hasSelection)
-			addNativeItem("Delete Selected", action: #selector(menuDeleteSelected), to: menu, key: "\u{7f}", enabled: hasSelection)
-			addNativeItem("Move Up", action: #selector(menuMoveUp), to: menu, key: HistoryMenuKey.up, modifiers: [.option], enabled: hasSelection)
-			addNativeItem("Move Down", action: #selector(menuMoveDown), to: menu, key: HistoryMenuKey.down, modifiers: [.option], enabled: hasSelection)
+			addNativeItem(Localization.t("Choose Selected"), action: #selector(menuChooseSelected), to: menu, enabled: hasSelection)
+			addNativeItem(Localization.t("Pin or Unpin Selected"), action: #selector(menuTogglePin), to: menu, key: "\r", modifiers: [.shift], enabled: hasSelection)
+			addNativeItem(Localization.t("Delete Selected"), action: #selector(menuDeleteSelected), to: menu, key: "\u{7f}", enabled: hasSelection)
+			addNativeItem(Localization.t("Move Up"), action: #selector(menuMoveUp), to: menu, key: HistoryMenuKey.up, modifiers: [.option], enabled: hasSelection)
+			addNativeItem(Localization.t("Move Down"), action: #selector(menuMoveDown), to: menu, key: HistoryMenuKey.down, modifiers: [.option], enabled: hasSelection)
 			let pinned = pinnedRows()
 			if !pinned.isEmpty {
 				let pinnedMenu = NSMenu(title: "Pinned Shortcuts")
@@ -1791,40 +1792,40 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
 					let item = addNativeItem(rowTitle(row), action: #selector(menuPinnedChoose(_:)), to: pinnedMenu, key: key, modifiers: [.control], enabled: enabled)
 					item.representedObject = index
 				}
-				let root = NSMenuItem(title: "Pinned Shortcuts", action: nil, keyEquivalent: "")
+				let root = NSMenuItem(title: Localization.t("Pinned Shortcuts"), action: nil, keyEquivalent: "")
 				root.submenu = pinnedMenu
 				menu.addItem(root)
 			}
 			menu.addItem(.separator())
 			if mode == .files {
-				addNativeItem("Go to File", action: #selector(menuGoToFile), to: menu, key: "\r", enabled: hasFileSelection)
-				addNativeItem("Open File Location and Close", action: #selector(menuOpenLink), to: menu, key: "\r", modifiers: [.option], enabled: hasFileSelection)
+				addNativeItem(Localization.t("Go to File"), action: #selector(menuGoToFile), to: menu, key: "\r", enabled: hasFileSelection)
+				addNativeItem(Localization.t("Open File Location and Close"), action: #selector(menuOpenLink), to: menu, key: "\r", modifiers: [.option], enabled: hasFileSelection)
 				menu.addItem(.separator())
 				let hasNormalFileEvents = allFileEvents.contains { !$0.Pinned }
-				addNativeItem("Clear Unpinned File History...", action: #selector(menuClearNormalFileHistory), to: menu, key: "\u{7f}", modifiers: [.control], enabled: enabled && hasNormalFileEvents)
-				addNativeItem("Remove Unavailable File Events", action: #selector(menuRemoveUnavailableFileHistory), to: menu, key: "\u{7f}", modifiers: [.option], enabled: enabled && hasNormalFileEvents)
+				addNativeItem(Localization.t("Clear Unpinned File History..."), action: #selector(menuClearNormalFileHistory), to: menu, key: "\u{7f}", modifiers: [.control], enabled: enabled && hasNormalFileEvents)
+				addNativeItem(Localization.t("Remove Unavailable File Events"), action: #selector(menuRemoveUnavailableFileHistory), to: menu, key: "\u{7f}", modifiers: [.option], enabled: enabled && hasNormalFileEvents)
 			} else {
-				addNativeItem("Open Image or Link", action: #selector(menuOpenLink), to: menu, key: "\r", modifiers: [.option], enabled: enabled && selectedEntry().map { LinkPresentation.webURL($0.Text) != nil || EmbeddedImageHTML.imageInfo(from: $0.RichText) != nil } == true)
-				addNativeItem("Set as Quick Paste Target...", action: #selector(menuSetQuickCopyTarget), to: menu, enabled: hasTextSelection)
-				addNativeItem("Push to Other Devices", action: #selector(menuPushToOtherMachines), to: menu, key: "p", enabled: hasTextSelection)
+				addNativeItem(Localization.t("Open Image or Link"), action: #selector(menuOpenLink), to: menu, key: "\r", modifiers: [.option], enabled: enabled && selectedEntry().map { LinkPresentation.webURL($0.Text) != nil || EmbeddedImageHTML.imageInfo(from: $0.RichText) != nil } == true)
+				addNativeItem(Localization.t("Set as Quick Paste Target..."), action: #selector(menuSetQuickCopyTarget), to: menu, enabled: hasTextSelection)
+				addNativeItem(Localization.t("Push to Other Devices"), action: #selector(menuPushToOtherMachines), to: menu, key: "p", enabled: hasTextSelection)
 				if let entry = selectedEntry(), entry.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, LinkClassifier.isLinkOnlyText(entry.Text) {
-					addNativeItem("Use Website Title as Name...", action: #selector(menuUseWebsiteTitleAsName), to: menu, enabled: enabled)
+					addNativeItem(Localization.t("Use Website Title as Name..."), action: #selector(menuUseWebsiteTitleAsName), to: menu, enabled: enabled)
 				}
 				menu.addItem(.separator())
-				addNativeItem("Remove URL Tracking", action: #selector(menuCleanTracking), to: menu, key: "r", modifiers: [.command, .shift], enabled: hasTextSelection)
-				addNativeItem("Clean Link for Sharing", action: #selector(menuCleanForSharing), to: menu, key: "s", modifiers: [.command, .shift], enabled: hasTextSelection)
+				addNativeItem(Localization.t("Remove URL Tracking"), action: #selector(menuCleanTracking), to: menu, key: "r", modifiers: [.command, .shift], enabled: hasTextSelection)
+				addNativeItem(Localization.t("Clean Link for Sharing"), action: #selector(menuCleanForSharing), to: menu, key: "s", modifiers: [.command, .shift], enabled: hasTextSelection)
 				let lineMenu = NSMenu(title: "Line Endings")
 				lineMenu.autoenablesItems = false
-				addNativeItem("Convert to Windows CRLF", action: #selector(menuNormalizeLineEndingsWindows), to: lineMenu, enabled: hasTextSelection)
-				addNativeItem("Convert to Unix LF", action: #selector(menuNormalizeLineEndingsUnix), to: lineMenu, enabled: hasTextSelection)
-				addNativeItem("Convert to Old Mac CR", action: #selector(menuNormalizeLineEndingsOldMac), to: lineMenu, enabled: hasTextSelection)
-				let root = NSMenuItem(title: "Line Endings", action: nil, keyEquivalent: "")
+				addNativeItem(Localization.t("Convert to Windows CRLF"), action: #selector(menuNormalizeLineEndingsWindows), to: lineMenu, enabled: hasTextSelection)
+				addNativeItem(Localization.t("Convert to Unix LF"), action: #selector(menuNormalizeLineEndingsUnix), to: lineMenu, enabled: hasTextSelection)
+				addNativeItem(Localization.t("Convert to Old Mac CR"), action: #selector(menuNormalizeLineEndingsOldMac), to: lineMenu, enabled: hasTextSelection)
+				let root = NSMenuItem(title: Localization.t("Line Endings"), action: nil, keyEquivalent: "")
 				root.submenu = lineMenu
 				menu.addItem(root)
 			}
 		case "Groups":
-			addNativeItem("Group Selected...", action: #selector(menuGroupSelected), to: menu, key: "g", enabled: hasTextSelection)
-			addNativeItem("Set Selected to \(groupFilter)", action: #selector(menuGroupSelectedToCurrentFilter), to: menu, enabled: hasTextSelection && !isDeviceFilterActive && !isReservedGroupFilter(groupFilter))
+			addNativeItem(Localization.t("Group Selected..."), action: #selector(menuGroupSelected), to: menu, key: "g", enabled: hasTextSelection)
+			addNativeItem(Localization.format("Set Selected to {0}", groupFilter), action: #selector(menuGroupSelectedToCurrentFilter), to: menu, enabled: hasTextSelection && !isDeviceFilterActive && !isReservedGroupFilter(groupFilter))
 			menu.addItem(.separator())
 			for (index, group) in groupFilterItems().enumerated() {
 				if index == reservedGroupFilterItems().count { menu.addItem(.separator()) }
@@ -1842,14 +1843,14 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
 					item.representedObject = device
 					item.state = isDeviceFilterActive && device.caseInsensitiveCompare(deviceFilter) == .orderedSame ? .on : .off
 				}
-				let root = NSMenuItem(title: "Devices", action: nil, keyEquivalent: "")
+				let root = NSMenuItem(title: Localization.t("Devices"), action: nil, keyEquivalent: "")
 				root.submenu = devicesMenu
 				menu.addItem(root)
 			}
 		case "Quick Paste":
 			let targets = quickPasteTargets()
 			if targets.isEmpty {
-				let item = NSMenuItem(title: "No Quick Paste targets assigned", action: nil, keyEquivalent: "")
+				let item = NSMenuItem(title: Localization.t("No Quick Paste targets assigned"), action: nil, keyEquivalent: "")
 				item.isEnabled = false
 				menu.addItem(item)
 			} else {
@@ -1864,8 +1865,8 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
 				item.state = mode == visibleMode ? .on : .off
 			}
 			menu.addItem(.separator())
-			addNativeItem("Move History Tab Left", action: #selector(menuMoveHistoryTabLeft), to: menu, key: HistoryMenuKey.left, modifiers: [.option], enabled: enabled)
-			addNativeItem("Move History Tab Right", action: #selector(menuMoveHistoryTabRight), to: menu, key: HistoryMenuKey.right, modifiers: [.option], enabled: enabled)
+			addNativeItem(Localization.t("Move History Tab Left"), action: #selector(menuMoveHistoryTabLeft), to: menu, key: HistoryMenuKey.left, modifiers: [.option], enabled: enabled)
+			addNativeItem(Localization.t("Move History Tab Right"), action: #selector(menuMoveHistoryTabRight), to: menu, key: HistoryMenuKey.right, modifiers: [.option], enabled: enabled)
 			let sortMenu = NSMenu(title: "Sort By")
 			sortMenu.autoenablesItems = false
 			for option in sortOptions() {
@@ -1873,18 +1874,18 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
 				item.representedObject = option.value
 				item.state = option.value.caseInsensitiveCompare(currentSortMode()) == .orderedSame ? .on : .off
 			}
-			let sortRoot = NSMenuItem(title: "Sort By", action: nil, keyEquivalent: "")
+			let sortRoot = NSMenuItem(title: Localization.t("Sort By"), action: nil, keyEquivalent: "")
 			sortRoot.submenu = sortMenu
 			menu.addItem(.separator())
 			menu.addItem(sortRoot)
 			addNativeItem(sortDirectionTitle(descending: currentSortDescending()), action: #selector(menuToggleDirection), to: menu, enabled: enabled)
 			menu.addItem(.separator())
-			addNativeItem("First History Row", action: #selector(menuFirstRow), to: menu, key: HistoryMenuKey.home, modifiers: [], enabled: enabled)
-			addNativeItem("Last History Row", action: #selector(menuLastRow), to: menu, key: HistoryMenuKey.end, modifiers: [], enabled: enabled)
-			addNativeItem("Previous Page", action: #selector(menuPageUp), to: menu, key: HistoryMenuKey.pageUp, modifiers: [], enabled: enabled)
-			addNativeItem("Next Page", action: #selector(menuPageDown), to: menu, key: HistoryMenuKey.pageDown, modifiers: [], enabled: enabled)
+			addNativeItem(Localization.t("First History Row"), action: #selector(menuFirstRow), to: menu, key: HistoryMenuKey.home, modifiers: [], enabled: enabled)
+			addNativeItem(Localization.t("Last History Row"), action: #selector(menuLastRow), to: menu, key: HistoryMenuKey.end, modifiers: [], enabled: enabled)
+			addNativeItem(Localization.t("Previous Page"), action: #selector(menuPageUp), to: menu, key: HistoryMenuKey.pageUp, modifiers: [], enabled: enabled)
+			addNativeItem(Localization.t("Next Page"), action: #selector(menuPageDown), to: menu, key: HistoryMenuKey.pageDown, modifiers: [], enabled: enabled)
 			// A bare Backspace menu equivalent would also intercept editing in Search.
-			addNativeItem("Jump to Normal Entries (Backspace)", action: #selector(menuJumpToNormal), to: menu, enabled: enabled)
+			addNativeItem(Localization.t("Jump to Normal Entries (Backspace)"), action: #selector(menuJumpToNormal), to: menu, enabled: enabled)
 		default:
 			break
 		}
@@ -2273,11 +2274,11 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
     private func requestClearNormalFileHistory() {
         guard mode == .files, allFileEvents.contains(where: { !$0.Pinned }) else { return }
         let alert = NSAlert()
-        alert.messageText = "Clear unpinned file history?"
-        alert.informativeText = "This removes the unpinned file-history events from Paxclip on this Mac. It does not delete files from disk."
+        alert.messageText = Localization.t("Clear unpinned file history?")
+        alert.informativeText = Localization.t("This removes the unpinned file-history events from Paxclip on this Mac. It does not delete files from disk.")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: "Clear History")
+        alert.addButton(withTitle: Localization.t("Cancel"))
+        alert.addButton(withTitle: Localization.t("Clear History"))
         guard alert.runModal() == .alertSecondButtonReturn else { return }
         historyDelegate?.historyWindowDidRequestClearNormalFileHistory(self)
     }
@@ -2285,13 +2286,15 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
     private func confirmDeletion(count: Int, itemName: String) -> Bool {
         guard confirmDeletions else { return true }
         let alert = NSAlert()
-        alert.messageText = count == 1 ? "Delete selected \(itemName)?" : "Delete \(count) selected \(itemName)s?"
-        alert.informativeText = "This removes the selection from synchronized history."
+        alert.messageText = count == 1
+            ? Localization.format("Delete selected {0}?", itemName)
+            : Localization.format("Delete {0} selected {1}s?", count, itemName)
+        alert.informativeText = Localization.t("This removes the selection from synchronized history.")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: "Delete")
+        alert.addButton(withTitle: Localization.t("Cancel"))
+        alert.addButton(withTitle: Localization.t("Delete"))
         alert.showsSuppressionButton = true
-        alert.suppressionButton?.title = "Do not ask again"
+        alert.suppressionButton?.title = Localization.t("Do not ask again")
         guard alert.runModal() == .alertSecondButtonReturn else { return false }
         if alert.suppressionButton?.state == .on {
             confirmDeletions = false
@@ -2323,34 +2326,34 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
 
         if let event = selectedFileEvent() {
             var lines: [String] = [
-                "Operation: \(event.Operation.isEmpty ? "Copy" : event.Operation)",
-                "File count: \(event.FileCount)",
-                "Contains text: \(event.ContainsText ? "Yes" : "No")"
+                Localization.format("Operation: {0}", event.Operation.isEmpty ? Localization.t("Copy") : event.Operation),
+                Localization.format("File count: {0}", event.FileCount),
+                Localization.format("Contains text: {0}", event.ContainsText ? Localization.t("Yes") : Localization.t("No"))
             ]
             if !event.Source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                lines.append("Source: \(event.Source)")
+                lines.append(Localization.format("Source: {0}", event.Source))
             }
             if !event.SourceMachine.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                lines.append("Device: \(event.SourceMachine)")
+                lines.append(Localization.format("Device: {0}", event.SourceMachine))
             }
             if event.CapturedUnixMs > 0 {
                 let date = Date(timeIntervalSince1970: TimeInterval(event.CapturedUnixMs) / 1000.0)
-                lines.append("Captured: \(dateFormatter.string(from: date))")
+                lines.append(Localization.format("Captured: {0}", dateFormatter.string(from: date)))
             }
             if event.Pinned {
-                lines.append("Pinned: Yes")
+                lines.append(Localization.format("Pinned: {0}", Localization.t("Yes")))
             }
             if !event.Formats.isEmpty {
                 lines.append("")
-                lines.append("Formats:")
-                lines.append(contentsOf: event.Formats.map { "- \($0)" })
+                lines.append(Localization.t("Formats:"))
+                lines.append(contentsOf: event.Formats.map { Localization.format("- {0}", $0) })
             }
             if !event.Files.isEmpty {
                 lines.append("")
-                lines.append("Files:")
-                lines.append(contentsOf: event.Files.map { "- \($0)" })
+                lines.append(Localization.t("Files:"))
+                lines.append(contentsOf: event.Files.map { Localization.format("- {0}", $0) })
             }
-            showReadOnlyText(title: "File Event Details", accessibilityLabel: "Selected file history event details", text: lines.joined(separator: "\n"))
+            showReadOnlyText(title: Localization.t("File Event Details"), accessibilityLabel: Localization.t("Selected file history event details"), text: lines.joined(separator: "\n"))
             return
         }
 
@@ -2385,7 +2388,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
             if let image = EmbeddedImageHTML.imageInfo(from: richText) {
                 details.append(("Image filename", image.filename))
                 details.append(("Image type", image.mimeType == "image/png" ? "PNG" : "JPEG"))
-                details.append(("Image dimensions", "\(image.width) by \(image.height) pixels"))
+                details.append((Localization.t("Image dimensions"), Localization.format("{0} by {1} pixels", image.width, image.height)))
                 details.append(("Image size", ByteCountFormatter.string(fromByteCount: Int64(image.data.count), countStyle: .file)))
             }
         }
@@ -2448,15 +2451,15 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
             : quickCopyOnly
             ? "Choose whether this entry is pasted by the global Quick Paste hotkey, and set the hotkey if needed."
             : "Edit the entry and choose whether it is pasted by the global Quick Paste hotkey."
-        alert.addButton(withTitle: "Save")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: Localization.t("Save"))
+        alert.addButton(withTitle: Localization.t("Cancel"))
 
         let nameField = NSTextField(string: entry.Name)
-        nameField.placeholderString = "Name"
-        nameField.setAccessibilityLabel("Entry name")
+        nameField.placeholderString = Localization.t("Name")
+        nameField.setAccessibilityLabel(Localization.t("Entry name"))
         let groupField = NSTextField(string: entry.Group)
-        groupField.placeholderString = "Group"
-        groupField.setAccessibilityLabel("Entry group")
+        groupField.placeholderString = Localization.t("Group")
+        groupField.setAccessibilityLabel(Localization.t("Entry group"))
         let textView = DialogTabTextView(frame: NSRect(x: 0, y: 0, width: 520, height: 180))
         textView.string = entry.Text
         textView.isRichText = false
@@ -2464,39 +2467,39 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         textView.font = .systemFont(ofSize: NSFont.systemFontSize)
         textView.setAccessibilityLabel(hasEmbeddedImage ? "Image content" : "Clipboard text")
         if hasEmbeddedImage {
-            textView.setContextHelp("This image content cannot be edited. Use the Name field to rename how the image appears.")
+            textView.setContextHelp(Localization.t("This image content cannot be edited. Use the Name field to rename how the image appears."))
         }
         let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 520, height: 180))
         scroll.borderType = .bezelBorder
         scroll.hasVerticalScroller = true
         scroll.documentView = textView
-        let quickCopyCheckbox = NSButton(checkboxWithTitle: "Use this entry for Quick Paste", target: nil, action: nil)
-        let pinnedCheckbox = NSButton(checkboxWithTitle: "Pinned", target: nil, action: nil)
+        let quickCopyCheckbox = NSButton(checkboxWithTitle: Localization.t("Use this entry for Quick Paste"), target: nil, action: nil)
+        let pinnedCheckbox = NSButton(checkboxWithTitle: Localization.t("Pinned"), target: nil, action: nil)
         pinnedCheckbox.state = entry.Pinned ? .on : .off
-        pinnedCheckbox.setAccessibilityLabel("Pinned")
-        let templateCheckbox = NSButton(checkboxWithTitle: "Template entry", target: nil, action: nil)
+        pinnedCheckbox.setAccessibilityLabel(Localization.t("Pinned"))
+        let templateCheckbox = NSButton(checkboxWithTitle: Localization.t("Template entry"), target: nil, action: nil)
         templateCheckbox.state = entry.IsTemplate ? .on : .off
-        templateCheckbox.setAccessibilityLabel("Template entry")
+        templateCheckbox.setAccessibilityLabel(Localization.t("Template entry"))
         templateCheckbox.isEnabled = !hasEmbeddedImage
         if hasEmbeddedImage {
-            templateCheckbox.setContextHelp("Image content cannot be used as a template.")
+            templateCheckbox.setContextHelp(Localization.t("Image content cannot be used as a template."))
         }
         let existingHotkey = quickCopyHotkeys[entry.Id]
         let existingMode = QuickPasteMode.normalize(quickPasteModes[entry.Id])
         quickCopyCheckbox.state = quickCopyOnly || existingHotkey != nil ? .on : .off
-        quickCopyCheckbox.setAccessibilityLabel("Use this entry for Quick Paste")
+        quickCopyCheckbox.setAccessibilityLabel(Localization.t("Use this entry for Quick Paste"))
         let hotkeyField = HotkeyCaptureField()
         hotkeyField.descriptor = existingHotkey
-        hotkeyField.setAccessibilityLabel("Quick Paste hotkey")
-        let hotkeyLabel = NSTextField(labelWithString: "Quick Paste hotkey")
+        hotkeyField.setAccessibilityLabel(Localization.t("Quick Paste hotkey"))
+        let hotkeyLabel = NSTextField(labelWithString: Localization.t("Quick Paste hotkey"))
         let hotkeyRow = NSStackView(views: [hotkeyLabel, hotkeyField])
         hotkeyRow.orientation = .horizontal
         hotkeyRow.spacing = 8
         hotkeyField.widthAnchor.constraint(greaterThanOrEqualToConstant: 300).isActive = true
-        let modeLabel = NSTextField(labelWithString: "Quick Paste mode")
-        let pasteRestoreButton = NSButton(radioButtonWithTitle: "Paste and restore previous clipboard", target: nil, action: nil)
-        let pasteKeepButton = NSButton(radioButtonWithTitle: "Paste and keep target on clipboard", target: nil, action: nil)
-        let copyOnlyButton = NSButton(radioButtonWithTitle: "Copy to clipboard only", target: nil, action: nil)
+        let modeLabel = NSTextField(labelWithString: Localization.t("Quick Paste mode"))
+        let pasteRestoreButton = NSButton(radioButtonWithTitle: Localization.t("Paste and restore previous clipboard"), target: nil, action: nil)
+        let pasteKeepButton = NSButton(radioButtonWithTitle: Localization.t("Paste and keep target on clipboard"), target: nil, action: nil)
+        let copyOnlyButton = NSButton(radioButtonWithTitle: Localization.t("Copy to clipboard only"), target: nil, action: nil)
         let modeRadioGroup = QuickPasteModeRadioGroup(
             pasteRestoreButton: pasteRestoreButton,
             pasteKeepButton: pasteKeepButton,
@@ -2506,30 +2509,30 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         let modeStack = NSStackView(views: [modeLabel, pasteRestoreButton, pasteKeepButton, copyOnlyButton])
         modeStack.orientation = .vertical
         modeStack.spacing = 4
-        modeStack.setAccessibilityLabel("Quick Paste mode")
+        modeStack.setAccessibilityLabel(Localization.t("Quick Paste mode"))
         let previewTemplateButton = TemplatePreviewButton(title: "Preview template", target: nil, action: nil)
-        previewTemplateButton.setAccessibilityLabel("Preview template")
+        previewTemplateButton.setAccessibilityLabel(Localization.t("Preview template"))
         previewTemplateButton.target = self
         previewTemplateButton.action = #selector(entryPropertiesPreviewTemplate(_:))
         previewTemplateButton.templateTextView = textView
         let insertPresetButton = TemplateInsertButton(title: "Insert sample...", target: nil, action: nil)
-        insertPresetButton.setAccessibilityLabel("Insert sample template")
-        insertPresetButton.setContextHelp("Opens a menu of sample templates. The chosen sample is inserted at the cursor in the clipboard text field.")
+        insertPresetButton.setAccessibilityLabel(Localization.t("Insert sample template"))
+        insertPresetButton.setContextHelp(Localization.t("Opens a menu of sample templates. The chosen sample is inserted at the cursor in the clipboard text field."))
         insertPresetButton.target = self
         insertPresetButton.action = #selector(entryPropertiesInsertTemplateItem(_:))
         insertPresetButton.templateTextView = textView
         insertPresetButton.templateCheckbox = templateCheckbox
         insertPresetButton.templateItems = TemplateResolver.presets
         let insertVariableButton = TemplateInsertButton(title: "Insert field...", target: nil, action: nil)
-        insertVariableButton.setAccessibilityLabel("Insert template field")
-        insertVariableButton.setContextHelp("Opens a menu of template fields. The chosen field is inserted at the cursor in the clipboard text field.")
+        insertVariableButton.setAccessibilityLabel(Localization.t("Insert template field"))
+        insertVariableButton.setContextHelp(Localization.t("Opens a menu of template fields. The chosen field is inserted at the cursor in the clipboard text field."))
         insertVariableButton.target = self
         insertVariableButton.action = #selector(entryPropertiesInsertTemplateItem(_:))
         insertVariableButton.templateTextView = textView
         insertVariableButton.templateCheckbox = templateCheckbox
         insertVariableButton.templateItems = TemplateResolver.variables
-        let templateVariablesButton = NSButton(title: "Template variables", target: nil, action: nil)
-        templateVariablesButton.setAccessibilityLabel("Template variables")
+        let templateVariablesButton = NSButton(title: Localization.t("Template variables"), target: nil, action: nil)
+        templateVariablesButton.setAccessibilityLabel(Localization.t("Template variables"))
         templateVariablesButton.target = self
         templateVariablesButton.action = #selector(entryPropertiesTemplateVariables(_:))
         let templateButtonRow = NSStackView(views: [insertPresetButton, insertVariableButton, previewTemplateButton, templateVariablesButton])
@@ -2539,9 +2542,9 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
             control.isEnabled = !hasEmbeddedImage
         }
 
-        let imageEditExplanation = NSTextField(labelWithString: "Image content cannot be edited. Use Name to rename how this image appears.")
+        let imageEditExplanation = NSTextField(labelWithString: Localization.t("Image content cannot be edited. Use Name to rename how this image appears."))
         imageEditExplanation.maximumNumberOfLines = 0
-        imageEditExplanation.setAccessibilityLabel("Image content cannot be edited. Use Name to rename how this image appears.")
+        imageEditExplanation.setAccessibilityLabel(Localization.t("Image content cannot be edited. Use Name to rename how this image appears."))
 
         let views = isNew
             ? [nameField, groupField, scroll, pinnedCheckbox, templateCheckbox, templateButtonRow]
@@ -2584,7 +2587,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
                 return
             }
             if quickCopyHotkeys.contains(where: { $0.key != entry.Id && $0.value == capturedHotkey }) {
-                showPropertyError("Another Quick Paste entry already uses \(capturedHotkey).")
+                showPropertyError(Localization.format("Another Quick Paste entry already uses {0}.", "\(capturedHotkey)"))
                 return
             }
             if capturedHotkey.usesSingleModifier && !confirmSingleModifierQuickPasteHotkey() {
@@ -2628,9 +2631,9 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
 
         let alert = NSAlert()
         alert.messageText = title.replacingOccurrences(of: "...", with: "")
-        alert.informativeText = "Choose the template text to insert."
-        alert.addButton(withTitle: "Insert")
-        alert.addButton(withTitle: "Cancel")
+        alert.informativeText = Localization.t("Choose the template text to insert.")
+        alert.addButton(withTitle: Localization.t("Insert"))
+        alert.addButton(withTitle: Localization.t("Cancel"))
 
         let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 420, height: 26), pullsDown: false)
         for item in items {
@@ -2653,17 +2656,18 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
 
     private func confirmSingleModifierQuickPasteHotkey() -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Keep single-modifier Quick Paste hotkey?"
-        alert.informativeText = "This Quick Paste hotkey uses only one modifier. Paxclip allows this for compatibility, but it is more likely to conflict with other apps or keyboard layouts."
-        alert.addButton(withTitle: "Keep")
-        alert.addButton(withTitle: "Go Back")
+        alert.messageText = Localization.t("Keep single-modifier Quick Paste hotkey?")
+        alert.informativeText = Localization.t("This Quick Paste hotkey uses only one modifier. Paxclip allows this for compatibility, but it is more likely to conflict with other apps or keyboard layouts.")
+        alert.addButton(withTitle: Localization.t("Keep"))
+        alert.addButton(withTitle: Localization.t("Go Back"))
         return alert.runModal() == .alertFirstButtonReturn
     }
 
     private func showPropertyError(_ message: String) {
         let alert = NSAlert()
-        alert.messageText = "Could Not Save Entry Properties"
-        alert.informativeText = message
+        alert.messageText = Localization.t("Could Not Save Entry Properties")
+        // Callers pass English literals (or already localized text, which falls through).
+        alert.informativeText = Localization.t(message)
         alert.runModal()
     }
 
@@ -2769,14 +2773,14 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         } ?? selectedGroup
         let initial = !activeGroup.isEmpty ? activeGroup : (selectedGroups.count == 1 ? canonicalSelectedGroup : "")
         let alert = NSAlert()
-        alert.messageText = "Group Clipboard Entries"
-        alert.informativeText = "Enter a group name, or leave it blank to remove the selected entries from a group."
-        alert.addButton(withTitle: "Save")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = Localization.t("Group Clipboard Entries")
+        alert.informativeText = Localization.t("Enter a group name, or leave it blank to remove the selected entries from a group.")
+        alert.addButton(withTitle: Localization.t("Save"))
+        alert.addButton(withTitle: Localization.t("Cancel"))
         let groupBox = NSComboBox()
         groupBox.stringValue = initial
-        groupBox.placeholderString = "Group"
-        groupBox.setAccessibilityLabel("Entry group")
+        groupBox.placeholderString = Localization.t("Group")
+        groupBox.setAccessibilityLabel(Localization.t("Entry group"))
         groupBox.addItem(withObjectValue: "(No group)")
         for group in groups {
             groupBox.addItem(withObjectValue: group)
@@ -2962,9 +2966,9 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
             var baseLabel = displayText(for: entry)
             let quickPaste = quickPasteLabel(for: entry)
             if !quickPaste.isEmpty {
-                baseLabel = "\(quickPaste): \(baseLabel)"
+                baseLabel = Localization.format("{0}: {1}", quickPaste, baseLabel)
             }
-            let label = pinnedShortcutNumber(for: entry).map { "\($0). \(baseLabel)" } ?? baseLabel
+            let label = pinnedShortcutNumber(for: entry).map { Localization.format("{0}. {1}", $0, baseLabel) } ?? baseLabel
             let metadata = metadataText(for: entry)
             textField.stringValue = metadata.isEmpty ? label : "\(label)\n\(metadata)"
             cell.setAccessibilityLabel(textField.stringValue.replacingOccurrences(of: "\n", with: ", "))
@@ -2972,7 +2976,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
             textField.font = .systemFont(ofSize: NSFont.systemFontSize)
             textField.textColor = .labelColor
             let baseLabel = fileEventLabel(event)
-            let label = pinnedShortcutNumber(for: event).map { "\($0). \(baseLabel)" } ?? baseLabel
+            let label = pinnedShortcutNumber(for: event).map { Localization.format("{0}. {1}", $0, baseLabel) } ?? baseLabel
             let metadata = fileEventMetadata(event)
             textField.stringValue = metadata.isEmpty ? label : "\(label)\n\(metadata)"
             cell.setAccessibilityLabel(textField.stringValue.replacingOccurrences(of: "\n", with: ", "))
@@ -3054,9 +3058,9 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
                 let group = existingGroups().first {
                     $0.caseInsensitiveCompare(storedGroup) == .orderedSame
                 } ?? storedGroup
-                label = group.isEmpty ? "Selected group: Ungrouped" : "Selected group: \(group)"
+                label = group.isEmpty ? Localization.t("Selected group: Ungrouped") : Localization.format("Selected group: {0}", group)
             } else {
-                label = "Selected group: Mixed"
+                label = Localization.t("Selected group: Mixed")
             }
         }
         selectedGroupLabel.stringValue = label
@@ -3106,7 +3110,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         let devices = existingDevices()
         guard !devices.isEmpty else { return }
         menu.addItem(.separator())
-        let heading = NSMenuItem(title: "Devices", action: nil, keyEquivalent: "")
+        let heading = NSMenuItem(title: Localization.t("Devices"), action: nil, keyEquivalent: "")
         heading.isEnabled = false
         menu.addItem(heading)
         for device in devices {

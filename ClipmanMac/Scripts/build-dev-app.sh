@@ -33,6 +33,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/Paxclip" "$APP/Contents/MacOS/Paxclip"
 cp -R "$ROOT/Sources/Clipman/Resources/sounds" "$APP/Contents/Resources/sounds"
+cp -R "$ROOT/Sources/Clipman/Resources/"*.lproj "$APP/Contents/Resources/"
 cp "$ROOT/../Manual.html" "$APP/Contents/Resources/Manual.html"
 cp "$ROOT/../LICENSE.txt" "$APP/Contents/Resources/LICENSE.txt"
 ICON="$ROOT/Sources/Clipman/Resources/Paxclip.icns"
@@ -57,6 +58,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <string>Paxclip</string>
   <key>CFBundleDisplayName</key>
   <string>Paxclip</string>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>zh-Hans</string>
+  </array>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>

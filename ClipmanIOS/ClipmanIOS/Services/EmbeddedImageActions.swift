@@ -7,7 +7,7 @@ enum EmbeddedImageHistoryAction: String, CaseIterable, Hashable {
     case saveToPhotos = "Save to Photos"
     case share = "Share"
 
-    var label: String { rawValue }
+    var label: String { Localization.t(rawValue) }
 
     var systemImage: String {
         switch self {
@@ -55,9 +55,9 @@ enum EmbeddedImagePhotoLibraryError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .accessDenied:
-            return "Photo Library access was not allowed. You can change this in iOS Settings for Paxclip."
+            return Localization.t("Photo Library access was not allowed. You can change this in iOS Settings for Paxclip.")
         case .saveFailed:
-            return "Photos could not save the image."
+            return Localization.t("Photos could not save the image.")
         }
     }
 }

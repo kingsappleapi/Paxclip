@@ -22,7 +22,7 @@ struct HistoryView: View {
                         ForEach(app.visibleSections) { section in
                             entryList(for: section)
                                 .tag(section)
-                                .accessibilityLabel("\(section.rawValue) clipboard history")
+                                .accessibilityLabel(Localization.format("{0} clipboard history", section.displayName))
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
@@ -159,7 +159,7 @@ struct HistoryView: View {
     private var controls: some View {
         VStack(spacing: 8) {
             HStack {
-                Button("Filter: \(app.historyFilter.value.isEmpty ? "All" : app.historyFilter.value)") {
+                Button(app.historyFilter.value.isEmpty ? Localization.t("Filter: All") : Localization.format("Filter: {0}", app.historyFilter.value)) {
                     showingHistoryFilter = true
                 }
                 .accessibilityHint("Shows groups and devices.")
@@ -358,7 +358,7 @@ struct HistoryView: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint("Moves to the bottom of the current history list.")
-        .accessibilityValue("Sort: \(app.settings.historySortMode.label)")
+        .accessibilityValue(Localization.format("Sort: {0}", app.settings.historySortMode.label))
         .highPriorityGesture(
             LongPressGesture(minimumDuration: 0.6)
                 .onEnded { _ in app.advanceHistorySortMode() }
@@ -398,7 +398,7 @@ private struct HistoryMoreActionsSheet: View {
         NavigationStack {
             List {
                 ForEach(sections) { section in
-                    Button("Switch to \(section.rawValue)") {
+                    Button(Localization.format("Switch to {0}", section.displayName)) {
                         select(.section(section))
                     }
                     .accessibilityFocused($focusedActionID, equals: section.id)
@@ -526,9 +526,9 @@ private struct HistoryEntryRow: View, Equatable {
                 }
                 .accessibilityLabel("Edit entry")
                 Button(action: togglePinned) {
-                    Label(entry.Pinned ? "Unpin" : "Pin", systemImage: entry.Pinned ? "pin.slash" : "pin")
+                    Label(entry.Pinned ? Localization.t("Unpin") : Localization.t("Pin"), systemImage: entry.Pinned ? "pin.slash" : "pin")
                 }
-                .accessibilityLabel(entry.Pinned ? "Unpin entry" : "Pin entry")
+                .accessibilityLabel(entry.Pinned ? Localization.t("Unpin entry") : Localization.t("Pin entry"))
                 Button(role: .destructive, action: delete) {
                     Label("Delete", systemImage: "trash")
                 }
@@ -573,7 +573,7 @@ private struct HistoryEntryRow: View, Equatable {
                 if let websiteTitleURL {
                     Button("Use Website Title as Name") { useWebsiteTitle(websiteTitleURL) }
                 }
-                Button(entry.Pinned ? "Unpin" : "Pin", action: togglePinned)
+                Button(entry.Pinned ? Localization.t("Unpin") : Localization.t("Pin"), action: togglePinned)
                 Button("Delete", role: .destructive, action: delete)
                 if let embeddedImage {
                     ForEach(EmbeddedImageHistoryActionPolicy.actions(for: embeddedImage), id: \.self) { action in
@@ -651,9 +651,9 @@ private struct LinkHistoryRow: View {
             }
             .accessibilityLabel("Edit entry")
             Button(action: togglePinned) {
-                Label(item.entry.Pinned ? "Unpin" : "Pin", systemImage: item.entry.Pinned ? "pin.slash" : "pin")
+                Label(item.entry.Pinned ? Localization.t("Unpin") : Localization.t("Pin"), systemImage: item.entry.Pinned ? "pin.slash" : "pin")
             }
-            .accessibilityLabel(item.entry.Pinned ? "Unpin entry" : "Pin entry")
+            .accessibilityLabel(item.entry.Pinned ? Localization.t("Unpin entry") : Localization.t("Pin entry"))
             Button(role: .destructive, action: delete) {
                 Label("Delete", systemImage: "trash")
             }
@@ -679,7 +679,7 @@ private struct LinkHistoryRow: View {
             if canUseWebsiteTitle {
                 Button("Use Website Title as Name", action: useWebsiteTitle)
             }
-            Button(item.entry.Pinned ? "Unpin" : "Pin", action: togglePinned)
+            Button(item.entry.Pinned ? Localization.t("Unpin") : Localization.t("Pin"), action: togglePinned)
             Button("Delete", role: .destructive, action: delete)
         }
     }

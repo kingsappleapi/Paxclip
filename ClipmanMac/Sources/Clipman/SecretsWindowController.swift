@@ -24,7 +24,7 @@ final class SecretsWindowController: NSWindowController, NSTableViewDataSource, 
             backing: .buffered,
             defer: false
         )
-        window.title = "Paxclip Secrets"
+        window.title = Localization.t("Paxclip Secrets")
         window.center()
         super.init(window: window)
         buildUI()
@@ -46,14 +46,14 @@ final class SecretsWindowController: NSWindowController, NSTableViewDataSource, 
         guard let content = window?.contentView else { return }
 
         table.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("secret")))
-        table.tableColumns.first?.title = "Secret"
+        table.tableColumns.first?.title = Localization.t("Secret")
         table.tableColumns.first?.width = 560
         table.headerView = nil
         table.delegate = self
         table.dataSource = self
         table.usesAlternatingRowBackgroundColors = true
-        table.setAccessibilityLabel("Secrets")
-        table.setContextHelp("Saved secret names. Values are hidden. Press Return to quick paste, F2 for properties, Insert to add, or Delete to remove.")
+        table.setAccessibilityLabel(Localization.t("Secrets"))
+        table.setContextHelp(Localization.t("Saved secret names. Values are hidden. Press Return to quick paste, F2 for properties, Insert to add, or Delete to remove."))
         table.target = self
         table.doubleAction = #selector(quickPasteSelected(_:))
 
@@ -71,11 +71,11 @@ final class SecretsWindowController: NSWindowController, NSTableViewDataSource, 
         buttons.spacing = 8
         buttons.distribution = .gravityAreas
 
-        let quickPaste = NSButton(title: "Quick Paste", target: self, action: #selector(quickPasteSelected(_:)))
-        let add = NSButton(title: "Add", target: self, action: #selector(addSecret(_:)))
-        let properties = NSButton(title: "Properties", target: self, action: #selector(editSelected(_:)))
-        let delete = NSButton(title: "Delete", target: self, action: #selector(deleteSelected(_:)))
-        let close = NSButton(title: "Close", target: self, action: #selector(closeWindow(_:)))
+        let quickPaste = NSButton(title: Localization.t("Quick Paste"), target: self, action: #selector(quickPasteSelected(_:)))
+        let add = NSButton(title: Localization.t("Add"), target: self, action: #selector(addSecret(_:)))
+        let properties = NSButton(title: Localization.t("Properties"), target: self, action: #selector(editSelected(_:)))
+        let delete = NSButton(title: Localization.t("Delete"), target: self, action: #selector(deleteSelected(_:)))
+        let close = NSButton(title: Localization.t("Close"), target: self, action: #selector(closeWindow(_:)))
         for button in [quickPaste, add, properties, delete, close] {
             buttons.addArrangedSubview(button)
         }
@@ -149,10 +149,10 @@ final class SecretsWindowController: NSWindowController, NSTableViewDataSource, 
     @objc private func deleteSelected(_ sender: Any?) {
         guard let entry = selectedEntry() else { return }
         let alert = NSAlert()
-        alert.messageText = "Delete Secret?"
-        alert.informativeText = "Delete \(entry.Name.isEmpty ? "the selected secret" : entry.Name)?"
-        alert.addButton(withTitle: "Delete")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = Localization.t("Delete Secret?")
+        alert.informativeText = Localization.format("Delete {0}?", entry.Name.isEmpty ? Localization.t("the selected secret") : entry.Name)
+        alert.addButton(withTitle: Localization.t("Delete"))
+        alert.addButton(withTitle: Localization.t("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         do {
             try store.delete(id: entry.Id)
@@ -175,26 +175,26 @@ final class SecretsWindowController: NSWindowController, NSTableViewDataSource, 
 
     private func edit(entry: inout SecretEntry, isNew: Bool) -> Bool {
         let alert = NSAlert()
-        alert.messageText = isNew ? "Add Secret" : "Secret Properties"
-        alert.informativeText = "Secrets are stored separately from clipboard history. Quick Paste temporarily places the secret on the clipboard, pastes it, then restores the previous clipboard."
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = isNew ? Localization.t("Add Secret") : Localization.t("Secret Properties")
+        alert.informativeText = Localization.t("Secrets are stored separately from clipboard history. Quick Paste temporarily places the secret on the clipboard, pastes it, then restores the previous clipboard.")
+        alert.addButton(withTitle: Localization.t("OK"))
+        alert.addButton(withTitle: Localization.t("Cancel"))
 
         let nameField = NSTextField(string: entry.Name)
-        nameField.setAccessibilityLabel("Secret name")
+        nameField.setAccessibilityLabel(Localization.t("Secret name"))
         let valueField = NSSecureTextField(string: entry.Value)
-        valueField.setAccessibilityLabel("Secret value")
+        valueField.setAccessibilityLabel(Localization.t("Secret value"))
         let confirmField = NSSecureTextField(string: entry.Value)
-        confirmField.setAccessibilityLabel("Confirm secret value")
+        confirmField.setAccessibilityLabel(Localization.t("Confirm secret value"))
         let hotkeyField = HotkeyCaptureField()
         hotkeyField.descriptor = HotkeyDescriptor.parse(entry.Hotkey)
-        hotkeyField.setAccessibilityLabel("Quick Paste hotkey")
+        hotkeyField.setAccessibilityLabel(Localization.t("Quick Paste hotkey"))
 
         let grid = NSGridView(views: [
-            [NSTextField(labelWithString: "Name"), nameField],
-            [NSTextField(labelWithString: "Secret"), valueField],
-            [NSTextField(labelWithString: "Confirm"), confirmField],
-            [NSTextField(labelWithString: "Quick Paste hotkey"), hotkeyField]
+            [NSTextField(labelWithString: Localization.t("Name")), nameField],
+            [NSTextField(labelWithString: Localization.t("Secret")), valueField],
+            [NSTextField(labelWithString: Localization.t("Confirm")), confirmField],
+            [NSTextField(labelWithString: Localization.t("Quick Paste hotkey")), hotkeyField]
         ])
         grid.column(at: 0).xPlacement = .trailing
         grid.column(at: 1).width = 360
@@ -278,16 +278,18 @@ final class SecretsWindowController: NSWindowController, NSTableViewDataSource, 
     }
 
     private func displayText(for entry: SecretEntry) -> String {
-        let name = entry.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Unnamed secret" : entry.Name
+        let name = entry.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Localization.t("Unnamed secret") : entry.Name
         guard !entry.Hotkey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return name }
-        return "\(name); Quick Paste: \(entry.Hotkey)"
+        return Localization.format("{0}; Quick Paste: {1}", name, entry.Hotkey)
     }
 
     private func showError(_ message: String, error: Error? = nil) {
         let alert = NSAlert()
-        alert.messageText = "Paxclip Secrets"
-        alert.informativeText = error == nil ? message : "\(message)\n\n\(error!.localizedDescription)"
-        alert.addButton(withTitle: "OK")
+        alert.messageText = Localization.t("Paxclip Secrets")
+        // Messages arrive as English literals from the call sites; resolve them here.
+        let localizedMessage = Localization.t(message)
+        alert.informativeText = error == nil ? localizedMessage : Localization.format("{0}\n\n{1}", localizedMessage, error!.localizedDescription)
+        alert.addButton(withTitle: Localization.t("OK"))
         alert.runModal()
     }
 }

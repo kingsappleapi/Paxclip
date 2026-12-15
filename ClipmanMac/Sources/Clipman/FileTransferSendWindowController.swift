@@ -27,9 +27,9 @@ final class FileTransferSendWindowController: NSWindowController, NSTableViewDat
     private let onSend: ([URL], FileTransferSendTarget) -> Void
     private var targets: [FileTransferSendTarget] = []
     private let tableView = NSTableView()
-    private let refreshButton = NSButton(title: "Refresh", target: nil, action: nil)
-    private let sendButton = NSButton(title: "Choose Files...", target: nil, action: nil)
-    private let closeButton = NSButton(title: "Close", target: nil, action: nil)
+    private let refreshButton = NSButton(title: Localization.t("Refresh"), target: nil, action: nil)
+    private let sendButton = NSButton(title: Localization.t("Choose Files..."), target: nil, action: nil)
+    private let closeButton = NSButton(title: Localization.t("Close"), target: nil, action: nil)
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
 
     init(
@@ -46,7 +46,7 @@ final class FileTransferSendWindowController: NSWindowController, NSTableViewDat
             backing: .buffered,
             defer: false
         )
-        window.title = "Send Files to a Device"
+        window.title = Localization.t("Send Files to a Device")
         super.init(window: window)
         buildUI()
         refreshTargets()
@@ -101,13 +101,13 @@ final class FileTransferSendWindowController: NSWindowController, NSTableViewDat
         tableView.reloadData()
         updateButtonState()
         if targets.isEmpty {
-            statusLabel.stringValue = "No Paxclip devices found. Pair one with “Pair a Device…” in the File Transfer menu, and make sure both devices are on the same network."
+            statusLabel.stringValue = Localization.t("No Paxclip devices found. Pair one with “Pair a Device…” in the File Transfer menu, and make sure both devices are on the same network.")
         } else if targets.contains(where: { !$0.isPaired }) {
             statusLabel.stringValue = allowsUnpairedOffers()
                 ? "Select a device and choose what to send. Devices marked “Not paired” still ask this Mac before accepting anything."
                 : "Select a device and choose what to send. Devices marked “Not paired” need pairing or the unpaired switch in File transfer preferences."
         } else {
-            statusLabel.stringValue = "Select a device and choose what to send. The recipient must accept before anything is transferred."
+            statusLabel.stringValue = Localization.t("Select a device and choose what to send. The recipient must accept before anything is transferred.")
         }
     }
 
@@ -162,7 +162,7 @@ final class FileTransferSendWindowController: NSWindowController, NSTableViewDat
 
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.maximumNumberOfLines = 3
-        statusLabel.setAccessibilityLabel("Direct send target status")
+        statusLabel.setAccessibilityLabel(Localization.t("Direct send target status"))
         root.addArrangedSubview(statusLabel)
 
         refreshButton.target = self
@@ -217,10 +217,10 @@ final class FileTransferSendWindowController: NSWindowController, NSTableViewDat
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
-        panel.prompt = "Send"
+        panel.prompt = Localization.t("Send")
         panel.message = "Choose files or folders to send to \(target.name)."
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
-        statusLabel.stringValue = "Waiting for \(target.name) to accept…"
+        statusLabel.stringValue = Localization.format("Waiting for {0} to accept…", target.name)
         onSend(panel.urls, target)
     }
 
@@ -229,7 +229,7 @@ final class FileTransferSendWindowController: NSWindowController, NSTableViewDat
         alert.messageText = title
         alert.informativeText = message
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: Localization.t("OK"))
         alert.runModal()
     }
 

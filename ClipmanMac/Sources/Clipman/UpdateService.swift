@@ -121,11 +121,11 @@ final class UpdateService {
 
     private func promptForUpdate(_ candidate: UpdateCandidate) {
         let alert = NSAlert()
-        alert.messageText = "Paxclip \(candidate.version) Is Available"
-        alert.informativeText = "Download and install \(candidate.assetName), then relaunch Paxclip?"
-        alert.addButton(withTitle: "Install")
-        alert.addButton(withTitle: "Version History")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = Localization.format("Paxclip {0} Is Available", candidate.version)
+        alert.informativeText = Localization.format("Download and install {0}, then relaunch Paxclip?", candidate.assetName)
+        alert.addButton(withTitle: Localization.t("Install"))
+        alert.addButton(withTitle: Localization.t("Version History"))
+        alert.addButton(withTitle: Localization.t("Cancel"))
         switch alert.runModal() {
         case .alertFirstButtonReturn:
             downloadAndInstall(candidate)
@@ -138,10 +138,10 @@ final class UpdateService {
 
     private func showUpdateAvailable(_ candidate: UpdateCandidate) {
         let alert = NSAlert()
-        alert.messageText = "Paxclip \(candidate.version) Is Available"
-        alert.informativeText = "Open Version History to download it, or enable silent installs in Preferences."
-        alert.addButton(withTitle: "Version History")
-        alert.addButton(withTitle: "Later")
+        alert.messageText = Localization.format("Paxclip {0} Is Available", candidate.version)
+        alert.informativeText = Localization.t("Open Version History to download it, or enable silent installs in Preferences.")
+        alert.addButton(withTitle: Localization.t("Version History"))
+        alert.addButton(withTitle: Localization.t("Later"))
         if alert.runModal() == .alertFirstButtonReturn {
             NSWorkspace.shared.open(candidate.releaseURL)
         }
@@ -149,8 +149,8 @@ final class UpdateService {
 
     private func showNoUpdate(currentVersion: String) {
         let alert = NSAlert()
-        alert.messageText = "Paxclip Is Up to Date"
-        alert.informativeText = "Installed version: \(currentVersion)"
+        alert.messageText = Localization.t("Paxclip Is Up to Date")
+        alert.informativeText = Localization.format("Installed version: {0}", currentVersion)
         alert.runModal()
     }
 

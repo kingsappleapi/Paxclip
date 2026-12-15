@@ -59,15 +59,15 @@ final class FileTransferOfferDialog: NSObject {
 
     static func makeAlert(for context: FileTransferOfferRequestContext) -> NSAlert {
         let alert = NSAlert()
-        alert.messageText = "\(context.deviceName) wants to send \(context.offer.rootName)"
+        alert.messageText = Localization.format("{0} wants to send {1}", context.deviceName, context.offer.rootName)
         alert.informativeText = informativeText(for: context)
         alert.alertStyle = .warning
         // NSAlert places the first button nearest the right edge. Add in reverse visual order so
         // the row reads `Save & Open Folder | Save… | Don't Save` (ADR-012.2), with Decline on
         // the return key as the safe default.
-        alert.addButton(withTitle: "Don't Save")
-        alert.addButton(withTitle: "Save…")
-        alert.addButton(withTitle: "Save & Open Folder")
+        alert.addButton(withTitle: Localization.t("Don't Save"))
+        alert.addButton(withTitle: Localization.t("Save…"))
+        alert.addButton(withTitle: Localization.t("Save & Open Folder"))
         alert.buttons.forEach { $0.keyEquivalent = "" }
         alert.buttons.first?.keyEquivalent = "\r"
         return alert
@@ -77,14 +77,14 @@ final class FileTransferOfferDialog: NSObject {
         var lines: [String] = []
         lines.append(context.offer.formattedEstimates)
         if context.offer.bytesEstimate == nil {
-            lines.append("The total size is unknown until the file list arrives, so space is checked before anything is written.")
+            lines.append(Localization.t("The total size is unknown until the file list arrives, so space is checked before anything is written."))
         }
         if context.isPaired {
-            lines.append("Sender identity: certificate pin \(context.pinHint)… (paired device)")
+            lines.append(Localization.format("Sender identity: certificate pin {0}… (paired device)", context.pinHint))
         } else {
-            lines.append("Not paired with this Mac. The name is sender-reported; only the certificate pin \(context.pinHint)… is verified.")
+            lines.append(Localization.format("Not paired with this Mac. The name is sender-reported; only the certificate pin {0}… is verified.", context.pinHint))
         }
-        lines.append("Files land in the folder you choose. They reach this clipboard only after SHA-256 checks pass.")
+        lines.append(Localization.t("Files land in the folder you choose. They reach this clipboard only after SHA-256 checks pass."))
         return lines.joined(separator: "\n\n")
     }
 
@@ -113,7 +113,7 @@ final class FileTransferOfferDialog: NSObject {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
-        panel.prompt = "Save Here"
+        panel.prompt = Localization.t("Save Here")
         panel.message = "Choose where the received files should be stored."
         if let defaultDirectory {
             var isDirectory: ObjCBool = false

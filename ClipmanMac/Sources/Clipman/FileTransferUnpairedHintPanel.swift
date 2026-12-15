@@ -43,18 +43,18 @@ final class FileTransferUnpairedHintPanel: NSPanel, NSWindowDelegate {
     }
 
     private static func makeContentView(target: FileTransferUnpairedHintPanel) -> NSView {
-        let message = NSTextField(wrappingLabelWithString: "Paxclip can receive files from nearby devices that are not paired.")
+        let message = NSTextField(wrappingLabelWithString: Localization.t("Paxclip can receive files from nearby devices that are not paired."))
         message.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
         message.maximumNumberOfLines = 2
 
         let body = NSTextField(wrappingLabelWithString:
-            "Direct sends always wait for you to choose Save and pick a folder. The sender name comes from the other device; only its certificate pin is checked. Unpaired offers stay off until you turn them on in File transfer settings.")
+            Localization.t("Direct sends always wait for you to choose Save and pick a folder. The sender name comes from the other device; only its certificate pin is checked. Unpaired offers stay off until you turn them on in File transfer settings."))
         body.textColor = .secondaryLabelColor
         body.maximumNumberOfLines = 5
 
-        let openSettings = NSButton(title: "Open Settings", target: target, action: #selector(openSettings))
+        let openSettings = NSButton(title: Localization.t("Open Settings"), target: target, action: #selector(openSettings))
         openSettings.bezelStyle = .rounded
-        let gotIt = NSButton(title: "Got it", target: target, action: #selector(gotIt))
+        let gotIt = NSButton(title: Localization.t("Got it"), target: target, action: #selector(gotIt))
         gotIt.bezelStyle = .rounded
         gotIt.keyEquivalent = "\r"
         // Keep the safe acknowledgement on the return key; opening settings is an explicit choice.

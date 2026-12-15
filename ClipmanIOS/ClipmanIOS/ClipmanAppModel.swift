@@ -11,9 +11,9 @@ final class ClipmanAppModel: ObservableObject {
         var id: String { kind.rawValue + ":" + value }
         var label: String {
             switch kind {
-            case .all: return "All"
-            case .group: return "Group: \(value)"
-            case .device: return "Device: \(value)"
+            case .all: return Localization.t("All")
+            case .group: return Localization.format("Group: {0}", value)
+            case .device: return Localization.format("Device: {0}", value)
             }
         }
         static let all = HistoryFilter(kind: .all, value: "")
@@ -24,6 +24,7 @@ final class ClipmanAppModel: ObservableObject {
         case links = "Links"
 
         var id: String { rawValue }
+        var displayName: String { Localization.t(rawValue) }
     }
 
     @Published var isUnlocked: Bool
@@ -49,7 +50,7 @@ final class ClipmanAppModel: ObservableObject {
     @Published var historyFilter = HistoryFilter.all {
         didSet { if historyFilter != oldValue { invalidateHistoryPresentation() } }
     }
-    @Published var status = "Ready."
+    @Published var status = Localization.t("Ready.")
     @Published var showingSettings = false
     @Published var showingQuickClip = false
     @Published var showingEntryEdit = false
@@ -310,7 +311,7 @@ final class ClipmanAppModel: ObservableObject {
         guard visibleSections.contains(section), selectedSection != section else { return }
         selectedSection = section
         let page = visibleSections.firstIndex(of: section).map { $0 + 1 } ?? 1
-        setTransientStatus("\(section.rawValue) clipboard history. Page \(page) of \(visibleSections.count).")
+        setTransientStatus(Localization.format("{0} clipboard history. Page {1} of {2}.", section.displayName, page, visibleSections.count))
     }
 
     func switchToAdjacentSection(_ offset: Int) {
@@ -326,12 +327,12 @@ final class ClipmanAppModel: ObservableObject {
 
     func setHistorySortMode(_ mode: HistorySortMode) {
         guard settings.historySortMode != mode else {
-            setTransientStatus("Sort is already set to \(mode.label).")
+            setTransientStatus(Localization.format("Sort is already set to {0}.", mode.label))
             return
         }
         settings.historySortMode = mode
         SettingsStore.saveHistorySort(mode, to: UserDefaults.standard)
-        setTransientStatus("Sort set to \(mode.label).")
+        setTransientStatus(Localization.format("Sort set to {0}.", mode.label))
     }
 
     func advanceHistorySortMode() {
@@ -416,7 +417,7 @@ final class ClipmanAppModel: ObservableObject {
                 }
             } else {
                 isUnlocking = false
-                status = "Authentication cancelled."
+                status = Localization.t("Authentication cancelled.")
             }
         }
     }
@@ -431,7 +432,7 @@ final class ClipmanAppModel: ObservableObject {
                     database = cached
                 }
                 if settings.storageMode.isSynchronized {
-                    status = "Cached history loaded; refreshing \(settings.storageMode.syncName)."
+                    status = Localization.format("Cached history loaded; refreshing {0}.", settings.storageMode.syncName)
                 } else {
                     setSteadyStatus("Ready. Using local history.")
                 }
@@ -450,7 +451,7 @@ final class ClipmanAppModel: ObservableObject {
                     backupSettings: nil
                 )
                 guard generation == storageGeneration else { return false }
-                status = "Connecting to \(settings.storageMode.syncName)."
+                status = Localization.format("Connecting to {0}.", settings.storageMode.syncName)
             }
             return true
         } catch {
@@ -548,7 +549,7 @@ final class ClipmanAppModel: ObservableObject {
             }
         }
         guard !refreshInProgress && !mutationSyncInProgress else {
-            setTransientStatus("Latest clip was not copied because history synchronization is still in progress.")
+            setTransientStatus(Localization.t("Latest clip was not copied because history synchronization is still in progress."))
             return nil
         }
         guard await refresh(
@@ -564,7 +565,7 @@ final class ClipmanAppModel: ObservableObject {
                 return $0.CreatedUnixMs < $1.CreatedUnixMs
             }
         if latest == nil {
-            setTransientStatus("Paxclip history is empty.")
+            setTransientStatus(Localization.t("Paxclip history is empty."))
         }
         return latest
     }
@@ -589,7 +590,7 @@ final class ClipmanAppModel: ObservableObject {
         statusResetTask?.cancel()
         statusResetTask = nil
         transientStatusActive = false
-        status = "Paxclip is locked."
+        status = Localization.t("Paxclip is locked.")
     }
 
     func settingsClosed() {
@@ -632,10 +633,10 @@ final class ClipmanAppModel: ObservableObject {
                 startPolling()
                 _ = await refresh(showStatus: true)
                 if let backupError {
-                    status = "Settings saved, but the history backup could not be updated: \(backupError)"
+                    status = Localization.format("Settings saved, but the history backup could not be updated: {0}", backupError)
                 }
             } catch {
-                status = "Could not save local history: \(error.localizedDescription)"
+                status = Localization.format("Could not save local history: {0}", error.localizedDescription)
                 return
             }
         }
@@ -753,7 +754,7 @@ final class ClipmanAppModel: ObservableObject {
                 if !SyncConflictResolver.hasSameContent(cached, database) {
                     database = cached
                 }
-                status = "Cached history loaded; refreshing \(settingsSnapshot.storageMode.syncName)."
+                status = Localization.format("Cached history loaded; refreshing {0}.", settingsSnapshot.storageMode.syncName)
             }
             // With sync rules in effect the core bucket's revision is only part of
             // the picture: a channel can change while core stands still, so the
@@ -789,7 +790,7 @@ final class ClipmanAppModel: ObservableObject {
                 lastRemoteEntryID = newest.Id
                 if announceRemoteChanges {
                     let source = newest.SourceMachine.trimmingCharacters(in: .whitespacesAndNewlines)
-                    setTransientStatus(source.isEmpty ? "Clipboard updated by another device." : "Clipboard updated by \(source).")
+                    setTransientStatus(source.isEmpty ? Localization.t("Clipboard updated by another device.") : Localization.format("Clipboard updated by {0}.", source))
                     soundService.play("remote", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
                 }
             }
@@ -839,11 +840,11 @@ final class ClipmanAppModel: ObservableObject {
             syncRules = rules
         }
         if !sync.writeThroughChannelNames.isEmpty {
-            let message = "Added to \(sync.writeThroughChannelNames.joined(separator: ", ")) for your other devices."
+            let message = Localization.format("Added to {0} for your other devices.", sync.writeThroughChannelNames.joined(separator: ", "))
             setTransientStatus(message)
             announceStatus(message)
         } else if !sync.pendingChannelNames.isEmpty {
-            let message = "\(sync.pendingChannelNames.joined(separator: ", ")) could not be reached. Paxclip will retry after the next sync."
+            let message = Localization.format("{0} could not be reached. Paxclip will retry after the next sync.", sync.pendingChannelNames.joined(separator: ", "))
             setTransientStatus(message)
             announceStatus(message)
         }
@@ -872,7 +873,7 @@ final class ClipmanAppModel: ObservableObject {
                 channels: channels
             )
             syncRules = snapshot
-            setTransientStatus("Sync channels updated for this device.")
+            setTransientStatus(Localization.t("Sync channels updated for this device."))
             announceStatus("Sync channels updated for this device.")
             await refresh(showStatus: false)
             return nil
@@ -886,7 +887,7 @@ final class ClipmanAppModel: ObservableObject {
         let includeImages = settings.richTextEnabled && settings.includeImagesInRichText
         guard MobileRichTextClipboard.containsSupportedContent(includeImages: includeImages) else {
             if announceUnavailable {
-                setTransientStatus(includeImages ? "Clipboard does not contain supported text or an image." : "Clipboard does not contain text.")
+                setTransientStatus(includeImages ? Localization.t("Clipboard does not contain supported text or an image.") : Localization.t("Clipboard does not contain text."))
                 soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
             }
             return
@@ -918,7 +919,7 @@ final class ClipmanAppModel: ObservableObject {
         }
         if let image = payload.embeddedImage {
             guard settings.richTextEnabled && settings.includeImagesInRichText else {
-                setTransientStatus("Image history is off. Enable Rich Text history and Include images in Settings.")
+                setTransientStatus(Localization.t("Image history is off. Enable Rich Text history and Include images in Settings."))
                 soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
                 return false
             }
@@ -926,7 +927,7 @@ final class ClipmanAppModel: ObservableObject {
                 .flatMap { EmbeddedImageCodec.recognize($0.RichText)?.data.count } ?? 0
             let projectedBytes = EmbeddedImageCodec.totalStoredBytes(in: database) - existingBytes + image.data.count
             guard projectedBytes <= EmbeddedImageCodec.totalDatabaseBudget else {
-                setTransientStatus("Image not added. Embedded images have reached Paxclip's 8 MiB history limit.")
+                setTransientStatus(Localization.t("Image not added. Embedded images have reached Paxclip's 8 MiB history limit."))
                 soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
                 return false
             }
@@ -991,7 +992,7 @@ final class ClipmanAppModel: ObservableObject {
             } catch is CancellationError {
                 return
             } catch {
-                setTransientStatus("Shared text could not be read: \(error.localizedDescription)")
+                setTransientStatus(Localization.format("Shared text could not be read: {0}", error.localizedDescription))
                 soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
                 return
             }
@@ -1002,7 +1003,7 @@ final class ClipmanAppModel: ObservableObject {
                 }.value
                 guard !items.isEmpty else { return }
                 guard settings.richTextEnabled && settings.includeImagesInRichText else {
-                    setTransientStatus("A shared photo is waiting. Enable Rich Text history and Include images in Settings to add it.")
+                    setTransientStatus(Localization.t("A shared photo is waiting. Enable Rich Text history and Include images in Settings to add it."))
                     return
                 }
                 for item in items {
@@ -1023,7 +1024,7 @@ final class ClipmanAppModel: ObservableObject {
                     } catch is CancellationError {
                         return
                     } catch {
-                        setTransientStatus("Shared photo was not added: \(error.localizedDescription)")
+                        setTransientStatus(Localization.format("Shared photo was not added: {0}", error.localizedDescription))
                         soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
                         return
                     }
@@ -1031,7 +1032,7 @@ final class ClipmanAppModel: ObservableObject {
             } catch is CancellationError {
                 return
             } catch {
-                setTransientStatus("Shared photo could not be read: \(error.localizedDescription)")
+                setTransientStatus(Localization.format("Shared photo could not be read: {0}", error.localizedDescription))
                 soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
             }
         }
@@ -1040,22 +1041,22 @@ final class ClipmanAppModel: ObservableObject {
     func useWebsiteTitleAsName(entryID: String, url: URL) async {
         guard let beforeFetch = database.Entries.first(where: { $0.Id == entryID }),
               beforeFetch.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            setTransientStatus("This entry already has a name.")
+            setTransientStatus(Localization.t("This entry already has a name."))
             soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
             return
         }
         guard LinkExtractor.isExactWebsiteTitleTarget(beforeFetch, matching: url) else {
-            setTransientStatus("Website titles are available only when the entire entry is one website link.")
+            setTransientStatus(Localization.t("Website titles are available only when the entire entry is one website link."))
             soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
             return
         }
-        setTransientStatus("Retrieving the website title.")
+        setTransientStatus(Localization.t("Retrieving the website title."))
         do {
             let title = try await WebsiteTitleFetcher.fetchTitle(for: url)
             guard var current = database.Entries.first(where: { $0.Id == entryID }),
                   current.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   LinkExtractor.isExactWebsiteTitleTarget(current, matching: url) else {
-                setTransientStatus("The entry changed before the website title was applied.")
+                setTransientStatus(Localization.t("The entry changed before the website title was applied."))
                 soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
                 return
             }
@@ -1076,14 +1077,14 @@ final class ClipmanAppModel: ObservableObject {
         MobileRichTextClipboard.write(entry, includeRichText: settings.richTextEnabled)
         database = markUsed(entry)
         soundService.play("copy", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
-        setTransientStatus("Copied to clipboard.")
+        setTransientStatus(Localization.t("Copied to clipboard."))
         queueUpload(successMessage: nil)
     }
 
     func copyText(_ text: String) {
         UIPasteboard.general.string = text
         soundService.play("copy", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
-        setTransientStatus("Copied to clipboard.")
+        setTransientStatus(Localization.t("Copied to clipboard."))
     }
 
     func beginViewing(_ entry: ClipEntry) {
@@ -1145,7 +1146,7 @@ final class ClipmanAppModel: ObservableObject {
         soundService.play("copy", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
         let copiedName = shouldIncludeName
             && !entry.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        setTransientStatus(copiedName ? "Copied name and link to clipboard." : "Copied link to clipboard.")
+        setTransientStatus(copiedName ? Localization.t("Copied name and link to clipboard.") : Localization.t("Copied link to clipboard."))
         queueUpload(successMessage: nil)
     }
 
@@ -1208,7 +1209,7 @@ final class ClipmanAppModel: ObservableObject {
     func addQuickClip(_ entry: ClipEntry) {
         let text = entry.Text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else {
-            setTransientStatus("Quick Clip was not saved because it contains no text.")
+            setTransientStatus(Localization.t("Quick Clip was not saved because it contains no text."))
             return
         }
         var normalized = entry
@@ -1272,7 +1273,7 @@ final class ClipmanAppModel: ObservableObject {
         do {
             try quickClipDraftStore.save(quickClipDraft)
         } catch {
-            setTransientStatus("Quick Clip draft could not be saved: \(error.localizedDescription)")
+            setTransientStatus(Localization.format("Quick Clip draft could not be saved: {0}", error.localizedDescription))
         }
     }
 
@@ -1281,7 +1282,7 @@ final class ClipmanAppModel: ObservableObject {
         do {
             try entryEditDraftStore.save(entryEditDraft)
         } catch {
-            setTransientStatus("Entry edit draft could not be saved: \(error.localizedDescription)")
+            setTransientStatus(Localization.format("Entry edit draft could not be saved: {0}", error.localizedDescription))
         }
     }
 
@@ -1382,7 +1383,7 @@ final class ClipmanAppModel: ObservableObject {
             revision = sync.revision
             hasPendingLocalChanges = false
             if let successMessage {
-                setTransientStatus("\(successMessage.trimmingCharacters(in: CharacterSet(charactersIn: "."))) and synced with \(settingsSnapshot.storageMode.syncName).")
+                setTransientStatus(Localization.format("{0} and synced with {1}.", successMessage.trimmingCharacters(in: CharacterSet(charactersIn: ".")), settingsSnapshot.storageMode.syncName))
             }
             setSteadyStatus(syncReadyStatus(for: settingsSnapshot.storageMode), revealImmediately: false)
             if !SyncConflictResolver.hasSameContent(sync.database, database) {
@@ -1427,7 +1428,7 @@ final class ClipmanAppModel: ObservableObject {
                 guard generation == storageGeneration,
                       mutationGeneration == databaseMutationGeneration else { return }
                 hasPendingLocalChanges = false
-                setTransientStatus("Entry deleted.")
+                setTransientStatus(Localization.t("Entry deleted."))
                 setSteadyStatus("Ready. Using local history.", revealImmediately: false)
                 if let localBackupError {
                     setSteadyStatus("Entry deleted, but the history backup could not be updated: \(localBackupError)")
@@ -1446,7 +1447,7 @@ final class ClipmanAppModel: ObservableObject {
 
             revision = sync.revision
             hasPendingLocalChanges = false
-            setTransientStatus("Entry deleted and synced with \(settingsSnapshot.storageMode.syncName).")
+            setTransientStatus(Localization.format("Entry deleted and synced with {0}.", settingsSnapshot.storageMode.syncName))
             setSteadyStatus(syncReadyStatus(for: settingsSnapshot.storageMode), revealImmediately: false)
             if !SyncConflictResolver.hasSameContent(sync.database, database) {
                 database = sync.database
@@ -1481,7 +1482,7 @@ final class ClipmanAppModel: ObservableObject {
                     database = local
                     restored = true
                 }
-                setTransientStatus(restored ? "Delete failed. Entry restored." : "Delete failed. Reload history to verify it.")
+                setTransientStatus(restored ? Localization.t("Delete failed. Entry restored.") : Localization.t("Delete failed. Reload history to verify it."))
             }
             soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
         }
@@ -1515,7 +1516,7 @@ final class ClipmanAppModel: ObservableObject {
         let imported = try await DatabaseWorker.load(data: data, password: settings.historyPassword)
         let merged = SyncConflictResolver.merge(target: database, source: imported)
         guard !SyncConflictResolver.hasSameContent(merged, database) else {
-            status = "History backup contained no newer changes."
+            status = Localization.t("History backup contained no newer changes.")
             return
         }
         database = merged
@@ -1550,22 +1551,25 @@ final class ClipmanAppModel: ObservableObject {
         let remaining = settings.richTextEnabled ? database.Entries.filter { $0.RichText == nil } : database.Entries
         let links = remaining.filter { pureLinkEntryIDs.contains($0.Id) }.count
         let text = max(0, remaining.count - links)
-        let richPart = settings.richTextEnabled ? ", \(richText) rich text" : ""
-        return "Loaded \(total) clipboard entries: \(text) text\(richPart), \(links) links."
+        var result = Localization.format("Loaded {0} clipboard entries: {1} text", total, text)
+        if settings.richTextEnabled {
+            result += Localization.format(", {0} rich text", richText)
+        }
+        return result + Localization.format(", {0} links.", links)
     }
 
     private func syncReadyStatus(for mode: MobileStorageMode) -> String {
         switch mode {
         case .local:
-            "Ready. Using local history."
+            Localization.t("Ready. Using local history.")
         case .server:
-            "Ready. Server sync connected."
+            Localization.t("Ready. Server sync connected.")
         case .sharedFolder:
-            "Ready. Shared folder sync connected."
+            Localization.t("Ready. Shared folder sync connected.")
         }
     }
 
     private func syncPendingName(for mode: MobileStorageMode) -> String {
-        mode == .server ? "server" : "shared folder"
+        Localization.t(mode == .server ? "server" : "shared folder")
     }
 }

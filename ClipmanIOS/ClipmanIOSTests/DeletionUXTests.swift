@@ -2,6 +2,13 @@ import XCTest
 @testable import Paxclip
 
 final class DeletionUXTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        // Deletion status texts are localized at runtime; pin the lookup to the English
+        // key so assertions stay independent of the simulator language.
+        Localization.installLookup { $0 }
+    }
+
     func testAddManualEntryStoresMetadataAndCanonicalizesGroup() {
         let original = ClipDatabase(Entries: [ClipEntry(Text: "Existing", Group: "GitHub")])
 

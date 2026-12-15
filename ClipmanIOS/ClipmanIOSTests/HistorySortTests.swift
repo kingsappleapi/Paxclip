@@ -2,6 +2,13 @@ import XCTest
 @testable import Paxclip
 
 final class HistorySortTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        // Sort action titles are localized at runtime; pin the lookup to the English key so
+        // assertions stay independent of the simulator language.
+        Localization.installLookup { $0 }
+    }
+
     func testManualIsTheDefaultAndInvalidStoredValuesNormalizeToManual() throws {
         let suiteName = "HistorySortTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))

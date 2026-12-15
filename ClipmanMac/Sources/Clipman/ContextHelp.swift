@@ -67,7 +67,7 @@ struct FocusedHelpContent {
         let focusedHint = (focused as? NSView)?.contextHelpText ?? metadata(focused, "accessibilityHelp")
         let hint = focusedTitle == nil ? focusedHint ?? view?.contextHelpText ?? view?.accessibilityHelp() : focusedHint
         let title = focusedTitle ?? view?.accessibilityLabel()
-            ?? (view as? NSButton)?.title ?? "Current window"
+            ?? (view as? NSButton)?.title ?? Localization.t("Current window")
         return FocusedHelpContent(title: title,
             instructions: ContextHelp.description(title: title, hint: hint),
             restoreView: view)
@@ -98,7 +98,11 @@ final class HelpPanel: NSPanel {
 @MainActor final class ContextHelp: NSObject {
     static func description(title: String, hint: String?) -> String {
         if let hint, !hint.isEmpty { return hint }
-        return instructions[title.lowercased()] ?? "Use the focused control to work with this window. Tab moves forward; Shift+Tab moves backward. Open Manual describes the complete workflow."
+        // The visible title may have been translated. Recover the English key that the
+        // help dictionary is keyed by, falling back to the raw title for unmatched controls.
+        let helpKey = Localization.englishKey(for: title) ?? title
+        return instructions[helpKey.lowercased()]
+            ?? Localization.t("Use the focused control to work with this window. Tab moves forward; Shift+Tab moves backward. Open Manual describes the complete workflow.")
     }
     private static let instructions: [String: String] = [
         "history status": "Shows the entry count and storage connection state. Temporary action messages return to this useful summary automatically.",
@@ -227,7 +231,7 @@ final class HelpPanel: NSPanel {
     static func makePanel(_ content: FocusedHelpContent) -> HelpPanel {
         let panel = HelpPanel(contentRect: NSRect(x: 0, y: 0, width: 580, height: 300),
             styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-        panel.title = "Help: " + content.title
+        panel.title = Localization.t("Help: ") + content.title
         panel.isReleasedWhenClosed = false
         panel.isExcludedFromWindowsMenu = true
         let editor = HelpTextView(frame: NSRect(x: 0, y: 0, width: 540, height: 220))
@@ -239,11 +243,11 @@ final class HelpPanel: NSPanel {
         editor.isVerticallyResizable = true; editor.isHorizontallyResizable = false
         editor.autoresizingMask = [.width]; editor.textContainer?.widthTracksTextView = true
         let scroll = NSScrollView(); scroll.hasVerticalScroller = true; scroll.documentView = editor
-        let manual = NSButton(title: "Open Manual", target: nil, action: nil)
-        manual.setContextHelp("Open the complete manual.")
-        let close = NSButton(title: "Close", target: nil, action: nil)
+        let manual = NSButton(title: Localization.t("Open Manual"), target: nil, action: nil)
+        manual.setContextHelp(Localization.t("Open the complete manual."))
+        let close = NSButton(title: Localization.t("Close"), target: nil, action: nil)
         panel.manualButton = manual; panel.closeButton = close
-        close.setContextHelp("Close help and return to the previous control.")
+        close.setContextHelp(Localization.t("Close help and return to the previous control."))
         let buttons = NSStackView(views: [manual, close]); buttons.spacing = 12
         let stack = NSStackView(views: [scroll, buttons]); stack.orientation = .vertical
         stack.alignment = .leading; stack.spacing = 12; stack.translatesAutoresizingMaskIntoConstraints = false

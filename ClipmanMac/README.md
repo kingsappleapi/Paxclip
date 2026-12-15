@@ -104,6 +104,22 @@ Add current clipboard item on start adds genuinely new content but leaves an exi
 
 For VoiceOver users, the native File, Edit, Actions, Groups, Quick Paste, View, Window, and Help menus provide history commands while a Paxclip window is open. If macOS reports a new Paxclip window but focus lands badly, press the Show History global hotkey once to dismiss the window and again to reopen it with a fresh focus attempt.
 
+## Localizations
+
+`locales/zh-CN.json` is shared by the Windows and Linux clients (the English sentence is the key);
+the Mac client resolves the same sentences through its `Localizable.strings` resource. After changing
+user-facing strings, regenerate the catalogs and audit coverage:
+
+```bash
+python3 tools/build-apple-localizations.py catalog
+python3 tools/check-localization.py --strict
+```
+
+The generated file is `Sources/Clipman/Resources/zh-Hans.lproj/Localizable.strings`; both app build
+scripts copy it into the bundle. The client looks strings up through its `Localization.t` wrapper,
+which also records the English key behind a translated title so the F1 contextual help dictionary
+keeps matching after translation.
+
 ## Development App Build
 
 Build a normal launchable development app with:

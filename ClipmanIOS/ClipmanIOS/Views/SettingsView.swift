@@ -116,23 +116,23 @@ struct SettingsView: View {
                                 draft.serverCaCertPEM = authority.pem
                                 draft.serverCaHost = authority.host
                             } catch {
-                                settingsValidationError = "The server host or connection scheme no longer matches the private certificate authority. Remove the authority or restore the matching HTTPS server address before saving."
+                                settingsValidationError = Localization.t("The server host or connection scheme no longer matches the private certificate authority. Remove the authority or restore the matching HTTPS server address before saving.")
                                 showServerConnection = true
                                 return
                             }
                         }
                         guard draft.storageMode != .server || !draft.historyPassword.isEmpty else {
-                            settingsValidationError = "Paxclip Server requires a unique history password. Enter one before saving this connection."
+                            settingsValidationError = Localization.t("Paxclip Server requires a unique history password. Enter one before saving this connection.")
                             showServerConnection = true
                             return
                         }
                         guard draft.storageMode != .sharedFolder
                                 || (!draft.historyPassword.isEmpty && !draft.sharedFolderBookmark.isEmpty) else {
-                            settingsValidationError = "Shared folder sync requires a nonblank history password and a selected folder."
+                            settingsValidationError = Localization.t("Shared folder sync requires a nonblank history password and a selected folder.")
                             return
                         }
                         guard !draft.cloudBackupEnabled || (!draft.historyPassword.isEmpty && !draft.cloudBackupBookmark.isEmpty) else {
-                            settingsValidationError = "Encrypted history backup requires a nonblank history password and a selected backup folder."
+                            settingsValidationError = Localization.t("Encrypted history backup requires a nonblank history password and a selected backup folder.")
                             showServerConnection = true
                             return
                         }
@@ -167,9 +167,9 @@ struct SettingsView: View {
                         showBackupFolderPicker = false
                         do {
                             draft.cloudBackupBookmark = try CloudHistoryBackup.bookmark(for: url)
-                            draft.cloudBackupFolderName = url.lastPathComponent.isEmpty ? "Selected folder" : url.lastPathComponent
+                            draft.cloudBackupFolderName = url.lastPathComponent.isEmpty ? Localization.t("Selected folder") : url.lastPathComponent
                             draft.cloudBackupEnabled = true
-                            backupMessage = "Backup folder selected. Choose Save to apply it."
+                            backupMessage = Localization.t("Backup folder selected. Choose Save to apply it.")
                         } catch {
                             backupError = error.localizedDescription
                         }
@@ -184,7 +184,7 @@ struct SettingsView: View {
                         showSharedFolderPicker = false
                         do {
                             draft.sharedFolderBookmark = try CloudHistoryBackup.bookmark(for: url)
-                            draft.sharedFolderName = url.lastPathComponent.isEmpty ? "Selected folder" : url.lastPathComponent
+                            draft.sharedFolderName = url.lastPathComponent.isEmpty ? Localization.t("Selected folder") : url.lastPathComponent
                         } catch {
                             backupError = error.localizedDescription
                         }
@@ -240,7 +240,7 @@ struct SettingsView: View {
                 }
                 Button("Cancel", role: .cancel) { pendingConnection = nil }
             } message: {
-                Text("Server: \(pendingConnection?.address ?? "")\(authoritySummary(pendingConnection?.authority))\n\nThe token will remain hidden. Choose Save to apply this connection.")
+                Text(Localization.format("Server: {0}{1}\n\nThe token will remain hidden. Choose Save to apply this connection.", pendingConnection?.address ?? "", authoritySummary(pendingConnection?.authority)))
             }
             .alert("Import private authority for this server?", isPresented: Binding(
                 get: { pendingAuthority != nil },
@@ -301,11 +301,11 @@ struct SettingsView: View {
     private var storageModeDescription: String {
         switch draft.storageMode {
         case .local:
-            "History is stored privately on this iPhone. Server and shared-folder details remain saved for later."
+            Localization.t("History is stored privately on this iPhone. Server and shared-folder details remain saved for later.")
         case .server:
-            "History is cached on this iPhone and merged with Paxclip Server. Offline changes retry automatically."
+            Localization.t("History is cached on this iPhone and merged with Paxclip Server. Offline changes retry automatically.")
         case .sharedFolder:
-            "History is cached on this iPhone and merged through a folder selected in Files. This may be in iCloud Drive, a supported storage provider, or a configured network location. Paxclip syncs while the app is open."
+            Localization.t("History is cached on this iPhone and merged through a folder selected in Files. This may be in iCloud Drive, a supported storage provider, or a configured network location. Paxclip syncs while the app is open.")
         }
     }
 
@@ -315,10 +315,10 @@ struct SettingsView: View {
                 .accessibilityLabel("Shared history password")
                 .accessibilityHint("Enter the same password used to encrypt this history on the other devices.")
             Text(draft.sharedFolderName.isEmpty
-                ? "No shared folder selected."
-                : "Shared folder: \(draft.sharedFolderName)")
+                ? Localization.t("No shared folder selected.")
+                : Localization.format("Shared folder: {0}", draft.sharedFolderName))
                 .font(.footnote)
-            Button(draft.sharedFolderBookmark.isEmpty ? "Choose shared folder" : "Change shared folder") {
+            Button(draft.sharedFolderBookmark.isEmpty ? Localization.t("Choose shared folder") : Localization.t("Change shared folder")) {
                 showSharedFolderPicker = true
             }
             Text("Choose the same folder and history password on each device. The location must remain available through Files and allow reading and writing. Paxclip receives access only to the folder you choose, and merges encrypted entries, edits, pins, groups, and deletions; server credentials and settings are not shared.")
@@ -334,7 +334,7 @@ struct SettingsView: View {
                     if !enabled {
                         draft.cloudBackupEnabled = false
                     } else if draft.historyPassword.isEmpty {
-                        settingsValidationError = "Set and save a nonblank history password before enabling encrypted history backup."
+                        settingsValidationError = Localization.t("Set and save a nonblank history password before enabling encrypted history backup.")
                         showServerConnection = true
                     } else if draft.cloudBackupBookmark.isEmpty {
                         showBackupFolderPicker = true
@@ -344,10 +344,10 @@ struct SettingsView: View {
                 }
             ))
             Text(draft.cloudBackupFolderName.isEmpty
-                ? "No backup folder selected."
-                : "Backup folder: \(draft.cloudBackupFolderName)")
+                ? Localization.t("No backup folder selected.")
+                : Localization.format("Backup folder: {0}", draft.cloudBackupFolderName))
                 .font(.footnote)
-            Button(draft.cloudBackupBookmark.isEmpty ? "Choose backup folder" : "Change backup folder") {
+            Button(draft.cloudBackupBookmark.isEmpty ? Localization.t("Choose backup folder") : Localization.t("Change backup folder")) {
                 showBackupFolderPicker = true
             }
             Button("Restore and merge history backup") {
@@ -364,9 +364,9 @@ struct SettingsView: View {
 
     private var serverConnectionSection: some View {
         Section("Server connection") {
-            Text(serverIsConfigured ? "Server connection is configured." : "Server connection needs setup.")
+            Text(serverIsConfigured ? Localization.t("Server connection is configured.") : Localization.t("Server connection needs setup."))
                 .foregroundStyle(serverIsConfigured ? .secondary : .primary)
-            Button(showServerConnection ? "Hide server connection" : "Show server connection") {
+            Button(showServerConnection ? Localization.t("Hide server connection") : Localization.t("Show server connection")) {
                 showServerConnection.toggle()
             }
             Button("Import server connection file") {
@@ -410,7 +410,7 @@ struct SettingsView: View {
             Text("Private certificate authority: Not configured")
                 .font(.footnote)
         } else if let authority = try? ServerSettingsSanitizer.parseCertificateAuthority(draft.serverCaCertPEM, address: draft.serverURL) {
-            Text("Private certificate authority for \(authority.host). Subject: \(authority.subject). Expires: \(authority.expires.formatted(date: .long, time: .omitted)).")
+            Text(Localization.format("Private certificate authority for {0}. Subject: {1}. Expires: {2}.", authority.host, authority.subject, authority.expires.formatted(date: .long, time: .omitted)))
                 .font(.footnote)
             LabeledContent("Authority SHA-256 fingerprint", value: authority.fingerprint)
                 .font(.footnote)
@@ -422,12 +422,12 @@ struct SettingsView: View {
 
     private func authoritySummary(_ authority: ServerCertificateAuthority?) -> String {
         guard let authority else { return "" }
-        return "\n\nPrivate authority host: \(authority.host)\nSubject: \(authority.subject)\nExpires: \(authority.expires.formatted(date: .long, time: .omitted))\nSHA-256 fingerprint: \(authority.fingerprint)"
+        return Localization.format("\n\nPrivate authority host: {0}\nSubject: {1}\nExpires: {2}\nSHA-256 fingerprint: {3}", authority.host, authority.subject, authority.expires.formatted(date: .long, time: .omitted), authority.fingerprint)
     }
 
     private func authorityImportSummary(_ authority: ServerCertificateAuthority?) -> String {
         guard let authority else { return "" }
-        return "Host: \(authority.host)\nSubject: \(authority.subject)\nExpires: \(authority.expires.formatted(date: .long, time: .omitted))\nSHA-256 fingerprint: \(authority.fingerprint)\n\nPaxclip will trust this authority only for the displayed server host."
+        return Localization.format("Host: {0}\nSubject: {1}\nExpires: {2}\nSHA-256 fingerprint: {3}\n\nPaxclip will trust this authority only for the displayed server host.", authority.host, authority.subject, authority.expires.formatted(date: .long, time: .omitted), authority.fingerprint)
     }
 
     private var serverConnectionFields: some View {
@@ -505,14 +505,14 @@ struct SettingsView: View {
                     throw CloudHistoryBackupError.unencryptedBackup
                 }
                 guard draft.historyPassword == app.settings.historyPassword else {
-                    settingsValidationError = "Save the history password before restoring an encrypted backup."
+                    settingsValidationError = Localization.t("Save the history password before restoring an encrypted backup.")
                     return
                 }
                 let data = try CloudHistoryBackup.read(url)
                 Task {
                     do {
                         try await app.mergeHistoryBackup(data)
-                        backupMessage = "History backup merged."
+                        backupMessage = Localization.t("History backup merged.")
                     } catch {
                         backupError = error.localizedDescription
                     }
@@ -531,7 +531,7 @@ struct SettingsView: View {
 
     private func shareConnectionDocument() {
         guard let data = connectionDocument?.data else {
-            connectionExportError = "The server connection file could not be prepared."
+            connectionExportError = Localization.t("The server connection file could not be prepared.")
             return
         }
         do {
@@ -612,7 +612,7 @@ private struct SyncRulesSettingsSection: View {
             .accessibilityHint("When on, this device downloads the main history and every sync channel.")
         ForEach(app.syncRules.channelKeys, id: \.self) { key in
             VStack(alignment: .leading, spacing: 2) {
-                Toggle("Download \(app.syncRules.channelName(key))", isOn: binding(for: key))
+                Toggle(Localization.format("Download {0}", app.syncRules.channelName(key)), isOn: binding(for: key))
                     .disabled(subscribeToAll || app.syncRules.isReadOnly || isSaving)
                     .accessibilityHint(routeDescription(for: key))
                 Text(routeDescription(for: key))
@@ -627,7 +627,7 @@ private struct SyncRulesSettingsSection: View {
         if !errorMessage.isEmpty {
             Text(errorMessage)
                 .font(.footnote)
-                .accessibilityLabel("Sync channels error. \(errorMessage)")
+                .accessibilityLabel(Localization.format("Sync channels error. {0}", errorMessage))
         }
     }
 
@@ -641,7 +641,7 @@ private struct SyncRulesSettingsSection: View {
                     .foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Device \(device.Name) downloads \(subscriptionSummary(device))")
+            .accessibilityLabel(Localization.format("Device {0} downloads {1}", device.Name, subscriptionSummary(device)))
         }
         if !app.syncRules.deviceIsListed {
             Text("This device is not listed in the sync rules yet, so it downloads every channel. Paxclip adds it on the next successful sync.")
@@ -695,29 +695,29 @@ private struct SyncRulesSettingsSection: View {
         guard let channel = app.syncRules.document?.Channels.first(where: {
             SyncRuleEngine.channelKey($0.Name) == key
         }) else {
-            return "No routing conditions."
+            return Localization.t("No routing conditions.")
         }
         var parts: [String] = []
         if let groups = channel.Route.Groups, !groups.isEmpty {
-            parts.append("Groups: \(groups.joined(separator: ", "))")
+            parts.append(Localization.format("Groups: {0}", groups.joined(separator: ", ")))
         }
         if let devices = channel.Route.SourceDevices, !devices.isEmpty {
-            parts.append("Devices: \(devices.joined(separator: ", "))")
+            parts.append(Localization.format("Devices: {0}", devices.joined(separator: ", ")))
         }
         if let kind = channel.Route.Kind, kind == SyncRuleEngine.richTextImagesKind {
-            parts.append("Entries that contain an embedded image")
+            parts.append(Localization.t("Entries that contain an embedded image"))
         }
-        return parts.isEmpty ? "No routing conditions." : parts.joined(separator: ". ")
+        return parts.isEmpty ? Localization.t("No routing conditions.") : parts.joined(separator: ". ")
     }
 
     private func subscriptionSummary(_ device: SyncDevice) -> String {
         if device.Channels.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines) == "*" }) {
-            return "Every channel"
+            return Localization.t("Every channel")
         }
         let names = device.Channels
             .map { app.syncRules.channelName(SyncRuleEngine.normalized($0)) }
             .filter { !$0.isEmpty }
-        return names.isEmpty ? "Main history only" : names.joined(separator: ", ")
+        return names.isEmpty ? Localization.t("Main history only") : names.joined(separator: ", ")
     }
 }
 

@@ -89,10 +89,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         } catch {
             RuntimeLogger.debug("Settings load failed.", details: "errorType=\(String(describing: type(of: error)))")
             let alert = NSAlert()
-            alert.messageText = "Paxclip could not open its data folder"
+            alert.messageText = Localization.t("Paxclip could not open its data folder")
             alert.informativeText = error.localizedDescription
             alert.alertStyle = .critical
-            alert.addButton(withTitle: "Close")
+            alert.addButton(withTitle: Localization.t("Close"))
             alert.runModal()
             NSApp.terminate(nil)
             return
@@ -312,11 +312,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
     private func approveFileTransferPairRequest(_ request: FileTransferPairRequest, respond: @escaping (Bool) -> Void) {
         let fingerprint = request.certificatePin.prefix(16)
         let alert = NSAlert()
-        alert.messageText = "Clipman Pairing Request"
-        alert.informativeText = "\(request.deviceName) at \(request.address) wants to pair with this Mac.\n\nCertificate fingerprint: \(fingerprint)\n\nApprove only if you started pairing on that device."
+        alert.messageText = Localization.t("Clipman Pairing Request")
+        alert.informativeText = Localization.format("{0} at {1} wants to pair with this Mac.\n\nCertificate fingerprint: {2}\n\nApprove only if you started pairing on that device.", request.deviceName, request.address, String(fingerprint))
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Approve")
-        alert.addButton(withTitle: "Decline")
+        alert.addButton(withTitle: Localization.t("Approve"))
+        alert.addButton(withTitle: Localization.t("Decline"))
         // Keep Decline as the default action so an unnoticed prompt cannot grant trust.
         alert.buttons.first?.keyEquivalent = ""
         alert.buttons.last?.keyEquivalent = "\r"
@@ -457,12 +457,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 
     private func makeFileTransferMenu() -> NSMenu {
         let menu = NSMenu(title: "File Transfer")
-        menu.addItem(mainMenuItem("Pair a Device...", action: #selector(showFileTransferPairing(_:))))
-        menu.addItem(mainMenuItem("Send Files to Device...", action: #selector(showFileTransferSend(_:))))
-        menu.addItem(mainMenuItem("Manage Devices...", action: #selector(showFileTransferDevices(_:))))
-        menu.addItem(mainMenuItem("Transfer History...", action: #selector(showFileTransferHistory(_:))))
+        menu.addItem(mainMenuItem(Localization.t("Pair a Device..."), action: #selector(showFileTransferPairing(_:))))
+        menu.addItem(mainMenuItem(Localization.t("Send Files to Device..."), action: #selector(showFileTransferSend(_:))))
+        menu.addItem(mainMenuItem(Localization.t("Manage Devices..."), action: #selector(showFileTransferDevices(_:))))
+        menu.addItem(mainMenuItem(Localization.t("Transfer History..."), action: #selector(showFileTransferHistory(_:))))
         menu.addItem(.separator())
-        menu.addItem(mainMenuItem("Open File Transfer Preferences", action: #selector(showPreferences(_:))))
+        menu.addItem(mainMenuItem(Localization.t("Open File Transfer Preferences"), action: #selector(showPreferences(_:))))
         return menu
     }
 
@@ -495,10 +495,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 
         RuntimeLogger.debug("Presenting the existing-instance confirmation.")
         let alert = NSAlert()
-        alert.messageText = "Paxclip is already running"
-        alert.informativeText = "Another copy of Paxclip is already running. Running two copies at the same time can cause duplicate clipboard monitoring and database conflicts. Quit the existing copy and continue with this one?"
-        alert.addButton(withTitle: "Quit Existing and Continue")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = Localization.t("Paxclip is already running")
+        alert.informativeText = Localization.t("Another copy of Paxclip is already running. Running two copies at the same time can cause duplicate clipboard monitoring and database conflicts. Quit the existing copy and continue with this one?")
+        alert.addButton(withTitle: Localization.t("Quit Existing and Continue"))
+        alert.addButton(withTitle: Localization.t("Cancel"))
         let response = alert.runModal()
         RuntimeLogger.debug("Existing-instance confirmation completed.", details: "continueRequested=\(response == .alertFirstButtonReturn)")
         guard response == .alertFirstButtonReturn else {
@@ -518,9 +518,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 
         RuntimeLogger.debug("The existing Paxclip instance did not terminate within five seconds.")
         let failedAlert = NSAlert()
-        failedAlert.messageText = "Could Not Quit Existing Paxclip"
-        failedAlert.informativeText = "The existing Paxclip copy did not close. This copy will quit so two clipboard monitors do not run at the same time."
-        failedAlert.addButton(withTitle: "OK")
+        failedAlert.messageText = Localization.t("Could Not Quit Existing Paxclip")
+        failedAlert.informativeText = Localization.t("The existing Paxclip copy did not close. This copy will quit so two clipboard monitors do not run at the same time.")
+        failedAlert.addButton(withTitle: Localization.t("OK"))
         failedAlert.runModal()
         return false
     }
@@ -642,14 +642,20 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 
     private func updateStatusItem() {
         guard let button = statusItem?.button else { return }
-        let title = settings.monitoringEnabled ? "Paxclip: On" : "Paxclip: Off"
+        let title = settings.monitoringEnabled
+            ? Localization.t("Paxclip: On")
+            : Localization.t("Paxclip: Off")
         button.title = title
 		// Give VoiceOver the full name and state once, without a second accessibility title.
 		button.setAccessibilityLabel(title)
 		button.setAccessibilityTitle(nil)
-		button.toolTip = statusWarningReason.isEmpty ? nil : "Paxclip: \(statusWarningReason)"
-		if let monitoringItem = NSApp.mainMenu?.item(withTitle: "Paxclip")?.submenu?.items.first(where: { $0.action == #selector(toggleMonitoring(_:)) }) {
-			monitoringItem.title = settings.monitoringEnabled ? "Turn Monitoring Off" : "Turn Monitoring On"
+		button.toolTip = statusWarningReason.isEmpty ? nil : Localization.format("Paxclip: {0}", statusWarningReason)
+		// The application menu is the first top-level menu; resolve it by position rather than
+		// by its localized title so changing language cannot hide the monitoring command.
+		if let monitoringItem = NSApp.mainMenu?.items.first?.submenu?.items.first(where: { $0.action == #selector(toggleMonitoring(_:)) }) {
+			monitoringItem.title = settings.monitoringEnabled
+			    ? Localization.t("Turn Monitoring Off")
+			    : Localization.t("Turn Monitoring On")
 			monitoringItem.isEnabled = storageUnavailableReason.isEmpty
 		}
     }
@@ -657,18 +663,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
     private func buildMainMenu() {
 		let mainMenu = NSMenu(title: "Paxclip")
 		let appMenu = NSMenu(title: "Paxclip")
-		mainMenu.addItem(mainMenuRoot("Paxclip", submenu: appMenu))
-		appMenu.addItem(mainMenuItem("About Paxclip", action: #selector(showAbout(_:))))
+		mainMenu.addItem(mainMenuRoot(Localization.t("Paxclip"), submenu: appMenu))
+		appMenu.addItem(mainMenuItem(Localization.t("About Paxclip"), action: #selector(showAbout(_:))))
 		appMenu.addItem(.separator())
-		appMenu.addItem(mainMenuItem("Preferences...", action: #selector(showPreferences(_:)), key: ","))
-		appMenu.addItem(mainMenuItem("Check for Updates...", action: #selector(checkForUpdates(_:)), key: f1KeyEquivalent, modifiers: [.shift]))
-		appMenu.addItem(mainMenuItem("Secrets...", action: #selector(showSecrets(_:)), key: "e", modifiers: [.command, .shift]))
-		appMenu.addItem(mainMenuItem("Toggle Monitoring", action: #selector(toggleMonitoring(_:))))
+		appMenu.addItem(mainMenuItem(Localization.t("Preferences..."), action: #selector(showPreferences(_:)), key: ","))
+		appMenu.addItem(mainMenuItem(Localization.t("Check for Updates..."), action: #selector(checkForUpdates(_:)), key: f1KeyEquivalent, modifiers: [.shift]))
+		appMenu.addItem(mainMenuItem(Localization.t("Secrets..."), action: #selector(showSecrets(_:)), key: "e", modifiers: [.command, .shift]))
+		appMenu.addItem(mainMenuItem(Localization.t("Toggle Monitoring"), action: #selector(toggleMonitoring(_:))))
 		appMenu.addItem(.separator())
-		appMenu.addItem(mainMenuItem("Hide Paxclip", action: #selector(hidePaxclip(_:)), key: "h"))
-		appMenu.addItem(mainMenuItem("Quit Paxclip", action: #selector(quit(_:)), key: "q"))
+		appMenu.addItem(mainMenuItem(Localization.t("Hide Paxclip"), action: #selector(hidePaxclip(_:)), key: "h"))
+		appMenu.addItem(mainMenuItem(Localization.t("Quit Paxclip"), action: #selector(quit(_:)), key: "q"))
 
-		mainMenu.addItem(mainMenuRoot("File Transfer", submenu: makeFileTransferMenu()))
+		mainMenu.addItem(mainMenuRoot(Localization.t("File Transfer"), submenu: makeFileTransferMenu()))
 
 		for title in ["File", "Edit", "Actions", "Groups", "Quick Paste", "View"] {
 			let menu = NSMenu(title: title)
@@ -677,26 +683,26 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 		}
 
 		let windowMenu = NSMenu(title: "Window")
-		windowMenu.addItem(mainMenuItem("Show History", action: #selector(showHistory(_:))))
-		windowMenu.addItem(mainMenuItem("Show File History", action: #selector(showFileHistory(_:))))
-		windowMenu.addItem(mainMenuItem("Show File Transfer History", action: #selector(showFileTransferHistory(_:))))
-		windowMenu.addItem(mainMenuItem("Show Preferences", action: #selector(showPreferences(_:))))
+		windowMenu.addItem(mainMenuItem(Localization.t("Show History"), action: #selector(showHistory(_:))))
+		windowMenu.addItem(mainMenuItem(Localization.t("Show File History"), action: #selector(showFileHistory(_:))))
+		windowMenu.addItem(mainMenuItem(Localization.t("Show File Transfer History"), action: #selector(showFileTransferHistory(_:))))
+		windowMenu.addItem(mainMenuItem(Localization.t("Show Preferences"), action: #selector(showPreferences(_:))))
 		windowMenu.addItem(.separator())
-		windowMenu.addItem(mainMenuItem("Minimize", action: #selector(minimizeFrontWindow(_:)), key: "m"))
-		mainMenu.addItem(mainMenuRoot("Window", submenu: windowMenu))
+		windowMenu.addItem(mainMenuItem(Localization.t("Minimize"), action: #selector(minimizeFrontWindow(_:)), key: "m"))
+		mainMenu.addItem(mainMenuRoot(Localization.t("Window"), submenu: windowMenu))
 		NSApp.windowsMenu = windowMenu
 
 		let helpMenu = NSMenu(title: "Help")
-		helpMenu.addItem(mainMenuItem("Help for Focused Control", action: #selector(showContextHelp(_:)), key: f1KeyEquivalent, modifiers: []))
-		helpMenu.addItem(mainMenuItem("Paxclip Manual", action: #selector(openManual(_:))))
-		helpMenu.addItem(mainMenuItem("Version History...", action: #selector(openVersionHistory(_:))))
-		helpMenu.addItem(mainMenuItem("Project Page", action: #selector(openProjectPage(_:)), key: f1KeyEquivalent, modifiers: [.control]))
-		helpMenu.addItem(mainMenuItem("Contact", action: #selector(openContactPage(_:))))
-		helpMenu.addItem(mainMenuItem("Donate", action: #selector(openDonatePage(_:))))
+		helpMenu.addItem(mainMenuItem(Localization.t("Help for Focused Control"), action: #selector(showContextHelp(_:)), key: f1KeyEquivalent, modifiers: []))
+		helpMenu.addItem(mainMenuItem(Localization.t("Paxclip Manual"), action: #selector(openManual(_:))))
+		helpMenu.addItem(mainMenuItem(Localization.t("Version History..."), action: #selector(openVersionHistory(_:))))
+		helpMenu.addItem(mainMenuItem(Localization.t("Project Page"), action: #selector(openProjectPage(_:)), key: f1KeyEquivalent, modifiers: [.control]))
+		helpMenu.addItem(mainMenuItem(Localization.t("Contact"), action: #selector(openContactPage(_:))))
+		helpMenu.addItem(mainMenuItem(Localization.t("Donate"), action: #selector(openDonatePage(_:))))
 		helpMenu.addItem(.separator())
-		helpMenu.addItem(mainMenuItem("Diagnostics...", action: #selector(showDiagnostics(_:)), key: f1KeyEquivalent, modifiers: [.option]))
-		helpMenu.addItem(mainMenuItem("Open Settings Folder", action: #selector(openSettingsFolder(_:))))
-		mainMenu.addItem(mainMenuRoot("Help", submenu: helpMenu))
+		helpMenu.addItem(mainMenuItem(Localization.t("Diagnostics..."), action: #selector(showDiagnostics(_:)), key: f1KeyEquivalent, modifiers: [.option]))
+		helpMenu.addItem(mainMenuItem(Localization.t("Open Settings Folder"), action: #selector(openSettingsFolder(_:))))
+		mainMenu.addItem(mainMenuRoot(Localization.t("Help"), submenu: helpMenu))
 		NSApp.helpMenu = helpMenu
 		NSApp.mainMenu = mainMenu
 		updateStatusItem()
@@ -722,7 +728,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 		menu.autoenablesItems = useStandardEditMenu
 		menu.removeAllItems()
 		if menu.title == "File" {
-			menu.addItem(mainMenuItem("New Quick Clip...", action: #selector(showQuickClip(_:)), key: "n"))
+			menu.addItem(mainMenuItem(Localization.t("New Quick Clip..."), action: #selector(showQuickClip(_:)), key: "n"))
 			menu.addItem(.separator())
 		}
 		if useStandardEditMenu {
@@ -740,9 +746,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 		}
 		if menu.title == "File" {
 			menu.addItem(.separator())
-			menu.addItem(mainMenuItem("Save Current Clipboard to History", action: #selector(saveCurrentClipboard(_:))))
+			menu.addItem(mainMenuItem(Localization.t("Save Current Clipboard to History"), action: #selector(saveCurrentClipboard(_:))))
 			menu.addItem(.separator())
-			let close = mainMenuItem("Close Window", action: #selector(closeFrontWindow(_:)), key: "w")
+			let close = mainMenuItem(Localization.t("Close Window"), action: #selector(closeFrontWindow(_:)), key: "w")
 			close.isEnabled = NSApp.keyWindow != nil
 			menu.addItem(close)
 		}
@@ -774,45 +780,47 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         guard statusItem != nil else { return }
         let menu = NSMenu(title: "Paxclip")
         if !storageUnavailableReason.isEmpty {
-            let item = NSMenuItem(title: "Storage unavailable", action: nil, keyEquivalent: "")
+            let item = NSMenuItem(title: Localization.t("Storage unavailable"), action: nil, keyEquivalent: "")
             item.isEnabled = false
             menu.addItem(item)
-            menu.addItem(NSMenuItem(title: "Retry Storage", action: #selector(retryStorage(_:)), keyEquivalent: ""))
+            menu.addItem(NSMenuItem(title: Localization.t("Retry Storage"), action: #selector(retryStorage(_:)), keyEquivalent: ""))
             menu.addItem(.separator())
         } else if !serverSyncWarning.isEmpty {
-            let item = NSMenuItem(title: "Server sync unavailable", action: nil, keyEquivalent: "")
+            let item = NSMenuItem(title: Localization.t("Server sync unavailable"), action: nil, keyEquivalent: "")
             item.isEnabled = false
             menu.addItem(item)
-            menu.addItem(NSMenuItem(title: "Retry Server Sync", action: #selector(retryStorage(_:)), keyEquivalent: ""))
+            menu.addItem(NSMenuItem(title: Localization.t("Retry Server Sync"), action: #selector(retryStorage(_:)), keyEquivalent: ""))
             menu.addItem(.separator())
         }
-		menu.addItem(NSMenuItem(title: "Show or Hide History (\(settings.showHistoryHotkey.description))", action: #selector(toggleHistoryFromStatusMenu(_:)), keyEquivalent: ""))
+		menu.addItem(NSMenuItem(title: Localization.format("Show or Hide History ({0})", settings.showHistoryHotkey.description), action: #selector(toggleHistoryFromStatusMenu(_:)), keyEquivalent: ""))
         let monitorTitle = storageUnavailableReason.isEmpty
-            ? (settings.monitoringEnabled ? "Turn Monitoring Off" : "Turn Monitoring On")
-            : "Monitoring Paused Until Storage Returns"
-        menu.addItem(NSMenuItem(title: "\(monitorTitle) (\(settings.toggleMonitoringHotkey.description))", action: #selector(toggleMonitoring(_:)), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "Save Current Clipboard to History", action: #selector(saveCurrentClipboard(_:)), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "New Quick Clip...", action: #selector(showQuickClip(_:)), keyEquivalent: ""))
-        let statusSecretsItem = NSMenuItem(title: "Secrets...", action: #selector(showSecrets(_:)), keyEquivalent: "e")
+            ? (settings.monitoringEnabled
+                ? Localization.t("Turn Monitoring Off")
+                : Localization.t("Turn Monitoring On"))
+            : Localization.t("Monitoring Paused Until Storage Returns")
+        menu.addItem(NSMenuItem(title: Localization.format("{0} ({1})", monitorTitle, settings.toggleMonitoringHotkey.description), action: #selector(toggleMonitoring(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: Localization.t("Save Current Clipboard to History"), action: #selector(saveCurrentClipboard(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: Localization.t("New Quick Clip..."), action: #selector(showQuickClip(_:)), keyEquivalent: ""))
+        let statusSecretsItem = NSMenuItem(title: Localization.t("Secrets..."), action: #selector(showSecrets(_:)), keyEquivalent: "e")
         statusSecretsItem.keyEquivalentModifierMask = [.command, .shift]
         menu.addItem(statusSecretsItem)
-        menu.addItem(NSMenuItem(title: "Open Manual", action: #selector(openManual(_:)), keyEquivalent: ""))
-        let fileTransferItem = NSMenuItem(title: "File Transfer", action: nil, keyEquivalent: "")
+        menu.addItem(NSMenuItem(title: Localization.t("Open Manual"), action: #selector(openManual(_:)), keyEquivalent: ""))
+        let fileTransferItem = NSMenuItem(title: Localization.t("File Transfer"), action: nil, keyEquivalent: "")
         fileTransferItem.submenu = makeFileTransferMenu()
         menu.addItem(fileTransferItem)
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Check for Updates...", action: #selector(checkForUpdates(_:)), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "Version History...", action: #selector(openVersionHistory(_:)), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "Project Page", action: #selector(openProjectPage(_:)), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "Contact", action: #selector(openContactPage(_:)), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "Donate", action: #selector(openDonatePage(_:)), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "Diagnostics...", action: #selector(showDiagnostics(_:)), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "Open Settings Folder", action: #selector(openSettingsFolder(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: Localization.t("Check for Updates..."), action: #selector(checkForUpdates(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: Localization.t("Version History..."), action: #selector(openVersionHistory(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: Localization.t("Project Page"), action: #selector(openProjectPage(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: Localization.t("Contact"), action: #selector(openContactPage(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: Localization.t("Donate"), action: #selector(openDonatePage(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: Localization.t("Diagnostics..."), action: #selector(showDiagnostics(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: Localization.t("Open Settings Folder"), action: #selector(openSettingsFolder(_:)), keyEquivalent: ""))
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Preferences...", action: #selector(showPreferences(_:)), keyEquivalent: ","))
-        menu.addItem(NSMenuItem(title: "About Paxclip", action: #selector(showAbout(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: Localization.t("Preferences..."), action: #selector(showPreferences(_:)), keyEquivalent: ","))
+        menu.addItem(NSMenuItem(title: Localization.t("About Paxclip"), action: #selector(showAbout(_:)), keyEquivalent: ""))
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit Paxclip", action: #selector(quit(_:)), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: Localization.t("Quit Paxclip"), action: #selector(quit(_:)), keyEquivalent: "q"))
         for item in menu.items {
             item.target = self
         }
@@ -871,18 +879,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 
     private func confirmSecretsPassword(currentPassword: String) -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Unlock Paxclip Secrets"
-        alert.informativeText = "Enter the current history password to open Secrets."
-        alert.addButton(withTitle: "Unlock")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = Localization.t("Unlock Paxclip Secrets")
+        alert.informativeText = Localization.t("Enter the current history password to open Secrets.")
+        alert.addButton(withTitle: Localization.t("Unlock"))
+        alert.addButton(withTitle: Localization.t("Cancel"))
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 360, height: 24))
-        field.setAccessibilityLabel("Current history password")
+        field.setAccessibilityLabel(Localization.t("Current history password"))
         alert.accessoryView = field
         guard runModalWithTextEditingShortcuts(alert) == .alertFirstButtonReturn else { return false }
         if field.stringValue == currentPassword {
             return true
         }
-        showInformationalAlert(title: "Paxclip Secrets", message: "The history password did not match. Secrets were not opened.")
+        showInformationalAlert(title: Localization.t("Paxclip Secrets"), message: "The history password did not match. Secrets were not opened.")
         return false
     }
 
@@ -1104,8 +1112,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
             NSWorkspace.shared.open(bundled)
         } else {
             let alert = NSAlert()
-            alert.messageText = "Paxclip Manual Not Found"
-            alert.informativeText = "Manual.html was not found in the app bundle."
+            alert.messageText = Localization.t("Paxclip Manual Not Found")
+            alert.informativeText = Localization.t("Manual.html was not found in the app bundle.")
             alert.runModal()
         }
     }
@@ -1203,15 +1211,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         ].joined(separator: "\n")
 
         let alert = NSAlert()
-        alert.messageText = "Paxclip Diagnostics"
-        alert.addButton(withTitle: "Close")
+        alert.messageText = Localization.t("Paxclip Diagnostics")
+        alert.addButton(withTitle: Localization.t("Close"))
         let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 620, height: 320))
         textView.string = report
         textView.isEditable = false
         textView.isSelectable = true
         textView.isRichText = false
         textView.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
-        textView.setAccessibilityLabel("Paxclip diagnostics report")
+        textView.setAccessibilityLabel(Localization.t("Paxclip diagnostics report"))
         let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 620, height: 320))
         scroll.borderType = .bezelBorder
         scroll.hasVerticalScroller = true
@@ -1260,8 +1268,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 
     @objc private func showAbout(_ sender: Any?) {
         let alert = NSAlert()
-        alert.messageText = "Paxclip"
-        alert.informativeText = "Native macOS clipboard history for shared Paxclip text databases. Published by ZhuRiver (based on Clipman)."
+        alert.messageText = Localization.t("Paxclip")
+        alert.informativeText = Localization.t("Native macOS clipboard history for shared Paxclip text databases. Published by ZhuRiver (based on Clipman).")
         alert.runModal()
     }
 
@@ -1356,7 +1364,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         sounds.play(.skip)
         RuntimeLogger.write("Clipboard image was not saved.", details: reason)
         if deliberate {
-            showInformationalAlert(title: "Image Not Saved", message: reason)
+            showInformationalAlert(title: Localization.t("Image Not Saved"), message: reason)
             return
         }
         NSAccessibility.post(
@@ -1534,12 +1542,12 @@ self.clipMergeDetector.completeMerge(
     private func promptForDatabasePassword(path: String) -> String? {
         RuntimeLogger.debug("Presenting history password prompt.")
         let alert = NSAlert()
-        alert.messageText = "History Password Required"
-        alert.informativeText = "Enter the password for \(path)."
-        alert.addButton(withTitle: "Unlock")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = Localization.t("History Password Required")
+        alert.informativeText = Localization.format("Enter the password for {0}.", path)
+        alert.addButton(withTitle: Localization.t("Unlock"))
+        alert.addButton(withTitle: Localization.t("Cancel"))
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 360, height: 24))
-        field.setAccessibilityLabel("History password")
+        field.setAccessibilityLabel(Localization.t("History password"))
         alert.accessoryView = field
         let result = alert.runModal()
         guard result == .alertFirstButtonReturn else {
@@ -1569,7 +1577,7 @@ self.clipMergeDetector.completeMerge(
         guard !databaseErrorAlertShown else { return }
         databaseErrorAlertShown = true
         let alert = NSAlert(error: error)
-        alert.messageText = "Paxclip Database Error"
+        alert.messageText = Localization.t("Paxclip Database Error")
         alert.runModal()
     }
 
@@ -1948,8 +1956,8 @@ self.clipMergeDetector.completeMerge(
 
     func historyWindowDidRequestImport(_ controller: HistoryWindowController) {
         let panel = NSOpenPanel()
-        panel.title = "Import Clipboard Entries"
-        panel.prompt = "Import"
+        panel.title = Localization.t("Import Clipboard Entries")
+        panel.prompt = Localization.t("Import")
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
@@ -1978,12 +1986,12 @@ self.clipMergeDetector.completeMerge(
 
     private func promptForImportPassword(path: String) -> String? {
         let alert = NSAlert()
-        alert.messageText = "Import Password Required"
-        alert.informativeText = "The selected Paxclip import file is encrypted. Enter its history password."
-        alert.addButton(withTitle: "Import")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = Localization.t("Import Password Required")
+        alert.informativeText = Localization.t("The selected Paxclip import file is encrypted. Enter its history password.")
+        alert.addButton(withTitle: Localization.t("Import"))
+        alert.addButton(withTitle: Localization.t("Cancel"))
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 360, height: 24))
-        field.setAccessibilityLabel("Import file history password")
+        field.setAccessibilityLabel(Localization.t("Import file history password"))
         alert.accessoryView = field
         let result = alert.runModal()
         guard result == .alertFirstButtonReturn else { return nil }
@@ -2003,8 +2011,8 @@ self.clipMergeDetector.completeMerge(
 
     func historyWindowDidRequestExport(_ controller: HistoryWindowController) {
         let panel = NSSavePanel()
-        panel.title = "Export Clipboard Entries"
-        panel.prompt = "Export"
+        panel.title = Localization.t("Export Clipboard Entries")
+        panel.prompt = Localization.t("Export")
         panel.nameFieldStringValue = "clipman-export"
         panel.allowedContentTypes = supportedImportExportTypes()
         guard panel.runModal() == .OK, let selectedURL = panel.url else { return }
@@ -2023,7 +2031,7 @@ self.clipMergeDetector.completeMerge(
             Task { @MainActor in
                 switch result {
                 case .success:
-                    self?.showInformationalAlert(title: "Export Complete", message: "Exported clipboard entries.")
+                    self?.showInformationalAlert(title: Localization.t("Export Complete"), message: "Exported clipboard entries.")
                 case .failure:
                     break
                 }
@@ -2048,28 +2056,28 @@ self.clipMergeDetector.completeMerge(
         while true {
             let currentPasswordAvailable = !store.currentPassword().isEmpty
             let alert = NSAlert()
-            alert.messageText = "Export Password"
-            alert.informativeText = "Choose how to protect this .clipdb export."
-            alert.addButton(withTitle: "Continue")
-            alert.addButton(withTitle: "Cancel")
+            alert.messageText = Localization.t("Export Password")
+            alert.informativeText = Localization.t("Choose how to protect this .clipdb export.")
+            alert.addButton(withTitle: Localization.t("Continue"))
+            alert.addButton(withTitle: Localization.t("Cancel"))
 
             let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 360, height: 26), pullsDown: false)
             if currentPasswordAvailable {
-                popup.addItem(withTitle: "Use current history password")
+                popup.addItem(withTitle: Localization.t("Use current history password"))
             }
-            popup.addItem(withTitle: "Use a new export password")
-            popup.addItem(withTitle: "Use no password")
-            popup.setAccessibilityLabel("Export password choice")
+            popup.addItem(withTitle: Localization.t("Use a new export password"))
+            popup.addItem(withTitle: Localization.t("Use no password"))
+            popup.setAccessibilityLabel(Localization.t("Export password choice"))
             alert.accessoryView = popup
 
             guard alert.runModal() == .alertFirstButtonReturn else { return nil }
 
             let selection = popup.titleOfSelectedItem ?? ""
-            if selection == "Use current history password" {
+            if selection == Localization.t("Use current history password") {
                 guard confirmCurrentExportPassword() else { continue }
                 return .current
             }
-            if selection == "Use no password" {
+            if selection == Localization.t("Use no password") {
                 if currentPasswordAvailable {
                     guard confirmCurrentExportPassword() else { continue }
                 }
@@ -2085,34 +2093,34 @@ self.clipMergeDetector.completeMerge(
 
     private func confirmCurrentExportPassword() -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Confirm History Password"
-        alert.informativeText = "Enter the current history password to create this export."
-        alert.addButton(withTitle: "Export")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = Localization.t("Confirm History Password")
+        alert.informativeText = Localization.t("Enter the current history password to create this export.")
+        alert.addButton(withTitle: Localization.t("Export"))
+        alert.addButton(withTitle: Localization.t("Cancel"))
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 360, height: 24))
-        field.setAccessibilityLabel("Current history password")
+        field.setAccessibilityLabel(Localization.t("Current history password"))
         alert.accessoryView = field
         guard alert.runModal() == .alertFirstButtonReturn else { return false }
         if field.stringValue == store.currentPassword() {
             return true
         }
-        showInformationalAlert(title: "Export Password", message: "The current history password did not match. The export was not created.")
+        showInformationalAlert(title: Localization.t("Export Password"), message: "The current history password did not match. The export was not created.")
         return false
     }
 
     private func promptForNewExportPassword() -> String? {
         let alert = NSAlert()
-        alert.messageText = "New Export Password"
-        alert.informativeText = "Enter and confirm the password for this export file."
-        alert.addButton(withTitle: "Export")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = Localization.t("New Export Password")
+        alert.informativeText = Localization.t("Enter and confirm the password for this export file.")
+        alert.addButton(withTitle: Localization.t("Export"))
+        alert.addButton(withTitle: Localization.t("Cancel"))
 
         let passwordField = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 360, height: 24))
-        passwordField.placeholderString = "New export password"
-        passwordField.setAccessibilityLabel("New export password")
+        passwordField.placeholderString = Localization.t("New export password")
+        passwordField.setAccessibilityLabel(Localization.t("New export password"))
         let confirmField = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 360, height: 24))
-        confirmField.placeholderString = "Confirm new export password"
-        confirmField.setAccessibilityLabel("Confirm new export password")
+        confirmField.placeholderString = Localization.t("Confirm new export password")
+        confirmField.setAccessibilityLabel(Localization.t("Confirm new export password"))
         let stack = NSStackView(views: [passwordField, confirmField])
         stack.orientation = .vertical
         stack.spacing = 8
@@ -2122,11 +2130,11 @@ self.clipMergeDetector.completeMerge(
         guard alert.runModal() == .alertFirstButtonReturn else { return nil }
         let password = passwordField.stringValue
         if password.isEmpty {
-            showInformationalAlert(title: "Export Password", message: "Enter an export password, or choose Use no password.")
+            showInformationalAlert(title: Localization.t("Export Password"), message: "Enter an export password, or choose Use no password.")
             return nil
         }
         if password != confirmField.stringValue {
-            showInformationalAlert(title: "Export Password", message: "The export password and confirmation do not match.")
+            showInformationalAlert(title: Localization.t("Export Password"), message: "The export password and confirmation do not match.")
             return nil
         }
         return password
@@ -2159,21 +2167,21 @@ self.clipMergeDetector.completeMerge(
         }
         guard !websiteTitleFetches.contains(current.Id) else {
             sounds.play(.skip)
-            showInformationalAlert(title: "Website Title", message: "Paxclip is already requesting a title for this link.")
+            showInformationalAlert(title: Localization.t("Website Title"), message: "Paxclip is already requesting a title for this link.")
             return
         }
 
         let host = validatedURL.host ?? "this website"
         if settings.confirmWebsiteTitleRequests {
             let alert = NSAlert()
-            alert.messageText = "Contact Website for Its Title?"
-            alert.informativeText = "Paxclip will contact \(host) once to read the page title. The website can see that it was contacted. Paxclip sends the selected link request, but no cookies, credentials or other clipboard content."
+            alert.messageText = Localization.t("Contact Website for Its Title?")
+            alert.informativeText = Localization.format("Paxclip will contact {0} once to read the page title. The website can see that it was contacted. Paxclip sends the selected link request, but no cookies, credentials or other clipboard content.", host)
             alert.alertStyle = .warning
-            alert.addButton(withTitle: "Cancel")
-            alert.addButton(withTitle: "Use Website Title")
-            let suppress = NSButton(checkboxWithTitle: "Do not show this again", target: nil, action: nil)
-            suppress.setAccessibilityLabel("Do not show this again")
-            suppress.setContextHelp("Turn this confirmation off. You can turn it back on in Preferences.")
+            alert.addButton(withTitle: Localization.t("Cancel"))
+            alert.addButton(withTitle: Localization.t("Use Website Title"))
+            let suppress = NSButton(checkboxWithTitle: Localization.t("Do not show this again"), target: nil, action: nil)
+            suppress.setAccessibilityLabel(Localization.t("Do not show this again"))
+            suppress.setContextHelp(Localization.t("Turn this confirmation off. You can turn it back on in Preferences."))
             alert.accessoryView = suppress
             guard alert.runModal() == .alertSecondButtonReturn else { return }
             if suppress.state == .on {
@@ -2201,7 +2209,7 @@ self.clipMergeDetector.completeMerge(
                           latest.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     else {
                         self.sounds.play(.skip)
-                        self.showInformationalAlert(title: "Website Title Not Applied", message: "The entry changed while Paxclip was reading the website title, so its Name was left unchanged.")
+                        self.showInformationalAlert(title: Localization.t("Website Title Not Applied"), message: "The entry changed while Paxclip was reading the website title, so its Name was left unchanged.")
                         return
                     }
                     self.store.setNameIfEmpty(id: latest.Id, expectedText: latest.Text, name: title) { [weak self] saved in
@@ -2210,7 +2218,7 @@ self.clipMergeDetector.completeMerge(
                             self.sounds.play(.copy)
                         } else {
                             self.sounds.play(.skip)
-                            self.showInformationalAlert(title: "Website Title Not Applied", message: "The entry changed before the title could be saved, so its Name was left unchanged.")
+                            self.showInformationalAlert(title: Localization.t("Website Title Not Applied"), message: "The entry changed before the title could be saved, so its Name was left unchanged.")
                         }
                     }
                 }
@@ -2333,7 +2341,7 @@ self.clipMergeDetector.completeMerge(
         }
         guard !existing.isEmpty else {
             sounds.play(.skip)
-            showInformationalAlert(title: "Could Not Restore Files", message: "The original files are no longer available at their recorded locations.")
+            showInformationalAlert(title: Localization.t("Could Not Restore Files"), message: "The original files are no longer available at their recorded locations.")
             return
         }
         monitor.writeInternalFiles(existing)
@@ -2365,14 +2373,14 @@ self.clipMergeDetector.completeMerge(
               !path.isEmpty
         else {
             NSSound.beep()
-            showInformationalAlert(title: "Go To File", message: "Select one file-history event containing exactly one file or folder.")
+            showInformationalAlert(title: Localization.t("Go To File"), message: "Select one file-history event containing exactly one file or folder.")
             return
         }
 
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else {
             NSSound.beep()
-            showInformationalAlert(title: "Go To File", message: "That file or folder no longer exists.")
+            showInformationalAlert(title: Localization.t("Go To File"), message: "That file or folder no longer exists.")
             return
         }
 
@@ -2578,10 +2586,10 @@ self.clipMergeDetector.completeMerge(
                 localDatabasesRekeyed = true
             } catch {
                 let alert = NSAlert()
-                alert.messageText = "Paxclip could not change the history password"
+                alert.messageText = Localization.t("Paxclip could not change the history password")
                 alert.informativeText = error.localizedDescription
                 alert.alertStyle = .warning
-                alert.addButton(withTitle: "Close")
+                alert.addButton(withTitle: Localization.t("Close"))
                 alert.runModal()
                 return false
             }
@@ -2599,10 +2607,10 @@ self.clipMergeDetector.completeMerge(
                 )
             }
             let alert = NSAlert()
-            alert.messageText = "Paxclip could not save Preferences"
+            alert.messageText = Localization.t("Paxclip could not save Preferences")
             alert.informativeText = error.localizedDescription
             alert.alertStyle = .warning
-            alert.addButton(withTitle: "Close")
+            alert.addButton(withTitle: Localization.t("Close"))
             alert.runModal()
             return false
         }
@@ -2728,8 +2736,10 @@ self.clipMergeDetector.completeMerge(
     private func showInformationalAlert(title: String, message: String) {
         let alert = NSAlert()
         alert.messageText = title
-        alert.informativeText = message
-        alert.addButton(withTitle: "OK")
+        // Titles are already localized at the call site; messages are plain English
+        // literals, so resolve them here to keep every call site readable.
+        alert.informativeText = Localization.t(message)
+        alert.addButton(withTitle: Localization.t("OK"))
         alert.runModal()
     }
 
@@ -3150,8 +3160,8 @@ self.clipMergeDetector.completeMerge(
             RuntimeLogger.write("Paxclip could not update its login item.", error: error)
             guard showErrors else { return }
             let alert = NSAlert(error: error)
-            alert.messageText = "Could Not Update Login Setting"
-            alert.informativeText = "Paxclip could not update its LaunchAgent. Try moving Paxclip to Applications and saving Preferences again."
+            alert.messageText = Localization.t("Could Not Update Login Setting")
+            alert.informativeText = Localization.t("Paxclip could not update its LaunchAgent. Try moving Paxclip to Applications and saving Preferences again.")
             alert.runModal()
         }
     }

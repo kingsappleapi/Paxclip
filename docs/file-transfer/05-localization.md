@@ -1,6 +1,6 @@
 # 界面多语言（简体中文）
 
-本次为 Windows 与 Linux 客户端接入了界面本地化，并附带完整的简体中文语言包；macOS / Android / iOS 尚未接入。
+本次为 Windows 与 Linux 客户端接入了界面本地化，并附带完整的简体中文语言包；macOS / iOS 复用同一语言包接入，Android 尚未接入。
 
 ---
 
@@ -87,7 +87,15 @@ Localization.Text(label, "Cache folder:");   // 显示中文，同时记住英�
 | 历史「详细信息」面板的字段名 | 保留英文（它们是 F1 帮助的查找键） |
 | 更新/诊断日志 | 保留英文（面向维护者） |
 
-当前语言包共 693 条。用 `python tools/check-localization.py` 审计覆盖率；`--strict` 在缺失时返回非零退出码。
+当前语言包共 1,874 条（数字随开发演进，以审计输出为准）。用 `python tools/check-localization.py` 审计覆盖率（同时扫描 Windows / macOS / iOS 三端源码，`--only` 可按平台过滤）；`--strict` 在缺失时返回非零退出码，并额外校验译文的占位符与 `Localizable.strings` 生成目录的新旧。
+
+## 4.1 macOS / iOS 接入方式
+
+Apple 两端不读取 `locales/*.json`，而是通过 `NSLocalizedString` / `String(localized:)` 从 app bundle 的
+`zh-Hans.lproj/Localizable.strings`（由 `tools/build-apple-localizations.py` 从同一语言包生成，注意
+`zh-CN` 会映射为 Apple 标准语言码 `zh-Hans`）解析。两端各自提供 `Localization.t` / `Localization.format`
+包装层，供枚举标签、状态消息等运行时拼接文案使用；macOS 端还通过 `Localization.englishKey(for:)`
+做翻译后的英文键反查，保证 F1 上下文帮助依然命中。界面语言跟随系统，不提供运行时热切换。
 
 ## 5. 新增一种语言
 
@@ -108,7 +116,8 @@ Localization.Text(label, "Cache folder:");   // 显示中文，同时记住英�
   System language / English / 简体中文，切换后菜单、偏好页和文件传输窗口即时刷新；
   GTK 专用字符串（菜单助记符、首选项标签、文件传输文案）已追加到 `zh-CN.json`，
   构建时由 `build.sh` 复制到 `locales/` 目录。
-- macOS / Android / iOS 仍是纯英文。
+- Android 仍是纯英文。
+- macOS / iOS 的界面语言跟随系统设置，且只提供简体中文与英文两种。
 - 不提供运行时热切换。
 - 译文长度按中文设计，切换到更长的语言（如德语）可能出现控件被截断，需要逐窗体核对布局。
 - 语言包是本地文件，可被用户修改；它只影响显示文本，无法改变行为或权限。
