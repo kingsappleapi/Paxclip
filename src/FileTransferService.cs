@@ -72,6 +72,8 @@ namespace Clipman
                     case FileTransferStates.Cancelled: return Localization.T("Cancelled");
                     case FileTransferStates.Paused: return Localization.T("Interrupted");
                     case FileTransferStates.Expired: return Localization.T("Expired");
+                    case FileTransferStates.WaitingDownload: return Localization.T("Waiting for download");
+                    case FileTransferStates.Cleaned: return Localization.T("Cleared from cache");
                     case FileTransferStates.Offered: return Localization.T("Waiting for the other device");
                     case FileTransferStates.Declined: return Localization.T("Declined");
                     default: return State ?? string.Empty;
@@ -86,8 +88,18 @@ namespace Clipman
         public string TransferId;
         public List<string> Paths;
         public string Text;
+        /// <summary>"auto_cache" or "on_demand" for a file selection (see FileTransferClipMeta).</summary>
+        public string Mode;
+        /// <summary>Items the pre-transfer filter refused, with the reason each one was refused.</summary>
+        public List<FileTransferFilteredItem> Filtered;
         /// <summary>Set for a direct send: the device the user picked in the save dialog.</summary>
         public string DirectDeviceId;
+
+        public FileTransferJob()
+        {
+            Mode = FileTransferClipMeta.ModeAutoCache;
+            Filtered = new List<FileTransferFilteredItem>();
+        }
 
         public bool IsText
         {
@@ -100,12 +112,25 @@ namespace Clipman
         }
     }
 
+    /// <summary>One path the filter refused, and the frozen reason code for it.</summary>
+    internal sealed class FileTransferFilteredItem
+    {
+        public string Name;
+        public string Reason;
+
+        public FileTransferFilteredItem()
+        {
+            Name = string.Empty;
+            Reason = string.Empty;
+        }
+    }
+
     /// <summary>
     /// Wires the clipboard, the LAN endpoint and the cache together. Copying files queues a transfer
     /// to the paired device; receiving publishes the verified files to the clipboard. Everything is
     /// opt-in and inert while <see cref="AppSettings.FileTransferEnabled"/> is off.
     /// </summary>
-    internal sealed class FileTransferService : IDisposable
+    internal sealed partial class FileTransferService : IDisposable
     {
         private readonly object sync = new object();
         private readonly AppSettings settings;
@@ -122,8 +147,13 @@ namespace Clipman
         private FileTransferCache cache;
         private FileTransferHistoryStore history;
         private FileTransferPendingPartsStore pendingParts;
+        private FileTransferClipStore outbox;
+        private FileTransferClipStore inbox;
+        private Thread relayWorker;
+        private volatile bool relayStopping;
         private FileTransferEndpoint endpoint;
         private FileTransferDiscovery discovery;
+        private readonly FileTransferClipboardGuard clipboardGuard = new FileTransferClipboardGuard();
         private Thread worker;
         private bool stopping;
         private int runningSends;
@@ -243,6 +273,7 @@ namespace Clipman
                         local.OfferApprover = OfferApprover;
                         local.AllowUnpairedOffers = delegate { return settings.FileTransferAllowUnpairedOffers; };
                         local.PendingParts = PendingStore();
+                        AttachEndpointState(local);
                         StartEndpointLocked(local);
                         endpoint = local;
                         Running = true;
@@ -431,12 +462,43 @@ namespace Clipman
         /// Called for every captured file event. Only deliberate copies are sent, and an echo of the
         /// paths Paxclip itself just published is ignored.
         /// </summary>
-        public void QueueClipboardCopy(IList<string> paths, string operation)
+public void QueueClipboardCopy(IList<string> paths, string operation)
         {
             if (!settings.FileTransferEnabled) return;
             if (paths == null || paths.Count == 0) return;
             if (!IsCopyOperation(operation)) return;
             if (IsOwnClipboardWrite(paths)) return;
+
+            var copy = paths.Where(path => !string.IsNullOrWhiteSpace(path)).Select(path => path.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (copy.Count == 0) return;
+
+            // The pre-transfer filter runs before anything is queued, so a folder, a link, a hidden
+            // file or a key file never even becomes a transfer. What survives is classified into
+            // "cache it now" or "announce it and wait to be asked" (ADR section 3.6).
+            var rules = FileTransferFilterRules.FromSettings(settings);
+            var kept = new List<string>();
+            var requests = new List<FileTransferFilterRequest>();
+            var filtered = new List<FileTransferFilteredItem>();
+            foreach (var path in copy)
+            {
+                var request = BuildFilterRequest(path, string.Empty);
+                var decision = FileTransferFilter.Evaluate(request, rules);
+                if (decision.Skipped)
+                {
+                    filtered.Add(new FileTransferFilteredItem { Name = request.Name, Reason = decision.Reason });
+                    continue;
+                }
+                kept.Add(path);
+                requests.Add(request);
+            }
+            if (kept.Count == 0)
+            {
+                LastError = DescribeFiltered(filtered);
+                OnChanged();
+                return;
+            }
+
             var targets = TargetDevices();
             if (targets.Count == 0)
             {
@@ -444,18 +506,84 @@ namespace Clipman
                 OnChanged();
                 return;
             }
-            var copy = paths.Where(path => !string.IsNullOrWhiteSpace(path)).Select(path => path.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            if (copy.Count == 0) return;
 
+            var mode = FileTransferFilter.ModeForSelection(requests, rules);
             lock (sync)
             {
-                pending.Enqueue(new FileTransferJob { TransferId = FileTransferManifest.NewTransferId(), Paths = copy });
+                pending.Enqueue(new FileTransferJob
+                {
+                    TransferId = FileTransferManifest.NewTransferId(),
+                    Paths = kept,
+                    Mode = mode,
+                    Filtered = filtered
+                });
                 Monitor.PulseAll(sync);
                 EnsureWorkerLocked();
             }
             OnChanged();
         }
 
+        /// <summary>Reads the attributes the filter needs without following a link or opening the file.</summary>
+        public static FileTransferFilterRequest BuildFilterRequest(string path, string application)
+        {
+            var request = new FileTransferFilterRequest
+            {
+                Path = (path ?? string.Empty).Trim(),
+                SourceApplication = application ?? string.Empty
+            };
+            try
+            {
+                var attributes = File.GetAttributes(request.Path);
+                request.IsDirectory = (attributes & FileAttributes.Directory) != 0;
+                request.IsReparsePoint = (attributes & FileAttributes.ReparsePoint) != 0;
+                request.IsDevice = (attributes & FileAttributes.Device) != 0;
+                request.IsHidden = (attributes & FileAttributes.Hidden) != 0;
+                request.IsSystem = (attributes & FileAttributes.System) != 0;
+                request.Size = request.IsDirectory ? 0 : new FileInfo(request.Path).Length;
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException ||
+                      ex is NotSupportedException || ex is System.Security.SecurityException))
+                {
+                    throw;
+                }
+                request.Size = 0;
+            }
+            return request;
+        }
+
+        /// <summary>A sentence for the status bar that names why nothing was sent.</summary>
+        public static string DescribeFiltered(IList<FileTransferFilteredItem> filtered)
+        {
+            if (filtered == null || filtered.Count == 0) return string.Empty;
+            var reason = filtered[0].Reason;
+            if (reason == FileTransferFilter.ReasonFolder)
+            {
+                return Localization.T("Folders are not sent automatically. Use Send to device to transfer a folder.");
+            }
+            if (reason == FileTransferFilter.ReasonExtension)
+            {
+                return Localization.T("This selection looks like private key material, so it stays on this device.");
+            }
+            if (reason == FileTransferFilter.ReasonHidden || reason == FileTransferFilter.ReasonSystem)
+            {
+                return Localization.T("Hidden and system files are not sent automatically.");
+            }
+            if (reason == FileTransferFilter.ReasonExcludedDirectory)
+            {
+                return Localization.T("This selection is in a folder you excluded from file transfer.");
+            }
+            if (reason == FileTransferFilter.ReasonSourceApplication)
+            {
+                return Localization.T("Copies from this application are ignored by your settings.");
+            }
+            if (reason == FileTransferFilter.ReasonReparse || reason == FileTransferFilter.ReasonSpecial)
+            {
+                return Localization.T("Links and special files are not sent automatically.");
+            }
+            return Localization.T("Nothing in this selection can be sent automatically.");
+        }
         /// <summary>
         /// Called for every captured text event, so plain text reaches the paired device the same way
         /// copied files do. Turned off with <see cref="AppSettings.FileTransferSyncText"/>.
@@ -591,6 +719,309 @@ namespace Clipman
             OnChanged();
         }
 
+        private void ProtectReceivedPaths(IList<string> paths)
+        {
+            var local = cache;
+            if (local == null || paths == null || paths.Count == 0) return;
+            local.ProtectAll(paths, DateTime.UtcNow.AddHours(Math.Max(1, settings.FileTransferRetentionHours)));
+        }
+
+        private void RecordReceivedHistory(FileTransferActivity activity)
+        {
+            var store = history;
+            if (store == null || activity == null) return;
+            var entry = new FileTransferHistoryEntry();
+            entry.Id = activity.TransferId;
+            entry.Direction = FileTransferTaskRecord.DirectionReceive;
+            entry.PeerName = activity.PeerName;
+            entry.Summary = string.IsNullOrEmpty(activity.Summary) ? activity.CurrentEntry : activity.Summary;
+            entry.FileCount = activity.EntriesCompleted;
+            entry.TotalBytes = activity.TotalBytes;
+            entry.State = activity.State;
+            entry.ErrorMessage = activity.ErrorMessage;
+            entry.StartedUtc = activity.StartedUtc;
+            entry.FinishedUtc = DateTime.UtcNow;
+            try
+            {
+                store.Add(entry);
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                if (log != null) log("Paxclip could not save a received-clip history record.", ex);
+            }
+        }
+
+        /// <summary>
+        /// Another device announced a clip. It is kept as metadata only until the user downloads it,
+        /// so the history can show "waiting for download" without any bytes on disk yet.
+        /// </summary>
+        private void EndpointClipAnnounced(object sender, FileTransferClipAnnouncedEventArgs args)
+        {
+            var record = args == null ? null : args.Record;
+            if (record == null) return;
+            var activity = new FileTransferActivity
+            {
+                TransferId = record.ClipId,
+                Direction = FileTransferTaskRecord.DirectionReceive,
+                PeerName = record.SourceDeviceName,
+                State = FileTransferStates.WaitingDownload,
+                TotalBytes = record.TotalBytes,
+                TotalEntries = record.TotalFiles,
+                CurrentEntry = record.ClipId,
+                Summary = record.TotalFiles + " file(s) waiting for download"
+            };
+            lock (sync) activities[record.ClipId] = activity;
+            RecordReceivedHistory(activity);
+            OnChanged();
+        }
+
+        /// <summary>Announced and cached clips this device knows about.</summary>
+        public List<FileTransferClipRecord> ClipRecords()
+        {
+            var store = inbox;
+            return store == null ? new List<FileTransferClipRecord>() : store.Snapshot();
+        }
+
+        /// <summary>
+        /// Downloads an announced clip and keeps it in the cache. <paramref name="publish"/> puts the
+        /// verified files on the clipboard afterwards, which is what an explicit download means.
+        /// </summary>
+        public FileTransferPullResult PullClip(string clipId, bool publish)
+        {
+            var result = new FileTransferPullResult();
+            var store = inbox;
+            var record = store == null ? null : store.Find(clipId);
+            if (record == null)
+            {
+                result.Reason = "clip_unknown";
+                result.Message = "That clip is no longer in the list.";
+                return result;
+            }
+            var meta = record.Meta();
+            if (meta == null)
+            {
+                result.Reason = "clip_unreadable";
+                result.Message = "The stored description of that clip could not be read.";
+                return result;
+            }
+            // A relayed clip is fetched from Paxclip Server, not from the sending machine, so the
+            // download goes through the relay path whenever the ledger says that is where it came from.
+            if (string.Equals(record.Transport, FileTransferClipRecord.TransportRelay, StringComparison.Ordinal))
+            {
+                var relayed = DownloadViaRelay(clipId);
+                result.Succeeded = relayed.Succeeded;
+                result.Reason = relayed.Reason;
+                result.Message = relayed.Message;
+                result.TaskFolder = cache == null ? string.Empty : cache.TaskFolder(clipId);
+                if (relayed.Succeeded) result.CachedPaths.AddRange(relayed.Files);
+                if (relayed.Succeeded && publish) PublishPathsForRecord(store.Find(clipId));
+                return result;
+            }
+            var localIdentity = identity;
+            if (localIdentity == null)
+            {
+                result.Reason = "not_enabled";
+                result.Message = "Turn on cross-device file clipboard before downloading.";
+                return result;
+            }
+            FileTransferPairedDevice target = null;
+            foreach (var device in DevicesWithLiveAddresses())
+            {
+                if (string.Equals(device.DeviceId, record.SourceDeviceId, StringComparison.OrdinalIgnoreCase))
+                {
+                    target = device;
+                    break;
+                }
+            }
+            if (target == null)
+            {
+                result.Reason = "peer_unavailable";
+                result.Message = "The device that offered this clip is no longer paired.";
+                return result;
+            }
+
+            var activity = new FileTransferActivity
+            {
+                TransferId = record.ClipId,
+                Direction = FileTransferTaskRecord.DirectionReceive,
+                PeerName = record.SourceDeviceName,
+                State = FileTransferStates.Transferring,
+                TotalBytes = record.TotalBytes,
+                TotalEntries = record.TotalFiles,
+                Summary = meta.Files.Count > 0 ? meta.Files[0].RelativeName : string.Empty
+            };
+            lock (sync) activities[record.ClipId] = activity;
+
+            record.State = FileTransferClipRecord.StateTransferring;
+            store.Save();
+            OnChanged();
+
+            var report = new Action<FileTransferProgress>(delegate(FileTransferProgress progress)
+            {
+                lock (sync)
+                {
+                    activity.BytesTransferred = progress.BytesTransferred;
+                    if (!string.IsNullOrEmpty(progress.CurrentEntry)) activity.CurrentEntry = progress.CurrentEntry;
+                    activity.EntriesCompleted = progress.EntriesCompleted;
+                    activity.UpdatedUtc = DateTime.UtcNow;
+                }
+            });
+
+            var limits = LimitsFor(settings);
+            var cacheLocal = cache;
+            if (cacheLocal == null)
+            {
+                result.Reason = "cache_unavailable";
+                result.Message = "The file cache is not available yet.";
+                return result;
+            }
+            result = FileTransferPullClient.Pull(localIdentity, target, meta, cacheLocal, limits, null, report);
+
+            if (result.Succeeded)
+            {
+                record.State = FileTransferClipRecord.StateCached;
+                record.CachedPaths = new List<string>(result.CachedPaths);
+                record.ErrorMessage = string.Empty;
+                activity.State = FileTransferStates.Completed;
+                activity.BytesTransferred = result.BytesReceived;
+                activity.Summary = meta.Files.Count + " file(s)";
+                LastError = string.Empty;
+                if (publish) PublishPathsForRecord(record);
+            }
+            else
+            {
+                record.State = FileTransferClipRecord.StateFailed;
+                record.ErrorMessage = result.Message;
+                activity.State = result.Cancelled ? FileTransferStates.Cancelled : FileTransferStates.Failed;
+                activity.ErrorMessage = result.Message;
+                if (!string.IsNullOrEmpty(result.Message)) LastError = result.Message;
+            }
+            record.UpdatedUnixMs = FileTransferProtocol.NowUnixMs();
+            try
+            {
+                store.Save();
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                if (log != null) log("Paxclip could not save the download state of a clip.", ex);
+            }
+            activity.UpdatedUtc = DateTime.UtcNow;
+            RecordReceivedHistory(activity);
+            OnChanged();
+            return result;
+        }
+
+        /// <summary>
+        /// Copies a clip that is already cached onto the clipboard. This is an explicit command from
+        /// the user, so it never waits for the Clipboard Guard.
+        /// </summary>
+        public bool PublishCachedClip(string clipId)
+        {
+            var store = inbox;
+            var record = store == null ? null : store.Find(clipId);
+            if (record == null) return false;
+            return PublishPathsForRecord(record);
+        }
+
+        private bool PublishPathsForRecord(FileTransferClipRecord record)
+        {
+            if (record == null || publishClipboard == null) return false;
+            var paths = new List<string>();
+            foreach (var path in record.CachedPaths ?? new List<string>())
+            {
+                if (File.Exists(path) || Directory.Exists(path)) paths.Add(path);
+            }
+            if (paths.Count == 0) return false;
+            var published = false;
+            for (var attempt = 0; attempt < 3 && !published; attempt++)
+            {
+                try
+                {
+                    published = publishClipboard(paths);
+                }
+                catch (Exception ex)
+                {
+                    if (log != null) log("Paxclip could not put cached files on the clipboard.", ex);
+                    published = false;
+                }
+                if (!published) Thread.Sleep(200);
+            }
+            if (!published)
+            {
+                LastError = "The files were kept in the cache, but another program was holding the clipboard.";
+                OnChanged();
+                return false;
+            }
+            clipboardGuard.NotePublished();
+            ProtectReceivedPaths(paths);
+            lock (sync)
+            {
+                lastPublishedPaths = new List<string>(paths);
+                lastPublishedUtc = DateTime.UtcNow;
+            }
+            var localCache = cache;
+            if (localCache != null)
+            {
+                var folder = localCache.TaskFolder(record.ClipId);
+                var task = FileTransferTaskStore.Load(folder);
+                if (task != null)
+                {
+                    task.State = FileTransferStates.ClipboardReady;
+                    task.PublishPaths = new List<string>(paths);
+                    try
+                    {
+                        FileTransferTaskStore.Save(folder, task);
+                    }
+                    catch (Exception ex)
+                    {
+                        if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                    }
+                }
+            }
+            OnChanged();
+            return true;
+        }
+
+        /// <summary>Deletes the cached bytes of a clip and records that only its metadata is left.</summary>
+        public bool RemoveCachedClip(string clipId)
+        {
+            var store = inbox;
+            var record = store == null ? null : store.Find(clipId);
+            if (record == null) return false;
+            var localCache = cache;
+            if (localCache != null)
+            {
+                var folder = localCache.TaskFolder(clipId);
+                try
+                {
+                    if (Directory.Exists(folder)) Directory.Delete(folder, true);
+                }
+                catch (Exception ex)
+                {
+                    if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                    LastError = "Paxclip could not delete the cached files: " + ex.Message;
+                    OnChanged();
+                    return false;
+                }
+            }
+            if (localCache != null) localCache.Blobs.ReleaseClip(clipId);
+            record.State = FileTransferClipRecord.StateCleaned;
+            record.CachedPaths = new List<string>();
+            record.UpdatedUnixMs = FileTransferProtocol.NowUnixMs();
+            try
+            {
+                store.Save();
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+            }
+            OnChanged();
+            return true;
+        }
+
         /// <summary>
         /// Starts the listener so a device can be paired even while automatic file transfer is
         /// off. This endpoint never accepts files while the feature is off, because the acceptance
@@ -620,6 +1051,7 @@ namespace Clipman
                         local.OfferApprover = OfferApprover;
                         local.AllowUnpairedOffers = delegate { return settings.FileTransferAllowUnpairedOffers; };
                         local.PendingParts = PendingStore();
+                    AttachEndpointState(local);
                     StartEndpointLocked(local);
                     endpoint = local;
                     Running = true;
@@ -675,7 +1107,8 @@ namespace Clipman
             var result = FileTransferPairingSession.Initiate(localIdentity, address, port, code, log);
             if (result.Succeeded && trust != null)
             {
-                trust.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, address, port);
+                trust.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, address, port,
+                    result.PeerPublicKeyB64);
                 OnChanged();
             }
             return result;
@@ -712,7 +1145,7 @@ namespace Clipman
             if (result.Succeeded && store != null)
             {
                 store.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, address,
-                    result.PeerPort > 0 ? result.PeerPort : port);
+                    result.PeerPort > 0 ? result.PeerPort : port, result.PeerPublicKeyB64);
                 OnChanged();
             }
             return result;
@@ -827,14 +1260,71 @@ namespace Clipman
                     TimeSpan.FromHours(Math.Max(1, settings.FileTransferRetentionHours)));
             }
             if (history == null) history = new FileTransferHistoryStore(dataDirectory);
+            if (outbox == null) outbox = new FileTransferClipStore(Path.Combine(dataDirectory, "file-clips-outgoing.json"), true);
+            if (inbox == null) inbox = new FileTransferClipStore(Path.Combine(dataDirectory, "file-clips.json"), false);
+        }
+
+        /// <summary>
+        /// Gives an endpoint the announcement ledgers and the clipboard probe it needs. Both are
+        /// created by <see cref="EnsureInfrastructureLocked"/>, which every caller runs first.
+        /// </summary>
+        private void AttachEndpointState(FileTransferEndpoint local)
+        {
+            local.Outbox = outbox;
+            local.Inbox = inbox;
+            local.CaptureClipboardToken = delegate { return FileTransferClipboardGuard.CaptureToken(); };
+            local.ClipAnnounced += EndpointClipAnnounced;
         }
 
         private void EnsureWorkerLocked()
         {
+            EnsureRelayWorkerLocked();
             if (worker != null) return;
             stopping = false;
             worker = new Thread(WorkerLoop) { IsBackground = true, Name = "Paxclip file transfer sender" };
             worker.Start();
+        }
+
+        /// <summary>
+        /// Keeps one long poll open on the relay so a clip announced while this machine was idle is
+        /// noticed within seconds. The thread only exists while the relay is switched on.
+        /// </summary>
+        private void EnsureRelayWorkerLocked()
+        {
+            if (relayWorker != null || !settings.FileTransferRelayEnabled) return;
+            if (RelayClient() == null) return;
+            relayStopping = false;
+            relayWorker = new Thread(RelayLoop) { IsBackground = true, Name = "Paxclip relay poll" };
+            relayWorker.Start();
+        }
+
+        private void StopRelayWorkerLocked()
+        {
+            relayStopping = true;
+            relayWorker = null;
+        }
+
+        private void RelayLoop()
+        {
+            while (!relayStopping && settings.FileTransferRelayEnabled)
+            {
+                try
+                {
+                    List<string> messages;
+                    PollRelay(FileTransferRelayClient.EventsWaitMaximumSeconds, out messages);
+                    if (messages.Count > 0) OnChanged();
+                }
+                catch (Exception ex)
+                {
+                    if (!(ex is IOException || ex is InvalidOperationException || ex is UnauthorizedAccessException ||
+                          ex is System.Security.SecurityException))
+                    {
+                        throw;
+                    }
+                    if (log != null) log("Paxclip relay poll stopped: " + ex.Message, ex);
+                    Thread.Sleep(5000);
+                }
+            }
         }
 
         private void StopLocked()
@@ -846,6 +1336,7 @@ namespace Clipman
                 try { endpoint.Dispose(); } catch { }
                 endpoint = null;
             }
+            StopRelayWorkerLocked();
             Monitor.PulseAll(sync);
             worker = null;
             runningSends = 0;
@@ -858,7 +1349,7 @@ namespace Clipman
             if (discovery != null || endpoint == null || identity == null) return;
             var local = new FileTransferDiscovery(log);
             local.Changed += DiscoveryChanged;
-            local.Start(endpoint.Port, identity.DeviceId, identity.Name);
+            local.Start(endpoint.Port, identity.DeviceId, identity.Name, identity.CertificatePin);
             discovery = local;
             if (!local.Running && log != null && !string.IsNullOrEmpty(local.LastError))
             {
@@ -920,26 +1411,32 @@ namespace Clipman
             }
         }
 
-        private List<FileTransferPairedDevice> TargetDevices()
+        /// <summary>
+        /// Fills in a missing or stale address from discovery. Pairing by code does not exchange
+        /// listening ports, so a device paired that way becomes reachable through discovery.
+        /// </summary>
+        private List<FileTransferPairedDevice> DevicesWithLiveAddresses()
         {
             var devices = Devices();
             var local = discovery;
-            if (local != null)
+            if (local == null) return devices;
+            foreach (var device in devices)
             {
-                foreach (var device in devices)
+                if (!string.IsNullOrEmpty(device.Address) && device.Port > 0) continue;
+                var found = local.FindByDeviceId(device.DeviceId);
+                if (found != null && found.Address.Length > 0 && found.Port > 0)
                 {
-                    // A paired device may still be missing an address, or have a stale port from an
-                    // older build that recorded its own listener. Discovery knows the current one.
-                    if (!string.IsNullOrEmpty(device.Address) && device.Port > 0) continue;
-                    var found = local.FindByDeviceId(device.DeviceId);
-                    if (found != null && found.Address.Length > 0 && found.Port > 0)
-                    {
-                        device.Address = found.Address;
-                        device.Port = found.Port;
-                        trust.NoteAddress(device.DeviceId, found.Address, found.Port);
-                    }
+                    device.Address = found.Address;
+                    device.Port = found.Port;
+                    if (trust != null) trust.NoteAddress(device.DeviceId, found.Address, found.Port);
                 }
             }
+            return devices;
+        }
+
+        private List<FileTransferPairedDevice> TargetDevices()
+        {
+            var devices = DevicesWithLiveAddresses();
             var all = devices.Where(device => !string.IsNullOrEmpty(device.Address) && device.Port > 0).ToList();
             if (all.Count == 0) return all;
             if (settings.FileTransferBroadcastToAll) return all;
@@ -966,7 +1463,7 @@ namespace Clipman
                     paths = new List<string> { temporaryPath };
                 }
                 if (paths == null || paths.Count == 0) return;
-                ExecuteSendCore(job.TransferId, paths, job.IsText, job.Text);
+                ExecuteSendCore(job, paths, job.IsText, job.Text);
             }
             finally
             {
@@ -977,8 +1474,9 @@ namespace Clipman
             }
         }
 
-        private void ExecuteSendCore(string transferId, List<string> paths, bool isText, string text)
+        private void ExecuteSendCore(FileTransferJob job, List<string> paths, bool isText, string text)
         {
+            var transferId = job.TransferId;
             var localIdentity = identity;
             var targets = TargetDevices();
             var activity = new FileTransferActivity
@@ -997,6 +1495,14 @@ namespace Clipman
                 activity.State = FileTransferStates.Failed;
                 activity.ErrorMessage = LastError;
                 RecordHistory(activity, targets);
+                return;
+            }
+
+            // On-demand clips are announced before anything is read, so a large file is never hashed
+            // until somebody actually asks for it (ADR-0004).
+            if (!isText && string.Equals(job.Mode, FileTransferClipMeta.ModeOnDemand, StringComparison.Ordinal))
+            {
+                AnnounceClip(job, activity, paths, targets);
                 return;
             }
 
@@ -1031,6 +1537,10 @@ namespace Clipman
             if (scan.Skipped.Count > 0)
             {
                 activity.ErrorMessage = scan.Skipped.Count + " item(s) were skipped, such as links or special files.";
+            }
+            if (job.Filtered != null && job.Filtered.Count > 0)
+            {
+                activity.ErrorMessage = DescribeFiltered(job.Filtered);
             }
 
             var source = FileTransferSourceSet.FromScan(scan);
@@ -1089,6 +1599,175 @@ namespace Clipman
                 RecordHistory(activity, new List<FileTransferPairedDevice> { target });
                 OnChanged();
             }
+        }
+
+        /// <summary>
+        /// Announces a clip instead of pushing it. Only metadata is read: the digest is computed for
+        /// files that the policy would cache anyway, and left empty for the ones it defers, so a large
+        /// file costs nothing until the receiver asks for it.
+        /// </summary>
+        private void AnnounceClip(FileTransferJob job, FileTransferActivity activity, List<string> paths,
+            List<FileTransferPairedDevice> targets)
+        {
+            var rules = FileTransferFilterRules.FromSettings(settings);
+            var lifetime = Math.Max(1, settings.FileTransferRetentionHours) * 3600000L;
+            var local = identity;
+            string error;
+            var meta = BuildClipMeta(job.TransferId, local == null ? string.Empty : local.DeviceId, paths,
+                rules, lifetime, out error);
+            if (meta == null)
+            {
+                activity.State = FileTransferStates.Failed;
+                activity.ErrorMessage = error;
+                LastError = error;
+                RecordHistory(activity, targets);
+                OnChanged();
+                return;
+            }
+
+            activity.TotalBytes = meta.TotalBytes;
+            activity.TotalEntries = meta.TotalFiles;
+            activity.Summary = meta.Files.Count + " file(s) waiting for download";
+            activity.CurrentEntry = meta.Files.Count > 0 ? meta.Files[0].RelativeName : string.Empty;
+            activity.State = FileTransferStates.WaitingDownload;
+            activity.UpdatedUtc = DateTime.UtcNow;
+            if (job.Filtered != null && job.Filtered.Count > 0)
+            {
+                activity.ErrorMessage = DescribeFiltered(job.Filtered);
+            }
+
+            var store = outbox;
+            if (store != null)
+            {
+                var record = FileTransferClipStore.FromMeta(meta, local == null ? string.Empty : local.Name,
+                    FileTransferClipRecord.StateWaitingDownload);
+                for (var index = 0; index < paths.Count; index++) record.SourcePaths[index] = paths[index];
+                store.Upsert(record);
+                try
+                {
+                    store.Save();
+                }
+                catch (Exception ex)
+                {
+                    if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                    if (log != null) log("Paxclip could not record an announced clip.", ex);
+                }
+            }
+            OnChanged();
+
+            foreach (var target in targets)
+            {
+                activity.PeerName = target.Name;
+                activity.State = FileTransferStates.WaitingDownload;
+                activity.UpdatedUtc = DateTime.UtcNow;
+                OnChanged();
+                var result = FileTransferClipAnnouncer.Announce(local, target, meta, ListenPort, log);
+                if (!result.Succeeded)
+                {
+                    activity.State = FileTransferStates.Failed;
+                    activity.ErrorMessage = result.Message;
+                    LastError = result.Message;
+                }
+                else
+                {
+                    activity.State = FileTransferStates.WaitingDownload;
+                    LastError = string.Empty;
+                    if (trust != null) trust.NoteAddress(target.DeviceId, target.Address, target.Port);
+                }
+                activity.UpdatedUtc = DateTime.UtcNow;
+                RecordHistory(activity, new List<FileTransferPairedDevice> { target });
+                OnChanged();
+            }
+        }
+
+        /// <summary>
+        /// Builds the announcement from file names, sizes and modified times. Nothing is read unless
+        /// the file is small enough to be cached, which is the ADR-0004 rule for digests.
+        /// </summary>
+        internal static FileTransferClipMeta BuildClipMeta(string clipId, string deviceId, IList<string> paths,
+            FileTransferFilterRules rules, long lifetimeMilliseconds, out string error)
+        {
+            error = string.Empty;
+            rules = rules ?? FileTransferFilterRules.Default();
+            var created = FileTransferProtocol.NowUnixMs();
+            var files = new List<FileTransferClipFile>();
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (var index = 0; index < (paths == null ? 0 : paths.Count); index++)
+            {
+                var path = paths[index];
+                try
+                {
+                    var info = new FileInfo(path);
+                    if (!info.Exists)
+                    {
+                        error = "A file in this selection is no longer available.";
+                        return null;
+                    }
+                    var name = Path.GetFileName(path);
+                    if (string.IsNullOrEmpty(name))
+                    {
+                        error = "A file in this selection has no usable name.";
+                        return null;
+                    }
+                    if (!names.Add(name))
+                    {
+                        error = "Two selected files have the same name, so they cannot both stay in one clip.";
+                        return null;
+                    }
+                    var digest = string.Empty;
+                    if (rules.AutoCacheMaxBytes > 0 && info.Length <= rules.AutoCacheMaxBytes)
+                    {
+                        long hashed;
+                        digest = FileTransferHashing.HashFileHex(path, out hashed);
+                        if (hashed != info.Length)
+                        {
+                            error = "A file changed while it was being read, so nothing was announced.";
+                            return null;
+                        }
+                    }
+                    var extension = FileTransferFilter.ExtensionOf(name);
+                    var file = new FileTransferClipFile();
+                    file.RelativeName = name;
+                    file.Extension = extension;
+                    file.MimeType = FileTransferMime.TypeOf(extension);
+                    file.Size = info.Length;
+                    file.ModifiedUnixMs = ToUnixMilliseconds(info.LastWriteTimeUtc);
+                    file.Sha256 = digest;
+                    files.Add(file);
+                }
+                catch (Exception ex)
+                {
+                    if (!(ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException ||
+                          ex is NotSupportedException || ex is System.Security.SecurityException))
+                    {
+                        throw;
+                    }
+                    error = "A file in this selection could not be read: " + ex.Message;
+                    return null;
+                }
+            }
+            if (files.Count == 0)
+            {
+                error = "Nothing in this selection can be announced.";
+                return null;
+            }
+            var meta = FileTransferClipMeta.FromSelection(clipId, deviceId, FileTransferClipMeta.ModeOnDemand,
+                files, FileTransferProtocol.DefaultChunkSize, created, created + Math.Max(0, lifetimeMilliseconds));
+            string reason;
+            string message;
+            if (!meta.TryValidate(FileTransferLimits.Default(), created, out reason, out message))
+            {
+                error = message;
+                return null;
+            }
+            return meta;
+        }
+
+        internal static long ToUnixMilliseconds(DateTime utc)
+        {
+            var epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            var value = (long)(utc.ToUniversalTime() - epoch).TotalMilliseconds;
+            return value < 0 ? 0 : value;
         }
 
         private static string DescribeText(string text)
@@ -1312,6 +1991,24 @@ namespace Clipman
                 OnChanged();
                 return;
             }
+            if (!settings.FileTransferPublishToClipboard)
+            {
+                activity.State = FileTransferStates.Completed;
+                activity.ErrorMessage = Localization.T("The files are in the Paxclip file cache. Copy them from Cross-device files when you need them.");
+                ProtectReceivedPaths(result.PublishPaths);
+                RecordReceivedHistory(activity);
+                OnChanged();
+                return;
+            }
+            if (FileTransferClipboardGuard.HasChangedSince(result.ClipboardToken))
+            {
+                activity.State = FileTransferStates.Completed;
+                activity.ErrorMessage = Localization.T("The clipboard changed while the files were arriving, so they were kept in the file cache.");
+                ProtectReceivedPaths(result.PublishPaths);
+                RecordReceivedHistory(activity);
+                OnChanged();
+                return;
+            }
             if (publishClipboard == null || result.PublishPaths.Count == 0)
             {
                 activity.State = FileTransferStates.Failed;
@@ -1484,6 +2181,7 @@ namespace Clipman
         {
             if (!settings.FileTransferEnabled) return;
             SweepPendingParts();
+            SweepClipLedgers();
             var local = cache;
             if (local == null) return;
             try
@@ -1491,6 +2189,10 @@ namespace Clipman
                 var active = new HashSet<string>(ActiveTransferIds(), StringComparer.Ordinal);
                 local.CleanupExpired(active);
                 local.EnforceQuota(active);
+                // Blob bookkeeping follows the clip folders: a deleted clip loses its references, and
+                // a blob nobody points at is reclaimed on the next sweep.
+                local.Blobs.Verify();
+                local.Blobs.CollectOrphans();
             }
             catch (Exception ex)
             {
@@ -1498,6 +2200,46 @@ namespace Clipman
                 if (log != null) log("Paxclip could not clean up the file-transfer cache.", ex);
             }
             OnChanged();
+        }
+
+        /// <summary>
+        /// Ages out announcements and stops claiming a cache entry whose bytes the retention sweep
+        /// already removed, so the cross-device list never shows "cached" for a file that is gone.
+        /// </summary>
+        private void SweepClipLedgers()
+        {
+            var now = FileTransferProtocol.NowUnixMs();
+            foreach (var store in new[] { outbox, inbox })
+            {
+                if (store == null) continue;
+                try
+                {
+                    var changed = store.Expire(now);
+                    if (store == inbox)
+                    {
+                        foreach (var record in store.Snapshot())
+                        {
+                            if (!string.Equals(record.State, FileTransferClipRecord.StateCached, StringComparison.Ordinal)) continue;
+                            var present = 0;
+                            foreach (var path in record.CachedPaths)
+                            {
+                                if (File.Exists(path) || Directory.Exists(path)) present++;
+                            }
+                            if (present > 0) continue;
+                            record.State = FileTransferClipRecord.StateCleaned;
+                            record.CachedPaths = new List<string>();
+                            store.Upsert(record);
+                            changed++;
+                        }
+                    }
+                    if (changed > 0) store.Save();
+                }
+                catch (Exception ex)
+                {
+                    if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                    if (log != null) log("Paxclip could not tidy the cross-device clip list.", ex);
+                }
+            }
         }
 
         /// <summary>

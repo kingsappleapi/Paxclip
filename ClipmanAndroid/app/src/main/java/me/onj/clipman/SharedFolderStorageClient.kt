@@ -42,14 +42,14 @@ private class AndroidSharedFolderDocumentBackend(
         appContext.contentResolver.openInputStream(Uri.parse(document.id))?.use { input ->
             ClipDatabaseFile.readDatabaseBlob(input)
         } ?: throw SharedFolderStorageException(
-            "The selected shared-folder file could not be opened for reading."
+            Localization.t("The selected shared-folder file could not be opened for reading.")
         )
 
     override fun write(fileName: String, data: ByteArray) {
         val folder = tree()
         val target = folder.listFiles().firstOrNull { it.name.equals(fileName, ignoreCase = true) }
             ?: folder.createFile(mimeType, fileName)
-            ?: throw SharedFolderStorageException("The shared-folder file could not be created.")
+            ?: throw SharedFolderStorageException(Localization.t("The shared-folder file could not be created."))
         val resolver = appContext.contentResolver
         val output = try {
             resolver.openOutputStream(target.uri, "rwt")
@@ -58,7 +58,7 @@ private class AndroidSharedFolderDocumentBackend(
             if (error is SecurityException) throw error
             resolver.openOutputStream(target.uri, "wt")
         } ?: throw SharedFolderStorageException(
-            "The selected shared-folder file could not be opened for writing."
+            Localization.t("The selected shared-folder file could not be opened for writing.")
         )
         output.use {
             it.write(data)
@@ -72,10 +72,10 @@ private class AndroidSharedFolderDocumentBackend(
 
     private fun tree(): DocumentFile {
         val folder = DocumentFile.fromTreeUri(appContext, treeUri)
-            ?: throw SharedFolderStorageException("The selected shared folder is no longer available.")
+            ?: throw SharedFolderStorageException(Localization.t("The selected shared folder is no longer available."))
         if (!folder.canRead() || !folder.canWrite()) {
             throw SharedFolderStorageException(
-                "Paxclip no longer has read and write permission for the selected shared folder."
+                Localization.t("Paxclip no longer has read and write permission for the selected shared folder.")
             )
         }
         return folder
@@ -110,7 +110,8 @@ internal class SharedFolderStorageClient private constructor(
     ) : this(backend, password, LocalHistoryStore.coreFileName, SharedFolderContentKind.History)
 
     override val isConfigured = backend.identity.isNotBlank() && password.isNotBlank()
-    override val storageName = "shared folder"
+    override val storageName: String
+        get() = Localization.t("shared folder")
     override val syncCacheIdentity: String
         get() = sha256Hex("shared-folder|${backend.identity}|$fileName|${sha256Hex(password)}")
     override val createOnlyWhenMissing = true
@@ -143,7 +144,7 @@ internal class SharedFolderStorageClient private constructor(
     override fun download(): ServerDatabaseDownload = synchronized(ioLock) {
         val candidates = readCandidates()
         if (candidates.isEmpty()) {
-            throw ServerDatabaseNotFoundException("The shared-folder database does not exist yet.")
+            throw ServerDatabaseNotFoundException(Localization.t("The shared-folder database does not exist yet."))
         }
         val data = if (candidates.size == 1) candidates.first().data else merge(candidates.map { it.data })
         ServerDatabaseDownload(revision(candidates), data)
@@ -158,10 +159,10 @@ internal class SharedFolderStorageClient private constructor(
         ClipDatabaseFile.requireDatabaseBlobSize(data.size.toLong())
         val candidates = readCandidates()
         if (createOnly && candidates.isNotEmpty()) {
-            throw ServerConflictException("The shared-folder database was created by another device.")
+            throw ServerConflictException(Localization.t("The shared-folder database was created by another device."))
         }
         if (expectedRevision.isNotBlank() && revision(candidates) != expectedRevision) {
-            throw ServerConflictException("The shared-folder database changed on another device.")
+            throw ServerConflictException(Localization.t("The shared-folder database changed on another device."))
         }
         backend.write(fileName, data)
         candidates
@@ -196,11 +197,11 @@ internal class SharedFolderStorageClient private constructor(
             var merged: SyncRulesDocument? = null
             payloads.forEach { data ->
                 val document = SyncRuleEngine.parse(ClipDatabaseFile.loadRawText(data, password))
-                    ?: throw SharedFolderStorageException("The shared sync-rules file could not be decoded.")
+                    ?: throw SharedFolderStorageException(Localization.t("The shared sync-rules file could not be decoded."))
                 merged = SyncRuleEngine.mergeDocuments(merged, document)
             }
             val document = merged
-                ?: throw SharedFolderStorageException("The shared sync-rules file could not be decoded.")
+                ?: throw SharedFolderStorageException(Localization.t("The shared sync-rules file could not be decoded."))
             ClipDatabaseFile.saveRawText(
                 SyncRuleEngine.serialize(document),
                 password,
@@ -211,10 +212,10 @@ internal class SharedFolderStorageClient private constructor(
 
     private fun requireConfigured() {
         if (password.isBlank()) {
-            throw SharedFolderStorageException("Shared folder sync requires a nonblank history password.")
+            throw SharedFolderStorageException(Localization.t("Shared folder sync requires a nonblank history password."))
         }
         if (backend.identity.isBlank()) {
-            throw SharedFolderStorageException("Choose a shared folder in Settings.")
+            throw SharedFolderStorageException(Localization.t("Choose a shared folder in Settings."))
         }
     }
 

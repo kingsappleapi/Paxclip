@@ -40,6 +40,10 @@ namespace Clipman.Tests
             run("pairing works while file transfer is switched off", PairingWorksWhileDisabled);
             run("the pair button is enabled before the feature is turned on", PairButtonEnabledWhileOff);
             run("only copy operations are forwarded between devices", CopySemanticsOnly);
+            FileTransferV3VectorTests.RunAll(run);
+            FileTransferBlobTests.RunAll(run);
+            FileTransferRelayTests.RunAll(run);
+            FileTransferPullTests.RunAll(run);
             FileTransferDirectSendTests.RunAll(run);
         }
 
@@ -552,8 +556,16 @@ namespace Clipman.Tests
                 Assert(!settings.FileTransferEnabled, "Cross-device file clipboard must stay off until it is chosen.");
                 Assert(settings.FileTransferAutoReceive, "Receiving from paired devices defaults to on once the feature is enabled.");
                 Assert(settings.FileTransferCacheDirectory.Length > 0, "A default cache folder must be chosen.");
-                Assert(settings.FileTransferCacheMaxBytes == 5L * 1024L * 1024L * 1024L, "The documented cache default is 5 GB.");
-                Assert(settings.FileTransferRetentionHours == 24, "The documented retention default is 24 hours.");
+                Assert(settings.FileTransferCacheMaxBytes == FileTransferDefaults.CacheMaxBytes,
+                    "A new install must use the documented 1 GB cache ceiling.");
+                Assert(settings.FileTransferRetentionHours == FileTransferDefaults.RetentionHours,
+                    "A new install must keep received files for the documented seven days.");
+                Assert(settings.FileTransferAutoCacheMaxBytes == FileTransferDefaults.AutoCacheMaxBytes,
+                    "The documented auto-cache threshold is 20 MB.");
+                Assert(!settings.FileTransferPublishToClipboard,
+                    "Received files must not replace the clipboard until the user turns that on.");
+                Assert(settings.FileTransferAutoCacheMode == FileTransferModes.Small,
+                    "Only small files are copied right away by default.");
                 Assert(settings.FileTransferMaxConcurrentTransfers == 2, "The documented concurrency default is 2.");
 
                 settings.FileTransferEnabled = true;
@@ -587,6 +599,11 @@ namespace Clipman.Tests
             settings.FileTransferMaxConcurrentTransfers = 3;
             settings.FileTransferBroadcastToAll = true;
             settings.FileTransferCacheDirectory = Path.Combine(Path.GetTempPath(), "PaxclipCacheFolder");
+            settings.FileTransferAutoCacheMode = FileTransferModes.Types;
+            settings.FileTransferAutoCacheMaxBytes = 25L * 1024L * 1024L;
+            settings.FileTransferBlockedExtensions = new List<string> { ".key", ".pem" };
+            settings.FileTransferExcludedDirectories = new List<string> { @"C:\Work\Private" };
+            settings.FileTransferSkipSystemFiles = false;
             var page = new FileTransferPreferencesPage(settings, null);
             try
             {
@@ -620,6 +637,20 @@ namespace Clipman.Tests
                 page.ApplyTo(applied);
                 Assert(applied.FileTransferCacheMaxBytes == 3L * 1024L * 1024L * 1024L,
                     "The page must round trip the cache size it shows.");
+                Assert(applied.FileTransferPublishToClipboard == settings.FileTransferPublishToClipboard,
+                    "The page must round trip the clipboard hand-off choice.");
+                Assert(applied.FileTransferAutoCacheMode == settings.FileTransferAutoCacheMode,
+                    "The page must round trip the automatic caching choice.");
+                Assert(applied.FileTransferAutoCacheMaxBytes == settings.FileTransferAutoCacheMaxBytes,
+                    "The page must round trip the automatic caching threshold.");
+                Assert(applied.FileTransferSkipHiddenFiles == settings.FileTransferSkipHiddenFiles &&
+                    applied.FileTransferSkipSystemFiles == settings.FileTransferSkipSystemFiles,
+                    "The page must round trip the hidden and system file choices.");
+                Assert(applied.FileTransferBlockedExtensions.Count == settings.FileTransferBlockedExtensions.Count &&
+                    applied.FileTransferBlockedExtensions.Contains(".pem"),
+                    "The page must round trip the blocked extensions.");
+                Assert(applied.FileTransferExcludedDirectories.Count == settings.FileTransferExcludedDirectories.Count,
+                    "The page must round trip the excluded folders.");
                 Assert(applied.FileTransferRetentionHours == 12, "The page must round trip retention hours.");
                 Assert(applied.FileTransferMaxConcurrentTransfers == 3, "The page must round trip concurrency.");
                 Assert(applied.FileTransferBroadcastToAll, "The page must round trip the broadcast choice.");
@@ -653,7 +684,8 @@ namespace Clipman.Tests
                 effect.Read(bytes, 0, 4);
                 Assert(BitConverter.ToInt32(bytes, 0) == FileTransferClipboardAdapter.DropEffectCopy,
                     "Received files are always offered as a copy, never a move.");
-                Assert(data.GetDataPresent(DataFormats.UnicodeText, false), "The paths must also be available as plain text.");
+                Assert(!data.GetDataPresent(DataFormats.UnicodeText, false),
+                    "A plain-text copy of the paths made some programs paste a path instead of the file.");
 
                 Assert(FileTransferClipboardAdapter.SameSelection(new[] { file }, new[] { file }), "The same list must match.");
                 Assert(!FileTransferClipboardAdapter.SameSelection(new[] { file }, new[] { directory }),

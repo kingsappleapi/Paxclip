@@ -54,6 +54,15 @@ namespace Clipman
         /// <summary>Exact counters plus the manifest-digest/2 of the whole entry table.</summary>
         public const byte ManifestEnd = 25;
 
+        // ---- file-transfer/3 ---------------------------------------------------------------
+        // 26-27 are the metadata-first announcement. Frame 5 keeps its number but carries JSON
+        // inside a v3 pull session (docs/file-transfer/12-file-transfer-3-contract-freeze.md).
+
+        /// <summary>Names, sizes and optional digests of a clip; no local path is ever included.</summary>
+        public const byte FileClipMeta = 26;
+        /// <summary>The receiver's answer to FILE_CLIP_META: accepted (and whether it is cached) or a reason.</summary>
+        public const byte FileClipMetaAck = 27;
+
         public const int ChunkHeaderBytes = 44;
 
         public static void Write(Stream stream, byte type, byte[] payload)

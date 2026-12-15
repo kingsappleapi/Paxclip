@@ -244,8 +244,17 @@ namespace Clipman
                 AccessibleDescription = "Removes file-history events that cannot be restored, including non-file clipboard events and events where all referenced files or folders are missing. Shortcut Alt Delete."
             };
             removeUnavailableButton.Click += (s, e) => RemoveUnavailableFileClipboardEvents();
+            var crossDeviceButton = new Button
+            {
+                Text = "Cross-device &files...",
+                AutoSize = true,
+                AccessibleName = "Cross-device files",
+                AccessibleDescription = "Open the files other devices announced or sent. Download, copy, open or delete them from there. This panel lists only file events from this computer."
+            };
+            crossDeviceButton.Click += (s, e) => ShowCrossDeviceFiles();
             fileActionsPanel.Controls.Add(clearFileHistoryButton);
             fileActionsPanel.Controls.Add(removeUnavailableButton);
+            fileActionsPanel.Controls.Add(crossDeviceButton);
             fileActionsPanel.Controls.Add(CreateCloseButton());
             fileTab.Controls.Add(fileEventsList);
             fileTab.Controls.Add(fileActionsPanel);
@@ -282,6 +291,28 @@ namespace Clipman
             RefreshFileClipboardEvents();
             Reload();
             ContextHelp.Prepare(this, true);
+        }
+
+        /// <summary>
+        /// The cross-device list is the actionable entry point for received files; this window keeps
+        /// showing device-local file events only, as its help text says.
+        /// </summary>
+        private void ShowCrossDeviceFiles()
+        {
+            if (fileTransfer == null)
+            {
+                statusText.Text = Localization.T("Cross-device file clipboard is not available in this session.");
+                return;
+            }
+            try
+            {
+                fileTransfer.EnsureRunningForPairing();
+            }
+            catch (Exception ex)
+            {
+                Program.WriteRuntimeLog("Paxclip could not start file transfer for the cross-device list.", ex);
+            }
+            using (var dialog = new FileTransferClipCenterForm(fileTransfer)) dialog.ShowDialog(this);
         }
 
         private ShortcutButton CreateCloseButton()

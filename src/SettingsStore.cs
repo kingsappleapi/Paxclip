@@ -38,6 +38,7 @@ namespace Clipman
             var hadUseDefaultDatabasePath = SettingsFileContainsProperty(SettingsPath, "UseDefaultDatabasePath");
             var hadRememberDatabasePassword = SettingsFileContainsProperty(SettingsPath, "RememberDatabasePassword");
             var hadLastSelectedHistoryTab = SettingsFileContainsProperty(SettingsPath, "LastSelectedHistoryTab");
+            var hadFileTransferConfigVersion = SettingsFileContainsProperty(SettingsPath, "FileTransferConfigVersion");
             var settings = loaded.Settings;
             if (string.IsNullOrWhiteSpace(settings.ProtectedServerToken))
             {
@@ -56,6 +57,13 @@ namespace Clipman
                 settings.UseDefaultDatabasePath = ShouldTreatAsDefaultDatabasePath(settings.DatabasePath);
             }
             Normalize(settings);
+            if (!hadFileTransferConfigVersion)
+            {
+                // A settings file from before the size policy keeps a quota the user chose, and moves
+                // onto the new defaults only where the stored numbers are the old ones.
+                FileTransferDefaults.UpgradeFromLegacyDefaults(settings);
+            }
+            settings.FileTransferConfigVersion = FileTransferDefaults.CurrentVersion;
             PrepareSettingsDirectoryFor(settings);
             if (!hadSortDescending)
             {
@@ -302,6 +310,22 @@ namespace Clipman
             {
                 settings.FileTransferRetentionHours = 8760;
             }
+            settings.FileTransferAutoCacheMode = FileTransferModes.Normalize(settings.FileTransferAutoCacheMode);
+            if (settings.FileTransferRelayTtlHours <= 0) settings.FileTransferRelayTtlHours = 24;
+            if (settings.FileTransferRelayTtlHours > FileTransferRelayEnvelope.TtlHoursMaximum)
+            {
+                settings.FileTransferRelayTtlHours = FileTransferRelayEnvelope.TtlHoursMaximum;
+            }
+            if (settings.FileTransferAutoCacheMaxBytes < 64L * 1024L)
+            {
+                settings.FileTransferAutoCacheMaxBytes = FileTransferDefaults.AutoCacheMaxBytes;
+            }
+            if (settings.FileTransferAutoCacheMaxBytes > 4L * 1024L * 1024L * 1024L)
+            {
+                settings.FileTransferAutoCacheMaxBytes = 4L * 1024L * 1024L * 1024L;
+            }
+            settings.FileTransferBlockedExtensions = CleanExtensionList(settings.FileTransferBlockedExtensions);
+            settings.FileTransferExcludedDirectories = CleanPathList(settings.FileTransferExcludedDirectories);
             if (settings.FileTransferMaxConcurrentTransfers < 1)
             {
                 settings.FileTransferMaxConcurrentTransfers = 1;
@@ -799,6 +823,45 @@ namespace Clipman
         public string DefaultFileTransferCacheDirectory()
         {
             return Path.Combine(SettingsDirectory, "FileTransferCache");
+        }
+
+        /// <summary>Trims and de-duplicates the blocked-extension list; entries keep their leading dot.</summary>
+        private static List<string> CleanExtensionList(List<string> values)
+        {
+            var result = new List<string>();
+            if (values == null) return result;
+            for (var index = 0; index < values.Count; index++)
+            {
+                var candidate = (values[index] ?? string.Empty).Trim().ToLowerInvariant();
+                if (candidate.Length == 0) continue;
+                if (candidate[0] != '.') candidate = "." + candidate;
+                if (candidate.Length > 33) continue;
+                var duplicate = false;
+                for (var existing = 0; existing < result.Count; existing++)
+                {
+                    if (string.Equals(result[existing], candidate, StringComparison.Ordinal)) duplicate = true;
+                }
+                if (!duplicate) result.Add(candidate);
+            }
+            return result;
+        }
+
+        private static List<string> CleanPathList(List<string> values)
+        {
+            var result = new List<string>();
+            if (values == null) return result;
+            for (var index = 0; index < values.Count; index++)
+            {
+                var candidate = (values[index] ?? string.Empty).Trim().TrimEnd('/', '\\');
+                if (candidate.Length == 0) continue;
+                var duplicate = false;
+                for (var existing = 0; existing < result.Count; existing++)
+                {
+                    if (string.Equals(result[existing], candidate, StringComparison.OrdinalIgnoreCase)) duplicate = true;
+                }
+                if (!duplicate) result.Add(candidate);
+            }
+            return result;
         }
 
         public string DefaultFileHistoryDatabasePath()

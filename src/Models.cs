@@ -276,6 +276,36 @@ namespace Clipman
         public int FileTransferRetentionHours { get; set; }
         public int FileTransferMaxConcurrentTransfers { get; set; }
         public int FileTransferListenPort { get; set; }
+        /// <summary>
+        /// Version of the cross-device file clipboard defaults. Zero means the settings file is older
+        /// than the size-policy feature, so the new defaults only apply when the user never set a
+        /// cache quota of their own (see SettingsStore.Load).
+        /// </summary>
+        public int FileTransferConfigVersion { get; set; }
+        /// <summary>
+        /// True when verified files are also written to the clipboard. Off by default: receiving a
+        /// file must never replace what the user copied, and the Clipboard Guard only runs once this
+        /// is on (ADR-0006).
+        /// </summary>
+        public bool FileTransferPublishToClipboard { get; set; }
+        /// <summary>"off", "small" (default) or "types"; decides auto-cache versus on-demand.</summary>
+        public string FileTransferAutoCacheMode { get; set; }
+        /// <summary>Largest single file, and largest whole clip, that is cached instead of announced.</summary>
+        public long FileTransferAutoCacheMaxBytes { get; set; }
+        public bool FileTransferSkipHiddenFiles { get; set; }
+        public bool FileTransferSkipSystemFiles { get; set; }
+        /// <summary>Extensions that never leave this device automatically, such as .key or .pem.</summary>
+        public List<string> FileTransferBlockedExtensions { get; set; }
+        public List<string> FileTransferExcludedDirectories { get; set; }
+        /// <summary>
+        /// Opt-in relay through Paxclip Server for devices that are not on the same network. Off by
+        /// default, and only opaque encrypted chunks ever leave this machine (ADR-0002).
+        /// </summary>
+        public bool FileTransferRelayEnabled { get; set; }
+        /// <summary>How long the server keeps an unclaimed relayed clip, in hours (1-168).</summary>
+        public int FileTransferRelayTtlHours { get; set; }
+        /// <summary>Where the next relay poll resumes; monotonic per server.</summary>
+        public int FileTransferRelayCursor { get; set; }
         public string Language { get; set; }
 
         public AppSettings()
@@ -353,10 +383,21 @@ namespace Clipman
             FileTransferDiscoveryEnabled = true;
             FileTransferBroadcastToAll = false;
             FileTransferCacheDirectory = string.Empty;
-            FileTransferCacheMaxBytes = 5L * 1024L * 1024L * 1024L;
-            FileTransferRetentionHours = 24;
             FileTransferMaxConcurrentTransfers = 2;
             FileTransferListenPort = 0;
+            FileTransferConfigVersion = FileTransferDefaults.CurrentVersion;
+            FileTransferPublishToClipboard = false;
+            FileTransferAutoCacheMode = FileTransferModes.Small;
+            FileTransferAutoCacheMaxBytes = FileTransferDefaults.AutoCacheMaxBytes;
+            FileTransferSkipHiddenFiles = true;
+            FileTransferSkipSystemFiles = true;
+            FileTransferBlockedExtensions = FileTransferDefaults.DefaultBlockedExtensionList();
+            FileTransferExcludedDirectories = new List<string>();
+            FileTransferRelayEnabled = false;
+            FileTransferRelayTtlHours = 24;
+            FileTransferRelayCursor = 0;
+            FileTransferCacheMaxBytes = FileTransferDefaults.CacheMaxBytes;
+            FileTransferRetentionHours = FileTransferDefaults.RetentionHours;
             Language = "auto";
         }
     }

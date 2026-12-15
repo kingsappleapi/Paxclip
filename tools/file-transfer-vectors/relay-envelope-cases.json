@@ -1,0 +1,52 @@
+{
+    "protocol":  "file-transfer/3",
+    "scope":  "Relay Envelope key wrapping and metadata sealing (ADR-0005)",
+    "profile":  "ECDH P-256 -\u003e SHA-256(Z) -\u003e HKDF-SHA256 -\u003e AES-256-CBC + HMAC-SHA256 (encrypt then MAC)",
+    "transcript":  "The wrapped key uses HKDF(kek) and AES-256-CBC with a zero IV over the two-block CEK; the metadata tag covers IV || ciphertext.",
+    "salt":  "paxclip-relay-v1",
+    "info":  {
+                 "kek":  "paxclip-relay-kek-v1",
+                 "meta_key":  "paxclip-relay-meta-enc-v1",
+                 "meta_mac":  "paxclip-relay-meta-mac-v1",
+                 "chunk_key":  "paxclip-relay-chunk-enc-v1",
+                 "chunk_mac":  "paxclip-relay-chunk-mac-v1"
+             },
+    "shared_secret_note":  "shared_secret is SHA-256 of the raw ECDH x-coordinate (SHA-256(Z)), not a second hash of it. The pinned value was also verified with an independent P-256 implementation.",
+    "keys":  {
+                 "recipient":  {
+                                   "x":  "0217e617f0b6443928278f96999e69a23a4f2c152bdf6d6cdf66e5b80282d4ed",
+                                   "y":  "194a7debcb97712d2dda3ca85aa8765a56f45fc758599652f2897c65306e5794",
+                                   "d":  "1111111111111111111111111111111111111111111111111111111111111111"
+                               },
+                 "ephemeral":  {
+                                   "x":  "d65a93977caa3d1b081852ff57a79e465f1660577304baead505dd3a48589cf3",
+                                   "y":  "50185e895372df6221ea3a137557e473fddb6755f05bd507c3c533fce9c91285",
+                                   "d":  "2222222222222222222222222222222222222222222222222222222222222222"
+                               },
+                 "third":  {
+                               "x":  "51a7580833898ea1b183cbd7350a4099078c6ef1c1e18e970cd7683035f25e7d",
+                               "y":  "0110522712b0b5a7cff081685486984a94e6831edac46e7360fa9d834a7a81a1",
+                               "d":  "3333333333333333333333333333333333333333333333333333333333333333"
+                           }
+             },
+    "cases":  [
+                  {
+                      "name":  "wrap-and-seal",
+                      "recipient":  "recipient",
+                      "ephemeral":  "ephemeral",
+                      "cek_hex":  "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+                      "iv_hex":  "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+                      "plaintext_utf8":  "{\"clip_id\":\"0123456789abcdef0123456789abcdef\",\"source_device_id\":\"did:clipman:cert:0123456789abcdef0123456789abcdef\"}",
+                      "shared_secret_hex":  "98f5bf15dbc72627acd9a8ab61ce21349ea3496d79136adf08ad381cc9c0fa25",
+                      "ephemeral_public":  "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+                      "wrapped_cek_hex":  "c5811352e9ba1e26b05a691ca7994c851ca0792328f60daf912478feea3ea3be",
+                      "ciphertext_hex":  "a002bbbbad44a19253570bbeb245addeb0ca488b5fdc45ea768c70a921262eee1bfbca8a1ababa4d782a62c69a6ee402c5a74e8681ffd0a77bb27d7c6ad5ab119bf9fcdf0825a07b10c8ee78ef62d411833eb3595fbe0fd63dd14bff23f557e24f10cfb8df4e1830d91754eb5118bab558a18a628f3ae15b1dc2085ab5b28395",
+                      "tag_hex":  "71b270213bd71525e408b1c9b9ff27c86a5dbf9c75d4dcf1bdf0faf154b70c1e",
+                      "declined_device":  {
+                                              "name":  "third",
+                                              "note":  "A revoked or not-yet-authorized device holds this key pair; it must not appear in the recipient list of a new envelope.",
+                                              "public_point":  "BFGnWAgziY6hsYPL1zUKQJkHjG7xweGOlwzXaDA18l59ARBSJxKwtafP8IFoVIaYSpTmgx7axG5zYPqdg0p6gaE"
+                                          }
+                  }
+              ]
+}

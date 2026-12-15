@@ -101,6 +101,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import me.onj.clipman.filetransfer.FileTransferInboxActivity
 
 class MainActivity : FragmentActivity() {
     private companion object {
@@ -109,7 +110,7 @@ class MainActivity : FragmentActivity() {
 
     private var isUnlocked by mutableStateOf(false)
     private var appIsForeground by mutableStateOf(false)
-    private var unlockMessage by mutableStateOf("Paxclip is locked.")
+    private var unlockMessage by mutableStateOf(Localization.t("Paxclip is locked."))
     private var unlockPromptShowing = false
     private var trustedExternalActivityPending = false
     private var externalConnectionImport by mutableStateOf<ExternalServerConnectionImport?>(null)
@@ -182,7 +183,7 @@ class MainActivity : FragmentActivity() {
             trustedExternalActivityPending = false
             unlockPromptShowing = false
             isUnlocked = true
-            unlockMessage = "Paxclip is unlocked."
+            unlockMessage = Localization.t("Paxclip is unlocked.")
             return
         }
         if (AndroidSettings(this).requireAuthentication) {
@@ -190,7 +191,7 @@ class MainActivity : FragmentActivity() {
         } else {
             unlockPromptShowing = false
             isUnlocked = true
-            unlockMessage = "Paxclip is unlocked."
+            unlockMessage = Localization.t("Paxclip is unlocked.")
         }
     }
 
@@ -202,7 +203,7 @@ class MainActivity : FragmentActivity() {
         super.onStop()
         if (!trustedExternalActivityPending && !isChangingConfigurations && AndroidSettings(this).requireAuthentication) {
             isUnlocked = false
-            unlockMessage = "Paxclip is locked."
+            unlockMessage = Localization.t("Paxclip is locked.")
         }
     }
 
@@ -235,7 +236,7 @@ class MainActivity : FragmentActivity() {
     private fun enqueueQuickClip() {
         externalQuickClipRequestId += 1
         if (AndroidSettings(this).requireAuthentication) {
-            unlockMessage = "Unlock Paxclip to create a Quick Clip."
+            unlockMessage = Localization.t("Unlock Paxclip to create a Quick Clip.")
         }
     }
 
@@ -250,7 +251,7 @@ class MainActivity : FragmentActivity() {
             ExternalSharedTextImport(requestId, errorMessage = rejection)
         }
         if (AndroidSettings(this).requireAuthentication) {
-            unlockMessage = "Unlock Paxclip to add the shared text."
+            unlockMessage = Localization.t("Unlock Paxclip to add the shared text.")
         }
     }
 
@@ -259,7 +260,7 @@ class MainActivity : FragmentActivity() {
         val sharedStreams = runCatching { sharedImageStreams(intent) }.getOrElse {
             externalImageImports = externalImageImports + ExternalSharedImageImport(
                 requestId,
-                errorMessage = "The shared photo details could not be read safely."
+                errorMessage = Localization.t("The shared photo details could not be read safely.")
             )
             return
         }
@@ -272,13 +273,13 @@ class MainActivity : FragmentActivity() {
         if (uri == null) {
             externalImageImports = externalImageImports + ExternalSharedImageImport(
                 requestId,
-                errorMessage = "The shared photo does not contain readable image data."
+                errorMessage = Localization.t("The shared photo does not contain readable image data.")
             )
             return
         }
         externalImageImports = externalImageImports + ExternalSharedImageImport(requestId, isReading = true)
         if (AndroidSettings(this).requireAuthentication) {
-            unlockMessage = "Unlock Paxclip to add the shared photo."
+            unlockMessage = Localization.t("Unlock Paxclip to add the shared photo.")
         }
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -289,7 +290,7 @@ class MainActivity : FragmentActivity() {
                 onFailure = {
                     ExternalSharedImageImport(
                         requestId,
-                        errorMessage = it.message ?: "The shared photo could not be added."
+                        errorMessage = it.message ?: Localization.t("The shared photo could not be added.")
                     )
                 }
             )
@@ -345,7 +346,7 @@ class MainActivity : FragmentActivity() {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readLimitedText(65_536) }
-                        ?: error("The selected file could not be read.")
+                        ?: error(Localization.t("The selected file could not be read."))
                 }.mapCatching(ServerConnectionConfig::parse)
             }
             externalConnectionImport = result.fold(
@@ -364,7 +365,7 @@ class MainActivity : FragmentActivity() {
         if (isUnlocked || unlockPromptShowing) return
         if (!AndroidSettings(this).requireAuthentication) {
             isUnlocked = true
-            unlockMessage = "Paxclip is unlocked."
+            unlockMessage = Localization.t("Paxclip is unlocked.")
             return
         }
         val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
@@ -373,14 +374,14 @@ class MainActivity : FragmentActivity() {
         when (manager.canAuthenticate(authenticators)) {
             BiometricManager.BIOMETRIC_SUCCESS -> showUnlockPrompt(authenticators)
             BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> {
-                unlockMessage = "Paxclip is locked. Set up fingerprint, face unlock, PIN, pattern, or password on this phone to unlock Paxclip."
+                unlockMessage = Localization.t("Paxclip is locked. Set up fingerprint, face unlock, PIN, pattern, or password on this phone to unlock Paxclip.")
             }
             BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE,
             BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> {
-                unlockMessage = "Paxclip cannot use biometric or device unlock on this phone."
+                unlockMessage = Localization.t("Paxclip cannot use biometric or device unlock on this phone.")
             }
             else -> {
-                unlockMessage = "Paxclip cannot unlock right now. Try again."
+                unlockMessage = Localization.t("Paxclip cannot unlock right now. Try again.")
             }
         }
     }
@@ -394,22 +395,22 @@ class MainActivity : FragmentActivity() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     unlockPromptShowing = false
                     isUnlocked = true
-                    unlockMessage = "Paxclip is unlocked."
+                    unlockMessage = Localization.t("Paxclip is unlocked.")
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     unlockPromptShowing = false
-                    unlockMessage = "Paxclip is locked. $errString"
+                    unlockMessage = Localization.format("Paxclip is locked. {0}", errString)
                 }
 
                 override fun onAuthenticationFailed() {
-                    unlockMessage = "Unlock failed. Try again."
+                    unlockMessage = Localization.t("Unlock failed. Try again.")
                 }
             }
         )
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock Paxclip")
-            .setSubtitle("Unlock clipboard history")
+            .setTitle(Localization.t("Unlock Paxclip"))
+            .setSubtitle(Localization.t("Unlock clipboard history"))
             .setAllowedAuthenticators(authenticators)
             .build()
         prompt.authenticate(info)
@@ -427,7 +428,7 @@ private fun LockedScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Paxclip Locked",
+            text = Localization.t("Paxclip Locked"),
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.semantics { heading() }
         )
@@ -435,10 +436,13 @@ private fun LockedScreen(
     }
 }
 
-private enum class HistorySection(val label: String) {
+private enum class HistorySection(private val labelKey: String) {
     Text("Text"),
     RichText("Rich Text"),
-    Links("Links")
+    Links("Links");
+
+    val label: String
+        get() = Localization.t(labelKey)
 }
 
 private enum class HistoryFilterKind { Group, Device }
@@ -486,27 +490,36 @@ internal fun recoverHistoryAfterLocalWriteFailure(
 ): ClipDatabase = reloadedDatabase ?: previousDatabase
 
 internal fun localHistoryWriteFailureStatus(actionText: String, error: Throwable): String =
-    "$actionText could not be saved. History was restored: ${error.message ?: error::class.java.simpleName}"
+    Localization.format(
+        "{0} could not be saved. History was restored: {1}",
+        actionText,
+        error.message ?: error::class.java.simpleName
+    )
 
 internal fun remoteHistoryWriteFailureStatus(
     actionText: String,
     error: Throwable,
     storageName: String = "server"
 ): String =
-    "$actionText saved locally; $storageName sync is pending: ${error.message ?: error::class.java.simpleName}"
+    Localization.format(
+        "{0} saved locally; {1} sync is pending: {2}",
+        actionText,
+        storageName,
+        error.message ?: error::class.java.simpleName
+    )
 
 private fun MobileStorageMode.isSynchronized(): Boolean = this != MobileStorageMode.Local
 
 private fun MobileStorageMode.storageDisplayName(): String = when (this) {
-    MobileStorageMode.Local -> "local history"
-    MobileStorageMode.Server -> "Paxclip Server"
-    MobileStorageMode.SharedFolder -> "the shared folder"
+    MobileStorageMode.Local -> Localization.t("local history")
+    MobileStorageMode.Server -> Localization.t("Paxclip Server")
+    MobileStorageMode.SharedFolder -> Localization.t("the shared folder")
 }
 
 private fun MobileStorageMode.syncStatusName(): String = when (this) {
-    MobileStorageMode.Local -> "Local"
-    MobileStorageMode.Server -> "Server"
-    MobileStorageMode.SharedFolder -> "Shared-folder"
+    MobileStorageMode.Local -> Localization.t("Local")
+    MobileStorageMode.Server -> Localization.t("Server")
+    MobileStorageMode.SharedFolder -> Localization.t("Shared-folder")
 }
 
 private fun createHistoryStorageClient(
@@ -531,7 +544,7 @@ private fun createHistoryStorageClient(
         sharedFolderTreeUri,
         password
     )
-    MobileStorageMode.Local -> error("Local history does not use a synchronized storage client.")
+    MobileStorageMode.Local -> error(Localization.t("Local history does not use a synchronized storage client."))
 }
 
 @Composable
@@ -601,8 +614,8 @@ private fun ClipmanApp(
     }
     var sharedFolderTreeUri by remember { mutableStateOf(initialSharedFolder.treeUri) }
     var sharedFolderLocationName by remember { mutableStateOf(initialSharedFolder.locationName) }
-    var status by remember { mutableStateOf("Not loaded.") }
-    var steadyStatus by remember { mutableStateOf("Ready.") }
+    var status by remember { mutableStateOf(Localization.t("Not loaded.")) }
+    var steadyStatus by remember { mutableStateOf(Localization.t("Ready.")) }
     var transientStatusActive by remember { mutableStateOf(false) }
     var statusSequence by remember { mutableStateOf(0L) }
     var search by remember { mutableStateOf("") }
@@ -713,8 +726,8 @@ private fun ClipmanApp(
             && (includeLinkName ?: copyLinkNamesByDefault)
             && entry.Name.isNotBlank()
         setTransientStatus(
-            if (copiedName) "Copied name and link to Android clipboard."
-            else "Copied selected entry to Android clipboard."
+            if (copiedName) Localization.t("Copied name and link to Android clipboard.")
+            else Localization.t("Copied selected entry to Android clipboard.")
         )
     }
 
@@ -737,7 +750,7 @@ private fun ClipmanApp(
         if (granted && pending != null) {
             approvedPhotoSave = pending
         } else if (!granted) {
-            reportImageAction("Paxclip needs photo storage permission to save this image.", false)
+            reportImageAction(Localization.t("Paxclip needs photo storage permission to save this image."), false)
         }
     }
 
@@ -754,9 +767,9 @@ private fun ClipmanApp(
                 )
             }
         }.onSuccess { saved ->
-            reportImageAction("Saved image to Photos as ${saved.displayName}.", true)
+            reportImageAction(Localization.format("Saved image to Photos as {0}.", saved.displayName), true)
         }.onFailure { error ->
-            reportImageAction("Could not save image to Photos: ${error.message ?: error::class.java.simpleName}", false)
+            reportImageAction(Localization.format("Could not save image to Photos: {0}", error.message ?: error::class.java.simpleName), false)
         }
         if (approvedPhotoSave == request) approvedPhotoSave = null
     }
@@ -764,7 +777,7 @@ private fun ClipmanApp(
     fun applyHistorySort(value: HistorySort) {
         sortMode = value
         settings.historySort = value
-        setTransientStatus("Sort set to ${value.label}.")
+        setTransientStatus(Localization.format("Sort set to {0}.", value.label))
     }
 
     fun launchTrustedExternalActivity(action: () -> Unit) {
@@ -782,16 +795,16 @@ private fun ClipmanApp(
         if (apk != null && AndroidUpdateService.canInstallPackages(context)) {
             pendingUpdateApk = null
             runCatching { AndroidUpdateService.openInstaller(context, apk) }
-                .onFailure { updateStatus = "Could not open the Android installer: ${it.message ?: it::class.java.simpleName}" }
+                .onFailure { updateStatus = Localization.format("Could not open the Android installer: {0}", it.message ?: it::class.java.simpleName) }
         } else if (apk != null) {
-            updateStatus = "Allow Paxclip to install unknown apps, then choose Check Now again."
+            updateStatus = Localization.t("Allow Paxclip to install unknown apps, then choose Check Now again.")
         }
     }
     val importServerConnection = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching {
                 context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readLimitedText(65_536) }
-                    ?: error("The selected file could not be read.")
+                    ?: error(Localization.t("The selected file could not be read."))
             }.mapCatching(ServerConnectionConfig::parse)
                 .onSuccess { details ->
                     storageMode = MobileStorageMode.Server
@@ -804,11 +817,11 @@ private fun ClipmanApp(
                         serverCaCertPem = ""
                         serverCaHost = ""
                     }
-                    status = "Server connection imported. Review it, then choose Save."
+                    status = Localization.t("Server connection imported. Review it, then choose Save.")
                     announce(view, status)
                 }
                 .onFailure { error ->
-                    status = "Could not import server connection: ${error.message ?: error::class.java.simpleName}"
+                    status = Localization.format("Could not import server connection: {0}", error.message ?: error::class.java.simpleName)
                     announce(view, status)
                 }
         }
@@ -817,13 +830,13 @@ private fun ClipmanApp(
         if (uri != null) {
             runCatching {
                 val pem = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readLimitedText(32 * 1024) }
-                    ?: error("The selected certificate could not be read.")
+                    ?: error(Localization.t("The selected certificate could not be read."))
                 ServerConnectionConfig.parseAuthority(pem, serverUrl)
-                    ?: error("The selected file does not contain a certificate authority.")
+                    ?: error(Localization.t("The selected file does not contain a certificate authority."))
             }.onSuccess { authority ->
                 pendingServerAuthority = authority
             }.onFailure { error ->
-                status = "Could not import private authority: ${error.message ?: error::class.java.simpleName}"
+                status = Localization.format("Could not import private authority: {0}", error.message ?: error::class.java.simpleName)
                 announce(view, status)
             }
         }
@@ -836,12 +849,12 @@ private fun ClipmanApp(
         if (uri != null && content != null) {
             runCatching {
                 context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { it.write(content) }
-                    ?: error("The selected file could not be written.")
+                    ?: error(Localization.t("The selected file could not be written."))
             }.onSuccess {
-                status = "Server connection file exported."
+                status = Localization.t("Server connection file exported.")
                 announce(view, status)
             }.onFailure { error ->
-                status = "Could not export server connection: ${error.message ?: error::class.java.simpleName}"
+                status = Localization.format("Could not export server connection: {0}", error.message ?: error::class.java.simpleName)
                 announce(view, status)
             }
         }
@@ -858,10 +871,10 @@ private fun ClipmanApp(
                 cloudBackupTreeUri = uri.toString()
                 cloudBackupLocationName = CloudHistoryBackup.locationName(context, uri)
                 if (shouldEnable) cloudBackupEnabled = true
-                status = "History backup folder selected. Choose Save to apply it."
+                status = Localization.t("History backup folder selected. Choose Save to apply it.")
                 announce(view, status)
             }.onFailure { error ->
-                status = "Could not use the selected backup folder: ${error.message ?: error::class.java.simpleName}"
+                status = Localization.format("Could not use the selected backup folder: {0}", error.message ?: error::class.java.simpleName)
                 announce(view, status)
             }
         }
@@ -875,10 +888,10 @@ private fun ClipmanApp(
                 )
                 sharedFolderTreeUri = uri.toString()
                 sharedFolderLocationName = CloudHistoryBackup.locationName(context, uri)
-                status = "Shared folder selected. Choose Save to apply it."
+                status = Localization.t("Shared folder selected. Choose Save to apply it.")
                 announce(view, status)
             }.onFailure { error ->
-                status = "Could not use the selected shared folder: ${error.message ?: error::class.java.simpleName}"
+                status = Localization.format("Could not use the selected shared folder: {0}", error.message ?: error::class.java.simpleName)
                 announce(view, status)
             }
         }
@@ -898,9 +911,9 @@ private fun ClipmanApp(
                 serverCaHost = ""
             }
             showConnectionSettings = true
-            status = "Server connection imported. Review it, then choose Save."
+            status = Localization.t("Server connection imported. Review it, then choose Save.")
         } else {
-            status = "Could not import server connection: ${request.errorMessage}"
+            status = Localization.format("Could not import server connection: {0}", request.errorMessage)
         }
         announce(view, status)
         onExternalConnectionImportConsumed(request.id)
@@ -1019,17 +1032,17 @@ private fun ClipmanApp(
         checkRevisionFirst: Boolean = false
     ) {
         if (storageMode == MobileStorageMode.Server && (serverUrl.isBlank() || token.isBlank())) {
-            status = "Server address and token are required before loading history."
+            status = Localization.t("Server address and token are required before loading history.")
             showConnectionSettings = true
             return
         }
         if (storageMode == MobileStorageMode.SharedFolder && sharedFolderTreeUri.isBlank()) {
-            status = "Choose a shared folder before loading history."
+            status = Localization.t("Choose a shared folder before loading history.")
             showConnectionSettings = true
             return
         }
         if (storageMode.isSynchronized() && password.isBlank()) {
-            status = "Synchronized history requires a nonblank history password."
+            status = Localization.t("Synchronized history requires a nonblank history password.")
             showConnectionSettings = true
             return
         }
@@ -1051,8 +1064,8 @@ private fun ClipmanApp(
         val preserveClipboardDuringInitialLoad = !launchClipboardHandled && addClipboardOnLaunch
         isLoadingHistory = true
         if (announceResult) {
-            status = "Loading history..."
-            announce(view, "Loading history")
+            status = Localization.t("Loading history...")
+            announce(view, Localization.t("Loading history"))
         }
         scope.launch {
             val oldEntries = entries
@@ -1089,7 +1102,7 @@ private fun ClipmanApp(
                     database = cachedPreview
                     entries = cachedPreview.Entries
                     hasLoadedHistory = true
-                    status = "Cached history loaded; refreshing ${requestedMode.storageDisplayName()}."
+                    status = Localization.format("Cached history loaded; refreshing {0}.", requestedMode.storageDisplayName())
                 }
             }
             val result = withContext(Dispatchers.IO) {
@@ -1141,14 +1154,14 @@ private fun ClipmanApp(
                     pollingFailureCount = 0
                     hasPendingLocalChanges = false
                     setSteadyStatus(
-                        if (storageMode == MobileStorageMode.Local) "Ready. Using local history."
-                        else "Ready. ${storageMode.syncStatusName()} sync connected.",
+                        if (storageMode == MobileStorageMode.Local) Localization.t("Ready. Using local history.")
+                        else Localization.format("Ready. {0} sync connected.", storageMode.syncStatusName()),
                         revealImmediately = false
                     )
                 } else {
                     pollingFailureCount = minOf(pollingFailureCount + 1, 4)
                     setSteadyStatus(
-                        "Using local history; ${storageMode.syncStatusName()} sync is pending: ${sync.pendingError}"
+                        Localization.format("Using local history; {0} sync is pending: {1}", storageMode.syncStatusName(), sync.pendingError)
                     )
                 }
                 val loadedDatabase = sync.database
@@ -1169,17 +1182,17 @@ private fun ClipmanApp(
                         useHaptics = useHaptics
                     )
                     if (remoteSource != null) {
-                        setTransientStatus("Clipboard updated by $remoteSource.")
+                        setTransientStatus(Localization.format("Clipboard updated by {0}.", remoteSource))
                     }
                 }
                 if (sync.backupError != null) {
-                    setSteadyStatus("History loaded, but cloud backup failed: ${sync.backupError}")
+                    setSteadyStatus(Localization.format("History loaded, but cloud backup failed: {0}", sync.backupError))
                 }
                 sync.writeThroughMessage?.let { message ->
                     setTransientStatus(message)
                     announce(view, message)
                 }
-                if (announceResult) announce(view, "History refreshed")
+                if (announceResult) announce(view, Localization.t("History refreshed"))
                 if (preserveClipboardDuringInitialLoad) {
                     launchClipboardHandled = true
                     addClipboardAfterLoad = true
@@ -1188,17 +1201,18 @@ private fun ClipmanApp(
                 }
             }.onFailure { error ->
                 pollingFailureCount = minOf(pollingFailureCount + 1, 4)
-                setSteadyStatus("Could not load history: ${error.message ?: error::class.java.simpleName}")
+                setSteadyStatus(Localization.format("Could not load history: {0}", error.message ?: error::class.java.simpleName))
                 if (announceResult && storageMode.isSynchronized() && !hasLoadedHistory) showConnectionSettings = true
-                if (announceResult) announce(view, "Could not load history")
+                if (announceResult) announce(view, Localization.t("Could not load history"))
             }
         }
     }
 
     fun saveDatabaseChange(
         actionText: String,
-        completionStatus: String = "$actionText complete.",
-        playCopyFeedback: Boolean = actionText.startsWith("Adding Android clipboard"),
+        completionStatus: String = Localization.format("{0} complete.", actionText),
+        playCopyFeedback: Boolean = actionText == Localization.t("Adding Android clipboard image") ||
+            actionText == Localization.t("Adding Android clipboard text"),
         mutation: (ClipDatabase) -> ClipDatabase
     ) {
         loadGeneration += 1
@@ -1225,9 +1239,9 @@ private fun ClipmanApp(
         if (requestedMode.isSynchronized()) hasPendingLocalChanges = true
         setSteadyStatus(
             if (requestedMode.isSynchronized()) {
-                "$actionText; ${requestedMode.syncStatusName()} sync in progress."
+                Localization.format("{0}; {1} sync in progress.", actionText, requestedMode.syncStatusName())
             }
-            else "Saving change."
+            else Localization.t("Saving change.")
         )
         if (playCopyFeedback) {
             playFeedback(context, ClipmanSound.Copy, playSounds, useHaptics)
@@ -1280,19 +1294,19 @@ private fun ClipmanApp(
                 hasPendingLocalChanges = false
                 pollingFailureCount = 0
                 val completed = if (requestedMode.isSynchronized()) {
-                    "${completionStatus.trim().trimEnd('.')} and synced with ${requestedMode.storageDisplayName()}."
+                    Localization.format("{0} and synced with {1}.", completionStatus.trim().trimEnd('.', '。'), requestedMode.storageDisplayName())
                 } else {
                     completionStatus
                 }
                 if (sync.backupError != null) {
-                    setSteadyStatus("${completed.trimEnd('.')} but cloud backup failed: ${sync.backupError}")
+                    setSteadyStatus(Localization.format("{0} but cloud backup failed: {1}", completed.trimEnd('.', '。'), sync.backupError))
                 } else {
-                    setTransientStatus(sync.writeThroughMessage?.let { "$completed $it" } ?: completed)
+                    setTransientStatus(sync.writeThroughMessage?.let { Localization.format("{0} {1}", completed, it) } ?: completed)
                     setSteadyStatus(
                         if (requestedMode.isSynchronized()) {
-                            "Ready. ${requestedMode.syncStatusName()} sync connected."
+                            Localization.format("Ready. {0} sync connected.", requestedMode.syncStatusName())
                         }
-                        else "Ready. Using local history.",
+                        else Localization.t("Ready. Using local history."),
                         revealImmediately = false
                     )
                 }
@@ -1326,7 +1340,7 @@ private fun ClipmanApp(
                             requestedMode.syncStatusName()
                         )
                     } else {
-                        "$actionText failed: ${error.message ?: error::class.java.simpleName}"
+                        Localization.format("{0} failed: {1}", actionText, error.message ?: error::class.java.simpleName)
                     }
                     setSteadyStatus(failure)
                 }
@@ -1337,21 +1351,21 @@ private fun ClipmanApp(
     val restoreHistoryBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             if (password.isBlank()) {
-                status = "Set and save a history password before restoring a cloud backup."
+                status = Localization.t("Set and save a history password before restoring a cloud backup.")
                 announce(view, status)
             } else {
-                status = "Reading encrypted history backup..."
+                status = Localization.t("Reading encrypted history backup...")
                 announce(view, status)
                 scope.launch {
                     val result = withContext(Dispatchers.IO) {
                         runCatching { CloudHistoryBackup.read(context, uri, password) }
                     }
                     result.onSuccess { imported ->
-                        saveDatabaseChange("Restoring history backup") { current ->
+                        saveDatabaseChange(Localization.t("Restoring history backup")) { current ->
                             SyncConflictResolver.merge(target = current, source = imported)
                         }
                     }.onFailure { error ->
-                        status = "Could not restore history backup: ${error.message ?: error::class.java.simpleName}"
+                        status = Localization.format("Could not restore history backup: {0}", error.message ?: error::class.java.simpleName)
                         announce(view, status)
                     }
                 }
@@ -1376,7 +1390,7 @@ private fun ClipmanApp(
             result.onSuccess { clipboardContent ->
                 val clipboardText = clipboardContent.text.trim()
                 if (clipboardText.isEmpty()) {
-                    setTransientStatus("The Android clipboard does not contain text or an image to add.")
+                    setTransientStatus(Localization.t("The Android clipboard does not contain text or an image to add."))
                     return@onSuccess
                 }
                 if (preserveExistingMetadata && database.Entries.any { it.Text == clipboardText }) {
@@ -1384,11 +1398,11 @@ private fun ClipmanApp(
                 }
                 val image = EmbeddedImageRichText.parse(clipboardContent.richText)
                 if (image != null && EmbeddedImageRichText.exceedsTotalBudget(database.Entries, clipboardText, image.bytes.size)) {
-                    setTransientStatus("Paxclip's 8 MiB embedded-image history limit has been reached. Delete an image entry before adding another.")
+                    setTransientStatus(Localization.t("Paxclip's 8 MiB embedded-image history limit has been reached. Delete an image entry before adding another."))
                     return@onSuccess
                 }
                 val isImage = image != null
-                saveDatabaseChange(if (isImage) "Adding Android clipboard image" else "Adding Android clipboard text") { current ->
+                saveDatabaseChange(if (isImage) Localization.t("Adding Android clipboard image") else Localization.t("Adding Android clipboard text")) { current ->
                     SyncConflictResolver.addText(
                         current,
                         clipboardText,
@@ -1398,7 +1412,7 @@ private fun ClipmanApp(
                     )
                 }
             }.onFailure { error ->
-                setTransientStatus(error.message ?: "The Android clipboard could not be added.")
+                setTransientStatus(error.message ?: Localization.t("The Android clipboard could not be added."))
             }
         }
     }
@@ -1414,7 +1428,7 @@ private fun ClipmanApp(
     ) {
         val request = externalImageImport ?: return@LaunchedEffect
         if (request.isReading) {
-            setTransientStatus("Reading shared photo...")
+            setTransientStatus(Localization.t("Reading shared photo..."))
             return@LaunchedEffect
         }
         request.errorMessage?.let { message ->
@@ -1425,26 +1439,26 @@ private fun ClipmanApp(
         }
         if (!hasLoadedHistory || isLoadingHistory || showConnectionSettings) return@LaunchedEffect
         if (!richTextEnabled) {
-            val message = "Enable Rich Text history before sharing photos to Paxclip."
+            val message = Localization.t("Enable Rich Text history before sharing photos to Paxclip.")
             setTransientStatus(message)
             announce(view, message)
             onExternalImageImportConsumed(request.id)
             return@LaunchedEffect
         }
         if (!richTextImagesEnabled) {
-            val message = "Enable Include images in Rich Text history before sharing photos to Paxclip."
+            val message = Localization.t("Enable Include images in Rich Text history before sharing photos to Paxclip.")
             setTransientStatus(message)
             announce(view, message)
             onExternalImageImportConsumed(request.id)
             return@LaunchedEffect
         }
         val result = runCatching {
-            AndroidImageClipboard.contentForPreparedImage(request.image ?: error("The shared photo could not be read."), database.Entries)
+            AndroidImageClipboard.contentForPreparedImage(request.image ?: error(Localization.t("The shared photo could not be read.")), database.Entries)
         }
         result.onSuccess { sharedContent ->
             saveDatabaseChange(
-                actionText = "Adding shared photo",
-                completionStatus = "Shared photo added to Rich Text history.",
+                actionText = Localization.t("Adding shared photo"),
+                completionStatus = Localization.t("Shared photo added to Rich Text history."),
                 playCopyFeedback = true
             ) { current ->
                 SyncConflictResolver.addText(
@@ -1455,7 +1469,7 @@ private fun ClipmanApp(
                 )
             }
         }.onFailure { error ->
-            val message = error.message ?: "The shared photo could not be added."
+            val message = error.message ?: Localization.t("The shared photo could not be added.")
             setTransientStatus(message)
             announce(view, message)
         }
@@ -1484,8 +1498,8 @@ private fun ClipmanApp(
             null
         }
         saveDatabaseChange(
-            actionText = "Adding shared text",
-            completionStatus = "Shared text added to Paxclip history.",
+            actionText = Localization.t("Adding shared text"),
+            completionStatus = Localization.t("Shared text added to Paxclip history."),
             playCopyFeedback = true
         ) { current ->
             SyncConflictResolver.addText(
@@ -1507,7 +1521,7 @@ private fun ClipmanApp(
         if (isFetchingWebsiteTitle) return
         websiteTitleCandidate = null
         isFetchingWebsiteTitle = true
-        setTransientStatus("Retrieving website title...")
+        setTransientStatus(Localization.t("Retrieving website title..."))
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching { WebsiteTitleFetcher.fetch(entry.Text) }
@@ -1517,10 +1531,10 @@ private fun ClipmanApp(
                 val currentEntry = database.Entries.firstOrNull { it.Id == entry.Id }
                 if (currentEntry == null || currentEntry.Text != entry.Text || currentEntry.Name.isNotBlank()) {
                     playFeedback(context, ClipmanSound.Skip, playSounds, useHaptics)
-                    setTransientStatus("The entry changed before its website title was applied.")
+                    setTransientStatus(Localization.t("The entry changed before its website title was applied."))
                     return@onSuccess
                 }
-                saveDatabaseChange("Using website title as entry name") { current ->
+                saveDatabaseChange(Localization.t("Using website title as entry name")) { current ->
                     val latest = current.Entries.firstOrNull { it.Id == entry.Id }
                     if (latest == null || latest.Text != entry.Text || latest.Name.isNotBlank()) {
                         current
@@ -1530,7 +1544,7 @@ private fun ClipmanApp(
                 }
             }.onFailure { error ->
                 playFeedback(context, ClipmanSound.Skip, playSounds, useHaptics)
-                setTransientStatus(error.message ?: "The website title could not be retrieved.")
+                setTransientStatus(error.message ?: Localization.t("The website title could not be retrieved."))
             }
         }
     }
@@ -1538,10 +1552,10 @@ private fun ClipmanApp(
     fun installDownloadedUpdate(apk: File) {
         if (AndroidUpdateService.canInstallPackages(context)) {
             runCatching { AndroidUpdateService.openInstaller(context, apk) }
-                .onFailure { updateStatus = "Could not open the Android installer: ${it.message ?: it::class.java.simpleName}" }
+                .onFailure { updateStatus = Localization.format("Could not open the Android installer: {0}", it.message ?: it::class.java.simpleName) }
         } else {
             pendingUpdateApk = apk
-            updateStatus = "Allow Paxclip to install updates, then return to continue."
+            updateStatus = Localization.t("Allow Paxclip to install updates, then return to continue.")
             launchTrustedExternalActivity {
                 unknownSourcesLauncher.launch(AndroidUpdateService.unknownSourcesSettingsIntent(context))
             }
@@ -1551,21 +1565,21 @@ private fun ClipmanApp(
     fun checkForUpdates(userInitiated: Boolean) {
         if (isCheckingForUpdate || isDownloadingUpdate) return
         isCheckingForUpdate = true
-        if (userInitiated) updateStatus = "Checking for updates..."
+        if (userInitiated) updateStatus = Localization.t("Checking for updates...")
         scope.launch {
             runCatching { AndroidUpdateService.check(BuildConfig.VERSION_NAME) }
                 .onSuccess { candidate ->
                     settings.lastUpdateCheckUnixMs = System.currentTimeMillis()
                     if (candidate == null) {
-                        if (userInitiated) updateStatus = "Paxclip is up to date."
+                        if (userInitiated) updateStatus = Localization.t("Paxclip is up to date.")
                     } else {
                         updateCandidate = candidate
-                        updateStatus = "Paxclip ${candidate.version} is available."
+                        updateStatus = Localization.format("Paxclip {0} is available.", candidate.version)
                     }
                 }
                 .onFailure { error ->
                     if (userInitiated) {
-                        updateStatus = "Could not check for updates: ${error.message ?: error::class.java.simpleName}"
+                        updateStatus = Localization.format("Could not check for updates: {0}", error.message ?: error::class.java.simpleName)
                     }
                 }
             isCheckingForUpdate = false
@@ -1576,15 +1590,15 @@ private fun ClipmanApp(
         if (isDownloadingUpdate) return
         updateCandidate = null
         isDownloadingUpdate = true
-        updateStatus = "Downloading Paxclip ${candidate.version}..."
+        updateStatus = Localization.format("Downloading Paxclip {0}...", candidate.version)
         scope.launch {
             runCatching { AndroidUpdateService.downloadAndVerify(context, candidate) }
                 .onSuccess { apk ->
-                    updateStatus = "Paxclip ${candidate.version} is ready to install."
+                    updateStatus = Localization.format("Paxclip {0} is ready to install.", candidate.version)
                     installDownloadedUpdate(apk)
                 }
                 .onFailure { error ->
-                    updateStatus = "Could not prepare the update: ${error.message ?: error::class.java.simpleName}"
+                    updateStatus = Localization.format("Could not prepare the update: {0}", error.message ?: error::class.java.simpleName)
                 }
             isDownloadingUpdate = false
         }
@@ -1605,8 +1619,8 @@ private fun ClipmanApp(
         }
     }
 
-    if (storageMode == MobileStorageMode.Server && serverUrl.isNotBlank() && token.isNotBlank() && entries.isEmpty() && status == "Not loaded.") {
-        status = "Server details loaded. Enter the history password, then choose Load History."
+    if (storageMode == MobileStorageMode.Server && serverUrl.isNotBlank() && token.isNotBlank() && entries.isEmpty() && status == Localization.t("Not loaded.")) {
+        status = Localization.t("Server details loaded. Enter the history password, then choose Load History.")
     }
 
     LaunchedEffect(storageMode, serverUrl, token, password, sharedFolderTreeUri, showConnectionSettings, appIsForeground) {
@@ -1677,7 +1691,7 @@ private fun ClipmanApp(
             section = newSection
             if (announcedFirstPage) {
                 setTransientStatus(
-                    "${newSection.label} clipboard history. Page ${pagerState.currentPage + 1} of ${visibleSections.size}."
+                    Localization.format("{0} clipboard history. Page {1} of {2}.", newSection.label, pagerState.currentPage + 1, visibleSections.size)
                 )
             }
         } else {
@@ -1688,20 +1702,21 @@ private fun ClipmanApp(
     websiteTitleCandidate?.let { entry ->
         AlertDialog(
             onDismissRequest = { websiteTitleCandidate = null },
-            title = { Text("Use Website Title as Name?") },
+            title = { Text(Localization.t("Use Website Title as Name?")) },
             text = {
                 Text(
-                    "Paxclip will contact ${LinkPresentation.disclosureHost(entry.Text) ?: "the selected website"} " +
-                        "once to read the page title. The website can see that it was contacted. Paxclip sends the " +
-                        "selected link request, but no cookies, credentials or other clipboard content.\n\n" +
-                        "Destination: ${LinkPresentation.shortenedDestination(entry.Text) ?: entry.Text}"
+                    Localization.format(
+                        "Paxclip will contact {0} once to read the page title. The website can see that it was contacted. Paxclip sends the selected link request, but no cookies, credentials or other clipboard content.\n\nDestination: {1}",
+                        LinkPresentation.disclosureHost(entry.Text) ?: Localization.t("the selected website"),
+                        LinkPresentation.shortenedDestination(entry.Text) ?: entry.Text
+                    )
                 )
             },
             confirmButton = {
-                TextButton(onClick = { fetchWebsiteTitle(entry) }) { Text("Retrieve Title") }
+                TextButton(onClick = { fetchWebsiteTitle(entry) }) { Text(Localization.t("Retrieve Title")) }
             },
             dismissButton = {
-                TextButton(onClick = { websiteTitleCandidate = null }) { Text("Cancel") }
+                TextButton(onClick = { websiteTitleCandidate = null }) { Text(Localization.t("Cancel")) }
             }
         )
     }
@@ -1711,7 +1726,7 @@ private fun ClipmanApp(
             onDismiss = { editingEntry = null },
             onSave = { updated ->
                 editingEntry = null
-                saveDatabaseChange("Saving entry") { database ->
+                saveDatabaseChange(Localization.t("Saving entry")) { database ->
                     SyncConflictResolver.updateEntry(database, updated)
                 }
             },
@@ -1720,7 +1735,7 @@ private fun ClipmanApp(
                 if (confirmDeletions) {
                     deleteCandidate = entry
                 } else {
-                    saveDatabaseChange("Deleting entry") { database ->
+                    saveDatabaseChange(Localization.t("Deleting entry")) { database ->
                         SyncConflictResolver.deleteEntry(database, entry.Id)
                     }
                 }
@@ -1756,7 +1771,7 @@ private fun ClipmanApp(
             onDismiss = { deleteCandidate = null },
             onDelete = {
                 deleteCandidate = null
-                saveDatabaseChange("Deleting entry") { database ->
+                saveDatabaseChange(Localization.t("Deleting entry")) { database ->
                     SyncConflictResolver.deleteEntry(database, entry.Id)
                 }
             }
@@ -1787,7 +1802,7 @@ private fun ClipmanApp(
             onDismiss = { discardQuickClip() },
             onSave = { entry ->
                 discardQuickClip()
-                saveDatabaseChange("Saving Quick Clip", "Quick Clip saved.") { current ->
+                saveDatabaseChange(Localization.t("Saving Quick Clip"), Localization.t("Quick Clip saved.")) { current ->
                     SyncConflictResolver.addManualEntry(
                         current,
                         entry,
@@ -1801,13 +1816,13 @@ private fun ClipmanApp(
     updateCandidate?.let { candidate ->
         AlertDialog(
             onDismissRequest = { updateCandidate = null },
-            title = { Text("Paxclip update available") },
-            text = { Text("Paxclip ${candidate.version} is available. Android will ask you to approve the installation.") },
+            title = { Text(Localization.t("Paxclip update available")) },
+            text = { Text(Localization.format("Paxclip {0} is available. Android will ask you to approve the installation.", candidate.version)) },
             confirmButton = {
-                TextButton(onClick = { downloadUpdate(candidate) }) { Text("Download") }
+                TextButton(onClick = { downloadUpdate(candidate) }) { Text(Localization.t("Download")) }
             },
             dismissButton = {
-                TextButton(onClick = { updateCandidate = null }) { Text("Not now") }
+                TextButton(onClick = { updateCandidate = null }) { Text(Localization.t("Not now")) }
             }
         )
     }
@@ -1833,8 +1848,8 @@ private fun ClipmanApp(
     if (showConnectionExportWarning) {
         AlertDialog(
             onDismissRequest = { showConnectionExportWarning = false },
-            title = { Text("Export private server connection?") },
-            text = { Text("This file contains the private server token. Store and share it securely, and never place it beside an exported clipboard history.") },
+            title = { Text(Localization.t("Export private server connection?")) },
+            text = { Text(Localization.t("This file contains the private server token. Store and share it securely, and never place it beside an exported clipboard history.")) },
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = {
@@ -1847,10 +1862,10 @@ private fun ClipmanApp(
                                 }
                             }
                             .onFailure { error ->
-                                status = error.message ?: "Could not prepare the server connection file."
+                                status = error.message ?: Localization.t("Could not prepare the server connection file.")
                                 announce(view, status)
                             }
-                    }) { Text("Save to Files") }
+                    }) { Text(Localization.t("Save to Files")) }
                     TextButton(onClick = {
                         showConnectionExportWarning = false
                         runCatching { ServerConnectionConfig.create(serverUrl, token, serverCaCertPem, serverCaHost) }
@@ -1860,28 +1875,30 @@ private fun ClipmanApp(
                                 }
                             }
                             .onFailure { error ->
-                                status = error.message ?: "Could not prepare the server connection file."
+                                status = error.message ?: Localization.t("Could not prepare the server connection file.")
                                 announce(view, status)
                             }
-                    }) { Text("Share") }
+                    }) { Text(Localization.t("Share")) }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showConnectionExportWarning = false }) { Text("Cancel") }
+                TextButton(onClick = { showConnectionExportWarning = false }) { Text(Localization.t("Cancel")) }
             }
         )
     }
     pendingServerAuthority?.let { authority ->
         AlertDialog(
             onDismissRequest = { pendingServerAuthority = null },
-            title = { Text("Import private authority for this server?") },
+            title = { Text(Localization.t("Import private authority for this server?")) },
             text = {
                 Text(
-                    "Host: ${authority.host}\n" +
-                        "Subject: ${authority.subject}\n" +
-                        "Expires: ${DateFormat.getDateInstance(DateFormat.LONG).format(java.util.Date(authority.expiresUnixMs))}\n" +
-                        "SHA-256 fingerprint: ${authority.fingerprint}\n\n" +
-                        "Paxclip will trust this authority only for the displayed server host."
+                    Localization.format(
+                        "Host: {0}\nSubject: {1}\nExpires: {2}\nSHA-256 fingerprint: {3}\n\nPaxclip will trust this authority only for the displayed server host.",
+                        authority.host,
+                        authority.subject,
+                        DateFormat.getDateInstance(DateFormat.LONG).format(java.util.Date(authority.expiresUnixMs)),
+                        authority.fingerprint
+                    )
                 )
             },
             confirmButton = {
@@ -1889,12 +1906,12 @@ private fun ClipmanApp(
                     serverCaCertPem = authority.pem
                     serverCaHost = authority.host
                     pendingServerAuthority = null
-                    status = "Private certificate authority imported for ${authority.host}. Choose Save to apply it."
+                    status = Localization.format("Private certificate authority imported for {0}. Choose Save to apply it.", authority.host)
                     announce(view, status)
-                }) { Text("Import") }
+                }) { Text(Localization.t("Import")) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingServerAuthority = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingServerAuthority = null }) { Text(Localization.t("Cancel")) }
             }
         )
     }
@@ -1934,7 +1951,7 @@ private fun ClipmanApp(
                             .filter { syncRulesSelection.contains(it) }
                     }
                     isSavingSyncRules = true
-                    syncRulesStatus = "Saving sync rules..."
+                    syncRulesStatus = Localization.t("Saving sync rules...")
                     announce(view, syncRulesStatus)
                     scope.launch {
                         val result = withContext(Dispatchers.IO) {
@@ -1964,13 +1981,13 @@ private fun ClipmanApp(
                             syncRules = withContext(Dispatchers.IO) {
                                 runCatching { historyRepository.syncRulesSnapshot(effectiveDeviceName) }.getOrNull()
                             } ?: syncRules
-                            syncRulesStatus = "Sync rules saved for $effectiveDeviceName."
+                            syncRulesStatus = Localization.format("Sync rules saved for {0}.", effectiveDeviceName)
                             announce(view, syncRulesStatus)
                             currentRevision = ""
                             loadHistory(announceResult = false)
                         }.onFailure { error ->
                             syncRulesStatus =
-                                "Could not save sync rules: ${error.message ?: error::class.java.simpleName}"
+                                Localization.format("Could not save sync rules: {0}", error.message ?: error::class.java.simpleName)
                             announce(view, syncRulesStatus)
                         }
                     }
@@ -1997,10 +2014,10 @@ private fun ClipmanApp(
                     val pasted = cleanServerToken(readClipboardText(context))
                     if (pasted.isNotBlank()) {
                         token = pasted
-                        status = "Server token pasted."
+                        status = Localization.t("Server token pasted.")
                         announce(view, status)
                     } else {
-                        status = "Clipboard does not contain a server token."
+                        status = Localization.t("Clipboard does not contain a server token.")
                         announce(view, status)
                     }
                 },
@@ -2052,7 +2069,7 @@ private fun ClipmanApp(
                     when {
                         !enabled -> cloudBackupEnabled = false
                         password.isBlank() -> {
-                            status = "Set and save a nonblank history password before enabling cloud backup."
+                            status = Localization.t("Set and save a nonblank history password before enabling cloud backup.")
                             announce(view, status)
                         }
                         cloudBackupTreeUri.isBlank() -> {
@@ -2083,13 +2100,25 @@ private fun ClipmanApp(
                     }
                 },
                 onOpenSyncRules = { showSyncRules = true },
+                onOpenCrossDeviceFiles = {
+                    runCatching {
+                        launchTrustedExternalActivity {
+                            context.startActivity(
+                                Intent(context, FileTransferInboxActivity::class.java)
+                            )
+                        }
+                    }.onFailure {
+                        status = Localization.t("Could not open cross-device files.")
+                        announce(view, status)
+                    }
+                },
                 onOpenTipJar = {
                     runCatching {
                         launchTrustedExternalActivity {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://onj.me/donate")))
                         }
                     }.onFailure {
-                        status = "Could not open the tip jar."
+                        status = Localization.t("Could not open the tip jar.")
                         announce(view, status)
                     }
                 },
@@ -2099,7 +2128,7 @@ private fun ClipmanApp(
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://onjlouis.github.io/clipman/manual.html")))
                         }
                     }.onFailure {
-                        status = "Could not open the Paxclip manual."
+                        status = Localization.t("Could not open the Paxclip manual.")
                         announce(view, status)
                     }
                 },
@@ -2107,23 +2136,23 @@ private fun ClipmanApp(
                 onSave = saveSettings@{
                     if (isSavingSettings) return@saveSettings
                     if (storageMode.isSynchronized() && password.isBlank()) {
-                        status = "Synchronized history requires a unique history password. Enter one before saving."
+                        status = Localization.t("Synchronized history requires a unique history password. Enter one before saving.")
                         announce(view, status)
                         return@saveSettings
                     }
                     if (storageMode == MobileStorageMode.SharedFolder && sharedFolderTreeUri.isBlank()) {
-                        status = "Choose a shared folder before saving."
+                        status = Localization.t("Choose a shared folder before saving.")
                         announce(view, status)
                         return@saveSettings
                     }
                     if (serverCaCertPem.isNotBlank()) {
                         val authority = runCatching { ServerConnectionConfig.parseAuthority(serverCaCertPem, serverUrl) }.getOrElse { error ->
-                            status = "The server address does not match the private certificate authority: ${error.message ?: error::class.java.simpleName}"
+                            status = Localization.format("The server address does not match the private certificate authority: {0}", error.message ?: error::class.java.simpleName)
                             announce(view, status)
                             return@saveSettings
                         }
                         if (authority == null || (serverCaHost.isNotBlank() && !authority.host.equals(serverCaHost, ignoreCase = true))) {
-                            status = "The server address does not match the private certificate authority. Remove the authority or restore the matching HTTPS address before saving."
+                            status = Localization.t("The server address does not match the private certificate authority. Remove the authority or restore the matching HTTPS address before saving.")
                             announce(view, status)
                             return@saveSettings
                         }
@@ -2131,7 +2160,7 @@ private fun ClipmanApp(
                         serverCaHost = authority.host
                     }
                     if (cloudBackupEnabled && (password.isBlank() || cloudBackupTreeUri.isBlank())) {
-                        status = "Cloud backup requires a nonblank history password and a selected backup folder."
+                        status = Localization.t("Cloud backup requires a nonblank history password and a selected backup folder.")
                         announce(view, status)
                         return@saveSettings
                     }
@@ -2227,13 +2256,13 @@ private fun ClipmanApp(
                             currentRevision = ""
                             loadHistory()
                             if (backupError != null) {
-                                status = "Settings saved, but cloud backup failed: $backupError"
+                                status = Localization.format("Settings saved, but cloud backup failed: {0}", backupError)
                                 announce(view, status)
                             }
                         }
                         cacheResult.onFailure { error ->
                             isSavingSettings = false
-                            status = "Could not save settings: ${error.message ?: error::class.java.simpleName}"
+                            status = Localization.format("Could not save settings: {0}", error.message ?: error::class.java.simpleName)
                             announce(view, status)
                         }
                     }
@@ -2249,9 +2278,9 @@ private fun ClipmanApp(
         HistoryToolbar(
             entriesShown = visibleEntries.size,
             filterLabel = if (historyFilterKind == HistoryFilterKind.Device) {
-                "Device ${deviceFilter.ifBlank { "All" }}"
+                Localization.format("Device {0}", deviceFilter.ifBlank { Localization.t("All") })
             } else {
-                groupFilter.ifBlank { "All" }
+                groupFilter.ifBlank { Localization.t("All") }
             },
             onAddClipboard = { addCurrentClipboardText() },
             onQuickClip = { beginQuickClip() },
@@ -2265,7 +2294,7 @@ private fun ClipmanApp(
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
-            label = { Text("Search history") },
+            label = { Text(Localization.t("Search history")) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -2292,7 +2321,7 @@ private fun ClipmanApp(
                 modifier = Modifier
                     .fillMaxSize()
                     .semantics {
-                        paneTitle = "${pageSection.label} clipboard history"
+                        paneTitle = Localization.format("{0} clipboard history", pageSection.label)
                     }
             ) {
                 items(
@@ -2341,17 +2370,17 @@ private fun ClipmanApp(
                                     runCatching {
                                         launchTrustedExternalActivity { context.startActivity(chooser) }
                                     }.onSuccess {
-                                        reportImageAction("Image share sheet opened.", true)
+                                        reportImageAction(Localization.t("Image share sheet opened."), true)
                                     }.onFailure { error ->
-                                        reportImageAction("Could not open the image share sheet: ${error.message ?: error::class.java.simpleName}", false)
+                                        reportImageAction(Localization.format("Could not open the image share sheet: {0}", error.message ?: error::class.java.simpleName), false)
                                     }
                                 }.onFailure { error ->
-                                    reportImageAction("Could not share image: ${error.message ?: error::class.java.simpleName}", false)
+                                    reportImageAction(Localization.format("Could not share image: {0}", error.message ?: error::class.java.simpleName), false)
                                 }
                             }
                         },
                         onTogglePinned = {
-                            saveDatabaseChange(if (entry.Pinned) "Unpinning entry" else "Pinning entry") { database ->
+                            saveDatabaseChange(if (entry.Pinned) Localization.t("Unpinning entry") else Localization.t("Pinning entry")) { database ->
                                 SyncConflictResolver.togglePinned(database, entry.Id)
                             }
                         },
@@ -2359,7 +2388,7 @@ private fun ClipmanApp(
                             if (confirmDeletions) {
                                 deleteCandidate = entry
                             } else {
-                                saveDatabaseChange("Deleting entry") { database ->
+                                saveDatabaseChange(Localization.t("Deleting entry")) { database ->
                                     SyncConflictResolver.deleteEntry(database, entry.Id)
                                 }
                             }
@@ -2405,8 +2434,8 @@ private fun HistoryStatusBar(
             .fillMaxWidth()
             .combinedClickable(
                 role = Role.Button,
-                onClickLabel = "Go to bottom of history",
-                onLongClickLabel = "Use next sort order",
+                onClickLabel = Localization.t("Go to bottom of history"),
+                onLongClickLabel = Localization.t("Use next sort order"),
                 onClick = onGoToBottom,
                 onLongClick = onNextSort
             )
@@ -2432,7 +2461,7 @@ private fun ViewEntryDialog(
     onUseWebsiteTitle: () -> Unit
 ) {
     val linkActions = links.mapIndexed { index, link ->
-        CustomAccessibilityAction("Open $link") {
+        CustomAccessibilityAction(Localization.format("Open {0}", link)) {
             onOpenLink(link)
             true
         }
@@ -2447,7 +2476,7 @@ private fun ViewEntryDialog(
         ) {
             Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                 Column {
-                    TextButton(onClick = { showingLargeImage = false }) { Text("Close image preview") }
+                    TextButton(onClick = { showingLargeImage = false }) { Text(Localization.t("Close image preview")) }
                     Image(
                         bitmap = previewBitmap.asImageBitmap(),
                         contentDescription = embeddedImage.altText,
@@ -2460,7 +2489,7 @@ private fun ViewEntryDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("View Entry") },
+        title = { Text(Localization.t("View Entry")) },
         text = {
             Column(
                 modifier = Modifier
@@ -2474,7 +2503,7 @@ private fun ViewEntryDialog(
             ) {
                 if (embeddedImage != null && previewBitmap != null) {
                     Text(
-                        text = "Image preview",
+                        text = Localization.t("Image preview"),
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.semantics { heading() }
                     )
@@ -2485,11 +2514,11 @@ private fun ViewEntryDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 320.dp)
-                            .clickable(onClickLabel = "View larger image") { showingLargeImage = true }
+                            .clickable(onClickLabel = Localization.t("View larger image")) { showingLargeImage = true }
                     )
                 }
                 Text(
-                    text = "Clipboard text",
+                    text = Localization.t("Clipboard text"),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.semantics { heading() }
                 )
@@ -2498,7 +2527,7 @@ private fun ViewEntryDialog(
                 }
                 if (links.isNotEmpty()) {
                     Text(
-                        text = if (links.size == 1) "Link" else "Links",
+                        text = if (links.size == 1) Localization.t("Link") else Localization.t("Links"),
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.semantics { heading() }
                     )
@@ -2512,7 +2541,7 @@ private fun ViewEntryDialog(
                     }
                 }
                 Text(
-                    text = "Details",
+                    text = Localization.t("Details"),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.semantics { heading() }
                 )
@@ -2526,22 +2555,22 @@ private fun ViewEntryDialog(
                 val isStandaloneLink = LinkPresentation.isStandaloneLink(entry.Text)
                 val hasNamedLink = isStandaloneLink && entry.Name.isNotBlank()
                 if (!isStandaloneLink) {
-                    TextButton(onClick = onCopy) { Text("Copy") }
+                    TextButton(onClick = onCopy) { Text(Localization.t("Copy")) }
                 }
                 if (hasNamedLink && copyLinkNamesByDefault) {
-                    TextButton(onClick = onCopyLink) { Text("Copy Link") }
+                    TextButton(onClick = onCopyLink) { Text(Localization.t("Copy Link")) }
                 }
                 if (hasNamedLink && !copyLinkNamesByDefault) {
-                    TextButton(onClick = onCopyNameAndLink) { Text("Copy Name and Link") }
+                    TextButton(onClick = onCopyNameAndLink) { Text(Localization.t("Copy Name and Link")) }
                 }
-                TextButton(onClick = onEdit) { Text("Edit") }
+                TextButton(onClick = onEdit) { Text(Localization.t("Edit")) }
                 if (entry.Name.isBlank() && LinkPresentation.isFetchableHttpUrl(entry.Text)) {
-                    TextButton(onClick = onUseWebsiteTitle) { Text("Use Website Title as Name") }
+                    TextButton(onClick = onUseWebsiteTitle) { Text(Localization.t("Use Website Title as Name")) }
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(Localization.t("Close")) }
         }
     )
 }
@@ -2554,13 +2583,13 @@ private fun ConfirmDeleteDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete Entry") },
-        text = { Text("Delete this Paxclip entry?\n\n${historyRowPreview(entry).text}") },
+        title = { Text(Localization.t("Delete Entry")) },
+        text = { Text(Localization.format("Delete this Paxclip entry?\n\n{0}", historyRowPreview(entry).text)) },
         confirmButton = {
-            TextButton(onClick = onDelete) { Text("Delete") }
+            TextButton(onClick = onDelete) { Text(Localization.t("Delete")) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(Localization.t("Cancel")) }
         }
     )
 }
@@ -2577,7 +2606,7 @@ private fun GroupPickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Filter History") },
+        title = { Text(Localization.t("Filter History")) },
         text = {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
@@ -2585,36 +2614,36 @@ private fun GroupPickerDialog(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { onSelect(HistoryFilterKind.Group, "") }
                     ) {
-                        Text(if (selectedKind == HistoryFilterKind.Group && selectedGroup.isBlank()) "All entries, selected" else "All entries")
+                        Text(if (selectedKind == HistoryFilterKind.Group && selectedGroup.isBlank()) Localization.t("All entries, selected") else Localization.t("All entries"))
                     }
                 }
                 if (groups.isNotEmpty()) {
-                    item { Text("Groups", style = MaterialTheme.typography.titleSmall) }
+                    item { Text(Localization.t("Groups"), style = MaterialTheme.typography.titleSmall) }
                 }
                 items(groups) { group ->
                     Button(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { onSelect(HistoryFilterKind.Group, group) }
                     ) {
-                        Text(if (selectedKind == HistoryFilterKind.Group && group.equals(selectedGroup, ignoreCase = true)) "$group, selected" else group)
+                        Text(if (selectedKind == HistoryFilterKind.Group && group.equals(selectedGroup, ignoreCase = true)) Localization.format("{0}, selected", group) else group)
                     }
                 }
                 if (devices.isNotEmpty()) {
-                    item { Text("Devices", style = MaterialTheme.typography.titleSmall) }
+                    item { Text(Localization.t("Devices"), style = MaterialTheme.typography.titleSmall) }
                 }
                 items(devices) { device ->
                     Button(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { onSelect(HistoryFilterKind.Device, device) }
                     ) {
-                        Text(if (selectedKind == HistoryFilterKind.Device && device.equals(selectedDevice, ignoreCase = true)) "$device, selected" else device)
+                        Text(if (selectedKind == HistoryFilterKind.Device && device.equals(selectedDevice, ignoreCase = true)) Localization.format("{0}, selected", device) else device)
                     }
                 }
             }
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(Localization.t("Cancel")) }
         }
     )
 }
@@ -2635,51 +2664,54 @@ private fun HistoryToolbar(
                 modifier = Modifier.weight(1f),
                 onClick = onAddClipboard
             ) {
-                Text("Paste")
+                Text(Localization.t("Paste"))
             }
             TextButton(
                 modifier = Modifier.weight(1f),
                 onClick = onQuickClip
             ) {
-                Text("Quick Clip")
+                Text(Localization.t("Quick Clip"))
             }
             TextButton(
                 modifier = Modifier.weight(1f),
                 onClick = onMore
             ) {
-                Text("More")
+                Text(Localization.t("More"))
             }
         }
         Row(modifier = Modifier.fillMaxWidth()) {
             TextButton(
                 modifier = Modifier
                     .weight(1f)
-                    .semantics { contentDescription = "Filter history, current filter $filterLabel" },
+                    .semantics { contentDescription = Localization.format("Filter history, current filter {0}", filterLabel) },
                 onClick = onGroup
             ) {
-                Text("Filter: $filterLabel")
+                Text(Localization.format("Filter: {0}", filterLabel))
             }
             TextButton(
                 modifier = Modifier.weight(1f),
                 onClick = onTop,
                 enabled = entriesShown > 0
             ) {
-                Text("Top")
+                Text(Localization.t("Top"))
             }
         }
     }
 }
 
 internal fun historyStatusText(entriesShown: Int, sectionLabel: String, status: String): String {
-    val label = sectionLabel.trim().lowercase()
-    val entryLabel = when {
-        label == "rich text" -> "rich text ${if (entriesShown == 1) "entry" else "entries"}"
-        label == "links" -> "${if (entriesShown == 1) "link" else "links"} ${if (entriesShown == 1) "entry" else "entries"}"
-        else -> "$label ${if (entriesShown == 1) "entry" else "entries"}"
+    val label = sectionLabel.trim()
+    val normalized = label.lowercase()
+    val count = when {
+        normalized == "rich text" || label == Localization.t("Rich Text") ->
+            Localization.format(if (entriesShown == 1) "{0} rich text entry." else "{0} rich text entries.", entriesShown)
+        normalized == "links" || label == Localization.t("Links") ->
+            Localization.format(if (entriesShown == 1) "{0} link entry." else "{0} links entries.", entriesShown)
+        else ->
+            Localization.format(if (entriesShown == 1) "{0} {1} entry." else "{0} {1} entries.", entriesShown, normalized)
     }
-    val count = "$entriesShown $entryLabel."
     val detail = status.trim()
-    return if (detail.isEmpty()) count else "$count $detail"
+    return if (detail.isEmpty()) count else Localization.format("{0} {1}", count, detail)
 }
 
 @Composable
@@ -2737,6 +2769,7 @@ private fun ConnectionSettingsScreen(
     sharedFolderLocationName: String,
     onChooseSharedFolder: () -> Unit,
     onOpenSyncRules: () -> Unit,
+    onOpenCrossDeviceFiles: () -> Unit,
     onOpenTipJar: () -> Unit,
     onOpenManual: () -> Unit,
     onCancel: () -> Unit,
@@ -2760,14 +2793,14 @@ private fun ConnectionSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Device",
+                text = Localization.t("Device"),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() }
             )
             OutlinedTextField(
                 value = deviceName,
                 onValueChange = onDeviceNameChanged,
-                label = { Text("Device name") },
+                label = { Text(Localization.t("Device name")) },
                 singleLine = true,
                 enabled = !isSaving,
                 modifier = Modifier.fillMaxWidth()
@@ -2777,10 +2810,10 @@ private fun ConnectionSettingsScreen(
                 enabled = !isSaving,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("History sort order: ${historySort.label}")
+                Text(Localization.format("History sort order: {0}", historySort.label))
             }
             Text(
-                text = "History storage",
+                text = Localization.t("History storage"),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() }
             )
@@ -2792,45 +2825,45 @@ private fun ConnectionSettingsScreen(
             Text(
                 text = when (storageMode) {
                     MobileStorageMode.Local ->
-                        "History is stored privately on this phone. Your synchronized-storage details remain saved for later."
+                        Localization.t("History is stored privately on this phone. Your synchronized-storage details remain saved for later.")
                     MobileStorageMode.Server ->
-                        "History is cached on this phone and merged with Paxclip Server. Offline changes retry automatically."
+                        Localization.t("History is cached on this phone and merged with Paxclip Server. Offline changes retry automatically.")
                     MobileStorageMode.SharedFolder ->
-                        "History is cached on this phone and merged through a folder provided by Android. Offline changes retry automatically."
+                        Localization.t("History is cached on this phone and merged through a folder provided by Android. Offline changes retry automatically.")
                 },
                 style = MaterialTheme.typography.bodySmall
             )
             if (storageMode == MobileStorageMode.SharedFolder) {
                 Text(
-                    text = "Shared folder",
+                    text = Localization.t("Shared folder"),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     text = if (sharedFolderLocationName.isBlank()) {
-                        "Shared folder: Not selected"
+                        Localization.t("Shared folder: Not selected")
                     } else {
-                        "Shared folder: $sharedFolderLocationName"
+                        Localization.format("Shared folder: {0}", sharedFolderLocationName)
                     },
                     style = MaterialTheme.typography.bodySmall
                 )
                 TextButton(onClick = onChooseSharedFolder, enabled = !isSaving) {
-                    Text(if (sharedFolderLocationName.isBlank()) "Choose shared folder" else "Change shared folder")
+                    Text(if (sharedFolderLocationName.isBlank()) Localization.t("Choose shared folder") else Localization.t("Change shared folder"))
                 }
                 Text(
-                    text = "Paxclip uses Android's folder picker. A location can be on this device or in a storage provider that offers persistent read and write access. Use the same folder and history password on each device.",
+                    text = Localization.t("Paxclip uses Android's folder picker. A location can be on this device or in a storage provider that offers persistent read and write access. Use the same folder and history password on each device."),
                     style = MaterialTheme.typography.bodySmall
                 )
             }
             Text(
-                text = "History password",
+                text = Localization.t("History password"),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() }
             )
             OutlinedTextField(
                 value = password,
                 onValueChange = onPasswordChanged,
-                label = { Text("History password") },
+                label = { Text(Localization.t("History password")) },
                 singleLine = true,
                 enabled = !isSaving,
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
@@ -2839,11 +2872,11 @@ private fun ConnectionSettingsScreen(
             SettingCheckboxRow(
                 checked = showPassword,
                 onCheckedChange = onShowPasswordChanged,
-                label = "Show password",
+                label = Localization.t("Show password"),
                 enabled = !isSaving
             )
             Text(
-                text = "Sync rules",
+                text = Localization.t("Sync rules"),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() }
             )
@@ -2851,129 +2884,150 @@ private fun ConnectionSettingsScreen(
                 onClick = onOpenSyncRules,
                 enabled = !isSaving && storageMode.isSynchronized(),
                 modifier = Modifier.clearAndSetSemantics {
-                    contentDescription = "Open sync rules"
+                    contentDescription = Localization.t("Open sync rules")
                     role = Role.Button
                     if (isSaving || !storageMode.isSynchronized()) {
                         disabled()
                     } else {
-                        onClick(label = "Open sync rules") {
+                        onClick(label = Localization.t("Open sync rules")) {
                             onOpenSyncRules()
                             true
                         }
                     }
                 }
             ) {
-                Text("Sync rules and channels", modifier = Modifier.clearAndSetSemantics { })
+                Text(Localization.t("Sync rules and channels"), modifier = Modifier.clearAndSetSemantics { })
             }
             Text(
-                text = "Sync rules split history into channels and decide which of them this device downloads.",
+                text = Localization.t("Sync rules split history into channels and decide which of them this device downloads."),
                 style = MaterialTheme.typography.bodySmall
             )
             Text(
-                text = "History backup",
+                text = Localization.t("Cross-device files"),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() }
+            )
+            TextButton(
+                onClick = onOpenCrossDeviceFiles,
+                modifier = Modifier.clearAndSetSemantics {
+                    contentDescription = Localization.t("Open cross-device files")
+                    role = Role.Button
+                    onClick(label = Localization.t("Open cross-device files")) {
+                        onOpenCrossDeviceFiles()
+                        true
+                    }
+                }
+            ) {
+                Text(Localization.t("Cross-device files"), modifier = Modifier.clearAndSetSemantics { })
+            }
+            Text(
+                text = Localization.t("Files another Paxclip device announced on this Wi-Fi. Paxclip finds nearby devices itself; a download only starts when you tap it, and nothing is pasted until you ask."),
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                text = Localization.t("History backup"),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() }
             )
             SettingCheckboxRow(
                 checked = cloudBackupEnabled,
                 onCheckedChange = onCloudBackupEnabledChanged,
-                label = "Back up encrypted history automatically",
+                label = Localization.t("Back up encrypted history automatically"),
                 enabled = !isSaving
             )
             Text(
                 text = if (cloudBackupLocationName.isBlank()) {
-                    "Backup folder: Not selected"
+                    Localization.t("Backup folder: Not selected")
                 } else {
-                    "Backup folder: $cloudBackupLocationName"
+                    Localization.format("Backup folder: {0}", cloudBackupLocationName)
                 },
                 style = MaterialTheme.typography.bodySmall
             )
             TextButton(onClick = onChooseBackupFolder, enabled = !isSaving) {
-                Text(if (cloudBackupLocationName.isBlank()) "Choose backup folder" else "Change backup folder")
+                Text(if (cloudBackupLocationName.isBlank()) Localization.t("Choose backup folder") else Localization.t("Change backup folder"))
             }
             TextButton(onClick = onRestoreHistoryBackup, enabled = !isSaving) {
-                Text("Restore and merge history backup")
+                Text(Localization.t("Restore and merge history backup"))
             }
             Text(
-                text = "Paxclip writes clipvault-history.clipdb through Android's folder picker. A nonblank history password is required, and restore merges entries instead of replacing your current history. Server tokens and passwords are never included.",
+                text = Localization.t("Paxclip writes clipvault-history.clipdb through Android's folder picker. A nonblank history password is required, and restore merges entries instead of replacing your current history. Server tokens and passwords are never included."),
                 style = MaterialTheme.typography.bodySmall
             )
             SettingCheckboxRow(
                 checked = playSounds,
                 onCheckedChange = onPlaySoundsChanged,
-                label = "Play sounds",
+                label = Localization.t("Play sounds"),
                 enabled = !isSaving
             )
             SettingCheckboxRow(
                 checked = useHaptics,
                 onCheckedChange = onUseHapticsChanged,
-                label = "Use haptic feedback",
+                label = Localization.t("Use haptic feedback"),
                 enabled = !isSaving
             )
             SettingCheckboxRow(
                 checked = copyRemoteToClipboard,
                 onCheckedChange = onCopyRemoteToClipboardChanged,
-                label = "Copy remote additions to Android clipboard",
+                label = Localization.t("Copy remote additions to Android clipboard"),
                 enabled = !isSaving
             )
             SettingCheckboxRow(
                 checked = addClipboardOnLaunch,
                 onCheckedChange = onAddClipboardOnLaunchChanged,
-                label = "Add current clipboard to history on launch",
+                label = Localization.t("Add current clipboard to history on launch"),
                 enabled = !isSaving
             )
             SettingCheckboxRow(
                 checked = copyLinkNamesByDefault,
                 onCheckedChange = onCopyLinkNamesByDefaultChanged,
-                label = "Copy link names by default",
+                label = Localization.t("Copy link names by default"),
                 enabled = !isSaving
             )
             Text(
-                "When a link has a name, ordinary copy puts the name on the first line and the link on the second. The opposite copy format remains available as a separate action.",
+                Localization.t("When a link has a name, ordinary copy puts the name on the first line and the link on the second. The opposite copy format remains available as a separate action."),
                 style = MaterialTheme.typography.bodySmall
             )
             SettingCheckboxRow(
                 checked = richTextEnabled,
                 onCheckedChange = onRichTextEnabledChanged,
-                label = "Preserve copied formatting and show Rich Text history",
+                label = Localization.t("Preserve copied formatting and show Rich Text history"),
                 enabled = !isSaving
             )
             SettingCheckboxRow(
                 checked = richTextImagesEnabled,
                 onCheckedChange = onRichTextImagesEnabledChanged,
-                label = "Include images in Rich Text history",
+                label = Localization.t("Include images in Rich Text history"),
                 enabled = !isSaving && richTextEnabled
             )
             Text(
-                text = "Retained image metadata may contain camera or location information and follows " +
-                    "your clipboard history encryption and sync choices.",
+                text = Localization.t("Retained image metadata may contain camera or location information and follows your clipboard history encryption and sync choices."),
                 style = MaterialTheme.typography.bodySmall
             )
             SettingCheckboxRow(
                 checked = confirmDeletions,
                 onCheckedChange = onConfirmDeletionsChanged,
-                label = "Confirm before deleting entries",
+                label = Localization.t("Confirm before deleting entries"),
                 enabled = !isSaving
             )
             SettingCheckboxRow(
                 checked = requireAuthentication,
                 onCheckedChange = onRequireAuthenticationChanged,
-                label = "Require biometric or device authentication",
+                label = Localization.t("Require biometric or device authentication"),
                 enabled = !isSaving
             )
             Text(
-                text = "Updates",
+                text = Localization.t("Updates"),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() }
             )
             SettingCheckboxRow(
                 checked = checkForUpdatesAutomatically,
                 onCheckedChange = onCheckForUpdatesAutomaticallyChanged,
-                label = "Check for updates automatically",
+                label = Localization.t("Check for updates automatically"),
                 enabled = !isSaving
             )
             TextButton(onClick = onCheckForUpdates, enabled = !isSaving && !isCheckingForUpdate) {
-                Text(if (isCheckingForUpdate) "Checking" else "Check Now")
+                Text(if (isCheckingForUpdate) Localization.t("Checking") else Localization.t("Check Now"))
             }
             if (updateStatus.isNotBlank()) {
                 Text(updateStatus, style = MaterialTheme.typography.bodySmall)
@@ -2984,50 +3038,50 @@ private fun ConnectionSettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Server connection",
+                        text = Localization.t("Server connection"),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.semantics { heading() }
                     )
                     Text(
                         text = if (serverUrl.isBlank() || token.isBlank()) {
-                            "Server connection needs setup."
+                            Localization.t("Server connection needs setup.")
                         } else {
-                            "Server connection is configured."
+                            Localization.t("Server connection is configured.")
                         },
                         style = MaterialTheme.typography.bodyMedium
                     )
                     TextButton(onClick = { showServerConnection = !showServerConnection }, enabled = !isSaving) {
-                        Text(if (showServerConnection) "Hide server connection" else "Show server connection")
+                        Text(if (showServerConnection) Localization.t("Hide server connection") else Localization.t("Show server connection"))
                     }
                     TextButton(onClick = onImportServerFile, enabled = !isSaving) {
-                        Text("Import server connection file")
+                        Text(Localization.t("Import server connection file"))
                     }
                     TextButton(onClick = onExportServerFile, enabled = !isSaving) {
-                        Text("Export server connection file")
+                        Text(Localization.t("Export server connection file"))
                     }
                     TextButton(onClick = onImportServerAuthority, enabled = !isSaving) {
-                        Text("Import private authority")
+                        Text(Localization.t("Import private authority"))
                     }
                     val authority = remember(serverCaCertPem, serverUrl) {
                         runCatching { ServerConnectionConfig.parseAuthority(serverCaCertPem, serverUrl) }.getOrNull()
                     }
                     if (authority == null) {
-                        Text("Private certificate authority: Not configured", style = MaterialTheme.typography.bodySmall)
+                        Text(Localization.t("Private certificate authority: Not configured"), style = MaterialTheme.typography.bodySmall)
                     } else {
                         Text(
-                            "Private certificate authority for ${authority.host}. Subject: ${authority.subject}. Expires: ${java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG).format(java.util.Date(authority.expiresUnixMs))}.",
+                            Localization.format("Private certificate authority for {0}. Subject: {1}. Expires: {2}.", authority.host, authority.subject, java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG).format(java.util.Date(authority.expiresUnixMs))),
                             style = MaterialTheme.typography.bodySmall
                         )
-                        Text("Authority SHA-256 fingerprint: ${authority.fingerprint}", style = MaterialTheme.typography.bodySmall)
+                        Text(Localization.format("Authority SHA-256 fingerprint: {0}", authority.fingerprint), style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = onRemoveServerAuthority, enabled = !isSaving) {
-                            Text("Remove private authority")
+                            Text(Localization.t("Remove private authority"))
                         }
                     }
                     if (showServerConnection) {
                         OutlinedTextField(
                             value = serverUrl,
                             onValueChange = onServerUrlChanged,
-                            label = { Text("Server address") },
+                            label = { Text(Localization.t("Server address")) },
                             singleLine = true,
                             enabled = !isSaving,
                             modifier = Modifier.fillMaxWidth()
@@ -3035,7 +3089,7 @@ private fun ConnectionSettingsScreen(
                         OutlinedTextField(
                             value = token,
                             onValueChange = onTokenChanged,
-                            label = { Text("Server token") },
+                            label = { Text(Localization.t("Server token")) },
                             singleLine = true,
                             enabled = !isSaving && storageMode == MobileStorageMode.Server,
                             visualTransformation = PasswordVisualTransformation(),
@@ -3045,32 +3099,32 @@ private fun ConnectionSettingsScreen(
                             onClick = onPasteToken,
                             enabled = !isSaving && storageMode == MobileStorageMode.Server
                         ) {
-                            Text("Paste token from clipboard")
+                            Text(Localization.t("Paste token from clipboard"))
                         }
                     }
                 }
             }
             Text(
-                text = "Help",
+                text = Localization.t("Help"),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() }
             )
-            TextButton(onClick = onOpenManual, enabled = !isSaving) { Text("Open Manual") }
+            TextButton(onClick = onOpenManual, enabled = !isSaving) { Text(Localization.t("Open Manual")) }
             Text(
-                text = "Build information",
+                text = Localization.t("Build information"),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() }
             )
-            Text("Version: ${BuildConfig.VERSION_NAME}")
-            Text("Build: ${BuildConfig.CLIPMAN_BUILD_STAMP_UTC_MS}")
-            Text("Built: ${formatBuildStamp(BuildConfig.CLIPMAN_BUILD_STAMP_UTC_MS)}")
+            Text(Localization.format("Version: {0}", BuildConfig.VERSION_NAME))
+            Text(Localization.format("Build: {0}", BuildConfig.CLIPMAN_BUILD_STAMP_UTC_MS))
+            Text(Localization.format("Built: {0}", formatBuildStamp(BuildConfig.CLIPMAN_BUILD_STAMP_UTC_MS)))
             Text(
-                text = "Support Paxclip",
+                text = Localization.t("Support Paxclip"),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() }
             )
-            TextButton(onClick = onOpenTipJar, enabled = !isSaving) { Text("Open Tip Jar") }
-            Text("Tips are optional and do not unlock features.", style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = onOpenTipJar, enabled = !isSaving) { Text(Localization.t("Open Tip Jar")) }
+            Text(Localization.t("Tips are optional and do not unlock features."), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -3111,7 +3165,7 @@ internal fun StorageModeSelector(
 }
 
 private fun formatBuildStamp(value: String): String {
-    val milliseconds = value.toLongOrNull() ?: return "Unknown"
+    val milliseconds = value.toLongOrNull() ?: return Localization.t("Unknown")
     return SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.US).apply {
         timeZone = TimeZone.getTimeZone("UTC")
     }.format(Date(milliseconds))
@@ -3194,46 +3248,46 @@ private fun EntryPropertiesDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isNew) "Quick Clip" else "Clipboard Entry Properties") },
+        title = { Text(if (isNew) Localization.t("Quick Clip") else Localization.t("Clipboard Entry Properties")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name") },
+                    label = { Text(Localization.t("Name")) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { contentDescription = "Name" }
+                        .semantics { contentDescription = Localization.t("Name") }
                 )
                 OutlinedTextField(
                     value = group,
                     onValueChange = { group = it },
-                    label = { Text("Group") },
+                    label = { Text(Localization.t("Group")) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { contentDescription = "Group" }
+                        .semantics { contentDescription = Localization.t("Group") }
                 )
                 SettingCheckboxRow(
                     checked = pinned,
                     onCheckedChange = { pinned = it },
-                    label = "Pinned"
+                    label = Localization.t("Pinned")
                 )
                 SettingCheckboxRow(
                     checked = isTemplate,
                     onCheckedChange = { isTemplate = it },
-                    label = "Template",
+                    label = Localization.t("Template"),
                     enabled = !hasEmbeddedImage,
-                    accessibilityLabel = if (hasEmbeddedImage) "Template, unavailable for image content" else "Template"
+                    accessibilityLabel = if (hasEmbeddedImage) Localization.t("Template, unavailable for image content") else Localization.t("Template")
                 )
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text(if (hasEmbeddedImage) "Image content" else "Clipboard text") },
+                    label = { Text(if (hasEmbeddedImage) Localization.t("Image content") else Localization.t("Clipboard text")) },
                     readOnly = hasEmbeddedImage,
                     supportingText = if (hasEmbeddedImage) {
-                        { Text("Image content cannot be edited. Use Name to rename how this image appears.") }
+                        { Text(Localization.t("Image content cannot be edited. Use Name to rename how this image appears.")) }
                     } else null,
                     minLines = 4,
                     maxLines = 8,
@@ -3242,9 +3296,9 @@ private fun EntryPropertiesDialog(
                         .focusRequester(textFocusRequester)
                         .semantics {
                             contentDescription = if (hasEmbeddedImage) {
-                                "Image content. This image content cannot be edited. Use Name to rename how the image appears."
+                                Localization.t("Image content. This image content cannot be edited. Use Name to rename how the image appears.")
                             } else {
-                                "Clipboard text"
+                                Localization.t("Clipboard text")
                             }
                         }
                 )
@@ -3265,15 +3319,15 @@ private fun EntryPropertiesDialog(
                     )
                 }
             ) {
-                Text("Save")
+                Text(Localization.t("Save"))
             }
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onDelete != null) {
-                    TextButton(onClick = onDelete) { Text("Delete") }
+                    TextButton(onClick = onDelete) { Text(Localization.t("Delete")) }
                 }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss) { Text(Localization.t("Cancel")) }
             }
         }
     )
@@ -3304,11 +3358,11 @@ private fun ClipEntryCard(
     val groupPreview = remember(entry.Group) { HistoryRowPreview.metadata(entry.Group) }
     val devicePreview = remember(entry.SourceMachine) { HistoryRowPreview.metadata(entry.SourceMachine) }
     val labelParts = buildList {
-        if (entry.Pinned) add("Pinned")
-        if (embeddedImage != null) add("Image, ${embeddedImage.width} by ${embeddedImage.height} pixels")
-        if (groupPreview.isNotBlank()) add("Group: $groupPreview")
-        if (devicePreview.isNotBlank()) add("Device: $devicePreview")
-        add("${index + 1} of $total")
+        if (entry.Pinned) add(Localization.t("Pinned"))
+        if (embeddedImage != null) add(Localization.format("Image, {0} by {1} pixels", embeddedImage.width, embeddedImage.height))
+        if (groupPreview.isNotBlank()) add(Localization.format("Group: {0}", groupPreview))
+        if (devicePreview.isNotBlank()) add(Localization.format("Device: {0}", devicePreview))
+        add(Localization.format("{0} of {1}", index + 1, total))
     }
     val links = remember(entry.Text) { extractLinksForHistoryRow(entry.Text) }
     val canOpen = links.size == 1
@@ -3342,7 +3396,7 @@ private fun ClipEntryCard(
         rowText = rowText,
         previewWasTruncated = rowPreview.wasTruncated,
         pinned = entry.Pinned,
-        imageDescription = embeddedImage?.let { "Image, ${it.width} by ${it.height} pixels" },
+        imageDescription = embeddedImage?.let { Localization.format("Image, {0} by {1} pixels", it.width, it.height) },
         group = groupPreview,
         device = devicePreview,
         index = index,
@@ -3352,15 +3406,15 @@ private fun ClipEntryCard(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(
-                onClickLabel = "Copy to Android clipboard",
+                onClickLabel = Localization.t("Copy to Android clipboard"),
                 onClick = onCopy,
-                onLongClickLabel = "View entry",
+                onLongClickLabel = Localization.t("View entry"),
                 onLongClick = onView
             )
             .clearAndSetSemantics {
                 contentDescription = accessibilityText
                 role = Role.Button
-                onClick(label = "Copy to Android clipboard") {
+                onClick(label = Localization.t("Copy to Android clipboard")) {
                     onCopy()
                     true
                 }
@@ -3389,13 +3443,13 @@ internal fun clipEntryAccessibilityText(
     index: Int,
     total: Int
 ): String = buildList {
-    if (pinned) add("Pinned")
+    if (pinned) add(Localization.t("Pinned"))
     add(rowText)
-    if (previewWasTruncated) add("Preview truncated")
+    if (previewWasTruncated) add(Localization.t("Preview truncated"))
     if (!imageDescription.isNullOrBlank()) add(imageDescription)
-    if (group.isNotBlank()) add("Group: $group")
-    if (device.isNotBlank()) add("Device: $device")
-    add("${index + 1} of $total")
+    if (group.isNotBlank()) add(Localization.format("Group: {0}", group))
+    if (device.isNotBlank()) add(Localization.format("Device: {0}", device))
+    add(Localization.format("{0} of {1}", index + 1, total))
 }.joinToString("; ")
 
 internal enum class ClipEntryActionKind {
@@ -3424,19 +3478,19 @@ internal fun clipEntryActionSpecs(
     // VoiceOver presents the explicit alternate copy action before the row's swipe
     // actions. TalkBack presents this list directly, so keep that encountered order.
     if (hasNamedLink && copyLinkNamesByDefault) {
-        add(ClipEntryActionSpec(ClipEntryActionKind.CopyLink, "Copy Link"))
+        add(ClipEntryActionSpec(ClipEntryActionKind.CopyLink, Localization.t("Copy Link")))
     }
     if (hasNamedLink && !copyLinkNamesByDefault) {
-        add(ClipEntryActionSpec(ClipEntryActionKind.CopyNameAndLink, "Copy Name and Link"))
+        add(ClipEntryActionSpec(ClipEntryActionKind.CopyNameAndLink, Localization.t("Copy Name and Link")))
     }
     if (canUseWebsiteTitle) {
-        add(ClipEntryActionSpec(ClipEntryActionKind.UseWebsiteTitle, "Use Website Title as Name"))
+        add(ClipEntryActionSpec(ClipEntryActionKind.UseWebsiteTitle, Localization.t("Use Website Title as Name")))
     }
-    if (canOpen) add(ClipEntryActionSpec(ClipEntryActionKind.Open, "Open Link"))
-    add(ClipEntryActionSpec(ClipEntryActionKind.View, "View Entry"))
-    add(ClipEntryActionSpec(ClipEntryActionKind.Edit, "Edit Entry"))
-    add(ClipEntryActionSpec(ClipEntryActionKind.Pin, if (pinned) "Unpin Entry" else "Pin Entry"))
-    add(ClipEntryActionSpec(ClipEntryActionKind.Delete, "Delete Entry"))
+    if (canOpen) add(ClipEntryActionSpec(ClipEntryActionKind.Open, Localization.t("Open Link")))
+    add(ClipEntryActionSpec(ClipEntryActionKind.View, Localization.t("View Entry")))
+    add(ClipEntryActionSpec(ClipEntryActionKind.Edit, Localization.t("Edit Entry")))
+    add(ClipEntryActionSpec(ClipEntryActionKind.Pin, if (pinned) Localization.t("Unpin Entry") else Localization.t("Pin Entry")))
+    add(ClipEntryActionSpec(ClipEntryActionKind.Delete, Localization.t("Delete Entry")))
     if (hasEmbeddedImage) {
         add(ClipEntryActionSpec(ClipEntryActionKind.SaveToPhotos, AndroidImageEntryActionPolicy.saveToPhotosLabel))
         add(ClipEntryActionSpec(ClipEntryActionKind.Share, AndroidImageEntryActionPolicy.shareLabel))
@@ -3452,7 +3506,7 @@ private fun HistoryMoreActionsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("More") },
+        title = { Text(Localization.t("More")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 sections.forEach { section ->
@@ -3460,20 +3514,20 @@ private fun HistoryMoreActionsDialog(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { onSectionChanged(section) }
                     ) {
-                        Text("Switch to ${section.label}")
+                        Text(Localization.format("Switch to {0}", section.label))
                     }
                 }
                 TextButton(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onOpenSettings
                 ) {
-                    Text("Settings")
+                    Text(Localization.t("Settings"))
                 }
             }
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(Localization.t("Close")) }
         }
     )
 }
@@ -3583,29 +3637,29 @@ private fun SyncRulesScreen(
                 onClick = onClose,
                 enabled = !isSaving,
                 modifier = Modifier.clearAndSetSemantics {
-                    contentDescription = "Back to settings"
+                    contentDescription = Localization.t("Back to settings")
                     role = Role.Button
                     if (isSaving) {
                         disabled()
                     } else {
-                        onClick(label = "Back to settings") {
+                        onClick(label = Localization.t("Back to settings")) {
                             onClose()
                             true
                         }
                     }
                 }
             ) {
-                Text("Back", modifier = Modifier.clearAndSetSemantics { })
+                Text(Localization.t("Back"), modifier = Modifier.clearAndSetSemantics { })
             }
             Text(
-                text = "Sync Rules",
+                text = Localization.t("Sync Rules"),
                 style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .weight(1f)
                     .semantics { heading() }
             )
-            val saveLabel = if (isSaving) "Saving sync rules" else "Save sync rules"
+            val saveLabel = if (isSaving) Localization.t("Saving sync rules") else Localization.t("Save sync rules")
             TextButton(
                 onClick = onSave,
                 enabled = editable,
@@ -3615,20 +3669,19 @@ private fun SyncRulesScreen(
                     if (!editable) {
                         disabled()
                     } else {
-                        onClick(label = "Save sync rules") {
+                        onClick(label = Localization.t("Save sync rules")) {
                             onSave()
                             true
                         }
                     }
                 }
             ) {
-                Text(if (isSaving) "Saving" else "Save", modifier = Modifier.clearAndSetSemantics { })
+                Text(if (isSaving) Localization.t("Saving") else Localization.t("Save"), modifier = Modifier.clearAndSetSemantics { })
             }
         }
 
         Text(
-            text = "Enable sync rules only after every device runs a Paxclip version that supports " +
-                "them. Older devices will continue to sync the main history only.",
+            text = Localization.t("Enable sync rules only after every device runs a Paxclip version that supports them. Older devices will continue to sync the main history only."),
             style = MaterialTheme.typography.bodyMedium
         )
 
@@ -3644,11 +3697,11 @@ private fun SyncRulesScreen(
         }
 
         val summary = when {
-            snapshot == null -> "Reading sync rules..."
-            document == null -> "This Paxclip Server has no sync rules yet. Create them on a desktop Paxclip."
-            !document.Enabled -> "Sync rules exist but are turned off. Every device syncs the main history only."
-            readOnly -> "These sync rules were written by a newer version of Paxclip. They are shown here but cannot be changed on this device."
-            else -> "Sync rules are on. This device is ${deviceName}."
+            snapshot == null -> Localization.t("Reading sync rules...")
+            document == null -> Localization.t("This Paxclip Server has no sync rules yet. Create them on a desktop Paxclip.")
+            !document.Enabled -> Localization.t("Sync rules exist but are turned off. Every device syncs the main history only.")
+            readOnly -> Localization.t("These sync rules were written by a newer version of Paxclip. They are shown here but cannot be changed on this device.")
+            else -> Localization.format("Sync rules are on. This device is {0}.", deviceName)
         }
         Text(
             text = summary,
@@ -3660,8 +3713,7 @@ private fun SyncRulesScreen(
 
         if (!snapshot.registered) {
             Text(
-                text = "$deviceName is not listed in the sync rules yet, so it downloads every channel. " +
-                    "Paxclip adds it on the next successful sync.",
+                text = Localization.format("{0} is not listed in the sync rules yet, so it downloads every channel. Paxclip adds it on the next successful sync.", deviceName),
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -3670,32 +3722,32 @@ private fun SyncRulesScreen(
                 SyncRuleEngine.channelDisplayName(document, it)
             }
             Text(
-                text = "Entries for $waiting are waiting to be delivered to Paxclip Server.",
+                text = Localization.format("Entries for {0} are waiting to be delivered to Paxclip Server.", waiting),
                 style = MaterialTheme.typography.bodySmall
             )
         }
 
         Text(
-            text = "This device downloads",
+            text = Localization.t("This device downloads"),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { heading() }
         )
         Text(
-            text = "The main history is always downloaded. Choose which channels join it on $deviceName.",
+            text = Localization.format("The main history is always downloaded. Choose which channels join it on {0}.", deviceName),
             style = MaterialTheme.typography.bodySmall
         )
         SettingCheckboxRow(
             checked = subscribeToAll,
             onCheckedChange = onSubscribeToAllChanged,
-            label = "Download every channel",
+            label = Localization.t("Download every channel"),
             enabled = editable,
-            accessibilityLabel = "Download every channel on $deviceName"
+            accessibilityLabel = Localization.format("Download every channel on {0}", deviceName)
         )
         document.Channels.forEach { channel ->
             val key = SyncRuleEngine.channelKey(channel.Name)
             if (key.isEmpty()) {
                 Text(
-                    text = "${channel.Name}: this channel name is not supported by this version of Paxclip.",
+                    text = Localization.format("{0}: this channel name is not supported by this version of Paxclip.", channel.Name),
                     style = MaterialTheme.typography.bodySmall
                 )
                 return@forEach
@@ -3705,7 +3757,7 @@ private fun SyncRulesScreen(
                 onCheckedChange = { checked -> onChannelSubscriptionChanged(key, checked) },
                 label = channel.Name,
                 enabled = editable && !subscribeToAll,
-                accessibilityLabel = "Download the ${channel.Name} channel on $deviceName"
+                accessibilityLabel = Localization.format("Download the {0} channel on {1}", channel.Name, deviceName)
             )
             Text(
                 text = SyncRuleEngine.routeDescription(channel.Route),
@@ -3714,22 +3766,22 @@ private fun SyncRulesScreen(
         }
 
         Text(
-            text = "Devices",
+            text = Localization.t("Devices"),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { heading() }
         )
         if (document.Devices.isEmpty()) {
-            Text("No device has been registered yet.", style = MaterialTheme.typography.bodySmall)
+            Text(Localization.t("No device has been registered yet."), style = MaterialTheme.typography.bodySmall)
         }
         document.Devices.forEach { device ->
             val channels = when {
-                device.Channels.size == 1 && device.Channels[0].trim() == "*" -> "every channel"
-                device.Channels.isEmpty() -> "the main history only"
+                device.Channels.size == 1 && device.Channels[0].trim() == "*" -> Localization.t("every channel")
+                device.Channels.isEmpty() -> Localization.t("the main history only")
                 else -> device.Channels.joinToString(", ") {
                     SyncRuleEngine.channelDisplayName(document, SyncRuleEngine.normalizedName(it))
                 }
             }
-            val line = "${device.Name} downloads $channels."
+            val line = Localization.format("{0} downloads {1}.", device.Name, channels)
             Text(
                 text = line,
                 style = MaterialTheme.typography.bodySmall,
@@ -3738,7 +3790,7 @@ private fun SyncRulesScreen(
         }
 
         Text(
-            text = "Channels, routes and the global on switch are edited on a desktop Paxclip.",
+            text = Localization.t("Channels, routes and the global on switch are edited on a desktop Paxclip."),
             style = MaterialTheme.typography.bodySmall
         )
     }
@@ -3758,29 +3810,29 @@ internal fun SettingsHeader(
             onClick = onCancel,
             enabled = !isSaving,
             modifier = Modifier.clearAndSetSemantics {
-                contentDescription = "Cancel settings"
+                contentDescription = Localization.t("Cancel settings")
                 role = Role.Button
                 if (isSaving) {
                     disabled()
                 } else {
-                    onClick(label = "Cancel settings") {
+                    onClick(label = Localization.t("Cancel settings")) {
                         onCancel()
                         true
                     }
                 }
             }
         ) {
-            Text("Cancel", modifier = Modifier.clearAndSetSemantics { })
+            Text(Localization.t("Cancel"), modifier = Modifier.clearAndSetSemantics { })
         }
         Text(
-            text = "Settings",
+            text = Localization.t("Settings"),
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .weight(1f)
                 .semantics { heading() }
         )
-        val saveLabel = if (isSaving) "Saving settings" else "Save settings"
+        val saveLabel = if (isSaving) Localization.t("Saving settings") else Localization.t("Save settings")
         TextButton(
             onClick = onSave,
             enabled = !isSaving,
@@ -3790,14 +3842,14 @@ internal fun SettingsHeader(
                 if (isSaving) {
                     disabled()
                 } else {
-                    onClick(label = "Save settings") {
+                    onClick(label = Localization.t("Save settings")) {
                         onSave()
                         true
                     }
                 }
             }
         ) {
-            Text(if (isSaving) "Saving" else "Save", modifier = Modifier.clearAndSetSemantics { })
+            Text(if (isSaving) Localization.t("Saving") else Localization.t("Save"), modifier = Modifier.clearAndSetSemantics { })
         }
     }
 }
@@ -3811,7 +3863,7 @@ private fun visibleHistorySections(richTextEnabled: Boolean): List<HistorySectio
 
 private fun shareServerConnection(context: Context, content: String) {
     val directory = File(context.cacheDir, "shared-connections")
-    check(directory.exists() || directory.mkdirs()) { "Could not prepare private sharing storage." }
+    check(directory.exists() || directory.mkdirs()) { Localization.t("Could not prepare private sharing storage.") }
     directory.listFiles()?.forEach { existing -> existing.delete() }
     val file = File(directory, "Paxclip Server.clpconf")
     file.writeText(content, Charsets.UTF_8)
@@ -3819,10 +3871,10 @@ private fun shareServerConnection(context: Context, content: String) {
     val share = Intent(Intent.ACTION_SEND).apply {
         type = "application/json"
         putExtra(Intent.EXTRA_STREAM, uri)
-        clipData = ClipData.newUri(context.contentResolver, "Paxclip Server connection", uri)
+        clipData = ClipData.newUri(context.contentResolver, Localization.t("Paxclip Server connection"), uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    val chooser = Intent.createChooser(share, "Share Paxclip Server connection").apply {
+    val chooser = Intent.createChooser(share, Localization.t("Share Paxclip Server connection")).apply {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(chooser)
@@ -3868,37 +3920,37 @@ private fun textReviewLines(text: String): List<String> {
     val normalized = text.replace("\r\n", "\n").replace('\r', '\n')
     val lines = normalized.split('\n')
     return if (lines.isEmpty()) {
-        listOf("Empty")
+        listOf(Localization.t("Empty"))
     } else {
-        lines.map { line -> if (line.isBlank()) "Blank line" else line }
+        lines.map { line -> if (line.isBlank()) Localization.t("Blank line") else line }
     }
 }
 
 private fun entryMetadataLines(entry: ClipEntry, linkCount: Int): List<String> =
     buildList {
         val embeddedImage = EmbeddedImageRichText.parse(entry.RichText)
-        if (entry.Name.isNotBlank()) add("Name: ${entry.Name}")
-        if (entry.Group.isNotBlank()) add("Group: ${entry.Group}")
-        if (entry.SourceMachine.isNotBlank()) add("Device: ${entry.SourceMachine}")
-        add("Pinned: ${if (entry.Pinned) "Yes" else "No"}")
-        add("Template: ${if (entry.IsTemplate) "Yes" else "No"}")
-        add("Formatting: ${entry.richTextDescription()}")
+        if (entry.Name.isNotBlank()) add(Localization.format("Name: {0}", entry.Name))
+        if (entry.Group.isNotBlank()) add(Localization.format("Group: {0}", entry.Group))
+        if (entry.SourceMachine.isNotBlank()) add(Localization.format("Device: {0}", entry.SourceMachine))
+        add(Localization.format("Pinned: {0}", if (entry.Pinned) Localization.t("Yes") else Localization.t("No")))
+        add(Localization.format("Template: {0}", if (entry.IsTemplate) Localization.t("Yes") else Localization.t("No")))
+        add(Localization.format("Formatting: {0}", entry.richTextDescription()))
         if (embeddedImage != null) {
-            add("Image filename: ${embeddedImage.filename}")
-            add("Image type: ${if (embeddedImage.mimeType == "image/png") "PNG" else "JPEG"}")
-            add("Image dimensions: ${embeddedImage.width} by ${embeddedImage.height} pixels")
-            add("Stored image size: ${formatByteSize(embeddedImage.bytes.size.toLong())}")
+            add(Localization.format("Image filename: {0}", embeddedImage.filename))
+            add(Localization.format("Image type: {0}", if (embeddedImage.mimeType == "image/png") "PNG" else "JPEG"))
+            add(Localization.format("Image dimensions: {0} by {1} pixels", embeddedImage.width, embeddedImage.height))
+            add(Localization.format("Stored image size: {0}", formatByteSize(embeddedImage.bytes.size.toLong())))
         }
-        add("Added: ${formatUnixMilliseconds(entry.CreatedUnixMs)}")
-        add("Last used: ${formatUnixMilliseconds(entry.LastUsedUnixMs)}")
-        if (entry.ManualOrder > 0) add("Manual order: ${entry.ManualOrder}")
-        add("Text length: ${entry.Text.length} characters")
-        add("Links: $linkCount")
-        if (entry.Id.isNotBlank()) add("Entry ID: ${entry.Id}")
+        add(Localization.format("Added: {0}", formatUnixMilliseconds(entry.CreatedUnixMs)))
+        add(Localization.format("Last used: {0}", formatUnixMilliseconds(entry.LastUsedUnixMs)))
+        if (entry.ManualOrder > 0) add(Localization.format("Manual order: {0}", entry.ManualOrder))
+        add(Localization.format("Text length: {0} characters", entry.Text.length))
+        add(Localization.format("Links: {0}", linkCount))
+        if (entry.Id.isNotBlank()) add(Localization.format("Entry ID: {0}", entry.Id))
     }
 
 private fun formatUnixMilliseconds(value: Long): String {
-    if (value <= 0L) return "Unknown"
+    if (value <= 0L) return Localization.t("Unknown")
     return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM).format(Date(value))
 }
 
@@ -3947,7 +3999,7 @@ private fun handleRemoteAdditions(
         RichTextClipboard.write(context, newestRemote, richTextEnabled)
     }
     playFeedback(context, ClipmanSound.Remote, playSounds, useHaptics)
-    return newestRemote.SourceMachine.takeIf { it.isNotBlank() } ?: "another device"
+    return newestRemote.SourceMachine.takeIf { it.isNotBlank() } ?: Localization.t("another device")
 }
 
 private fun playFeedback(
@@ -3984,7 +4036,7 @@ private fun readClipboardText(context: Context): String {
 }
 
 private fun formatByteSize(bytes: Long): String = when {
-    bytes < 1024 -> "$bytes bytes"
+    bytes < 1024 -> Localization.format("{0} bytes", bytes)
     else -> String.format(Locale.US, "%.1f KiB", bytes / 1024.0)
 }
 
@@ -4003,17 +4055,17 @@ private fun java.io.Reader.readLimitedText(maxChars: Int): String {
     while (true) {
         val count = read(buffer)
         if (count < 0) break
-        if (output.length + count > maxChars) error("This connection file is too large.")
+        if (output.length + count > maxChars) error(Localization.t("This connection file is too large."))
         output.append(buffer, 0, count)
     }
     return output.toString()
 }
 
 private fun ClipEntry.richTextDescription(): String {
-    val payload = RichTextClipboard.normalize(RichText) ?: return "Plain text"
+    val payload = RichTextClipboard.normalize(RichText) ?: return Localization.t("Plain text")
     val formats = buildList {
-        if (payload.HtmlFragment.isNotEmpty()) add("HTML")
-        if (payload.RtfBase64.isNotEmpty()) add("RTF")
+        if (payload.HtmlFragment.isNotEmpty()) add(Localization.t("HTML"))
+        if (payload.RtfBase64.isNotEmpty()) add(Localization.t("RTF"))
     }
-    return formats.joinToString(" and ").ifEmpty { "Plain text" }
+    return formats.joinToString(Localization.t(" and ")).ifEmpty { Localization.t("Plain text") }
 }

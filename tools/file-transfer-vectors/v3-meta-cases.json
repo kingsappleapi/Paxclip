@@ -1,0 +1,412 @@
+{
+    "protocol":  "file-transfer/3",
+    "frame":  "FILE_CLIP_META (type 26)",
+    "digest":  {
+                   "algorithm":  "SHA-256 over the UTF-8 bytes of the lines joined by U+000A, lowercase hex",
+                   "line":  "\u003centry_index\u003e US relative_name US extension US mime_type US size US modified_unix_ms US sha256",
+                   "separator":  "US = U+001F",
+                   "note":  "The digest covers the whole file table in order; an edited table must be refused before any bytes move."
+               },
+    "validation_order":  [
+                             "protocol",
+                             "clip_id",
+                             "transfer_mode",
+                             "expires_unix_ms",
+                             "files",
+                             "file count limit",
+                             "total_files",
+                             "total_bytes",
+                             "chunk_size",
+                             "transfer size limit",
+                             "each file",
+                             "sum of sizes"
+                         ],
+    "limits":  {
+                   "maximum_files":  20000,
+                   "maximum_file_bytes":  21474836480,
+                   "maximum_transfer_bytes":  53687091200,
+                   "minimum_chunk_size":  65536,
+                   "maximum_chunk_size":  4194304
+               },
+    "now_unix_ms":  1790000100000,
+    "cases":  [
+                  {
+                      "name":  "ok-on-demand-large-first",
+                      "meta":  {
+                                   "protocol":  "file-transfer/3",
+                                   "clip_id":  "0123456789abcdef0123456789abcdef",
+                                   "source_device_id":  "did:clipman:cert:0123456789abcdef0123456789abcdef",
+                                   "created_unix_ms":  1790000000000,
+                                   "expires_unix_ms":  179000864000000,
+                                   "transfer_mode":  "on_demand",
+                                   "total_files":  2,
+                                   "total_bytes":  314572812,
+                                   "chunk_size":  4194304,
+                                   "files":  [
+                                                 {
+                                                     "entry_index":  0,
+                                                     "relative_name":  "demo.mp4",
+                                                     "extension":  ".mp4",
+                                                     "mime_type":  "application/octet-stream",
+                                                     "size":  314572800,
+                                                     "modified_unix_ms":  1765000000000,
+                                                     "sha256":  ""
+                                                 },
+                                                 {
+                                                     "entry_index":  1,
+                                                     "relative_name":  "notes.txt",
+                                                     "extension":  ".txt",
+                                                     "mime_type":  "application/octet-stream",
+                                                     "size":  12,
+                                                     "modified_unix_ms":  1765000100000,
+                                                     "sha256":  "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+                                                 }
+                                             ],
+                                   "meta_digest":  "1dad74c1c21ae6388ac552a07d578dfa8e8ac5eef8eb7ab39ed5de7b8751d212"
+                               },
+                      "expect":  {
+                                     "ok":  true,
+                                     "reason":  ""
+                                 }
+                  },
+                  {
+                      "name":  "ok-auto-cache-with-digests",
+                      "meta":  {
+                                   "protocol":  "file-transfer/3",
+                                   "clip_id":  "0123456789abcdef0123456789abcdef",
+                                   "source_device_id":  "did:clipman:cert:0123456789abcdef0123456789abcdef",
+                                   "created_unix_ms":  1790000000000,
+                                   "expires_unix_ms":  179000864000000,
+                                   "transfer_mode":  "auto_cache",
+                                   "total_files":  2,
+                                   "total_bytes":  3,
+                                   "chunk_size":  4194304,
+                                   "files":  [
+                                                 {
+                                                     "entry_index":  0,
+                                                     "relative_name":  "alpha.txt",
+                                                     "extension":  ".txt",
+                                                     "mime_type":  "application/octet-stream",
+                                                     "size":  3,
+                                                     "modified_unix_ms":  1765000000000,
+                                                     "sha256":  "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+                                                 },
+                                                 {
+                                                     "entry_index":  1,
+                                                     "relative_name":  "beta.txt",
+                                                     "extension":  ".txt",
+                                                     "mime_type":  "application/octet-stream",
+                                                     "size":  0,
+                                                     "modified_unix_ms":  1765000000000,
+                                                     "sha256":  "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+                                                 }
+                                             ],
+                                   "meta_digest":  "1d94ef65debd617fe430b18dd558e5d65b78296016fa08a70678296353100dca"
+                               },
+                      "expect":  {
+                                     "ok":  true,
+                                     "reason":  ""
+                                 }
+                  },
+                  {
+                      "name":  "ok-manual-unicode-name",
+                      "meta":  {
+                                   "protocol":  "file-transfer/3",
+                                   "clip_id":  "0123456789abcdef0123456789abcdef",
+                                   "source_device_id":  "did:clipman:cert:0123456789abcdef0123456789abcdef",
+                                   "created_unix_ms":  1790000000000,
+                                   "expires_unix_ms":  179000864000000,
+                                   "transfer_mode":  "manual",
+                                   "total_files":  1,
+                                   "total_bytes":  1024,
+                                   "chunk_size":  4194304,
+                                   "files":  [
+                                                 {
+                                                     "entry_index":  0,
+                                                     "relative_name":  "资料 名称.pdf",
+                                                     "extension":  ".pdf",
+                                                     "mime_type":  "application/pdf",
+                                                     "size":  1024,
+                                                     "modified_unix_ms":  1765000000000,
+                                                     "sha256":  "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+                                                 }
+                                             ],
+                                   "meta_digest":  "4838f3c57a461c649c6c78888a50e0b815452484977b142aa1ba738d5c1d5eda"
+                               },
+                      "expect":  {
+                                     "ok":  true,
+                                     "reason":  ""
+                                 }
+                  },
+                  {
+                      "name":  "refuse-auto-cache-without-digest",
+                      "meta":  {
+                                   "protocol":  "file-transfer/3",
+                                   "clip_id":  "0123456789abcdef0123456789abcdef",
+                                   "source_device_id":  "did:clipman:cert:0123456789abcdef0123456789abcdef",
+                                   "created_unix_ms":  1790000000000,
+                                   "expires_unix_ms":  179000864000000,
+                                   "transfer_mode":  "auto_cache",
+                                   "total_files":  1,
+                                   "total_bytes":  314572800,
+                                   "chunk_size":  4194304,
+                                   "files":  [
+                                                 {
+                                                     "entry_index":  0,
+                                                     "relative_name":  "demo.mp4",
+                                                     "extension":  ".mp4",
+                                                     "mime_type":  "application/octet-stream",
+                                                     "size":  314572800,
+                                                     "modified_unix_ms":  1765000000000,
+                                                     "sha256":  ""
+                                                 }
+                                             ],
+                                   "meta_digest":  "dd494d5299685fd4fd75d90ebbcb0ccdf5ba2b263918bd662d40522d5b4e430f"
+                               },
+                      "expect":  {
+                                     "ok":  false,
+                                     "reason":  "sha_missing"
+                                 }
+                  },
+                  {
+                      "name":  "refuse-file-count-mismatch",
+                      "meta":  {
+                                   "protocol":  "file-transfer/3",
+                                   "clip_id":  "0123456789abcdef0123456789abcdef",
+                                   "source_device_id":  "did:clipman:cert:0123456789abcdef0123456789abcdef",
+                                   "created_unix_ms":  1790000000000,
+                                   "expires_unix_ms":  179000864000000,
+                                   "transfer_mode":  "on_demand",
+                                   "total_files":  2,
+                                   "total_bytes":  12,
+                                   "chunk_size":  4194304,
+                                   "files":  [
+                                                 {
+                                                     "entry_index":  0,
+                                                     "relative_name":  "notes.txt",
+                                                     "extension":  ".txt",
+                                                     "mime_type":  "application/octet-stream",
+                                                     "size":  12,
+                                                     "modified_unix_ms":  1765000000000,
+                                                     "sha256":  ""
+                                                 }
+                                             ],
+                                   "meta_digest":  "1c3e3f5354ed7ecc7a745cf26a86651fc9686dfecdf6ff28ed87c299180bdf58"
+                               },
+                      "expect":  {
+                                     "ok":  false,
+                                     "reason":  "files_mismatch"
+                                 }
+                  },
+                  {
+                      "name":  "refuse-total-bytes-mismatch",
+                      "meta":  {
+                                   "protocol":  "file-transfer/3",
+                                   "clip_id":  "0123456789abcdef0123456789abcdef",
+                                   "source_device_id":  "did:clipman:cert:0123456789abcdef0123456789abcdef",
+                                   "created_unix_ms":  1790000000000,
+                                   "expires_unix_ms":  179000864000000,
+                                   "transfer_mode":  "on_demand",
+                                   "total_files":  1,
+                                   "total_bytes":  13,
+                                   "chunk_size":  4194304,
+                                   "files":  [
+                                                 {
+                                                     "entry_index":  0,
+                                                     "relative_name":  "notes.txt",
+                                                     "extension":  ".txt",
+                                                     "mime_type":  "application/octet-stream",
+                                                     "size":  12,
+                                                     "modified_unix_ms":  1765000000000,
+                                                     "sha256":  ""
+                                                 }
+                                             ],
+                                   "meta_digest":  "1c3e3f5354ed7ecc7a745cf26a86651fc9686dfecdf6ff28ed87c299180bdf58"
+                               },
+                      "expect":  {
+                                     "ok":  false,
+                                     "reason":  "bytes_mismatch"
+                                 }
+                  },
+                  {
+                      "name":  "refuse-nested-name",
+                      "meta":  {
+                                   "protocol":  "file-transfer/3",
+                                   "clip_id":  "0123456789abcdef0123456789abcdef",
+                                   "source_device_id":  "did:clipman:cert:0123456789abcdef0123456789abcdef",
+                                   "created_unix_ms":  1790000000000,
+                                   "expires_unix_ms":  179000864000000,
+                                   "transfer_mode":  "on_demand",
+                                   "total_files":  1,
+                                   "total_bytes":  12,
+                                   "chunk_size":  4194304,
+                                   "files":  [
+                                                 {
+                                                     "entry_index":  0,
+                                                     "relative_name":  "sub/notes.txt",
+                                                     "extension":  ".txt",
+                                                     "mime_type":  "application/octet-stream",
+                                                     "size":  12,
+                                                     "modified_unix_ms":  1765000000000,
+                                                     "sha256":  ""
+                                                 }
+                                             ],
+                                   "meta_digest":  "3e3d45a43e8fe7857961802e035d7aa279caab0059aac3ccb20f299e6bc99f03"
+                               },
+                      "expect":  {
+                                     "ok":  false,
+                                     "reason":  "name_not_flat"
+                                 }
+                  },
+                  {
+                      "name":  "refuse-extension-mismatch",
+                      "meta":  {
+                                   "protocol":  "file-transfer/3",
+                                   "clip_id":  "0123456789abcdef0123456789abcdef",
+                                   "source_device_id":  "did:clipman:cert:0123456789abcdef0123456789abcdef",
+                                   "created_unix_ms":  1790000000000,
+                                   "expires_unix_ms":  179000864000000,
+                                   "transfer_mode":  "on_demand",
+                                   "total_files":  1,
+                                   "total_bytes":  12,
+                                   "chunk_size":  4194304,
+                                   "files":  [
+                                                 {
+                                                     "entry_index":  0,
+                                                     "relative_name":  "notes.txt",
+                                                     "extension":  ".pdf",
+                                                     "mime_type":  "application/octet-stream",
+                                                     "size":  12,
+                                                     "modified_unix_ms":  1765000000000,
+                                                     "sha256":  ""
+                                                 }
+                                             ],
+                                   "meta_digest":  "43eb33bb32014b1c8a06b560e67df133427293b560f1ab886fb64eb753fb9ee2"
+                               },
+                      "expect":  {
+                                     "ok":  false,
+                                     "reason":  "extension_mismatch"
+                                 }
+                  },
+                  {
+                      "name":  "refuse-unknown-mode",
+                      "meta":  {
+                                   "protocol":  "file-transfer/3",
+                                   "clip_id":  "0123456789abcdef0123456789abcdef",
+                                   "source_device_id":  "did:clipman:cert:0123456789abcdef0123456789abcdef",
+                                   "created_unix_ms":  1790000000000,
+                                   "expires_unix_ms":  179000864000000,
+                                   "transfer_mode":  "push_everything",
+                                   "total_files":  1,
+                                   "total_bytes":  12,
+                                   "chunk_size":  4194304,
+                                   "files":  [
+                                                 {
+                                                     "entry_index":  0,
+                                                     "relative_name":  "notes.txt",
+                                                     "extension":  ".txt",
+                                                     "mime_type":  "application/octet-stream",
+                                                     "size":  12,
+                                                     "modified_unix_ms":  1765000000000,
+                                                     "sha256":  ""
+                                                 }
+                                             ],
+                                   "meta_digest":  "1c3e3f5354ed7ecc7a745cf26a86651fc9686dfecdf6ff28ed87c299180bdf58"
+                               },
+                      "expect":  {
+                                     "ok":  false,
+                                     "reason":  "mode_unknown"
+                                 }
+                  },
+                  {
+                      "name":  "refuse-expired-clip",
+                      "meta":  {
+                                   "protocol":  "file-transfer/3",
+                                   "clip_id":  "0123456789abcdef0123456789abcdef",
+                                   "source_device_id":  "did:clipman:cert:0123456789abcdef0123456789abcdef",
+                                   "created_unix_ms":  1700000000000,
+                                   "expires_unix_ms":  1700000100000,
+                                   "transfer_mode":  "on_demand",
+                                   "total_files":  1,
+                                   "total_bytes":  12,
+                                   "chunk_size":  4194304,
+                                   "files":  [
+                                                 {
+                                                     "entry_index":  0,
+                                                     "relative_name":  "notes.txt",
+                                                     "extension":  ".txt",
+                                                     "mime_type":  "application/octet-stream",
+                                                     "size":  12,
+                                                     "modified_unix_ms":  1765000000000,
+                                                     "sha256":  ""
+                                                 }
+                                             ],
+                                   "meta_digest":  "1c3e3f5354ed7ecc7a745cf26a86651fc9686dfecdf6ff28ed87c299180bdf58"
+                               },
+                      "expect":  {
+                                     "ok":  false,
+                                     "reason":  "clip_expired"
+                                 }
+                  },
+                  {
+                      "name":  "refuse-reserved-device-name",
+                      "meta":  {
+                                   "protocol":  "file-transfer/3",
+                                   "clip_id":  "0123456789abcdef0123456789abcdef",
+                                   "source_device_id":  "did:clipman:cert:0123456789abcdef0123456789abcdef",
+                                   "created_unix_ms":  1790000000000,
+                                   "expires_unix_ms":  179000864000000,
+                                   "transfer_mode":  "on_demand",
+                                   "total_files":  1,
+                                   "total_bytes":  12,
+                                   "chunk_size":  4194304,
+                                   "files":  [
+                                                 {
+                                                     "entry_index":  0,
+                                                     "relative_name":  "CON",
+                                                     "extension":  "",
+                                                     "mime_type":  "application/octet-stream",
+                                                     "size":  12,
+                                                     "modified_unix_ms":  1765000000000,
+                                                     "sha256":  ""
+                                                 }
+                                             ],
+                                   "meta_digest":  "15d16ebe4dafa9eb2d52a97c43ddc12b28386785c94da2c3b30bb59283acab22"
+                               },
+                      "expect":  {
+                                     "ok":  false,
+                                     "reason":  "reserved_name"
+                                 }
+                  },
+                  {
+                      "name":  "refuse-tampered-digest",
+                      "meta":  {
+                                   "protocol":  "file-transfer/3",
+                                   "clip_id":  "0123456789abcdef0123456789abcdef",
+                                   "source_device_id":  "did:clipman:cert:0123456789abcdef0123456789abcdef",
+                                   "created_unix_ms":  1790000000000,
+                                   "expires_unix_ms":  179000864000000,
+                                   "transfer_mode":  "on_demand",
+                                   "total_files":  1,
+                                   "total_bytes":  12,
+                                   "chunk_size":  4194304,
+                                   "files":  [
+                                                 {
+                                                     "entry_index":  0,
+                                                     "relative_name":  "notes.txt",
+                                                     "extension":  ".txt",
+                                                     "mime_type":  "application/octet-stream",
+                                                     "size":  12,
+                                                     "modified_unix_ms":  1765000000000,
+                                                     "sha256":  ""
+                                                 }
+                                             ],
+                                   "meta_digest":  "0000000000000000000000000000000000000000000000000000000000000000"
+                               },
+                      "expect":  {
+                                     "ok":  false,
+                                     "reason":  "meta_digest_mismatch"
+                                 }
+                  }
+              ]
+}

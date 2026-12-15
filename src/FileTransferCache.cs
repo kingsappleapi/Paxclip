@@ -17,8 +17,25 @@ namespace Clipman
         private const string IncomingFolderName = "incoming";
         private readonly object sync = new object();
         private readonly Dictionary<string, DateTime> references = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        private FileTransferBlobIndex blobs;
 
         public string RootDirectory { get; private set; }
+
+        /// <summary>
+        /// The content-addressed blob pool. It lives inside this cache, so one verified copy of a
+        /// digest serves every clip that contains those bytes.
+        /// </summary>
+        public FileTransferBlobIndex Blobs
+        {
+            get
+            {
+                lock (sync)
+                {
+                    if (blobs == null) blobs = new FileTransferBlobIndex(RootDirectory);
+                    return blobs;
+                }
+            }
+        }
         public long MaximumBytes { get; set; }
         public TimeSpan Retention { get; set; }
 

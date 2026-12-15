@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import binascii
 from datetime import datetime, timezone
 import errno
 from functools import lru_cache
@@ -32,7 +33,7 @@ import time
 import zlib
 from pathlib import Path
 from threading import BoundedSemaphore, Event, Lock, Thread
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 from urllib.parse import parse_qs, urlparse
 from urllib.parse import unquote
 
@@ -52,6 +53,30 @@ SETUP_MAX_MINUTES = 24 * 60
 SETUP_MAX_DOWNLOADS = 50
 METADATA_FILE = "clipvault-server-metadata.json"
 METADATA_TOUCH_INTERVAL_MS = 5 * 60 * 1000
+RELAY_TRANSFER_ID_PATTERN = re.compile(r"\A[0-9a-f]{32}\Z", re.ASCII)
+RELAY_DEVICE_ID_PATTERN = re.compile(r"\Adid:clipman:cert:[0-9a-f]{32}\Z", re.ASCII)
+RELAY_CERT_PIN_PATTERN = re.compile(r"\A[0-9a-f]{64}\Z", re.ASCII)
+RELAY_CHUNK_INDEX_PATTERN = re.compile(r"\A(0|[1-9][0-9]{0,5})\Z", re.ASCII)
+RELAY_RELAY_TRANSFER_MODES = ("auto_cache", "on_demand", "manual")
+RELAY_ACK_STATUSES = ("completed", "declined", "cancelled")
+RELAY_MAX_DEVICES_PER_ENVELOPE = 16
+RELAY_MAX_DEVICES_PER_EVENT_WAIT = 25
+RELAY_BASE64_PATTERN = re.compile(r"\A[A-Za-z0-9+/]*={0,2}\Z", re.ASCII)
+RELAY_MIN_TTL_HOURS = 1
+RELAY_MAX_TTL_HOURS = 168
+RELAY_EVENTS_FILE = "relay-events.jsonl"
+RELAY_INDEX_FILE = "relay-index.json"
+RELAY_STATE_FILE = "relay-state.json"
+RELAY_ENVELOPE_FILE = "relay-envelope.json"
+RELAY_PAIRING_DIR = "relay-pairing"
+RELAY_PAIRING_PATH_PATTERN = re.compile(r"\A/api/v2/relay/pairing/([A-Za-z0-9_-]{32,128})\Z", re.ASCII)
+RELAY_TRANSFER_PATH_PATTERN = re.compile(r"\A/api/v2/relay/transfers/([0-9a-f]{32})\Z", re.ASCII)
+RELAY_CHUNK_PATH_PATTERN = re.compile(
+    r"\A/api/v2/relay/transfers/([0-9a-f]{32})/chunks/(0|[1-9][0-9]{0,5})/(0|[1-9][0-9]{0,5})\Z", re.ASCII
+)
+RELAY_TRANSFER_ACTION_PATTERN = re.compile(
+    r"\A/api/v2/relay/transfers/([0-9a-f]{32})/(pull|ack)\Z", re.ASCII
+)
 SERVER_PORT_MIN = 20000
 SERVER_PORT_MAX = 49151
 BIND_ERROR_EXIT_CODE = 20
@@ -181,6 +206,13 @@ def load_settings(config_path: Path) -> Tuple[Dict[str, Any], bool]:
     settings.setdefault("DatabasePruneDays", 0)
     settings.setdefault("DatabasePruneIntervalHours", 24)
     settings.setdefault("MaxDatabaseBytes", 64 * 1024 * 1024)
+    settings.setdefault("RelayEnabled", False)
+    settings.setdefault("RelayMaxTotalBytes", 2 * 1024 * 1024 * 1024)
+    settings.setdefault("RelayDefaultTtlHours", 24)
+    settings.setdefault("RelayMaxChunkBytes", 4 * 1024 * 1024)
+    settings.setdefault("RelayMaxEnvelopeBytes", 64 * 1024)
+    settings.setdefault("RelayEventsWaitMaxSeconds", 25)
+    settings.setdefault("RelaySweepIntervalSeconds", 300)
     if created:
         save_settings(config_path, settings)
     return settings, created
@@ -1292,6 +1324,421 @@ def maybe_write_connection_config(config_path: Path, settings: Dict[str, Any], s
     return None
 
 
+def relay_query_value(query: Dict[str, List[str]], name: str) -> str:
+    values = query.get(name) or []
+    return str(values[0]) if values else ""
+
+
+def relay_enabled(settings: Dict[str, Any]) -> bool:
+    return settings.get("RelayEnabled") is True
+
+
+def relay_root(settings: Dict[str, Any]) -> Path:
+    return Path(settings["DatabasePath"]).parent / "Relay"
+
+
+def relay_pairing_root(settings: Dict[str, Any]) -> Path:
+    return relay_root(settings) / RELAY_PAIRING_DIR
+
+
+def relay_transfer_root(settings: Dict[str, Any], transfer_id: str) -> Path:
+    root = relay_root(settings).expanduser().resolve(strict=False)
+    path = (root / validated_relay_transfer_id(transfer_id)).resolve(strict=False)
+    try:
+        path.relative_to(root)
+    except ValueError as error:
+        raise ValueError("Paxclip relay path escapes the configured relay root.") from error
+    return path
+
+
+def relay_limits(settings: Dict[str, Any]) -> Dict[str, int]:
+    return {
+        "MaxTotalBytes": max(1, int(settings.get("RelayMaxTotalBytes", 2 * 1024 * 1024 * 1024))),
+        "MaxChunkBytes": max(1024, int(settings.get("RelayMaxChunkBytes", 4 * 1024 * 1024))),
+        "MaxEnvelopeBytes": max(4096, int(settings.get("RelayMaxEnvelopeBytes", 64 * 1024))),
+        "DefaultTtlHours": relay_clamped_ttl(settings.get("RelayDefaultTtlHours", 24)),
+        "EventsWaitMaxSeconds": max(0, min(int(settings.get("RelayEventsWaitMaxSeconds", 25)), RELAY_MAX_DEVICES_PER_EVENT_WAIT)),
+        "SweepIntervalSeconds": max(5, int(settings.get("RelaySweepIntervalSeconds", 300))),
+    }
+
+
+def relay_clamped_ttl(value: Any) -> int:
+    try:
+        hours = int(value)
+    except (TypeError, ValueError):
+        hours = 24
+    return max(RELAY_MIN_TTL_HOURS, min(hours, RELAY_MAX_TTL_HOURS))
+
+
+def validated_relay_transfer_id(value: str) -> str:
+    if not RELAY_TRANSFER_ID_PATTERN.fullmatch(str(value or "")):
+        raise ValueError("Invalid relay transfer ID.")
+    return value
+
+
+def validated_relay_device_id(value: str) -> str:
+    text = str(value or "").strip()
+    if not RELAY_DEVICE_ID_PATTERN.fullmatch(text):
+        raise ValueError("Invalid relay device ID.")
+    return text
+
+
+def validated_relay_cert_pin(value: str) -> str:
+    text = str(value or "").strip()
+    if not RELAY_CERT_PIN_PATTERN.fullmatch(text):
+        raise ValueError("Invalid relay certificate pin.")
+    return text
+
+
+def validated_relay_chunk_index(value: str) -> int:
+    if not RELAY_CHUNK_INDEX_PATTERN.fullmatch(str(value or "")):
+        raise ValueError("Invalid relay chunk index.")
+    index = int(value)
+    if index > 999999:
+        raise ValueError("Invalid relay chunk index.")
+    return index
+
+
+def validated_relay_base64(value: str, field: str, max_bytes: int) -> str:
+    text = str(value or "").strip()
+    if not text or not RELAY_BASE64_PATTERN.fullmatch(text):
+        raise ValueError(f"Relay field {field} must be base64.")
+    try:
+        decoded = base64.b64decode(text, validate=True)
+    except (binascii.Error, ValueError) as error:
+        raise ValueError(f"Relay field {field} must be base64.") from error
+    if len(decoded) > max_bytes:
+        raise ValueError(f"Relay field {field} exceeds {max_bytes} bytes.")
+    return text
+
+
+def relay_index_path(settings: Dict[str, Any]) -> Path:
+    return relay_root(settings) / RELAY_INDEX_FILE
+
+
+def relay_load_index(settings: Dict[str, Any]) -> Dict[str, Any]:
+    path = relay_index_path(settings)
+    if not path.exists():
+        return {"Cursor": 0, "LastSweepUnixMs": 0}
+    try:
+        with path.open("r", encoding="utf-8-sig") as f:
+            value = json.load(f)
+        if isinstance(value, dict):
+            value.setdefault("Cursor", 0)
+            value.setdefault("LastSweepUnixMs", 0)
+            return value
+    except Exception:
+        logging.warning("Could not read the relay index; starting a new one: %s", path)
+    return {"Cursor": 0, "LastSweepUnixMs": 0}
+
+
+def relay_save_index(settings: Dict[str, Any], index: Dict[str, Any]) -> None:
+    root = relay_root(settings)
+    make_private_dir(root)
+    path = relay_index_path(settings)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with tmp.open("w", encoding="utf-8") as f:
+        json.dump(index, f, indent=2, sort_keys=True)
+    make_private_file(tmp)
+    tmp.replace(path)
+    make_private_file(path)
+
+
+def relay_events_path(settings: Dict[str, Any]) -> Path:
+    return relay_root(settings) / RELAY_EVENTS_FILE
+
+
+def relay_append_event(settings: Dict[str, Any], event: Dict[str, Any]) -> int:
+    """Appends one event for the given device targets and returns its cursor.
+
+    The caller holds the relay lock, so cursor allocation and the append cannot interleave with
+    another request on the same server.
+    """
+    index = relay_load_index(settings)
+    cursor = int(index.get("Cursor", 0)) + 1
+    index["Cursor"] = cursor
+    relay_save_index(settings, index)
+    record = dict(event)
+    record["Cursor"] = cursor
+    record["CreatedUnixMs"] = now_ms()
+    path = relay_events_path(settings)
+    make_private_dir(path.parent)
+    with path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(record, sort_keys=True) + "\n")
+    make_private_file(path)
+    return cursor
+
+
+def relay_read_event_lines(settings: Dict[str, Any], since: int, device_id: str) -> List[Dict[str, Any]]:
+    path = relay_events_path(settings)
+    if not path.exists():
+        return []
+    out: List[Dict[str, Any]] = []
+    try:
+        with path.open("r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                cursor = int(record.get("Cursor", 0))
+                if cursor <= since:
+                    continue
+                recipients = record.get("Recipients") or []
+                if device_id and device_id not in recipients:
+                    continue
+                out.append(record)
+    except OSError as error:
+        logging.warning("Could not read relay events: %s", type(error).__name__)
+    return out
+
+
+def relay_wait_for_events(settings: Dict[str, Any], device_id: str, since: int, wait_seconds: int) -> Tuple[int, List[Dict[str, Any]]]:
+    """Long-poll for this device's events, bounded by the configured wait and the transfer TTLs."""
+    deadline = time.monotonic() + max(0, wait_seconds)
+    while True:
+        events = relay_read_event_lines(settings, since, device_id)
+        if events:
+            return int(events[-1].get("Cursor", since)), events
+        if time.monotonic() >= deadline:
+            return since, []
+        time.sleep(0.25)
+
+
+def relay_transfer_state_path(settings: Dict[str, Any], transfer_id: str) -> Path:
+    return relay_transfer_root(settings, transfer_id) / RELAY_STATE_FILE
+
+
+def relay_envelope_path(settings: Dict[str, Any], transfer_id: str) -> Path:
+    return relay_transfer_root(settings, transfer_id) / RELAY_ENVELOPE_FILE
+
+
+def relay_load_state(settings: Dict[str, Any], transfer_id: str) -> Dict[str, Any]:
+    path = relay_transfer_state_path(settings, transfer_id)
+    if not path.exists():
+        return {}
+    try:
+        with path.open("r", encoding="utf-8-sig") as f:
+            value = json.load(f)
+        return value if isinstance(value, dict) else {}
+    except Exception:
+        logging.warning("Could not read a relay transfer state: %s", path)
+        return {}
+
+
+def relay_save_state(settings: Dict[str, Any], transfer_id: str, state: Dict[str, Any]) -> None:
+    path = relay_transfer_state_path(settings, transfer_id)
+    make_private_dir(path.parent)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with tmp.open("w", encoding="utf-8") as f:
+        json.dump(state, f, indent=2, sort_keys=True)
+    make_private_file(tmp)
+    tmp.replace(path)
+    make_private_file(path)
+
+
+def relay_chunk_path(settings: Dict[str, Any], transfer_id: str, entry_index: int, chunk_index: int) -> Path:
+    root = relay_transfer_root(settings, transfer_id)
+    path = (root / "chunks" / str(entry_index) / f"{chunk_index}.bin").resolve(strict=False)
+    try:
+        path.relative_to(root)
+    except ValueError as error:
+        raise ValueError("Paxclip relay chunk path escapes the transfer folder.") from error
+    return path
+
+
+def relay_usage_bytes(settings: Dict[str, Any]) -> int:
+    root = relay_root(settings)
+    total = 0
+    if not root.exists():
+        return 0
+    for path in root.rglob("*"):
+        try:
+            if path.is_file():
+                total += path.stat().st_size
+        except OSError:
+            continue
+    return total
+
+
+def relay_transfer_bytes(settings: Dict[str, Any], transfer_id: str) -> int:
+    root = relay_transfer_root(settings, transfer_id)
+    total = 0
+    if not root.exists():
+        return 0
+    for path in root.rglob("*"):
+        try:
+            if path.is_file():
+                total += path.stat().st_size
+        except OSError:
+            continue
+    return total
+
+
+def relay_purge_transfer(settings: Dict[str, Any], transfer_id: str) -> bool:
+    root = relay_transfer_root(settings, transfer_id)
+    if not root.exists():
+        return False
+    shutil.rmtree(root, ignore_errors=True)
+    return True
+
+
+def relay_active_transfers(settings: Dict[str, Any]) -> List[Dict[str, Any]]:
+    root = relay_root(settings)
+    if not root.exists():
+        return []
+    out: List[Dict[str, Any]] = []
+    for path in root.iterdir():
+        if not path.is_dir() or path.name == RELAY_PAIRING_DIR:
+            continue
+        if not RELAY_TRANSFER_ID_PATTERN.fullmatch(path.name):
+            continue
+        state = relay_load_state(settings, path.name)
+        if not state:
+            continue
+        out.append(state)
+    return out
+
+
+def relay_sweep_transfers(settings: Dict[str, Any], now: int | None = None) -> Dict[str, int]:
+    """Drops expired transfers, then evicts the oldest ones until the quota fits again."""
+    if not relay_enabled(settings):
+        return {"Expired": 0, "Evicted": 0, "PrunedEvents": 0}
+    timestamp = now_ms() if now is None else int(now)
+    limits = relay_limits(settings)
+    expired = 0
+    evicted = 0
+    states = relay_active_transfers(settings)
+    for state in states:
+        expires = int(state.get("ExpiresUnixMs", 0))
+        if expires and expires <= timestamp:
+            if relay_purge_transfer(settings, str(state.get("TransferId", ""))):
+                expired += 1
+    states = [state for state in relay_active_transfers(settings)]
+    used = relay_usage_bytes(settings)
+    if used > limits["MaxTotalBytes"]:
+        states.sort(key=lambda item: (int(item.get("ExpiresUnixMs", 0)), int(item.get("CreatedUnixMs", 0))))
+        for state in states:
+            if used <= limits["MaxTotalBytes"]:
+                break
+            transfer_id = str(state.get("TransferId", ""))
+            freed = relay_transfer_bytes(settings, transfer_id)
+            if relay_purge_transfer(settings, transfer_id):
+                evicted += 1
+                used -= freed
+    pruned = _relay_prune_events(settings, timestamp)
+    index = relay_load_index(settings)
+    index["LastSweepUnixMs"] = timestamp
+    relay_save_index(settings, index)
+    return {"Expired": expired, "Evicted": evicted, "PrunedEvents": pruned}
+
+
+def _relay_prune_events(settings: Dict[str, Any], timestamp: int) -> int:
+    """Removes events whose transfer has already been purged and is older than the longest TTL."""
+    path = relay_events_path(settings)
+    if not path.exists():
+        return 0
+    horizon = timestamp - RELAY_MAX_TTL_HOURS * 3600 * 1000
+    kept: List[str] = []
+    removed = 0
+    try:
+        with path.open("r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    record = json.loads(line)
+                    created = int(record.get("CreatedUnixMs", 0))
+                except ValueError:
+                    removed += 1
+                    continue
+                transfer_id = str(record.get("TransferId", ""))
+                still_there = bool(transfer_id) and relay_transfer_state_path(settings, transfer_id).exists()
+                if created and created <= horizon and not still_there:
+                    removed += 1
+                    continue
+                kept.append(line)
+    except OSError:
+        return 0
+    if removed:
+        make_private_dir(path.parent)
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        with tmp.open("w", encoding="utf-8") as f:
+            for line in kept:
+                f.write(line + "\n")
+        make_private_file(tmp)
+        tmp.replace(path)
+        make_private_file(path)
+    return removed
+
+
+def relay_maybe_sweep(settings: Dict[str, Any]) -> None:
+    """Sweeps at most once per configured interval, so a busy server stays cheap."""
+    limits = relay_limits(settings)
+    index = relay_load_index(settings)
+    last = int(index.get("LastSweepUnixMs", 0))
+    if last and now_ms() - last < limits["SweepIntervalSeconds"] * 1000:
+        return
+    relay_sweep_transfers(settings)
+
+
+def relay_purge_all(settings: Dict[str, Any]) -> None:
+    root = relay_root(settings)
+    if root.exists():
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def relay_pairing_path(settings: Dict[str, Any], token: str) -> Path:
+    root = relay_pairing_root(settings).resolve(strict=False)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", str(token or "")):
+        raise ValueError("Invalid relay pairing token.")
+    path = (root / f"{token}.json").resolve(strict=False)
+    try:
+        path.relative_to(relay_root(settings).resolve(strict=False))
+    except ValueError as error:
+        raise ValueError("Paxclip relay pairing path escapes the relay root.") from error
+    return path
+
+
+def relay_load_pairing(settings: Dict[str, Any], token: str) -> Dict[str, Any]:
+    path = relay_pairing_path(settings, token)
+    if not path.exists():
+        return {}
+    try:
+        with path.open("r", encoding="utf-8-sig") as f:
+            value = json.load(f)
+        return value if isinstance(value, dict) else {}
+    except Exception:
+        logging.warning("Could not read a relay pairing record: %s", path)
+        return {}
+
+
+def relay_save_pairing(settings: Dict[str, Any], token: str, record: Dict[str, Any]) -> None:
+    path = relay_pairing_path(settings, token)
+    make_private_dir(path.parent)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with tmp.open("w", encoding="utf-8") as f:
+        json.dump(record, f, indent=2, sort_keys=True)
+    make_private_file(tmp)
+    tmp.replace(path)
+    make_private_file(path)
+
+
+def relay_public_pairing(record: Dict[str, Any]) -> Dict[str, Any]:
+    """Strips nothing secret: the server never holds a private key, so the whole record is public."""
+    return {
+        "Version": int(record.get("Version", 1)),
+        "PairToken": str(record.get("PairToken", "")),
+        "ExpiresUnixMs": int(record.get("ExpiresUnixMs", 0)),
+        "Owner": dict(record.get("Owner") or {}),
+        "Claim": dict(record.get("Claim") or {}),
+        "Claimed": bool(record.get("Claim")),
+    }
+
 def status(settings: Dict[str, Any], server: Any | None = None) -> Dict[str, Any]:
     runtime = server.runtime_summary() if server is not None and hasattr(server, "runtime_summary") else {}
     return {
@@ -1306,6 +1753,11 @@ def status(settings: Dict[str, Any], server: Any | None = None) -> Dict[str, Any
         "TlsCertificateExpires": str(settings.get("_TlsCertificateExpires", "")),
         "BackupRetentionHours": int(settings["BackupRetentionHours"]),
         "MaxBackups": int(settings["MaxBackups"]),
+        "RelayEnabled": relay_enabled(settings),
+        "RelayMaxTotalBytes": relay_limits(settings)["MaxTotalBytes"],
+        "RelayDefaultTtlHours": relay_limits(settings)["DefaultTtlHours"],
+        "RelayMaxChunkBytes": relay_limits(settings)["MaxChunkBytes"],
+        "RelayUsedBytes": relay_usage_bytes(settings) if relay_enabled(settings) else 0,
         "Runtime": runtime,
     }
 
@@ -1752,6 +2204,7 @@ class ThreadingServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
         self._stats_lock = Lock()
         self._database_locks_lock = Lock()
         self.setup_link_lock = Lock()
+        self.relay_lock = Lock()
         self.web_transfer_slots = BoundedSemaphore(4)
         self._database_locks: Dict[str, Any] = {}
         self._stats: Dict[str, Any] = {
@@ -1856,6 +2309,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_PUT(self) -> None:
         self.route()
 
+    def do_DELETE(self) -> None:
+        self.route()
+
     def log_message(self, fmt: str, *args: Any) -> None:
         message = fmt % args
         if '"HEAD /api/v1/database/' in message and ' 200 ' in message:
@@ -1904,6 +2360,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
         if not self.authorized():
             self.send_text(401, "Unauthorized")
+            return
+
+        if self.relay_route(path, parse_qs(parsed.query)):
             return
 
         database_id = database_id_from_path(path)
@@ -2172,6 +2631,502 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def restore_backup(self, name: str) -> None:
         self.send_text(404, "Use a database-scoped restore endpoint")
+
+# ---- Paxclip relay (file-transfer/3 envelopes) -------------------------------------------
+    #
+    # The server is a blind store: it never sees a file name, a key or a byte of plaintext. It only
+    # checks identifiers, quotas and the TTL, then hands opaque base64/binary blobs between devices
+    # that already trust each other (ADR-0002, ADR-0005, ADR-0007).
+
+    def relay_unavailable(self) -> None:
+        self.send_text(404, "Paxclip relay is disabled on this server")
+
+    def read_json_body(self, max_bytes: int) -> Optional[Dict[str, Any]]:
+        raw_length = self.headers.get("Content-Length", "").strip()
+        try:
+            length = int(raw_length)
+        except ValueError:
+            self.send_text(411, "A valid Content-Length header is required")
+            return None
+        if length < 0:
+            self.send_text(400, "Content-Length cannot be negative")
+            return None
+        if length > max_bytes:
+            self.send_text(413, f"Relay request exceeds the configured {max_bytes} byte limit")
+            return None
+        data = self.rfile.read(length)
+        if len(data) != length:
+            self.send_text(400, "Request body ended before Content-Length bytes were received")
+            return None
+        try:
+            value = json.loads(data.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            self.send_text(400, "Relay request body must be JSON")
+            return None
+        if not isinstance(value, dict):
+            self.send_text(400, "Relay request body must be a JSON object")
+            return None
+        return value
+
+    def relay_write_error(self, status_code: int, reason: str) -> None:
+        data = json.dumps({"Error": reason}, indent=2, sort_keys=True).encode("utf-8")
+        self.send_response(status_code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+        self.record(status_code, bytes_sent=0 if self.command == "HEAD" else len(data))
+
+    def relay_write_json(self, value: Dict[str, Any], status_code: int = 200) -> None:
+        data = json.dumps(value, indent=2, sort_keys=True).encode("utf-8")
+        self.send_response(status_code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+        self.record(status_code, bytes_sent=0 if self.command != "HEAD" else 0)
+
+    def relay_route(self, path: str, query: Dict[str, List[str]]) -> bool:
+        if not path.startswith("/api/v2/relay"):
+            return False
+        if not relay_enabled(self.settings):
+            self.relay_unavailable()
+            return True
+        try:
+            relay_maybe_sweep(self.settings)
+        except OSError as error:
+            logging.warning("Relay maintenance failed: %s", type(error).__name__)
+        try:
+            if path == "/api/v2/relay/envelopes" and self.command == "POST":
+                self.relay_post_envelope()
+                return True
+            if path == "/api/v2/relay/events" and self.command == "GET":
+                self.relay_get_events(query)
+                return True
+            if path == "/api/v2/relay/pairing" and self.command == "POST":
+                self.relay_create_pairing()
+                return True
+            pairing_match = RELAY_PAIRING_PATH_PATTERN.fullmatch(path)
+            if pairing_match and self.command in {"GET", "POST"}:
+                self.relay_pairing(pairing_match.group(1))
+                return True
+            transfer_match = RELAY_TRANSFER_PATH_PATTERN.fullmatch(path)
+            if transfer_match and self.command in {"GET", "DELETE"}:
+                self.relay_transfer(transfer_match.group(1))
+                return True
+            chunk_match = RELAY_CHUNK_PATH_PATTERN.fullmatch(path)
+            if chunk_match and self.command in {"GET", "PUT", "HEAD"}:
+                self.relay_chunk(chunk_match.group(1), chunk_match.group(2), chunk_match.group(3))
+                return True
+            pull_match = RELAY_TRANSFER_ACTION_PATTERN.fullmatch(path)
+            if pull_match and self.command == "POST" and pull_match.group(2) in {"pull", "ack"}:
+                self.relay_transfer_action(pull_match.group(1), pull_match.group(2))
+                return True
+        except ValueError as error:
+            self.relay_write_error(400, str(error))
+            return True
+        self.relay_write_error(404, "This relay endpoint does not exist")
+        return True
+
+    def relay_post_envelope(self) -> None:
+        limits = relay_limits(self.settings)
+        body = self.read_json_body(limits["MaxEnvelopeBytes"])
+        if body is None:
+            return
+        transfer_id = validated_relay_transfer_id(str(body.get("transfer_id", "")))
+        sender = validated_relay_device_id(str(body.get("sender_device_id", "")))
+        targets_raw = body.get("target_device_ids")
+        if not isinstance(targets_raw, list) or not targets_raw:
+            raise ValueError("target_device_ids must be a non-empty list.")
+        if len(targets_raw) > RELAY_MAX_DEVICES_PER_ENVELOPE:
+            raise ValueError("target_device_ids has too many devices.")
+        targets = [validated_relay_device_id(str(item)) for item in targets_raw]
+        if sender in targets:
+            raise ValueError("A device cannot relay a transfer to itself.")
+        recipients_raw = body.get("recipients")
+        if not isinstance(recipients_raw, list) or not recipients_raw:
+            raise ValueError("recipients must be a non-empty list.")
+        recipients: List[Dict[str, str]] = []
+        seen: Set[str] = set()
+        for item in recipients_raw:
+            if not isinstance(item, dict):
+                raise ValueError("every recipient must be an object.")
+            device = validated_relay_device_id(str(item.get("device_id", "")))
+            if device in seen or device not in targets:
+                raise ValueError("recipients must list each target device exactly once.")
+            seen.add(device)
+            recipients.append({
+                "device_id": device,
+                "wrapped_cek_b64": validated_relay_base64(item.get("wrapped_cek_b64", ""), "wrapped_cek_b64", 1024),
+                "ephemeral_pub_b64": validated_relay_base64(item.get("ephemeral_pub_b64", ""), "ephemeral_pub_b64", 256),
+            })
+        if seen != set(targets):
+            raise ValueError("recipients must cover every target device.")
+        encrypted_meta = validated_relay_base64(body.get("encrypted_meta_b64", ""), "encrypted_meta_b64", 48 * 1024)
+        mode = str(body.get("mode", ""))
+        if mode not in RELAY_RELAY_TRANSFER_MODES:
+            raise ValueError("mode must be auto_cache, on_demand or manual.")
+        try:
+            total_bytes = int(body.get("total_bytes", 0))
+        except (TypeError, ValueError):
+            raise ValueError("total_bytes must be a whole number.") from None
+        if total_bytes <= 0 or total_bytes > limits["MaxTotalBytes"]:
+            raise ValueError("total_bytes is outside the relay quota.")
+        ttl_hours = relay_clamped_ttl(body.get("ttl_hours", limits["DefaultTtlHours"]))
+
+        with self.server.relay_lock:  # type: ignore[attr-defined]
+            existing = relay_load_state(self.settings, transfer_id)
+            if existing:
+                if str(existing.get("SenderDeviceId", "")) != sender:
+                    self.relay_write_error(409, "transfer_id already belongs to another sender")
+                    return
+                self.relay_write_json({
+                    "TransferId": transfer_id,
+                    "ExpiresUnixMs": int(existing.get("ExpiresUnixMs", 0)),
+                    "Cursor": int(existing.get("Cursor", 0)),
+                    "MaxChunkBytes": limits["MaxChunkBytes"],
+                    "AlreadyCreated": True,
+                })
+                return
+            if str(body.get("clip_id", transfer_id)) != transfer_id:
+                raise ValueError("clip_id must equal transfer_id.")
+            envelope = {
+                "transfer_id": transfer_id,
+                "sender_device_id": sender,
+                "target_device_ids": targets,
+                "recipients": recipients,
+                "encrypted_meta_b64": encrypted_meta,
+                "mode": mode,
+                "total_bytes": total_bytes,
+                "ttl_hours": ttl_hours,
+            }
+            path = relay_envelope_path(self.settings, transfer_id)
+            make_private_dir(path.parent)
+            payload = json.dumps(envelope, indent=2, sort_keys=True).encode("utf-8")
+            tmp = path.with_suffix(path.suffix + ".tmp")
+            tmp.write_bytes(payload)
+            make_private_file(tmp)
+            tmp.replace(path)
+            make_private_file(path)
+            created = now_ms()
+            state = {
+                "TransferId": transfer_id,
+                "SenderDeviceId": sender,
+                "TargetDeviceIds": targets,
+                "Mode": mode,
+                "TotalBytes": total_bytes,
+                "CreatedUnixMs": created,
+                "ExpiresUnixMs": created + ttl_hours * 3600 * 1000,
+                "Acks": {},
+                "PullRequests": [],
+                "Cursor": 0,
+            }
+            cursor = relay_append_event(self.settings, {
+                "Kind": "envelope",
+                "TransferId": transfer_id,
+                "SenderDeviceId": sender,
+                "Recipients": targets,
+                "EnvelopeB64": encrypted_meta,
+            })
+            state["Cursor"] = cursor
+            relay_save_state(self.settings, transfer_id, state)
+            used = relay_usage_bytes(self.settings)
+            if used > limits["MaxTotalBytes"]:
+                relay_sweep_transfers(self.settings)
+        self.relay_write_json({
+            "TransferId": transfer_id,
+            "ExpiresUnixMs": state["ExpiresUnixMs"],
+            "Cursor": cursor,
+            "MaxChunkBytes": limits["MaxChunkBytes"],
+            "AlreadyCreated": False,
+        })
+
+    def relay_get_events(self, query: Dict[str, List[str]]) -> None:
+        limits = relay_limits(self.settings)
+        device = validated_relay_device_id(relay_query_value(query, "device_id"))
+        try:
+            since = int(relay_query_value(query, "since") or "0")
+        except ValueError:
+            raise ValueError("since must be a whole number.") from None
+        try:
+            wait = int(relay_query_value(query, "wait") or "0")
+        except ValueError:
+            raise ValueError("wait must be a whole number.") from None
+        wait = max(0, min(wait, limits["EventsWaitMaxSeconds"]))
+        with self.server.relay_lock:  # type: ignore[attr-defined]
+            cursor = relay_load_index(self.settings)
+        start = max(since, int(cursor.get("Cursor", 0)) - 5000, 0)
+        cursor_value, events = relay_wait_for_events(self.settings, device, start, wait)
+        out = []
+        for event in events:
+            entry = {key: value for key, value in event.items() if key != "Recipients"}
+            out.append(entry)
+        self.relay_write_json({"Cursor": cursor_value, "Events": out})
+
+    def relay_transfer(self, transfer_id: str) -> None:
+        transfer_id = validated_relay_transfer_id(transfer_id)
+        state = relay_load_state(self.settings, transfer_id)
+        if not state:
+            self.relay_write_error(404, "Unknown relay transfer")
+            return
+        if self.command == "DELETE":
+            device = validated_relay_device_id(self.headers.get("X-Paxclip-Device", ""))
+            if device != str(state.get("SenderDeviceId", "")):
+                self.relay_write_error(403, "Only the sender can cancel this transfer")
+                return
+            with self.server.relay_lock:  # type: ignore[attr-defined]
+                relay_purge_transfer(self.settings, transfer_id)
+                recipients = [str(state.get("SenderDeviceId", ""))] + [str(item) for item in state.get("TargetDeviceIds") or []]
+                relay_append_event(self.settings, {
+                    "Kind": "cleared",
+                    "TransferId": transfer_id,
+                    "SenderDeviceId": str(state.get("SenderDeviceId", "")),
+                    "Recipients": [item for item in recipients if item],
+                    "Reason": "cancelled",
+                })
+            self.relay_write_json({"TransferId": transfer_id, "Cleared": True})
+            return
+        envelope_path = relay_envelope_path(self.settings, transfer_id)
+        envelope: Dict[str, Any] = {}
+        if envelope_path.exists():
+            try:
+                envelope = json.loads(envelope_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                envelope = {}
+        self.relay_write_json({
+            "TransferId": transfer_id,
+            "SenderDeviceId": str(state.get("SenderDeviceId", "")),
+            "TargetDeviceIds": list(state.get("TargetDeviceIds") or []),
+            "Mode": str(state.get("Mode", "")),
+            "TotalBytes": int(state.get("TotalBytes", 0)),
+            "CreatedUnixMs": int(state.get("CreatedUnixMs", 0)),
+            "ExpiresUnixMs": int(state.get("ExpiresUnixMs", 0)),
+            "Acks": dict(state.get("Acks") or {}),
+            "Envelope": envelope,
+        })
+
+    def relay_chunk(self, transfer_id: str, entry_text: str, index_text: str) -> None:
+        transfer_id = validated_relay_transfer_id(transfer_id)
+        entry_index = validated_relay_chunk_index(entry_text)
+        chunk_index = validated_relay_chunk_index(index_text)
+        limits = relay_limits(self.settings)
+        state = relay_load_state(self.settings, transfer_id)
+        if not state:
+            self.relay_write_error(404, "Unknown relay transfer")
+            return
+        sender = str(state.get("SenderDeviceId", ""))
+        targets = [str(item) for item in state.get("TargetDeviceIds") or []]
+        path = relay_chunk_path(self.settings, transfer_id, entry_index, chunk_index)
+        if self.command in {"GET", "HEAD"}:
+            device = validated_relay_device_id(relay_query_value(parse_qs(urlparse(self.path).query), "device_id"))
+            if device not in targets and device != sender:
+                self.relay_write_error(403, "This device cannot read this transfer")
+                return
+            if not path.exists():
+                self.relay_write_error(404, "Unknown relay chunk")
+                return
+            length = path.stat().st_size
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(length))
+            self.send_header("X-Paxclip-Relay-Chunk", f"{entry_index}/{chunk_index}")
+            self.end_headers()
+            sent = 0
+            if self.command != "HEAD":
+                with path.open("rb") as f:
+                    while True:
+                        block = f.read(64 * 1024)
+                        if not block:
+                            break
+                        self.wfile.write(block)
+                        sent += len(block)
+            self.record(200, bytes_sent=sent)
+            return
+        device = validated_relay_device_id(self.headers.get("X-Paxclip-Device", ""))
+        if device != sender:
+            self.relay_write_error(403, "Only the sender can store chunks")
+            return
+        raw_length = self.headers.get("Content-Length", "").strip()
+        try:
+            length = int(raw_length)
+        except ValueError:
+            raise ValueError("A valid Content-Length header is required.") from None
+        if length < 0:
+            raise ValueError("Content-Length cannot be negative.")
+        if length > limits["MaxChunkBytes"]:
+            self.relay_write_error(413, "Chunk exceeds the configured relay chunk size")
+            return
+        data = self.rfile.read(length)
+        if len(data) != length:
+            raise ValueError("Request body ended before Content-Length bytes were received.")
+        digest = hashlib.sha256(data).hexdigest()
+        with self.server.relay_lock:  # type: ignore[attr-defined]
+            state = relay_load_state(self.settings, transfer_id)
+            if not state:
+                self.relay_write_error(404, "Unknown relay transfer")
+                return
+            if path.exists() and path.stat().st_size == length:
+                existing = hashlib.sha256(path.read_bytes()).hexdigest()
+                if existing == digest:
+                    self.relay_write_json({
+                        "Chunk": f"{entry_index}/{chunk_index}",
+                        "Length": length,
+                        "Sha256": digest,
+                        "Unchanged": True,
+                    })
+                    return
+            used = relay_usage_bytes(self.settings)
+            previous = path.stat().st_size if path.exists() else 0
+            if used - previous + length > limits["MaxTotalBytes"]:
+                relay_sweep_transfers(self.settings)
+                used = relay_usage_bytes(self.settings)
+                previous = path.stat().st_size if path.exists() else 0
+                if used - previous + length > limits["MaxTotalBytes"]:
+                    self.relay_write_error(507, "The relay quota is full")
+                    return
+            make_private_dir(path.parent)
+            tmp = path.with_suffix(path.suffix + ".tmp")
+            tmp.write_bytes(data)
+            make_private_file(tmp)
+            tmp.replace(path)
+            make_private_file(path)
+        self.relay_write_json({
+            "Chunk": f"{entry_index}/{chunk_index}",
+            "Length": length,
+            "Sha256": digest,
+            "Unchanged": False,
+        })
+
+    def relay_transfer_action(self, transfer_id: str, action: str) -> None:
+        transfer_id = validated_relay_transfer_id(transfer_id)
+        limits = relay_limits(self.settings)
+        body = self.read_json_body(min(limits["MaxEnvelopeBytes"], 4096))
+        if body is None:
+            return
+        state = relay_load_state(self.settings, transfer_id)
+        if not state:
+            self.relay_write_error(404, "Unknown relay transfer")
+            return
+        sender = str(state.get("SenderDeviceId", ""))
+        targets = [str(item) for item in state.get("TargetDeviceIds") or []]
+        device = validated_relay_device_id(str(body.get("device_id", "")))
+        if action == "pull":
+            if device not in targets:
+                self.relay_write_error(403, "Only a target device can request a pull")
+                return
+            with self.server.relay_lock:  # type: ignore[attr-defined]
+                state = relay_load_state(self.settings, transfer_id)
+                if not state:
+                    self.relay_write_error(404, "Unknown relay transfer")
+                    return
+                pulls = list(state.get("PullRequests") or [])
+                if device not in pulls:
+                    pulls.append(device)
+                    state["PullRequests"] = pulls
+                    relay_save_state(self.settings, transfer_id, state)
+                    relay_append_event(self.settings, {
+                        "Kind": "pull_requested",
+                        "TransferId": transfer_id,
+                        "SenderDeviceId": sender,
+                        "DeviceId": device,
+                        "Recipients": [sender],
+                    })
+            self.relay_write_json({"TransferId": transfer_id, "Queued": True})
+            return
+        status_value = str(body.get("status", ""))
+        if status_value not in RELAY_ACK_STATUSES:
+            raise ValueError("status must be completed, declined or cancelled.")
+        if device not in targets and device != sender:
+            self.relay_write_error(403, "This device cannot acknowledge this transfer")
+            return
+        cleared = False
+        with self.server.relay_lock:  # type: ignore[attr-defined]
+            state = relay_load_state(self.settings, transfer_id)
+            if not state:
+                self.relay_write_json({"TransferId": transfer_id, "Cleared": True})
+                return
+            acks = dict(state.get("Acks") or {})
+            acks[device] = status_value
+            state["Acks"] = acks
+            relay_save_state(self.settings, transfer_id, state)
+            recipients = [item for item in [sender] + targets if item]
+            relay_append_event(self.settings, {
+                "Kind": "ack",
+                "TransferId": transfer_id,
+                "SenderDeviceId": sender,
+                "DeviceId": device,
+                "Status": status_value,
+                "Recipients": recipients,
+            })
+            every_target_done = all(
+                str(acks.get(target, "")) in RELAY_ACK_STATUSES for target in targets
+            )
+            if every_target_done or status_value == "cancelled":
+                cleared = relay_purge_transfer(self.settings, transfer_id)
+                relay_append_event(self.settings, {
+                    "Kind": "cleared",
+                    "TransferId": transfer_id,
+                    "SenderDeviceId": sender,
+                    "Recipients": recipients,
+                    "Reason": "acknowledged",
+                })
+        self.relay_write_json({"TransferId": transfer_id, "Cleared": cleared})
+
+    def relay_create_pairing(self) -> None:
+        limits = relay_limits(self.settings)
+        body = self.read_json_body(4096)
+        if body is None:
+            return
+        device = validated_relay_device_id(str(body.get("device_id", "")))
+        pin = validated_relay_cert_pin(str(body.get("cert_pin", "")))
+        name = str(body.get("device_name", "")).strip()[:64]
+        public_key = validated_relay_base64(body.get("public_key_b64", ""), "public_key_b64", 256)
+        ttl_minutes = max(1, min(int(body.get("ttl_minutes", 10) or 10), 60))
+        token = random_token()
+        created = now_ms()
+        record = {
+            "Version": 1,
+            "PairToken": token,
+            "CreatedUnixMs": created,
+            "ExpiresUnixMs": created + ttl_minutes * 60 * 1000,
+            "ServerHint": str(self.settings.get("AdvertiseUrl") or client_server_address(self.settings)),
+            "Owner": {"device_id": device, "device_name": name, "cert_pin": pin, "public_key_b64": public_key},
+            "Claim": {},
+        }
+        with self.server.relay_lock:  # type: ignore[attr-defined]
+            relay_save_pairing(self.settings, token, record)
+        self.relay_write_json(relay_public_pairing(record))
+
+    def relay_pairing(self, token: str) -> None:
+        record = relay_load_pairing(self.settings, token)
+        if not record or int(record.get("ExpiresUnixMs", 0)) <= now_ms():
+            self.relay_write_error(404, "This pairing token has expired")
+            return
+        if self.command == "GET":
+            self.relay_write_json(relay_public_pairing(record))
+            return
+        body = self.read_json_body(4096)
+        if body is None:
+            return
+        device = validated_relay_device_id(str(body.get("device_id", "")))
+        existing = dict(record.get("Claim") or {})
+        if existing and str(existing.get("device_id", "")) != device:
+            self.relay_write_error(409, "This pairing token was already claimed")
+            return
+        pin = validated_relay_cert_pin(str(body.get("cert_pin", "")))
+        name = str(body.get("device_name", "")).strip()[:64]
+        public_key = validated_relay_base64(body.get("public_key_b64", ""), "public_key_b64", 256)
+        proof = str(body.get("proof", "")).strip()
+        if len(proof) > 512:
+            raise ValueError("proof is too long.")
+        claim = {"device_id": device, "device_name": name, "cert_pin": pin, "public_key_b64": public_key, "proof": proof}
+        if existing.get("proof") != proof:
+            with self.server.relay_lock:  # type: ignore[attr-defined]
+                record["Claim"] = claim
+                relay_save_pairing(self.settings, token, record)
+        self.relay_write_json(relay_public_pairing(record))
 
     def write_json(self, value: Dict[str, Any]) -> None:
         data = json.dumps(value, indent=2, sort_keys=True).encode("utf-8")

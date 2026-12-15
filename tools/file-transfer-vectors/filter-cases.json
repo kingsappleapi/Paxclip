@@ -1,0 +1,411 @@
+{
+    "protocol":  "file-transfer/3",
+    "scope":  "Pre-transfer filter and size policy (ADR section 3.6)",
+    "rule_order":  [
+                       "folder",
+                       "reparse_point",
+                       "device_file",
+                       "hidden",
+                       "system",
+                       "excluded_directory",
+                       "source_app",
+                       "blocked_extension",
+                       "size_or_type"
+                   ],
+    "reason_source":  "These reason codes are the only spellings; clients must not invent synonyms.",
+    "defaults":  {
+                     "auto_cache_mode":  "small",
+                     "auto_cache_max_bytes":  20971520,
+                     "skip_hidden":  true,
+                     "skip_system":  true,
+                     "blocked_extensions":  [
+                                                ".key",
+                                                ".pem",
+                                                ".p12",
+                                                ".pfx",
+                                                ".kdbx",
+                                                ".env",
+                                                ".ppk",
+                                                ".ovpn",
+                                                ".tmp"
+                                            ],
+                     "auto_cache_kinds":  [
+                                              "document",
+                                              "image",
+                                              "audio"
+                                          ],
+                     "excluded_directories":  [
+                                                  "C:\\Users\\test\\.ssh"
+                                              ],
+                     "excluded_applications":  [
+                                                   "KeePassXC"
+                                               ]
+                 },
+    "batch_rule":  "One file over the threshold, or a whole selection over it, moves every file of the batch to on_demand.",
+    "batches":  [
+                    {
+                        "name":  "two-small-files-stay-auto",
+                        "files":  [
+                                      2097152,
+                                      4194304
+                                  ],
+                        "expect_mode":  "auto_cache"
+                    },
+                    {
+                        "name":  "batch-total-over-threshold-waits",
+                        "files":  [
+                                      20971520,
+                                      20971520
+                                  ],
+                        "expect_mode":  "on_demand"
+                    },
+                    {
+                        "name":  "one-large-file-moves-the-batch",
+                        "files":  [
+                                      1024,
+                                      20971521
+                                  ],
+                        "expect_mode":  "on_demand"
+                    }
+                ],
+    "cases":  [
+                  {
+                      "rules":  "defaults",
+                      "cases":  [
+                                    {
+                                        "name":  "folder-is-never-automatic",
+                                        "input":  {
+                                                      "name":  "Photos",
+                                                      "is_directory":  true,
+                                                      "reparse_point":  false,
+                                                      "device_file":  false,
+                                                      "hidden":  false,
+                                                      "system":  false,
+                                                      "size":  0,
+                                                      "application":  "explorer.exe",
+                                                      "full_path":  "C:\\Work\\Photos"
+                                                  },
+                                        "expect":  {
+                                                       "skipped":  true,
+                                                       "mode":  "",
+                                                       "reason":  "skip_folder"
+                                                   }
+                                    },
+                                    {
+                                        "name":  "junction-is-never-followed",
+                                        "input":  {
+                                                      "name":  "link",
+                                                      "is_directory":  false,
+                                                      "reparse_point":  true,
+                                                      "device_file":  false,
+                                                      "hidden":  false,
+                                                      "system":  false,
+                                                      "size":  1024,
+                                                      "application":  "explorer.exe",
+                                                      "full_path":  "C:\\Work\\link"
+                                                  },
+                                        "expect":  {
+                                                       "skipped":  true,
+                                                       "mode":  "",
+                                                       "reason":  "skip_reparse"
+                                                   }
+                                    },
+                                    {
+                                        "name":  "device-file-is-refused",
+                                        "input":  {
+                                                      "name":  "nul",
+                                                      "is_directory":  false,
+                                                      "reparse_point":  false,
+                                                      "device_file":  true,
+                                                      "hidden":  false,
+                                                      "system":  false,
+                                                      "size":  0,
+                                                      "application":  "explorer.exe",
+                                                      "full_path":  "C:\\Work\\nul"
+                                                  },
+                                        "expect":  {
+                                                       "skipped":  true,
+                                                       "mode":  "",
+                                                       "reason":  "skip_special"
+                                                   }
+                                    },
+                                    {
+                                        "name":  "hidden-file-is-skipped-first",
+                                        "input":  {
+                                                      "name":  "private.pem",
+                                                      "is_directory":  false,
+                                                      "reparse_point":  false,
+                                                      "device_file":  false,
+                                                      "hidden":  true,
+                                                      "system":  false,
+                                                      "size":  209715200,
+                                                      "application":  "explorer.exe",
+                                                      "full_path":  "C:\\Work\\private.pem"
+                                                  },
+                                        "expect":  {
+                                                       "skipped":  true,
+                                                       "mode":  "",
+                                                       "reason":  "skip_hidden"
+                                                   }
+                                    },
+                                    {
+                                        "name":  "system-file-is-skipped",
+                                        "input":  {
+                                                      "name":  "boot.ini",
+                                                      "is_directory":  false,
+                                                      "reparse_point":  false,
+                                                      "device_file":  false,
+                                                      "hidden":  false,
+                                                      "system":  true,
+                                                      "size":  512,
+                                                      "application":  "explorer.exe",
+                                                      "full_path":  "C:\\boot.ini"
+                                                  },
+                                        "expect":  {
+                                                       "skipped":  true,
+                                                       "mode":  "",
+                                                       "reason":  "skip_system"
+                                                   }
+                                    },
+                                    {
+                                        "name":  "excluded-folder-wins-over-size",
+                                        "input":  {
+                                                      "name":  "id_rsa",
+                                                      "is_directory":  false,
+                                                      "reparse_point":  false,
+                                                      "device_file":  false,
+                                                      "hidden":  false,
+                                                      "system":  false,
+                                                      "size":  1024,
+                                                      "application":  "explorer.exe",
+                                                      "full_path":  "C:\\Users\\test\\.ssh\\id_rsa"
+                                                  },
+                                        "expect":  {
+                                                       "skipped":  true,
+                                                       "mode":  "",
+                                                       "reason":  "skip_excluded_directory"
+                                                   }
+                                    },
+                                    {
+                                        "name":  "ignored-app-keeps-the-copy-local",
+                                        "input":  {
+                                                      "name":  "vault.kdbx",
+                                                      "is_directory":  false,
+                                                      "reparse_point":  false,
+                                                      "device_file":  false,
+                                                      "hidden":  false,
+                                                      "system":  false,
+                                                      "size":  8192,
+                                                      "application":  "KeePassXC.exe",
+                                                      "full_path":  "C:\\Work\\vault.kdbx"
+                                                  },
+                                        "expect":  {
+                                                       "skipped":  true,
+                                                       "mode":  "",
+                                                       "reason":  "skip_source_app"
+                                                   }
+                                    },
+                                    {
+                                        "name":  "blocked-extension-is-refused",
+                                        "input":  {
+                                                      "name":  "server.pem",
+                                                      "is_directory":  false,
+                                                      "reparse_point":  false,
+                                                      "device_file":  false,
+                                                      "hidden":  false,
+                                                      "system":  false,
+                                                      "size":  4096,
+                                                      "application":  "explorer.exe",
+                                                      "full_path":  "C:\\Work\\server.pem"
+                                                  },
+                                        "expect":  {
+                                                       "skipped":  true,
+                                                       "mode":  "",
+                                                       "reason":  "skip_extension"
+                                                   }
+                                    },
+                                    {
+                                        "name":  "blocked-extension-is-case-insensitive",
+                                        "input":  {
+                                                      "name":  "Server.PEM",
+                                                      "is_directory":  false,
+                                                      "reparse_point":  false,
+                                                      "device_file":  false,
+                                                      "hidden":  false,
+                                                      "system":  false,
+                                                      "size":  4096,
+                                                      "application":  "explorer.exe",
+                                                      "full_path":  "C:\\Work\\Server.PEM"
+                                                  },
+                                        "expect":  {
+                                                       "skipped":  true,
+                                                       "mode":  "",
+                                                       "reason":  "skip_extension"
+                                                   }
+                                    },
+                                    {
+                                        "name":  "small-file-is-cached",
+                                        "input":  {
+                                                      "name":  "report.pdf",
+                                                      "is_directory":  false,
+                                                      "reparse_point":  false,
+                                                      "device_file":  false,
+                                                      "hidden":  false,
+                                                      "system":  false,
+                                                      "size":  5242880,
+                                                      "application":  "explorer.exe",
+                                                      "full_path":  "C:\\Work\\report.pdf"
+                                                  },
+                                        "expect":  {
+                                                       "skipped":  false,
+                                                       "mode":  "auto_cache",
+                                                       "reason":  "auto_cache_small"
+                                                   }
+                                    },
+                                    {
+                                        "name":  "threshold-is-inclusive",
+                                        "input":  {
+                                                      "name":  "clip.mp4",
+                                                      "is_directory":  false,
+                                                      "reparse_point":  false,
+                                                      "device_file":  false,
+                                                      "hidden":  false,
+                                                      "system":  false,
+                                                      "size":  20971520,
+                                                      "application":  "explorer.exe",
+                                                      "full_path":  "C:\\Work\\clip.mp4"
+                                                  },
+                                        "expect":  {
+                                                       "skipped":  false,
+                                                       "mode":  "auto_cache",
+                                                       "reason":  "auto_cache_small"
+                                                   }
+                                    },
+                                    {
+                                        "name":  "one-byte-over-the-threshold-waits",
+                                        "input":  {
+                                                      "name":  "clip.mp4",
+                                                      "is_directory":  false,
+                                                      "reparse_point":  false,
+                                                      "device_file":  false,
+                                                      "hidden":  false,
+                                                      "system":  false,
+                                                      "size":  20971521,
+                                                      "application":  "explorer.exe",
+                                                      "full_path":  "C:\\Work\\clip.mp4"
+                                                  },
+                                        "expect":  {
+                                                       "skipped":  false,
+                                                       "mode":  "on_demand",
+                                                       "reason":  "on_demand_large"
+                                                   }
+                                    },
+                                    {
+                                        "name":  "empty-file-is-cached",
+                                        "input":  {
+                                                      "name":  "notes.txt",
+                                                      "is_directory":  false,
+                                                      "reparse_point":  false,
+                                                      "device_file":  false,
+                                                      "hidden":  false,
+                                                      "system":  false,
+                                                      "size":  0,
+                                                      "application":  "explorer.exe",
+                                                      "full_path":  "C:\\Work\\notes.txt"
+                                                  },
+                                        "expect":  {
+                                                       "skipped":  false,
+                                                       "mode":  "auto_cache",
+                                                       "reason":  "auto_cache_small"
+                                                   }
+                                    }
+                                ]
+                  },
+                  {
+                      "rules":  "types",
+                      "cases":  [
+                                    {
+                                        "name":  "types-mode-caches-a-document",
+                                        "input":  {
+                                                      "name":  "contract.pdf",
+                                                      "is_directory":  false,
+                                                      "reparse_point":  false,
+                                                      "device_file":  false,
+                                                      "hidden":  false,
+                                                      "system":  false,
+                                                      "size":  1024,
+                                                      "application":  "explorer.exe",
+                                                      "full_path":  "C:\\Work\\contract.pdf"
+                                                  },
+                                        "expect":  {
+                                                       "skipped":  false,
+                                                       "mode":  "auto_cache",
+                                                       "reason":  "auto_cache_type"
+                                                   }
+                                    },
+                                    {
+                                        "name":  "types-mode-waits-for-an-archive",
+                                        "input":  {
+                                                      "name":  "backup.zip",
+                                                      "is_directory":  false,
+                                                      "reparse_point":  false,
+                                                      "device_file":  false,
+                                                      "hidden":  false,
+                                                      "system":  false,
+                                                      "size":  1024,
+                                                      "application":  "explorer.exe",
+                                                      "full_path":  "C:\\Work\\backup.zip"
+                                                  },
+                                        "expect":  {
+                                                       "skipped":  false,
+                                                       "mode":  "on_demand",
+                                                       "reason":  "on_demand_type"
+                                                   }
+                                    },
+                                    {
+                                        "name":  "types-mode-waits-for-a-video",
+                                        "input":  {
+                                                      "name":  "movie.mkv",
+                                                      "is_directory":  false,
+                                                      "reparse_point":  false,
+                                                      "device_file":  false,
+                                                      "hidden":  false,
+                                                      "system":  false,
+                                                      "size":  1024,
+                                                      "application":  "explorer.exe",
+                                                      "full_path":  "C:\\Work\\movie.mkv"
+                                                  },
+                                        "expect":  {
+                                                       "skipped":  false,
+                                                       "mode":  "on_demand",
+                                                       "reason":  "on_demand_type"
+                                                   }
+                                    }
+                                ]
+                  },
+                  {
+                      "rules":  "off",
+                      "cases":  [
+                                    {
+                                        "name":  "off-mode-waits-for-every-file",
+                                        "input":  {
+                                                      "name":  "notes.txt",
+                                                      "is_directory":  false,
+                                                      "reparse_point":  false,
+                                                      "device_file":  false,
+                                                      "hidden":  false,
+                                                      "system":  false,
+                                                      "size":  16,
+                                                      "application":  "explorer.exe",
+                                                      "full_path":  "C:\\Work\\notes.txt"
+                                                  },
+                                        "expect":  {
+                                                       "skipped":  false,
+                                                       "mode":  "on_demand",
+                                                       "reason":  "on_demand_policy_off"
+                                                   }
+                                    }
+                                ]
+                  }
+              ]
+}

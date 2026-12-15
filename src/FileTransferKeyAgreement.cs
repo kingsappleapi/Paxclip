@@ -46,6 +46,26 @@ namespace Clipman
         public byte[] DeriveSharedSecret(byte[] peerPoint)
         {
             ThrowIfDisposed();
+            using (var key = ImportPeerKey(peerPoint))
+            using (var peer = new ECDiffieHellmanCng(key))
+            {
+                return exchange.DeriveKeyMaterial(peer.PublicKey);
+            }
+        }
+
+        public byte[] DerivePairingKey(byte[] peerPoint)
+        {
+            ThrowIfDisposed();
+            using (var key = ImportPeerKey(peerPoint))
+            using (var peer = new ECDiffieHellmanCng(key))
+            {
+                return exchange.DeriveKeyFromHash(peer.PublicKey, HashAlgorithmName.SHA256, null,
+                    System.Text.Encoding.UTF8.GetBytes("clipman-pair/1"));
+            }
+        }
+
+        private static CngKey ImportPeerKey(byte[] peerPoint)
+        {
             if (peerPoint == null || peerPoint.Length != PointSize || peerPoint[0] != 0x04)
             {
                 throw new InvalidDataException("The pairing key from the other device is not a P-256 public key.");
@@ -56,11 +76,7 @@ namespace Clipman
             BitConverter.GetBytes(keySize).CopyTo(blob, 4);
             Buffer.BlockCopy(peerPoint, 1, blob, 8, keySize);
             Buffer.BlockCopy(peerPoint, 1 + keySize, blob, 8 + keySize, keySize);
-            using (var key = CngKey.Import(blob, CngKeyBlobFormat.EccPublicBlob))
-            using (var peer = new ECDiffieHellmanCng(key))
-            {
-                return exchange.DeriveKeyMaterial(peer.PublicKey);
-            }
+            return CngKey.Import(blob, CngKeyBlobFormat.EccPublicBlob);
         }
 
         private void ThrowIfDisposed()

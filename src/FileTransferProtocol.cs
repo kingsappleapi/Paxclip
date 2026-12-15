@@ -16,6 +16,18 @@ namespace Clipman
         /// <see cref="FileTransferFrames"/> 21-25 belong to this protocol (ADR-013).
         /// </summary>
         public const string ProtocolIdV2 = "file-transfer/2";
+        /// <summary>
+        /// Cross-device file clipboard. v3 only carries the metadata-first announcement and the
+        /// on-demand pull session; the plain push path keeps its v1 wire shape until every client
+        /// speaks v3 (docs/file-transfer/12-file-transfer-3-contract-freeze.md).
+        /// </summary>
+        public const string ProtocolIdV3 = "file-transfer/3";
+        public const string CapabilityMetadataFirst = "metadata-first";
+        public const string CapabilityOnDemandPull = "on-demand-pull";
+        public const string CapabilityMultiFileClip = "multi-file-clip";
+        public const string CapabilityRollingDigest = "rolling-digest";
+        /// <summary>Most chunks one CHUNK_REQUEST may ask for, so a reply stays inside a sane buffer.</summary>
+        public const int PullRequestMaximumChunks = 64;
         public const int DefaultChunkSize = 4 * 1024 * 1024;
         public const int MinimumChunkSize = 64 * 1024;
         public const int MaximumChunkSize = 4 * 1024 * 1024;
@@ -69,6 +81,16 @@ namespace Clipman
         public static string[] Capabilities()
         {
             return new[] { CapabilityOffer, CapabilityDirectSave, CapabilityStreamManifest };
+        }
+
+        /// <summary>Capabilities a v3 greeting announces, in the frozen order.</summary>
+        public static string[] CapabilitiesV3()
+        {
+            return new[]
+            {
+                CapabilityMetadataFirst, CapabilityOnDemandPull, CapabilityMultiFileClip,
+                CapabilityRollingDigest
+            };
         }
 
         public const string ServiceType = "_clipman-file._tcp";

@@ -1280,7 +1280,19 @@ namespace Clipman
                 FileTransferCacheMaxBytes = current.FileTransferCacheMaxBytes,
                 FileTransferRetentionHours = current.FileTransferRetentionHours,
                 FileTransferMaxConcurrentTransfers = current.FileTransferMaxConcurrentTransfers,
-                FileTransferListenPort = current.FileTransferListenPort
+                FileTransferListenPort = current.FileTransferListenPort,
+                FileTransferConfigVersion = current.FileTransferConfigVersion,
+                FileTransferPublishToClipboard = current.FileTransferPublishToClipboard,
+                FileTransferAutoCacheMode = current.FileTransferAutoCacheMode,
+                FileTransferAutoCacheMaxBytes = current.FileTransferAutoCacheMaxBytes,
+                FileTransferSkipHiddenFiles = current.FileTransferSkipHiddenFiles,
+                FileTransferSkipSystemFiles = current.FileTransferSkipSystemFiles,
+                FileTransferBlockedExtensions = current.FileTransferBlockedExtensions == null
+                    ? new List<string>() : new List<string>(current.FileTransferBlockedExtensions),
+                FileTransferExcludedDirectories = current.FileTransferExcludedDirectories == null
+                    ? new List<string>() : new List<string>(current.FileTransferExcludedDirectories),
+                FileTransferRelayEnabled = current.FileTransferRelayEnabled,
+                FileTransferRelayTtlHours = current.FileTransferRelayTtlHours
             };
         }
 

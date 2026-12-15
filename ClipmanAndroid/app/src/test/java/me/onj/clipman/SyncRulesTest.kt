@@ -431,7 +431,9 @@ class SyncRulesTest {
         val original = requireNotNull(SyncRuleEngine.parse(specExample))
         val encoded = SyncRuleEngine.serialize(original)
 
-        assertTrue(encoded.contains("\"Paxclip\":\"sync-rules\""))
+        // The wire field is "Clipman" for every client (sync-rules-spec.md section 4); the rename to
+        // Paxclip changed product names, not this document key.
+        assertTrue(encoded.contains("\"Clipman\":\"sync-rules\""))
         assertTrue(encoded.contains("\"SourceDevices\""))
         assertEquals(original, SyncRuleEngine.parse(encoded))
     }

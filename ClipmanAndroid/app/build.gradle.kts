@@ -82,3 +82,13 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+// The file-transfer unit tests read the shared vectors in tools/file-transfer-vectors, which is the
+// single source of truth for every client. The tests take the repository root from this variable so a
+// plain `./gradlew test` works without a per-agent setup.
+tasks.withType<Test>().configureEach {
+    environment("CLIPMAN_REPO_ROOT", rootProject.projectDir.parentFile.absolutePath)
+    // English assertions stay deterministic on machines whose default locale is Chinese.
+    systemProperty("user.language", "en")
+    systemProperty("user.country", "US")
+}

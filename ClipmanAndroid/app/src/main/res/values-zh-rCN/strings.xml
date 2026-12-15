@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_clip_short_label">快速剪贴</string>
+    <string name="file_transfer_short_label">跨设备文件</string>
+    <string name="file_transfer_long_label">其他 Paxclip 设备发布的文件</string>
+    <string name="quick_clip_long_label">创建快速剪贴</string>
+</resources>

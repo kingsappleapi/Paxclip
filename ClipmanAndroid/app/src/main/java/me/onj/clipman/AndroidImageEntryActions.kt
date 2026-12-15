@@ -19,8 +19,8 @@ import java.util.UUID
 data class SavedImageResult(val uri: Uri, val displayName: String)
 
 internal object AndroidImageEntryActionPolicy {
-    const val saveToPhotosLabel = "Save to Photos"
-    const val shareLabel = "Share"
+    val saveToPhotosLabel: String get() = Localization.t("Save to Photos")
+    val shareLabel: String get() = Localization.t("Share")
     private val genericImageName = Regex("(?i)^(?:clipboard|clipman|clipvault)[ _-]*image(?:[ _-]*\\d+)?\\.(?:png|jpe?g)$")
     private val unsafeFilenameCharacters = Regex("[^A-Za-z0-9._ -]")
 
@@ -43,11 +43,11 @@ internal object AndroidImageEntryActionPolicy {
 
     fun validateImage(image: EmbeddedImageData) {
         require(image.mimeType == "image/png" || image.mimeType == "image/jpeg") {
-            "Only embedded PNG and JPEG images can be exported."
+            Localization.t("Only embedded PNG and JPEG images can be exported.")
         }
         val inspected = EncodedImageInspector.inspect(image.bytes)
         require(inspected != null && inspected.mimeType == image.mimeType) {
-            "The stored image data is invalid."
+            Localization.t("The stored image data is invalid.")
         }
     }
 }
@@ -73,12 +73,12 @@ object AndroidImageEntryActions {
             }
         }
         val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            ?: throw ImageClipboardException("Android could not create the image in Photos.")
+            ?: throw ImageClipboardException(Localization.t("Android could not create the image in Photos."))
         try {
             resolver.openOutputStream(uri, "w")?.use { output ->
                 output.write(image.bytes)
                 output.flush()
-            } ?: throw ImageClipboardException("Android could not write the image to Photos.")
+            } ?: throw ImageClipboardException(Localization.t("Android could not write the image to Photos."))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 resolver.update(uri, ContentValues().apply {
                     put(MediaStore.Images.Media.IS_PENDING, 0)
@@ -100,12 +100,12 @@ object AndroidImageEntryActions {
         AndroidImageEntryActionPolicy.validateImage(image)
         val displayName = AndroidImageEntryActionPolicy.exportFilename(image, sourceDevice, createdUnixMs)
         val root = File(context.cacheDir, "shared-images")
-        check(root.exists() || root.mkdirs()) { "Could not prepare the image for sharing." }
+        check(root.exists() || root.mkdirs()) { Localization.t("Could not prepare the image for sharing.") }
         val cutoff = System.currentTimeMillis() - shareRetentionMs
         root.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.deleteRecursively() }
 
         val directory = File(root, UUID.randomUUID().toString())
-        check(directory.mkdir()) { "Could not prepare the image for sharing." }
+        check(directory.mkdir()) { Localization.t("Could not prepare the image for sharing.") }
         val file = File(directory, displayName)
         try {
             file.writeBytes(image.bytes)
@@ -116,7 +116,7 @@ object AndroidImageEntryActions {
                 clipData = ClipData.newUri(context.contentResolver, "Paxclip image", uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            return Intent.createChooser(send, "Share image").apply {
+            return Intent.createChooser(send, Localization.t("Share image")).apply {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         } catch (error: Throwable) {

@@ -1,6 +1,6 @@
 # 界面多语言（简体中文）
 
-本次为 Windows 与 Linux 客户端接入了界面本地化，并附带完整的简体中文语言包；macOS / iOS 复用同一语言包接入，Android 尚未接入。
+本次为 Windows 与 Linux 客户端接入了界面本地化，并附带完整的简体中文语言包；macOS / iOS / Android 复用同一语言包接入。
 
 ---
 
@@ -83,11 +83,12 @@ Localization.Text(label, "Cache folder:");   // 显示中文，同时记住英�
 | 所有对话框（配对、设备、传输历史、删除确认、密码、搜索、导出等） | ✅ |
 | 全部 MessageBox 正文与标题（74 处调用） | ✅ |
 | 文件传输的状态与错误提示 | ✅ |
-| 品牌名（Clipman）、单位（GB） | 保留原文 |
+| Android 界面（主界面、设置、快速剪贴、跨设备文件、通知与分享入口） | ✅ |
+| 品牌名（Clipman / Paxclip）、单位（GB） | 保留原文 |
 | 历史「详细信息」面板的字段名 | 保留英文（它们是 F1 帮助的查找键） |
 | 更新/诊断日志 | 保留英文（面向维护者） |
 
-当前语言包共 1,874 条（数字随开发演进，以审计输出为准）。用 `python tools/check-localization.py` 审计覆盖率（同时扫描 Windows / macOS / iOS 三端源码，`--only` 可按平台过滤）；`--strict` 在缺失时返回非零退出码，并额外校验译文的占位符与 `Localizable.strings` 生成目录的新旧。
+当前语言包共 2,484 条（数字随开发演进，以审计输出为准）。用 `python tools/check-localization.py` 审计覆盖率（同时扫描 Windows / macOS / iOS / Android 四端源码，`--only` 可按平台过滤，例如 `--only android`）；`--strict` 在缺失时返回非零退出码，并额外校验译文的占位符与 Apple / Android 生成目录的新旧。
 
 ## 4.1 macOS / iOS 接入方式
 
@@ -96,6 +97,19 @@ Apple 两端不读取 `locales/*.json`，而是通过 `NSLocalizedString` / `Str
 `zh-CN` 会映射为 Apple 标准语言码 `zh-Hans`）解析。两端各自提供 `Localization.t` / `Localization.format`
 包装层，供枚举标签、状态消息等运行时拼接文案使用；macOS 端还通过 `Localization.englishKey(for:)`
 做翻译后的英文键反查，保证 F1 上下文帮助依然命中。界面语言跟随系统，不提供运行时热切换。
+
+## 4.2 Android 接入方式
+
+Android 运行时读不到仓库里的 `locales/*.json`，因此通过 `tools/build-android-localizations.py` 把共享语言包
+编译成 Kotlin 目录 `ClipmanAndroid/app/src/main/java/me/onj/clipman/LocalizationCatalog.kt`（`ANDROID_CATALOGS`），
+界面文案统一走 `Localization.t("English sentence")` / `Localization.format("... {0} ...", arg)`。
+
+- 新增或修改安卓文案：先改 Kotlin 源码，把缺失的英文原句追加到 `locales/zh-CN.json`，再执行
+  `python tools/build-android-localizations.py catalog` 重新生成目录；
+- 常用命令：`scan`（统计代码里的本地化键）、`missing`（列出语言包中缺失的键）、`catalog`（生成目录）；
+- 界面语言跟随系统：简体中文（`zh-CN`、`zh-Hans`、`zh-SG`）使用中文，繁体中文（`zh-Hant`、`zh-TW`、`zh-HK`、`zh-MO`）及其他语言保持英文；
+- `res/values/strings.xml` 与 `res/values-zh-rCN/strings.xml` 只保留启动器/通知等少量系统资源文案，审计脚本会核对两边资源名一致；
+- 单元测试通过 `Localization.installLookup` 固定翻译表，Gradle 测试任务显式设置 `user.language=en`，避免中文系统上英文断言失效。
 
 ## 5. 新增一种语言
 
@@ -107,7 +121,16 @@ Apple 两端不读取 `locales/*.json`，而是通过 `NSLocalizedString` / `Str
    ```
    并在 `SettingsStore.Normalize` 与 `Localization.ResolveLanguage` 里接受该代码。
 4. 保留占位符 `{0}`、`{1}` 与转义 `\r\n`、`\t` 不动。
-5. 跑测试：`powershell -ExecutionPolicy Bypass -File tests/Run-WindowsRegressionTests.ps1`。
+5. 生成各平台目录：`python tools/build-apple-localizations.py` 与 `python tools/build-android-localizations.py catalog`；Android 还需在 `Localization.resolveLanguage` 中接受新语言代码。
+6. 跑测试：Windows 执行 `powershell -ExecutionPolicy Bypass -File tests/Run-WindowsRegressionTests.ps1`；Android 在 `ClipmanAndroid` 目录执行 Gradle `testDebugUnitTest`。
+
+## 5.1 M1.1 新增文案与单位例外
+
+M1.1 新增的 80 条英文句子（跨设备文件列表、过滤设置、七种状态说明、交付提示）已全部进入
+`locales/zh-CN.json`；`tools/check-localization.py --strict` 仍为 0 缺失。
+
+单位不翻译：`GB`、`MB`、`KB` 三条被 `check-localization.py` 的 `IGNORED` 放行（与 `GB` 原先的处理一致），
+带占位符的 `"{0} MB"` 一类句子照常登记译文，值保持单位原样。
 
 ## 6. 已知限制
 
@@ -116,7 +139,9 @@ Apple 两端不读取 `locales/*.json`，而是通过 `NSLocalizedString` / `Str
   System language / English / 简体中文，切换后菜单、偏好页和文件传输窗口即时刷新；
   GTK 专用字符串（菜单助记符、首选项标签、文件传输文案）已追加到 `zh-CN.json`，
   构建时由 `build.sh` 复制到 `locales/` 目录。
-- Android 仍是纯英文。
+- Android 已接入共享语言包：Compose 界面、设置、文件传输（收件箱、配对、通知渠道、前台服务）与快捷方式/Manifest 标签均已支持简体中文；
+  文案走 `Localization.t/format` 和生成的 `LocalizationCatalog.kt`，审计脚本已扫描 Android 并核对目录项与 `strings.xml` 资源名。
+  Android 界面语言跟随系统设置，只提供简体中文与英文；繁体中文系统保持英文。
 - macOS / iOS 的界面语言跟随系统设置，且只提供简体中文与英文两种。
 - 不提供运行时热切换。
 - 译文长度按中文设计，切换到更长的语言（如德语）可能出现控件被截断，需要逐窗体核对布局。

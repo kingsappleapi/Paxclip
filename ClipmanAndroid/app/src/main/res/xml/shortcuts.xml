@@ -11,4 +11,15 @@
             android:targetPackage="app.clipvault"
             android:targetClass="me.onj.clipman.MainActivity" />
     </shortcut>
+    <shortcut
+        android:shortcutId="cross_device_files"
+        android:enabled="true"
+        android:icon="@drawable/clipvault_app_icon"
+        android:shortcutShortLabel="@string/file_transfer_short_label"
+        android:shortcutLongLabel="@string/file_transfer_long_label">
+        <intent
+            android:action="app.clipvault.action.FILE_TRANSFER_INBOX"
+            android:targetPackage="app.clipvault"
+            android:targetClass="me.onj.clipman.filetransfer.FileTransferInboxActivity" />
+    </shortcut>
 </shortcuts>

@@ -205,7 +205,7 @@ internal class StorageChannelTransport(
         if (channelKey.isEmpty()) return client
         return client.forChannel(channelKey)
             ?: throw IllegalStateException(
-                "The \"$channelKey\" channel cannot be addressed in ${client.storageName}."
+                Localization.format("The \"{0}\" channel cannot be addressed in {1}.", channelKey, client.storageName)
             )
     }
 
@@ -747,7 +747,7 @@ internal object MobileChannelEngine {
             }
         }
         throw IllegalStateException(
-            "The ${channelLabel(current.key)} changed repeatedly; the change was not committed.",
+            Localization.format("The {0} changed repeatedly; the change was not committed.", channelLabel(current.key)),
             last
         )
     }
@@ -766,7 +766,7 @@ internal object MobileChannelEngine {
     }
 
     fun channelLabel(channelKey: String): String =
-        if (channelKey.isEmpty()) "main history" else "\"$channelKey\" channel"
+        if (channelKey.isEmpty()) Localization.t("main history") else Localization.format("\"{0}\" channel", channelKey)
 }
 
 @Serializable
@@ -852,7 +852,7 @@ class MobileHistoryRepository(context: Context) {
     ): String? {
         localStore.saveBytes(bytes)
         if (!backupOptions.enabled) return null
-        if (password.isEmpty()) return "Set a nonblank history password before enabling cloud backup."
+        if (password.isEmpty()) return Localization.t("Set a nonblank history password before enabling cloud backup.")
         return CloudHistoryBackup.write(appContext, bytes, backupOptions)
     }
 
@@ -1140,19 +1140,19 @@ class MobileHistoryRepository(context: Context) {
         deviceName: String,
         channels: List<String>?
     ): SyncRulesDocument {
-        require(deviceName.isNotBlank()) { "Set a device name before changing sync rules." }
+        require(deviceName.isNotBlank()) { Localization.t("Set a device name before changing sync rules.") }
         prepareStorage(client)
         client.forSyncRules() ?: throw IllegalStateException(
-            "Sync rules need configured synchronized storage and a history password."
+            Localization.t("Sync rules need configured synchronized storage and a history password.")
         )
         val coreSalt = runCatching { localStore.peekSalt() }.getOrNull()
         val persisted = loadChannelSyncState()
         val current = readRules(client, password, persisted, coreSalt)
         val document = current.document
-            ?: throw IllegalStateException("This ${client.storageName} has no sync rules document yet.")
+            ?: throw IllegalStateException(Localization.format("This {0} has no sync rules document yet.", client.storageName))
         if (SyncRuleEngine.isReadOnly(document)) {
             throw IllegalStateException(
-                "These sync rules were written by a newer version of Paxclip and cannot be changed here."
+                Localization.t("These sync rules were written by a newer version of Paxclip and cannot be changed here.")
             )
         }
         val updated = SyncRuleEngine.withDeviceSubscription(
@@ -1336,7 +1336,7 @@ class MobileHistoryRepository(context: Context) {
         coreSalt: ByteArray?
     ): String {
         val rulesClient = client.forSyncRules()
-            ?: throw IllegalStateException("Sync rules need configured synchronized storage and a history password.")
+            ?: throw IllegalStateException(Localization.t("Sync rules need configured synchronized storage and a history password."))
         val encoded = ClipDatabaseFile.saveRawText(
             SyncRuleEngine.serialize(document),
             password,
@@ -1437,7 +1437,7 @@ class MobileHistoryRepository(context: Context) {
 
         if (!commit.committed) {
             throw MobileMutationException(
-                commit.failure ?: IllegalStateException("The change could not be synced."),
+                commit.failure ?: IllegalStateException(Localization.t("The change could not be synced.")),
                 localSaved = true
             )
         }
@@ -1457,11 +1457,11 @@ class MobileHistoryRepository(context: Context) {
         val notices = mutableListOf<String>()
         if (commit.delivered.isNotEmpty()) {
             val names = commit.delivered.joinToString(", ") { SyncRuleEngine.channelDisplayName(document, it) }
-            notices.add("Added to $names for your other devices.")
+            notices.add(Localization.format("Added to {0} for your other devices.", names))
         }
         if (commit.pending.isNotEmpty()) {
             val names = commit.pending.keys.joinToString(", ") { SyncRuleEngine.channelDisplayName(document, it) }
-            notices.add("Entries for $names will be delivered when ${transport.storageName} is reachable.")
+            notices.add(Localization.format("Entries for {0} will be delivered when {1} is reachable.", names, transport.storageName))
         }
         return MobileSyncResult(
             database = commit.view,

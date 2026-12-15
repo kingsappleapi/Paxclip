@@ -18,15 +18,28 @@
 | 实例名 | `<设备名>._clipman-file._tcp.local`（设备名中的 `.` `\` `/` 替换为 `-`） |
 | SRV 目标 | `<设备名>-clipman.local`（小写） |
 | 端口 | 监听端口（动态，配对/发现通告） |
-| TXT | `v=file-transfer/1`、`id=<device_id>`、`name=<设备名>` |
+| TXT | `v=file-transfer/1`、`id=<device_id>`、`name=<设备名>`、`cap=<逗号分隔能力>`、`v3=1`、`pin=<64 位小写证书 pin>` |
 
-实现方式（按平台）：macOS/iOS 用 Bonjour（`NetService`/`NWBrowser`）；Android 用 `NsdManager`；
+实现方式（按平台）：macOS/iOS 用 Bonjour（`NetService`/`NWBrowser`）；Android 用 `NsdManager`（`ClipmanAndroid/.../filetransfer/android/FileTransferDiscovery.kt`，解析 `id`/`name`/`pin`/`v3` 并与信任库比对，不匹配的对端只显示原因、不可用）；
 Windows 与 Linux 使用本仓库自带的**最小 mDNS**（`src/FileTransferDns.cs`、Go `filetransfer` 包之外未实现），
 因为项目不允许无必要引入第三方依赖，且 Windows 的 `dnsapi.dll` P/Invoke 结构复杂。
 
 查询使用 **QU 位**（unicast-response requested）：查询从临时端口发出，响应方直接回该端口。这样
 不需要抢占 5353 端口，也不会被系统里已有的 Bonjour 服务干扰。收到查询时，我们回一个单播响应，
 因此两台 Clipman 之间不需要任何一方成功收到组播。
+
+### 1.1 TXT 记录里的身份与能力（Android 用来过滤对端）
+
+| 键 | 值 | 为什么需要 |
+| --- | --- | --- |
+| `v` | `file-transfer/1` | **保持 /1 不变**。旧版本（macOS/Linux/旧 Windows）遇到不认识的 `v` 会把整台设备忽略，所以宣告 v3 不能改这个键。 |
+| `cap` | `offer,direct-save,stream-manifest,metadata-first,on-demand-pull,multi-file-clip,rolling-digest` | 旧版本只检查其中 `offer`；v3 对端看 `metadata-first`。追加能力名对旧解析器无影响。 |
+| `v3` | `1` | 显式标记「这台设备会讲元数据先行」。这是 Android `NsdManager` 侧过滤的依据。 |
+| `pin` | 证书 pin（SHA-256 of DER，64 位小写十六进制） | 公钥值，用来让对端确认「发现的这台就是当初配对的这台」。**发现本身不建立信任**：pin 只与信任库里已有的值比对，不一致就判定为不匹配。 |
+| `id` | `did:clipman:cert:<32 hex>` | 设备身份，配对与信任库的键。 |
+
+> `pin` 是公开值而非秘密（配对时本就要人工核对指纹），把它放进 mDNS 只会暴露「这台机器用了哪个证书」，
+> 不暴露任何文件内容或私钥；它的作用是防止 DHCP 地址复用后连到陌生设备。
 
 > 已知限制：组播接收依赖本机防火墙；发现失败时仍可通过「手动地址 + 配对码」使用，功能不受影响。
 
@@ -293,6 +306,12 @@ A                                        B
 | `tools/file-transfer-vectors/path-cases.json` | 合法/非法相对路径 + 稳定的拒绝原因 | 各端路径策略必须给出相同原因字符串 |
 
 当前验证：C#（Windows 客户端测试）与 Go（Linux 后端测试）对上述向量**全部一致**。
+
+## 9. `file-transfer/3` 指针
+
+跨设备文件剪贴板（元数据先行公告 + 按需拉取）不再扩展本文，其帧号、字段、摘要格式、原因码与密码组合
+全部冻结在 [12-file-transfer-3-contract-freeze.md](12-file-transfer-3-contract-freeze.md)。本文的 v1 契约保持
+一字不变，两台只支持 v1 的设备行为与之前完全相同。
 
 内容由AI生成
 

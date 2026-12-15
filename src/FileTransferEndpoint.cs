@@ -35,6 +35,19 @@ namespace Clipman
         }
     }
 
+    /// <summary>A clip announced by another device, or a pull that finished on this device.</summary>
+    internal sealed class FileTransferClipAnnouncedEventArgs : EventArgs
+    {
+        public FileTransferClipRecord Record { get; private set; }
+        public string PeerAddress { get; private set; }
+
+        public FileTransferClipAnnouncedEventArgs(FileTransferClipRecord record, string peerAddress)
+        {
+            Record = record;
+            PeerAddress = peerAddress ?? string.Empty;
+        }
+    }
+
     /// <summary>
     /// The LAN listener. It refuses unknown devices at the TLS handshake unless a pairing window is
     /// open, and it never lets two inbound sessions exceed a small cap so a misbehaving device cannot
@@ -93,9 +106,22 @@ namespace Clipman
         /// <summary>"This session only" grants for unpaired devices; memory only (ADR-007).</summary>
         public FileTransferSessionGrant SessionGrants { get; private set; }
 
+        /// <summary>Announced clips this device received (metadata only until the user downloads).</summary>
+        public FileTransferClipStore Inbox { get; set; }
+
+        /// <summary>Announced clips this device is still offering, with the local files behind them.</summary>
+        public FileTransferClipStore Outbox { get; set; }
+
+        /// <summary>
+        /// Reads the clipboard sequence number before a transfer starts, so a file that arrives while
+        /// the user copied something else is cached instead of replacing it (ADR-0006).
+        /// </summary>
+        public Func<uint> CaptureClipboardToken { get; set; }
+
         public event EventHandler<FileTransferCompletedEventArgs> Completed;
         public event EventHandler<FileTransferPairedEventArgs> Paired;
         public event EventHandler<FileTransferPairedDevice> DeviceSeen;
+        public event EventHandler<FileTransferClipAnnouncedEventArgs> ClipAnnounced;
 
         public FileTransferEndpoint(FileTransferIdentity identity, FileTransferTrustStore trust,
             FileTransferCache cache, FileTransferLimits limits, Func<bool> acceptIncoming,
@@ -255,6 +281,7 @@ namespace Clipman
         {
             var peerAddress = string.Empty;
             SslStream ssl = null;
+            var trustedToken = 0u;
             try
             {
                 client.NoDelay = true;
@@ -312,6 +339,12 @@ namespace Clipman
                     return;
                 }
 
+                if (string.Equals(hello.Protocol, FileTransferProtocol.ProtocolIdV3, StringComparison.Ordinal))
+                {
+                    HandleV3(ssl, hello, peerPin, peerAddress);
+                    return;
+                }
+
                 if (string.Equals(hello.Mode, "pair", StringComparison.Ordinal))
                 {
                     HandlePairing(ssl, hello, peerCertificate, peerPin, peerAddress);
@@ -353,11 +386,20 @@ namespace Clipman
                 ack["device_name"] = identity.Name;
                 FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck, FileTransferJson.Write(ack));
 
-                trust.NoteAddress(paired.DeviceId, peerAddress, Port);
+                // The greeting carries the sender's listening port; our own port must never be stored
+                // as the peer's, or a later reconnect would call back into this machine.
+                if (hello.ListenPort > 0) trust.NoteAddress(paired.DeviceId, peerAddress, hello.ListenPort);
                 var seen = DeviceSeen;
                 if (seen != null) seen(this, paired.Clone());
 
+                // The token is taken before any byte moves: if the clipboard changes while the files
+                // arrive, the receiver keeps them in the cache and leaves the clipboard alone.
+                if (CaptureClipboardToken != null)
+                {
+                    try { trustedToken = CaptureClipboardToken(); } catch { trustedToken = 0; }
+                }
                 var result = FileTransferReceiverSession.Receive(ssl, hello, identity, trust, cache, limits, null, null);
+                result.ClipboardToken = trustedToken;
                 if (result.Succeeded)
                 {
                     var handler = Completed;
@@ -391,6 +433,171 @@ namespace Clipman
                 if (ssl != null) try { ssl.Dispose(); } catch { }
                 try { client.Close(); } catch { }
                 Interlocked.Decrement(ref activeSessions);
+            }
+        }
+
+        /// <summary>
+        /// A file-transfer/3 session: either an announcement of a clip's metadata, or a download of
+        /// one this device announced earlier. Both require a paired device, and neither moves bytes
+        /// the user did not ask for.
+        /// </summary>
+        private static string PeerPublicKeyOf(X509Certificate2 peerCertificate)
+        {
+            return peerCertificate == null ? string.Empty : FileTransferIdentity.PublicKeyOf(peerCertificate);
+        }
+
+        private void HandleV3(SslStream ssl, FileTransferHello hello, string peerPin, string peerAddress)
+        {
+            var paired = trust.FindByPin(peerPin);
+            if (paired == null)
+            {
+                FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck,
+                    RefusalJson("pair_required",
+                        "This device is not paired with Paxclip here. Pair it in File transfer settings first."));
+                return;
+            }
+            if (hello.ListenPort > 0) trust.NoteAddress(paired.DeviceId, peerAddress, hello.ListenPort);
+
+            if (string.Equals(hello.Mode, FileTransferPullServer.ModePull, StringComparison.Ordinal))
+            {
+                // The requester waits for the greeting acknowledgement before it asks for any chunk.
+                var pullAck = FileTransferJson.NewObject();
+                pullAck["protocol"] = FileTransferProtocol.ProtocolIdV3;
+                pullAck["mode"] = FileTransferPullServer.ModePull;
+                pullAck["ok"] = true;
+                pullAck["device_id"] = identity.DeviceId;
+                pullAck["device_name"] = identity.Name;
+                FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck, FileTransferJson.Write(pullAck));
+
+                var pulled = FileTransferPullServer.Serve(ssl, hello, Outbox, log);
+                var served = ClipAnnounced;
+                if (pulled.Succeeded && served != null)
+                {
+                    try
+                    {
+                        var servedClip = Outbox == null ? null : Outbox.Find(hello.TransferId);
+                        if (servedClip != null) served(this, new FileTransferClipAnnouncedEventArgs(servedClip, peerAddress));
+                    }
+                    catch (Exception ex)
+                    {
+                        if (log != null) log("Paxclip could not announce that a clip was downloaded.", ex);
+                    }
+                }
+                return;
+            }
+
+            if (!string.Equals(hello.Mode, FileTransferClipAnnouncer.ModeClipMeta, StringComparison.Ordinal))
+            {
+                FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck,
+                    RefusalJson("mode_not_supported", "This device only accepts clip announcements over file-transfer/3."));
+                return;
+            }
+
+            if (acceptIncoming != null && !acceptIncoming())
+            {
+                FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck,
+                    RefusalJson("receive_disabled",
+                        "This device is not accepting files automatically. Turn on automatic receive in File transfer settings."));
+                return;
+            }
+
+            var ackMap = FileTransferJson.NewObject();
+            ackMap["protocol"] = FileTransferProtocol.ProtocolIdV3;
+            ackMap["mode"] = FileTransferClipAnnouncer.ModeClipMeta;
+            ackMap["ok"] = true;
+            ackMap["device_id"] = identity.DeviceId;
+            ackMap["device_name"] = identity.Name;
+            FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck, FileTransferJson.Write(ackMap));
+
+            var frame = FileTransferFrames.Read(ssl);
+            if (frame == null || frame.Type != FileTransferFrames.FileClipMeta)
+            {
+                FileTransferSession.WriteError(ssl, "clip_meta_missing", "The other device did not describe the clip.");
+                return;
+            }
+            string error;
+            var meta = FileTransferClipMeta.FromJson(frame.PayloadText, out error);
+            if (meta == null)
+            {
+                AnswerClip(ssl, false, string.Empty, error, "The clip announcement could not be read.", false);
+                return;
+            }
+            string reason;
+            string message;
+            if (!meta.TryValidate(limits, FileTransferProtocol.NowUnixMs(), out reason, out message))
+            {
+                AnswerClip(ssl, false, meta.ClipId, reason, message, false);
+                return;
+            }
+            if (!string.IsNullOrEmpty(meta.SourceDeviceId) &&
+                !string.Equals(meta.SourceDeviceId, hello.DeviceId, StringComparison.OrdinalIgnoreCase))
+            {
+                AnswerClip(ssl, false, meta.ClipId, "device_mismatch",
+                    "The clip was announced by a device other than the one connected.", false);
+                return;
+            }
+
+            var store = Inbox;
+            if (store == null)
+            {
+                AnswerClip(ssl, false, meta.ClipId, "clipboard_unavailable",
+                    "This device cannot store the announcement right now.", false);
+                return;
+            }
+            var existing = store.Find(meta.ClipId);
+            if (existing != null &&
+                (string.Equals(existing.State, FileTransferClipRecord.StateCached, StringComparison.Ordinal) ||
+                 string.Equals(existing.State, FileTransferClipRecord.StateWaitingDownload, StringComparison.Ordinal)))
+            {
+                AnswerClip(ssl, true, meta.ClipId, string.Empty, string.Empty, true);
+                return;
+            }
+
+            var announced = FileTransferClipStore.FromMeta(meta, hello.DeviceName,
+                FileTransferClipRecord.StateWaitingDownload);
+            store.Upsert(announced);
+            try
+            {
+                store.Save();
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                if (log != null) log("Paxclip could not save an announced clip.", ex);
+            }
+            AnswerClip(ssl, true, meta.ClipId, string.Empty, string.Empty, false);
+
+            var handler = ClipAnnounced;
+            if (handler != null)
+            {
+                try
+                {
+                    handler(this, new FileTransferClipAnnouncedEventArgs(store.Find(meta.ClipId), peerAddress));
+                }
+                catch (Exception ex)
+                {
+                    if (log != null) log("Paxclip could not announce a received clip.", ex);
+                }
+            }
+        }
+
+        private static void AnswerClip(SslStream ssl, bool accepted, string clipId, string reason, string message,
+            bool alreadyCached)
+        {
+            var map = FileTransferJson.NewObject();
+            map["protocol"] = FileTransferProtocol.ProtocolIdV3;
+            map["clip_id"] = clipId ?? string.Empty;
+            map["accepted"] = accepted;
+            map["already_cached"] = alreadyCached;
+            if (!string.IsNullOrEmpty(reason)) map["reason"] = reason;
+            if (!string.IsNullOrEmpty(message)) map["message"] = message;
+            try
+            {
+                FileTransferFrames.WriteJson(ssl, FileTransferFrames.FileClipMetaAck, FileTransferJson.Write(map));
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is ObjectDisposedException)) throw;
             }
         }
 
@@ -542,7 +749,11 @@ namespace Clipman
                 return;
             }
 
-            trust.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, peerAddress, result.PeerPort);
+            var peerKey = string.IsNullOrEmpty(result.PeerPublicKeyB64)
+                ? PeerPublicKeyOf(peerCertificate)
+                : result.PeerPublicKeyB64;
+            trust.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, peerAddress, result.PeerPort,
+                peerKey);
             lock (sync)
             {
                 pairingCode = string.Empty;
@@ -573,7 +784,7 @@ namespace Clipman
             var known = trust.FindByPin(peerPin);
             if (known != null)
             {
-                trust.NoteAddress(known.DeviceId, peerAddress, Port);
+                if (hello.ListenPort > 0) trust.NoteAddress(known.DeviceId, peerAddress, hello.ListenPort);
                 var ack = FileTransferJson.NewObject();
                 ack["protocol"] = FileTransferProtocol.ProtocolId;
                 ack["mode"] = "pair_request";
@@ -611,7 +822,11 @@ namespace Clipman
                     return;
                 }
 
-                trust.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, peerAddress, result.PeerPort);
+                var peerKey = string.IsNullOrEmpty(result.PeerPublicKeyB64)
+                    ? PeerPublicKeyOf(peerCertificate)
+                    : result.PeerPublicKeyB64;
+                trust.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, peerAddress, result.PeerPort,
+                    peerKey);
                 var handler = Paired;
                 if (handler != null)
                 {

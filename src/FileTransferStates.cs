@@ -15,6 +15,10 @@ namespace Clipman
         Cancelled,
         Paused,
         Expired,
+        /// <summary>Metadata-only clip: the receiver may download the bytes later (file-transfer/3).</summary>
+        WaitingDownload,
+        /// <summary>The cached copy was removed by the user or by the retention sweep.</summary>
+        Cleaned,
         /// <summary>Direct send: the offer was sent or shown and nobody has decided yet.</summary>
         Offered,
         /// <summary>Direct send: the other person pressed Decline. Nothing was written to disk.</summary>
@@ -49,6 +53,8 @@ namespace Clipman
         public const string Cancelled = "CANCELLED";
         public const string Paused = "PAUSED";
         public const string Expired = "EXPIRED";
+        public const string WaitingDownload = "WAITING_DOWNLOAD";
+        public const string Cleaned = "CLEANED";
         public const string Offered = "OFFERED";
         public const string Declined = "DECLINED";
         public const string DeliveryClipboard = "clipboard";
@@ -83,6 +89,8 @@ namespace Clipman
                 case FileTransferTaskState.Cancelled: return Cancelled;
                 case FileTransferTaskState.Paused: return Paused;
                 case FileTransferTaskState.Expired: return Expired;
+                case FileTransferTaskState.WaitingDownload: return WaitingDownload;
+                case FileTransferTaskState.Cleaned: return Cleaned;
                 case FileTransferTaskState.Offered: return Offered;
                 case FileTransferTaskState.Declined: return Declined;
                 default: return Created;
@@ -104,6 +112,8 @@ namespace Clipman
                 case Cancelled: state = FileTransferTaskState.Cancelled; return true;
                 case Paused: state = FileTransferTaskState.Paused; return true;
                 case Expired: state = FileTransferTaskState.Expired; return true;
+                case WaitingDownload: state = FileTransferTaskState.WaitingDownload; return true;
+                case Cleaned: state = FileTransferTaskState.Cleaned; return true;
                 case Offered: state = FileTransferTaskState.Offered; return true;
                 case Declined: state = FileTransferTaskState.Declined; return true;
                 default: state = FileTransferTaskState.Created; return false;
@@ -125,7 +135,8 @@ namespace Clipman
             if (state == FileTransferTaskState.Failed ||
                 state == FileTransferTaskState.Cancelled ||
                 state == FileTransferTaskState.Expired ||
-                state == FileTransferTaskState.Declined)
+                state == FileTransferTaskState.Declined ||
+                state == FileTransferTaskState.Cleaned)
             {
                 return true;
             }
@@ -155,11 +166,13 @@ namespace Clipman
                            to == FileTransferTaskState.Expired;
                 case FileTransferTaskState.ManifestSent:
                     return to == FileTransferTaskState.Accepted ||
+                           to == FileTransferTaskState.WaitingDownload ||
                            to == FileTransferTaskState.Failed ||
                            to == FileTransferTaskState.Cancelled ||
                            to == FileTransferTaskState.Expired;
                 case FileTransferTaskState.Accepted:
-                    return to == FileTransferTaskState.Transferring ||
+                    return to == FileTransferTaskState.WaitingDownload ||
+                           to == FileTransferTaskState.Transferring ||
                            to == FileTransferTaskState.Paused ||
                            to == FileTransferTaskState.Failed ||
                            to == FileTransferTaskState.Cancelled ||
@@ -177,7 +190,14 @@ namespace Clipman
                            to == FileTransferTaskState.Expired;
                 case FileTransferTaskState.Completed:
                     return to == FileTransferTaskState.ClipboardReady ||
+                           to == FileTransferTaskState.Cleaned ||
                            to == FileTransferTaskState.Failed;
+                case FileTransferTaskState.WaitingDownload:
+                    return to == FileTransferTaskState.Transferring ||
+                           to == FileTransferTaskState.Failed ||
+                           to == FileTransferTaskState.Cancelled ||
+                           to == FileTransferTaskState.Expired ||
+                           to == FileTransferTaskState.Cleaned;
                 case FileTransferTaskState.Paused:
                     return to == FileTransferTaskState.Transferring ||
                            to == FileTransferTaskState.Failed ||

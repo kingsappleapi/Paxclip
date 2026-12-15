@@ -547,6 +547,17 @@ namespace Clipman
             settings.FileTransferRetentionHours = updated.FileTransferRetentionHours;
             settings.FileTransferMaxConcurrentTransfers = updated.FileTransferMaxConcurrentTransfers;
             settings.FileTransferListenPort = updated.FileTransferListenPort;
+            settings.FileTransferPublishToClipboard = updated.FileTransferPublishToClipboard;
+            settings.FileTransferAutoCacheMode = updated.FileTransferAutoCacheMode;
+            settings.FileTransferAutoCacheMaxBytes = updated.FileTransferAutoCacheMaxBytes;
+            settings.FileTransferSkipHiddenFiles = updated.FileTransferSkipHiddenFiles;
+            settings.FileTransferSkipSystemFiles = updated.FileTransferSkipSystemFiles;
+            settings.FileTransferBlockedExtensions = updated.FileTransferBlockedExtensions == null
+                ? new List<string>() : new List<string>(updated.FileTransferBlockedExtensions);
+            settings.FileTransferExcludedDirectories = updated.FileTransferExcludedDirectories == null
+                ? new List<string>() : new List<string>(updated.FileTransferExcludedDirectories);
+            settings.FileTransferRelayEnabled = updated.FileTransferRelayEnabled;
+            settings.FileTransferRelayTtlHours = updated.FileTransferRelayTtlHours;
             if (fileTransfer != null)
             {
                 try

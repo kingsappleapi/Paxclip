@@ -46,7 +46,8 @@ class ServerStorageClient(
     override val isConfigured: Boolean
         get() = baseUrl.isNotBlank() && token.trim().isNotBlank() && hasDatabasePassword && databaseId.isNotBlank() && authorityValid
 
-    override val storageName = "Paxclip Server"
+    override val storageName: String
+        get() = Localization.t("Paxclip Server")
     override val syncCacheIdentity: String
         get() = sha256Hex("$baseUrl|$databaseId")
     override val createOnlyWhenMissing = false
@@ -80,10 +81,10 @@ class ServerStorageClient(
         val connection = openConnection("GET")
         val code = connection.responseCode
         if (code == HttpURLConnection.HTTP_NOT_FOUND) {
-            throw ServerDatabaseNotFoundException("The Paxclip Server database does not exist yet.")
+            throw ServerDatabaseNotFoundException(Localization.t("The Paxclip Server database does not exist yet."))
         }
         if (code < 200 || code > 299) {
-            throw IllegalStateException("Paxclip Server returned HTTP $code.")
+            throw IllegalStateException(Localization.format("Paxclip Server returned HTTP {0}.", code))
         }
         connection.inputStream.use { input ->
             val data = ClipDatabaseFile.readDatabaseBlob(input, connection.contentLengthLong)
@@ -99,7 +100,7 @@ class ServerStorageClient(
         val code = connection.responseCode
         if (code == HttpURLConnection.HTTP_NOT_FOUND) return ""
         if (code < 200 || code > 299) {
-            throw IllegalStateException("Paxclip Server returned HTTP $code.")
+            throw IllegalStateException(Localization.format("Paxclip Server returned HTTP {0}.", code))
         }
         return cleanRevision(connection.getHeaderField("X-Clipman-Revision") ?: connection.getHeaderField("ETag"))
     }
@@ -116,13 +117,13 @@ class ServerStorageClient(
         connection.outputStream.use { output -> output.write(data) }
         val code = connection.responseCode
         if (code == HttpURLConnection.HTTP_NOT_FOUND) {
-            throw ServerDatabaseNotFoundException("The Paxclip Server database no longer exists.")
+            throw ServerDatabaseNotFoundException(Localization.t("The Paxclip Server database no longer exists."))
         }
         if (code == HttpURLConnection.HTTP_CONFLICT || code == HttpURLConnection.HTTP_PRECON_FAILED) {
-            throw ServerConflictException("Paxclip Server reported a revision conflict.")
+            throw ServerConflictException(Localization.t("Paxclip Server reported a revision conflict."))
         }
         if (code < 200 || code > 299) {
-            throw IllegalStateException("Paxclip Server returned HTTP $code.")
+            throw IllegalStateException(Localization.format("Paxclip Server returned HTTP {0}.", code))
         }
         return ServerDatabaseDownload(
             revision = cleanRevision(connection.getHeaderField("X-Clipman-Revision") ?: connection.getHeaderField("ETag")),
@@ -131,7 +132,7 @@ class ServerStorageClient(
     }
 
     private fun openConnection(method: String): HttpURLConnection {
-        require(isConfigured) { "Paxclip server host and token are required." }
+        require(isConfigured) { Localization.t("Paxclip server host and token are required.") }
         val url = URL(baseUrl + "api/v1/database/" + encodePathSegment(databaseId))
         val connection = (url.openConnection() as HttpURLConnection)
         connection.requestMethod = method

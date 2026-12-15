@@ -12,12 +12,14 @@ the clients look up at runtime:
 * Windows: ``Localization.T(...)`` and control/table/menu literals;
 * macOS: ``NSLocalizedString`` plus ``Localization.t`` / ``Localization.format``;
 * iOS: SwiftUI literals (``Text(...)``, ``Button(...)``, ...) and
-  ``Localization.t`` / ``Localization.format``.
+  ``Localization.t`` / ``Localization.format``;
+* Android: ``Localization.t`` / ``Localization.format`` calls, plus the Android string
+  resources (``res/values/strings.xml`` against ``res/values-zh-rCN/strings.xml``).
 
 It then reports the sentences the pack does not cover, translations whose
-``{0}``-style placeholders disagree with the key, and stale generated
-``Localizable.strings`` catalogs.  Brand names and units are expected to be
-absent by design.
+``{0}``-style placeholders disagree with the key, and stale generated catalogs
+(``Localizable.strings`` on Apple platforms, ``LocalizationCatalog.kt`` on Android).
+Brand names and units are expected to be absent by design.
 """
 
 from __future__ import annotations
@@ -34,7 +36,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 
 # Strings that are deliberately identical in every language.
-IGNORED = {"GB"}
+IGNORED = {"GB", "MB", "KB"}
 
 PATTERNS = [
     r'Localization\.T\(\s*"((?:[^"\\]|\\.)*)"',
@@ -65,12 +67,19 @@ PLATFORM_NAMES = {
     "windows": "windows (C#)",
     "macos": "macos (Swift)",
     "ios": "ios (Swift)",
+    "android": "android (Kotlin)",
 }
 
 RESOURCE_ROOTS = {
     "macos": os.path.join(REPO, "ClipmanMac", "Sources", "Clipman", "Resources"),
     "ios": os.path.join(REPO, "ClipmanIOS", "ClipmanIOS", "Resources"),
 }
+
+ANDROID_RES = os.path.join(REPO, "ClipmanAndroid", "app", "src", "main", "res")
+ANDROID_CATALOG = os.path.join(
+    REPO, "ClipmanAndroid", "app", "src", "main", "java", "me", "onj", "clipman", "LocalizationCatalog.kt"
+)
+ANDROID_STRING = re.compile(r'<string\s+name="([^"]+)"[^>]*>(.*?)</string>', re.DOTALL)
 
 
 def load_apple_tools():
@@ -80,6 +89,45 @@ def load_apple_tools():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def load_android_tools():
+    """Import the Android generator next to this script so both tools share one scanner."""
+    path = os.path.join(TOOLS, "build-android-localizations.py")
+    spec = importlib.util.spec_from_file_location("build_android_localizations", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def read_android_catalog(path: str) -> dict[str, dict[str, str]]:
+    """Parse the generated Kotlin catalog; ``{}`` when the file does not exist."""
+    if not os.path.exists(path):
+        return {}
+    languages: dict[str, dict[str, str]] = {}
+    current: dict[str, str] | None = None
+    language_line = re.compile(r'^"((?:\\.|[^"\\])*)"\s+to\s+mapOf\($')
+    entry_line = re.compile(r'^"((?:\\.|[^"\\])*)"\s+to\s+"((?:\\.|[^"\\])*)"\s*,$')
+    for raw in open(path, encoding="utf-8"):
+        line = raw.strip()
+        if line.startswith("//") or line.startswith("internal val") or line.startswith("package"):
+            continue
+        match = language_line.match(line)
+        if match:
+            current = {}
+            languages[unescape(match.group(1))] = current
+            continue
+        match = entry_line.match(line)
+        if match and current is not None:
+            current[unescape(match.group(1))] = unescape(match.group(2))
+    return languages
+
+
+def read_android_resource_names(path: str) -> list[str]:
+    if not os.path.exists(path):
+        return []
+    text = open(path, encoding="utf-8").read()
+    return [match.group(1) for match in ANDROID_STRING.finditer(text)]
 
 
 def unescape(raw: str) -> str | None:
@@ -147,7 +195,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--strict", action="store_true")
     parser.add_argument("--language", default="zh-CN")
-    parser.add_argument("--only", choices=["windows", "macos", "ios"], default=None)
+    parser.add_argument("--only", choices=["windows", "macos", "ios", "android"], default=None)
     args = parser.parse_args()
 
     pack_path = os.path.join(REPO, "locales", args.language + ".json")
@@ -157,13 +205,15 @@ def main() -> int:
     pack = load_pack(pack_path)
 
     apple = load_apple_tools()
+    android = load_android_tools()
     sources = {
         "windows": collect_windows(),
         "macos": {key: {"ClipmanMac"} for key in apple.scan_macos_keys()},
         "ios": {key: {"ClipmanIOS"} for key in apple.scan_ios_keys()},
+        "android": {key: {"ClipmanAndroid"} for key in android.scan_android_keys()},
     }
 
-    platforms = [args.only] if args.only else ["windows", "macos", "ios"]
+    platforms = [args.only] if args.only else ["windows", "macos", "ios", "android"]
     active = {platform: sources[platform] for platform in platforms}
 
     missing: dict[str, list[str]] = {}
@@ -189,10 +239,30 @@ def main() -> int:
     for platform in platforms:
         if platform == "windows":
             continue
+        label = PLATFORM_NAMES[platform]
+        if platform == "android":
+            catalogs = read_android_catalog(ANDROID_CATALOG)
+            if not catalogs:
+                catalog_gaps.append(f"{label}: LocalizationCatalog.kt is missing")
+                continue
+            catalog = catalogs.get(args.language, {})
+            expected = {key for key in sources[platform] if key in pack}
+            for key in sorted(expected - set(catalog)):
+                catalog_gaps.append(f"{label}: catalog is missing {json.dumps(key, ensure_ascii=False)}")
+            for key in sorted(set(catalog) - expected):
+                catalog_gaps.append(f"{label}: catalog holds stale {json.dumps(key, ensure_ascii=False)}")
+            source_names = set(read_android_resource_names(os.path.join(ANDROID_RES, "values", "strings.xml")))
+            translated_names = set(
+                read_android_resource_names(os.path.join(ANDROID_RES, "values-zh-rCN", "strings.xml"))
+            )
+            for name in sorted(source_names - translated_names):
+                catalog_gaps.append(f"{label}: res/values-zh-rCN/strings.xml is missing {name}")
+            for name in sorted(translated_names - source_names):
+                catalog_gaps.append(f"{label}: res/values-zh-rCN/strings.xml holds stale {name}")
+            continue
         catalog = read_catalog(
             os.path.join(RESOURCE_ROOTS[platform], f"{language_folder}.lproj", "Localizable.strings")
         )
-        label = PLATFORM_NAMES[platform]
         if catalog is None:
             catalog_gaps.append(f"{label}: {language_folder}.lproj/Localizable.strings is missing")
             continue

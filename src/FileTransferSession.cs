@@ -98,6 +98,8 @@ namespace Clipman
         public string TransferId;
         /// <summary>Direct send: the part files that survived a failed or cancelled session.</summary>
         public List<string> PendingParts;
+        /// <summary>Clipboard sequence number captured before the transfer started (ADR-0006).</summary>
+        public uint ClipboardToken;
 
         public FileTransferSessionResult()
         {
@@ -126,6 +128,13 @@ namespace Clipman
         public string EphemeralKey;
         /// <summary>The sending device's listening port, so the other side can call back later.</summary>
         public int ListenPort;
+        /// <summary>Capability names a file-transfer/3 greeting announces (empty for v1 and v2).</summary>
+        public List<string> Capabilities;
+        /// <summary>
+        /// The sender's relay public point when it is pairing. Relay keys are exchanged during pairing
+        /// so a relayed clip never depends on a certificate key being exportable (ADR-0005).
+        /// </summary>
+        public string RelayPublicKey;
 
         public FileTransferHello()
         {
@@ -135,6 +144,16 @@ namespace Clipman
             DeviceName = string.Empty;
             TransferId = string.Empty;
             EphemeralKey = string.Empty;
+            Capabilities = new List<string>();
+        }
+
+        public bool HasCapability(string name)
+        {
+            for (var index = 0; index < Capabilities.Count; index++)
+            {
+                if (string.Equals(Capabilities[index], name, StringComparison.Ordinal)) return true;
+            }
+            return false;
         }
 
         public string ToJson()
@@ -146,7 +165,14 @@ namespace Clipman
             map["device_name"] = DeviceName;
             map["transfer_id"] = TransferId;
             if (!string.IsNullOrEmpty(EphemeralKey)) map["eph"] = EphemeralKey;
+            if (!string.IsNullOrEmpty(RelayPublicKey)) map["relay_pub"] = RelayPublicKey;
             if (ListenPort > 0) map["listen_port"] = ListenPort;
+            if (Capabilities != null && Capabilities.Count > 0)
+            {
+                var caps = new List<object>(Capabilities.Count);
+                for (var index = 0; index < Capabilities.Count; index++) caps.Add(Capabilities[index]);
+                map["caps"] = caps;
+            }
             return FileTransferJson.Write(map);
         }
 
@@ -159,8 +185,9 @@ namespace Clipman
         }
 
         /// <summary>
-        /// Parses a greeting and keeps the protocol it named. <paramref name="allowV2"/> is what the
-        /// v1-only path leaves false: an old receiver must still refuse file-transfer/2 cleanly.
+        /// Parses a greeting and keeps the protocol it named. <paramref name="allowV2"/> also admits
+        /// the newer protocols; the v1-only send path leaves it false, so an old receiver still refuses
+        /// file-transfer/2 and /3 cleanly.
         /// </summary>
         public static bool TryParse(string json, bool allowV2, out FileTransferHello hello, out string error)
         {
@@ -170,13 +197,13 @@ namespace Clipman
             {
                 var source = FileTransferJson.ParseObject(json);
                 var protocol = FileTransferJson.GetString(source, "protocol", string.Empty);
-                if (!string.Equals(protocol, FileTransferProtocol.ProtocolId, StringComparison.Ordinal))
+                var known = string.Equals(protocol, FileTransferProtocol.ProtocolId, StringComparison.Ordinal) ||
+                            (allowV2 && (string.Equals(protocol, FileTransferProtocol.ProtocolIdV2, StringComparison.Ordinal) ||
+                                         string.Equals(protocol, FileTransferProtocol.ProtocolIdV3, StringComparison.Ordinal)));
+                if (!known)
                 {
-                    if (!allowV2 || !string.Equals(protocol, FileTransferProtocol.ProtocolIdV2, StringComparison.Ordinal))
-                    {
-                        error = "unsupported_protocol";
-                        return false;
-                    }
+                    error = "unsupported_protocol";
+                    return false;
                 }
                 var parsed = new FileTransferHello();
                 parsed.Protocol = protocol;
@@ -185,7 +212,14 @@ namespace Clipman
                 parsed.DeviceName = FileTransferJson.GetString(source, "device_name", string.Empty);
                 parsed.TransferId = FileTransferJson.GetString(source, "transfer_id", string.Empty);
                 parsed.EphemeralKey = FileTransferJson.GetString(source, "eph", string.Empty);
+                parsed.RelayPublicKey = FileTransferJson.GetString(source, "relay_pub", string.Empty);
                 parsed.ListenPort = FileTransferJson.GetInt(source, "listen_port", 0);
+                var caps = FileTransferJson.GetArray(source, "caps");
+                for (var index = 0; index < caps.Count; index++)
+                {
+                    var capability = caps[index] as string;
+                    if (!string.IsNullOrEmpty(capability)) parsed.Capabilities.Add(capability);
+                }
                 hello = parsed;
                 return true;
             }

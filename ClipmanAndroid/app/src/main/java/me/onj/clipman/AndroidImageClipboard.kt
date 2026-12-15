@@ -28,13 +28,13 @@ object AndroidImageSharePolicy {
 
     fun rejectionMessage(action: String?, mimeType: String?, distinctStreamCount: Int): String? {
         if (action == actionSendMultiple || distinctStreamCount > 1) {
-            return "Paxclip can add one shared photo at a time."
+            return Localization.t("Paxclip can add one shared photo at a time.")
         }
-        if (action != actionSend) return "This share action is not supported by Paxclip."
+        if (action != actionSend) return Localization.t("This share action is not supported by Paxclip.")
         if (mimeType.isNullOrBlank() || !mimeType.startsWith("image/", ignoreCase = true)) {
-            return "Share a photo in PNG or JPEG format to Paxclip."
+            return Localization.t("Share a photo in PNG or JPEG format to Paxclip.")
         }
-        if (distinctStreamCount == 0) return "The shared photo does not contain readable image data."
+        if (distinctStreamCount == 0) return Localization.t("The shared photo does not contain readable image data.")
         return null
     }
 }
@@ -50,7 +50,7 @@ object AndroidImageClipboard {
 
     fun read(context: Context, clip: ClipData, existingEntries: List<ClipEntry>): AndroidClipboardContent {
         if (clip.itemCount != 1) {
-            throw ImageClipboardException("Paxclip can add one standalone clipboard image at a time.")
+            throw ImageClipboardException(Localization.t("Paxclip can add one standalone clipboard image at a time."))
         }
         val item = clip.getItemAt(0)
         val existingWrapper = item.htmlText?.let {
@@ -59,9 +59,9 @@ object AndroidImageClipboard {
         val image = if (existingWrapper != null) {
             existingWrapper
         } else {
-            val uri = item.uri ?: throw ImageClipboardException("The Android clipboard does not expose readable PNG or JPEG image data.")
+            val uri = item.uri ?: throw ImageClipboardException(Localization.t("The Android clipboard does not expose readable PNG or JPEG image data."))
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBounded(EmbeddedImageRichText.maxInputBytes) }
-                ?: throw ImageClipboardException("The Android clipboard image could not be read.")
+                ?: throw ImageClipboardException(Localization.t("The Android clipboard image could not be read."))
             prepareImage(bytes, displayName(context, uri))
         }
 
@@ -71,7 +71,7 @@ object AndroidImageClipboard {
     fun readSharedImage(context: Context, uri: Uri): EmbeddedImageData {
         val bytes = context.contentResolver.openInputStream(uri)?.use {
             it.readBounded(EmbeddedImageRichText.maxInputBytes)
-        } ?: throw ImageClipboardException("The shared photo could not be read.")
+        } ?: throw ImageClipboardException(Localization.t("The shared photo could not be read."))
         return prepareImage(bytes, displayName(context, uri))
     }
 
@@ -81,7 +81,7 @@ object AndroidImageClipboard {
     ): AndroidClipboardContent {
         val fallback = EmbeddedImageRichText.fallbackText(image.filename, image.bytes)
         if (EmbeddedImageRichText.exceedsTotalBudget(existingEntries, fallback, image.bytes.size)) {
-            throw ImageClipboardException("Paxclip's 8 MiB embedded-image history limit has been reached. Delete an image entry before adding another.")
+            throw ImageClipboardException(Localization.t("Paxclip's 8 MiB embedded-image history limit has been reached. Delete an image entry before adding another."))
         }
         val html = EmbeddedImageRichText.wrap(image.filename, image.altText, image.mimeType, image.bytes)
         return AndroidClipboardContent(
@@ -97,7 +97,7 @@ object AndroidImageClipboard {
         image: EmbeddedImageData
     ): ClipData {
         val directory = File(context.cacheDir, "clipboard-images")
-        check(directory.exists() || directory.mkdirs()) { "Could not prepare the image clipboard." }
+        check(directory.exists() || directory.mkdirs()) { Localization.t("Could not prepare the image clipboard.") }
         directory.listFiles()?.forEach { it.delete() }
         val safeName = image.filename
             .replace(Regex("[^A-Za-z0-9._ -]"), "_")
@@ -119,24 +119,24 @@ object AndroidImageClipboard {
         BitmapFactory.decodeByteArray(image.bytes, 0, image.bytes.size)
 
     internal fun prepareImage(input: ByteArray, filenameHint: String): EmbeddedImageData {
-        if (input.isEmpty()) throw ImageClipboardException("The Android clipboard image is empty.")
+        if (input.isEmpty()) throw ImageClipboardException(Localization.t("The Android clipboard image is empty."))
         if (input.size > EmbeddedImageRichText.maxInputBytes) {
-            throw ImageClipboardException("The Android clipboard image exceeds Paxclip's 16 MiB input limit.")
+            throw ImageClipboardException(Localization.t("The Android clipboard image exceeds Paxclip's 16 MiB input limit."))
         }
         val info = EncodedImageInspector.inspect(input)
-            ?: throw ImageClipboardException("Only standalone PNG and JPEG clipboard images are supported.")
+            ?: throw ImageClipboardException(Localization.t("Only standalone PNG and JPEG clipboard images are supported."))
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(input, 0, input.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || bounds.outWidth != info.width || bounds.outHeight != info.height) {
-            throw ImageClipboardException("The Android clipboard image has invalid or inconsistent dimensions.")
+            throw ImageClipboardException(Localization.t("The Android clipboard image has invalid or inconsistent dimensions."))
         }
         val boundsMime = bounds.outMimeType?.lowercase().orEmpty()
         if (boundsMime != info.mimeType) {
-            throw ImageClipboardException("The Android clipboard image type could not be validated.")
+            throw ImageClipboardException(Localization.t("The Android clipboard image type could not be validated."))
         }
-        if (info.animated) throw ImageClipboardException("Animated images are not supported in Rich Text history.")
+        if (info.animated) throw ImageClipboardException(Localization.t("Animated images are not supported in Rich Text history."))
         if (!EmbeddedImageRichText.isWithinInputLimits(input.size, info.width, info.height)) {
-            throw ImageClipboardException("The Android clipboard image exceeds Paxclip's 4096-pixel or 16-megapixel input limit.")
+            throw ImageClipboardException(Localization.t("The Android clipboard image exceeds Paxclip's 4096-pixel or 16-megapixel input limit."))
         }
         val filename = normalizedFilename(filenameHint, info.mimeType)
         if (input.size <= EmbeddedImageRichText.maxStoredImageBytes &&
@@ -151,7 +151,7 @@ object AndroidImageClipboard {
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         val decoded = BitmapFactory.decodeByteArray(input, 0, input.size, options)
-            ?: throw ImageClipboardException("The Android clipboard image could not be decoded safely.")
+            ?: throw ImageClipboardException(Localization.t("The Android clipboard image could not be decoded safely."))
         try {
             var targetWidth = decoded.width
             var targetHeight = decoded.height
@@ -168,7 +168,7 @@ object AndroidImageClipboard {
                     val encoded = encodeBitmap(scaled, info.mimeType, metadata)
                     if (encoded != null) {
                         val encodedInfo = EncodedImageInspector.inspect(encoded)
-                            ?: throw ImageClipboardException("Paxclip could not validate the optimized image.")
+                            ?: throw ImageClipboardException(Localization.t("Paxclip could not validate the optimized image."))
                         val outputName = normalizedFilename(filename, encodedInfo.mimeType)
                         return EmbeddedImageData(
                             outputName,
@@ -193,7 +193,7 @@ object AndroidImageClipboard {
         } finally {
             decoded.recycle()
         }
-        throw ImageClipboardException("The image could not be optimized below Paxclip's 512 KiB storage limit.")
+        throw ImageClipboardException(Localization.t("The image could not be optimized below Paxclip's 512 KiB storage limit."))
     }
 
     private fun encodeBitmap(bitmap: Bitmap, mimeType: String, metadata: List<ByteArray>): ByteArray? {
@@ -258,7 +258,7 @@ object AndroidImageClipboard {
             val count = read(buffer)
             if (count < 0) break
             total += count
-            if (total > maxBytes) throw ImageClipboardException("The Android clipboard image exceeds Paxclip's 16 MiB input limit.")
+            if (total > maxBytes) throw ImageClipboardException(Localization.t("The Android clipboard image exceeds Paxclip's 16 MiB input limit."))
             output.write(buffer, 0, count)
         }
         return output.toByteArray()

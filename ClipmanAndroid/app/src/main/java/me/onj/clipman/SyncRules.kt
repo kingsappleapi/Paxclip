@@ -114,37 +114,37 @@ object SyncRuleEngine {
 
     /** Returns null when the document is valid, or the reason it is not. */
     fun validate(document: SyncRulesDocument?): String? {
-        if (document == null) return "The sync rules document is missing."
-        if (document.Clipman != documentKind) return "The sync rules document has an unrecognized format."
+        if (document == null) return Localization.t("The sync rules document is missing.")
+        if (document.Clipman != documentKind) return Localization.t("The sync rules document has an unrecognized format.")
 
         val knownKeys = mutableSetOf<String>()
         val storageNames = mutableSetOf<String>()
         for (channel in document.Channels) {
             val key = channelKey(channel.Name)
-            if (key.isEmpty()) return "Channel name \"${channel.Name}\" is not valid."
-            if (reservedChannelKeys.contains(key)) return "Channel name \"${channel.Name}\" is reserved."
-            if (!knownKeys.add(key)) return "Channel name \"${channel.Name}\" is not unique."
+            if (key.isEmpty()) return Localization.format("Channel name \"{0}\" is not valid.", channel.Name)
+            if (reservedChannelKeys.contains(key)) return Localization.format("Channel name \"{0}\" is reserved.", channel.Name)
+            if (!knownKeys.add(key)) return Localization.format("Channel name \"{0}\" is not unique.", channel.Name)
             if (!storageNames.add(channelStorageName(key))) {
-                return "Channel name \"${channel.Name}\" would share a storage file with another channel."
+                return Localization.format("Channel name \"{0}\" would share a storage file with another channel.", channel.Name)
             }
 
             val route = channel.Route
             if (route.Groups.isEmpty() && route.SourceDevices.isEmpty() && route.Kind.isEmpty()) {
-                return "Channel \"${channel.Name}\" has no routing condition."
+                return Localization.format("Channel \"{0}\" has no routing condition.", channel.Name)
             }
             if (route.Kind.isNotEmpty() && route.Kind != richTextImagesKind) {
-                return "Channel \"${channel.Name}\" has an unrecognized route kind."
+                return Localization.format("Channel \"{0}\" has an unrecognized route kind.", channel.Name)
             }
         }
 
         for (device in document.Devices) {
             if (device.Channels.any { it.trim() == "*" } && device.Channels.size != 1) {
-                return "Device \"${device.Name}\" mixes \"*\" with named channels."
+                return Localization.format("Device \"{0}\" mixes \"*\" with named channels.", device.Name)
             }
             for (channelReference in device.Channels) {
                 if (channelReference.trim() == "*") continue
                 if (!knownKeys.contains(normalizedName(channelReference))) {
-                    return "Device \"${device.Name}\" references unknown channel \"$channelReference\"."
+                    return Localization.format("Device \"{0}\" references unknown channel \"{1}\".", device.Name, channelReference)
                 }
             }
         }
@@ -270,7 +270,7 @@ object SyncRuleEngine {
 
     /** The display name of a channel key, falling back to the key itself. */
     fun channelDisplayName(document: SyncRulesDocument?, key: String): String {
-        if (key.isEmpty()) return "main history"
+        if (key.isEmpty()) return Localization.t("main history")
         val match = document?.Channels?.firstOrNull { channelKey(it.Name) == key }
         return match?.Name?.trim()?.takeIf { it.isNotEmpty() } ?: key
     }
@@ -278,15 +278,15 @@ object SyncRuleEngine {
     /** A one-line description of a route for the rules screen. */
     fun routeDescription(route: SyncRoute): String {
         val conditions = mutableListOf<String>()
-        if (route.Groups.isNotEmpty()) conditions.add("group is ${route.Groups.joinToString(" or ")}")
-        if (route.SourceDevices.isNotEmpty()) conditions.add("device is ${route.SourceDevices.joinToString(" or ")}")
+        if (route.Groups.isNotEmpty()) conditions.add(Localization.format("group is {0}", route.Groups.joinToString(Localization.t(" or "))))
+        if (route.SourceDevices.isNotEmpty()) conditions.add(Localization.format("device is {0}", route.SourceDevices.joinToString(Localization.t(" or "))))
         when {
-            route.Kind == richTextImagesKind -> conditions.add("the entry contains a Rich Text image")
+            route.Kind == richTextImagesKind -> conditions.add(Localization.t("the entry contains a Rich Text image"))
             route.Kind.isNotEmpty() ->
-                conditions.add("a condition this version of Paxclip does not understand, so nothing matches")
+                conditions.add(Localization.t("a condition this version of Paxclip does not understand, so nothing matches"))
         }
-        if (conditions.isEmpty()) return "No routing condition."
-        return conditions.joinToString(" and ") + "."
+        if (conditions.isEmpty()) return Localization.t("No routing condition.")
+        return conditions.joinToString(Localization.t(" and ")) + "."
     }
 
     /**

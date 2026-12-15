@@ -1,0 +1,52 @@
+{
+    "protocol":  "file-transfer/1",
+    "domain":  "clipman-pair/1",
+    "raw_z_hex":  "ccfc261f58193c98ca4ad4a53bbac6f0ee29bc4d48438090446908622ca79af6",
+    "pairing_key_hex":  "d762a1c84064bf307efe5c246a642fdaa70ab185285571e38b315ee68bbd9291",
+    "keys":  {
+                 "client":  {
+                                "x":  "0217e617f0b6443928278f96999e69a23a4f2c152bdf6d6cdf66e5b80282d4ed",
+                                "y":  "194a7debcb97712d2dda3ca85aa8765a56f45fc758599652f2897c65306e5794",
+                                "d":  "1111111111111111111111111111111111111111111111111111111111111111"
+                            },
+                 "server":  {
+                                "x":  "d65a93977caa3d1b081852ff57a79e465f1660577304baead505dd3a48589cf3",
+                                "y":  "50185e895372df6221ea3a137557e473fddb6755f05bd507c3c533fce9c91285",
+                                "d":  "2222222222222222222222222222222222222222222222222222222222222222"
+                            }
+             },
+    "cases":  [
+                  {
+                      "name":  "pair-request-client",
+                      "role":  "c2s",
+                      "code":  "",
+                      "client_pin":  "1111111111111111111111111111111111111111111111111111111111111111",
+                      "server_pin":  "2222222222222222222222222222222222222222222222222222222222222222",
+                      "proof":  "nPMHuh0e/PTkD4LckpcnJAIdckQJhEbgnn8giM1lxf8="
+                  },
+                  {
+                      "name":  "pair-request-server",
+                      "role":  "s2c",
+                      "code":  "",
+                      "client_pin":  "1111111111111111111111111111111111111111111111111111111111111111",
+                      "server_pin":  "2222222222222222222222222222222222222222222222222222222222222222",
+                      "proof":  "IoQJvTk6WDBmeZWIW9fb7nqOkMsBQLJIFHTFlqg6jXA="
+                  },
+                  {
+                      "name":  "pair-code-client",
+                      "role":  "c2s",
+                      "code":  "482913",
+                      "client_pin":  "1111111111111111111111111111111111111111111111111111111111111111",
+                      "server_pin":  "2222222222222222222222222222222222222222222222222222222222222222",
+                      "proof":  "ijZET49AAbqR/RWH6/v9FAOeW39h1v43njQo8cvVD2s="
+                  },
+                  {
+                      "name":  "pair-code-server",
+                      "role":  "s2c",
+                      "code":  "482913",
+                      "client_pin":  "1111111111111111111111111111111111111111111111111111111111111111",
+                      "server_pin":  "2222222222222222222222222222222222222222222222222222222222222222",
+                      "proof":  "JzA0r6+6wWiP/LwUJR9vM0akq5FVp51CAECGnD9/Z/k="
+                  }
+              ]
+}

@@ -18,4 +18,10 @@ Settings can optionally synchronize encrypted history through a folder selected 
 
 The separate encrypted history backup remains available through the same picker. A nonblank history password is required. The backup contains history only, and restoring merges it with current history instead of replacing newer entries or deletions; it is not live synchronization.
 
+## Localization
+
+Paxclip Android shares the repository's `locales/*.json` translation packs with the desktop and Apple clients. User-facing Compose text, settings, Quick Clip, cross-device files, notifications and launcher labels go through `Localization.t(...)` / `Localization.format(...)`; the Simplified Chinese entries are compiled into the generated `LocalizationCatalog.kt` by `tools/build-android-localizations.py`. The interface follows the Android system language: Simplified Chinese (`zh-CN`, `zh-Hans`, `zh-SG`) uses the Chinese pack, while Traditional Chinese (`zh-Hant`, `zh-TW`, `zh-HK`, `zh-MO`) and every other locale stay on English. Missing entries fall back to the English sentence.
+
+After adding or changing a user-facing sentence, add its translation to `locales/zh-CN.json`, regenerate the catalog from the repository root with `python tools/build-android-localizations.py catalog`, and run `python tools/check-localization.py --only android` to verify keys, placeholders and `res/values*/strings.xml` resource names. `tools/build-android-localizations.py scan` and `missing` list the keys found in Kotlin sources and any keys without a translation. The four system-resource strings live in `app/src/main/res/values/strings.xml` and `app/src/main/res/values-zh-rCN/strings.xml`.
+
 Server mode displays the encrypted local cache before contacting the server. Foreground refresh then uses a fixed five-second revision check, downloads history only when it changed, pauses while Settings is open or the app is in the background, and backs off connection failures. Settings also includes an optional Tip Jar link; tips do not unlock features.

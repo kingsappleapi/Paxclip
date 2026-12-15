@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -18,6 +19,14 @@ namespace Clipman
         private readonly FileTransferService service;
         private readonly CheckBox enabled;
         private readonly CheckBox autoReceive;
+        private readonly CheckBox publishToClipboard;
+        private readonly CheckBox skipHidden;
+        private readonly CheckBox skipSystem;
+        private readonly ComboBox autoCacheMode;
+        private readonly NumericUpDown autoCacheMegabytes;
+        private readonly TextBox blockedExtensions;
+        private readonly TextBox excludedDirectories;
+        private readonly Button crossDeviceFiles;
         private readonly CheckBox allowUnpairedOffers;
         private readonly CheckBox syncText;
         private readonly CheckBox broadcast;
@@ -27,6 +36,8 @@ namespace Clipman
         private readonly NumericUpDown cacheGigabytes;
         private readonly NumericUpDown retentionHours;
         private readonly NumericUpDown concurrency;
+        private readonly CheckBox relayEnabled;
+        private readonly NumericUpDown relayHours;
         private readonly Button pairDevice;
         private readonly Button manageDevices;
         private readonly Button transferHistory;
@@ -63,6 +74,10 @@ namespace Clipman
             autoReceive.AccessibleDescription = "When enabled, files sent by a paired device are downloaded, checked and put on this clipboard automatically. Only paired devices can send. Turn this off to refuse incoming files instead of preparing them.";
             AddFullRow(layout, autoReceive);
 
+            publishToClipboard = NewCheck("Also put received files on the &clipboard", settings.FileTransferPublishToClipboard);
+            publishToClipboard.AccessibleDescription = "When enabled and nothing else was copied while the files arrived, Paxclip replaces the clipboard with the verified files so you can paste them at once. When disabled, files wait in the file cache until you copy them from Cross-device files.";
+            AddFullRow(layout, publishToClipboard);
+
             allowUnpairedOffers = NewCheck("Allow &unpaired devices to offer files", settings.FileTransferAllowUnpairedOffers);
             allowUnpairedOffers.AccessibleDescription = "When enabled, a device that is not paired can offer files when you share the same network. Every offer asks before anything is saved, and the device is never added to the paired list.";
             AddFullRow(layout, allowUnpairedOffers);
@@ -78,6 +93,35 @@ namespace Clipman
             discoveryEnabled = NewCheck("&Find other Paxclip devices on the local network", settings.FileTransferDiscoveryEnabled);
             discoveryEnabled.AccessibleDescription = "When enabled, Paxclip advertises itself and searches for other Paxclip devices on this local network, so devices can be found for pairing and a paired device can be reached without typing its address. Pairing by address always remains available.";
             AddFullRow(layout, discoveryEnabled);
+
+            autoCacheMode = new ComboBox { Width = 240, DropDownStyle = ComboBoxStyle.DropDownList };
+            autoCacheMode.AccessibleName = "Automatic caching for copied files";
+            autoCacheMode.AccessibleDescription = "Choose what Paxclip copies to the other device right away. Small files are transferred at once; anything larger is announced, and the other device downloads it when its owner asks. Off means every file waits for that request.";
+            AddAutoCacheChoices(settings.FileTransferAutoCacheMode);
+            AddLabeledRow(layout, "Copied &files:", autoCacheMode, new Label { Text = string.Empty, AutoSize = true });
+
+            autoCacheMegabytes = NewNumeric(SafeMegabytes(settings.FileTransferAutoCacheMaxBytes), 1, 4096, 1);
+            autoCacheMegabytes.AccessibleName = "Largest file copied right away, in megabytes";
+            autoCacheMegabytes.AccessibleDescription = "Files at or below this size, and a whole selection at or below it, are copied immediately. Anything larger is announced and waits for a download request.";
+            AddLabeledRow(layout, "Copy files up to:", autoCacheMegabytes, new Label { Text = "MB", AutoSize = true });
+
+            skipHidden = NewCheck("Never send &hidden files", settings.FileTransferSkipHiddenFiles);
+            skipHidden.AccessibleDescription = "Hidden files are skipped before a transfer starts. Turning this off allows them, except when a blocked extension or an excluded folder applies.";
+            AddFullRow(layout, skipHidden);
+
+            skipSystem = NewCheck("Never send &system files", settings.FileTransferSkipSystemFiles);
+            skipSystem.AccessibleDescription = "System files are skipped before a transfer starts. Turning this off allows them, except when a blocked extension or an excluded folder applies.";
+            AddFullRow(layout, skipSystem);
+
+            blockedExtensions = NewTextBox(settings.FileTransferBlockedExtensions);
+            blockedExtensions.AccessibleName = "Extensions that never leave this device";
+            blockedExtensions.AccessibleDescription = "One extension per line, such as .key or .pem. A copied file with one of these extensions stays on this device and is not announced to any other device.";
+            AddLabeledRow(layout, "Never send these &extensions:", blockedExtensions, null);
+
+            excludedDirectories = NewTextBox(settings.FileTransferExcludedDirectories);
+            excludedDirectories.AccessibleName = "Folders that never leave this device";
+            excludedDirectories.AccessibleDescription = "One folder per line. Files inside these folders are neither copied nor announced, whatever their extension.";
+            AddLabeledRow(layout, "Never send files &in:", excludedDirectories, null);
 
             cacheDirectory = new TextBox { Width = 455, Text = settings.FileTransferCacheDirectory ?? string.Empty };
             cacheDirectory.AccessibleName = "File transfer cache folder";
@@ -102,6 +146,15 @@ namespace Clipman
             concurrency.AccessibleDescription = "How many outgoing transfers may run at once. Lower values keep disk and network use predictable on slow machines.";
             AddLabeledRow(layout, "Simultaneous &transfers:", concurrency, new Label { Text = string.Empty, AutoSize = true });
 
+            relayEnabled = NewCheck("Use Paxclip &Server for devices on another network", settings.FileTransferRelayEnabled);
+            relayEnabled.AccessibleDescription = "When enabled and a Paxclip Server is configured in Settings, a clip for a device that is not on this network is encrypted on this device and relayed through your own server. The server only stores encrypted blocks it cannot read. Off by default.";
+            AddFullRow(layout, relayEnabled);
+
+            relayHours = NewNumeric(SafeHours(settings.FileTransferRelayTtlHours), 1, FileTransferRelayEnvelope.TtlHoursMaximum, 1);
+            relayHours.AccessibleName = "Hours the server keeps a relayed clip";
+            relayHours.AccessibleDescription = "How long Paxclip Server keeps an unclaimed relayed clip before deleting it. The transfer is deleted as soon as every receiving device has acknowledged it, whatever this value is.";
+            AddLabeledRow(layout, "Keep relayed clips for:", relayHours, new Label { Text = "hours", AutoSize = true });
+
             pairDevice = new Button { Text = "&Pair a device...", AutoSize = true };
             pairDevice.AccessibleDescription = "Pair another Paxclip device on this local network. Paxclip finds nearby devices by itself; choose one and send a request, then approve it on the other device. Only paired devices can exchange files.";
             pairDevice.Click += delegate { PairDevice(); };
@@ -115,8 +168,13 @@ namespace Clipman
             clearCache.AccessibleDescription = "Delete received files that are no longer referenced by the clipboard. Running transfers and files you can still paste are kept.";
             clearCache.Click += delegate { ClearCache(); };
 
+            crossDeviceFiles = new Button { Text = "Cross-device &files...", AutoSize = true };
+            crossDeviceFiles.AccessibleDescription = "Open the list of files other devices announced or sent. It shows what each one is waiting for and lets you download, copy, open, save or delete it.";
+            crossDeviceFiles.Click += delegate { ShowCrossDeviceFiles(); };
+
             var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = true };
             buttons.Controls.Add(pairDevice);
+            buttons.Controls.Add(crossDeviceFiles);
             buttons.Controls.Add(manageDevices);
             buttons.Controls.Add(transferHistory);
             buttons.Controls.Add(clearCache);
@@ -130,7 +188,7 @@ namespace Clipman
             {
                 AutoSize = true,
                 MaximumSize = new Size(700, 0),
-                Text = "Files travel directly between paired devices on this network. They are checked with SHA-256 before they reach the clipboard, and nothing is uploaded to Paxclip Server. Cut stays on the computer where you pressed it."
+                Text = "Files travel directly between paired devices on this network. They are checked with SHA-256 before they reach the clipboard. When the server relay is enabled, only encrypted blocks leave this machine and Paxclip Server cannot read a file name or a byte of content. Cut stays on the computer where you pressed it."
             });
 
             Page.Controls.Add(layout);
@@ -147,6 +205,13 @@ namespace Clipman
             if (target == null) return;
             target.FileTransferEnabled = enabled.Checked;
             target.FileTransferAutoReceive = autoReceive.Checked;
+            target.FileTransferPublishToClipboard = publishToClipboard.Checked;
+            target.FileTransferSkipHiddenFiles = skipHidden.Checked;
+            target.FileTransferSkipSystemFiles = skipSystem.Checked;
+            target.FileTransferAutoCacheMode = SelectedAutoCacheMode();
+            target.FileTransferAutoCacheMaxBytes = (long)autoCacheMegabytes.Value * 1024L * 1024L;
+            target.FileTransferBlockedExtensions = ParseLines(blockedExtensions.Text);
+            target.FileTransferExcludedDirectories = ParseLines(excludedDirectories.Text);
             target.FileTransferAllowUnpairedOffers = allowUnpairedOffers.Checked;
             target.FileTransferSyncText = syncText.Checked;
             target.FileTransferBroadcastToAll = broadcast.Checked;
@@ -155,6 +220,8 @@ namespace Clipman
             target.FileTransferCacheDirectory = folder;
             target.FileTransferCacheMaxBytes = (long)cacheGigabytes.Value * BytesPerGigabyte;
             target.FileTransferRetentionHours = (int)retentionHours.Value;
+            target.FileTransferRelayEnabled = relayEnabled.Checked;
+            target.FileTransferRelayTtlHours = (int)relayHours.Value;
             target.FileTransferMaxConcurrentTransfers = (int)concurrency.Value;
         }
 
@@ -170,6 +237,14 @@ namespace Clipman
         {
             var on = enabled.Checked;
             autoReceive.Enabled = on;
+            publishToClipboard.Enabled = on;
+            skipHidden.Enabled = on;
+            skipSystem.Enabled = on;
+            autoCacheMode.Enabled = on;
+            autoCacheMegabytes.Enabled = on;
+            blockedExtensions.Enabled = on;
+            excludedDirectories.Enabled = on;
+            crossDeviceFiles.Enabled = service != null;
             broadcast.Enabled = on;
             discoveryEnabled.Enabled = on;
             cacheDirectory.Enabled = on;
@@ -254,6 +329,88 @@ namespace Clipman
             using (var dialog = new FileTransferDevicesForm(service)) dialog.ShowDialog(Page.FindForm());
             ReconcileListenerState();
             Refresh();
+        }
+
+        private void ShowCrossDeviceFiles()
+        {
+            if (service == null) return;
+            if (!service.EnsureRunningForPairing())
+            {
+                status.Text = service.LastError;
+                return;
+            }
+            using (var dialog = new FileTransferClipCenterForm(service)) dialog.ShowDialog(Page.FindForm());
+            ReconcileListenerState();
+            Refresh();
+        }
+
+        private void AddAutoCacheChoices(string selected)
+        {
+            autoCacheMode.Items.Clear();
+            autoCacheMode.Items.Add(new KeyValuePair<string, string>(FileTransferModes.Small,
+                Localization.T("Small files only")));
+            autoCacheMode.Items.Add(new KeyValuePair<string, string>(FileTransferModes.Types,
+                Localization.T("Small files of the chosen types")));
+            autoCacheMode.Items.Add(new KeyValuePair<string, string>(FileTransferModes.Off,
+                Localization.T("Nothing; every file waits for a request")));
+            var mode = FileTransferModes.Normalize(selected);
+            for (var index = 0; index < autoCacheMode.Items.Count; index++)
+            {
+                var pair = (KeyValuePair<string, string>)autoCacheMode.Items[index];
+                if (string.Equals(pair.Key, mode, StringComparison.Ordinal))
+                {
+                    autoCacheMode.SelectedIndex = index;
+                    return;
+                }
+            }
+            autoCacheMode.SelectedIndex = 0;
+        }
+
+        private string SelectedAutoCacheMode()
+        {
+            if (autoCacheMode.SelectedItem == null) return FileTransferModes.Small;
+            var pair = (KeyValuePair<string, string>)autoCacheMode.SelectedItem;
+            return FileTransferModes.Normalize(pair.Key);
+        }
+
+        private static TextBox NewTextBox(List<string> values)
+        {
+            var box = new TextBox
+            {
+                Width = 455,
+                Height = 58,
+                Multiline = true,
+                ScrollBars = ScrollBars.Vertical,
+                AcceptsReturn = true
+            };
+            box.Text = JoinLines(values);
+            return box;
+        }
+
+        private static string JoinLines(List<string> values)
+        {
+            if (values == null || values.Count == 0) return string.Empty;
+            return string.Join(Environment.NewLine, values.ToArray());
+        }
+
+        private static List<string> ParseLines(string text)
+        {
+            var list = new List<string>();
+            if (string.IsNullOrEmpty(text)) return list;
+            var lines = text.Replace("\r\n", "\n").Split('\n');
+            for (var index = 0; index < lines.Length; index++)
+            {
+                var candidate = (lines[index] ?? string.Empty).Trim();
+                if (candidate.Length > 0) list.Add(candidate);
+            }
+            return list;
+        }
+
+        private static int SafeMegabytes(long bytes)
+        {
+            if (bytes <= 0) return 20;
+            var megabytes = (int)Math.Round((double)bytes / (1024.0 * 1024.0), MidpointRounding.AwayFromZero);
+            return Math.Min(Math.Max(megabytes, 1), 4096);
         }
 
         private void ShowHistory()

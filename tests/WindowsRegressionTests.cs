@@ -683,6 +683,7 @@ namespace Clipman.Tests
                 new RunningProcessPickerForm(),
                 new PasswordPromptForm("Unlock", "Enter the history password."),
                 new TextViewerForm("test"),
+                new FileTransferClipCenterForm(null),
                 new SyncChannelEditorForm(null, new List<string>(), new List<string>(), new SyncRulesDocument(), -1),
                 new SyncDeviceSubscriptionForm("Test device", new List<SyncChannel>(), new List<string>()),
                 (Form)Activator.CreateInstance(typeof(ExportPasswordForm), BindingFlags.NonPublic | BindingFlags.Instance, null, new object[] { false, new Func<string, bool>(_ => false) }, null)
@@ -3178,6 +3179,8 @@ namespace Clipman.Tests
                         "F1 lost the history filter explanation.");
                     var buttons = controls.OfType<ShortcutButton>().ToList();
                     Assert(buttons.Count == 4, "Expected both Close buttons and both file-history actions.");
+                    Assert(controls.Any(control => control.AccessibleName == "Cross-device files"),
+                        "The file-history actions must offer the cross-device list.");
                     foreach (var button in buttons)
                     {
                         Assert(string.IsNullOrEmpty(button.AccessibleDescription),

@@ -180,13 +180,19 @@ class AndroidSettings(context: Context) {
 
 enum class HistorySort(
     val storedValue: String,
-    val label: String,
-    val accessibilityActionLabel: String
+    private val labelKey: String,
+    private val accessibilityKey: String
 ) {
     Manual("manual", "Manual order", "Set sort to Manual"),
     Newest("newest", "Newest first", "Set sort to Newest first"),
     Oldest("oldest", "Oldest first", "Set sort to Oldest first"),
     Text("text", "Text", "Set sort to Text");
+
+    val label: String
+        get() = Localization.t(labelKey)
+
+    val accessibilityActionLabel: String
+        get() = Localization.t(accessibilityKey)
 
     companion object {
         fun fromStoredValue(value: String?): HistorySort =
@@ -197,10 +203,13 @@ enum class HistorySort(
 internal fun historySortAccessibilityActionLabels(): List<String> =
     HistorySort.entries.map { it.accessibilityActionLabel }
 
-enum class MobileStorageMode(val storedValue: String, val label: String) {
+enum class MobileStorageMode(val storedValue: String, private val labelKey: String) {
     Local("local", "Local"),
     Server("server", "Server"),
     SharedFolder("sharedFolder", "Shared Folder");
+
+    val label: String
+        get() = Localization.t(labelKey)
 
     companion object {
         fun fromStoredValue(value: String?): MobileStorageMode =

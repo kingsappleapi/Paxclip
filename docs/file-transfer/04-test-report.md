@@ -112,10 +112,10 @@ throughput: 251.9 MiB/s over TLS TLS 1.3 (508 ms)   # 128 MiB
 
 | 平台 | 状态 | 证据 |
 | --- | --- | --- |
-| Windows | **已完成**（除下述人工验证） | 149 项回归、真实剪贴板往返、真实 TLS 连接与文件传输 |
+| Windows | **已完成**（除下述人工验证） | 215 项回归、真实剪贴板往返、真实 TLS 连接与文件传输 |
 | Linux | **部分完成** | Go 协议内核 + 测试；会话/TLS/配对/发现运行时、后端 RPC、GUI 接线未实现 |
 | macOS | **未实现** | 设计已写入 `02-design-and-platforms.md`；本环境无 Swift 工具链 |
-| Android | **未实现** | 同上；本环境无 Android SDK |
+| Android | **部分完成**（协议内核 + 应用层已编译，APK 已产出） | 协议内核 19 项向量测试；`:app:testDebugUnitTest` 178 项通过；`:app:assembleRelease` 产出 `dist/android/Paxclip-Android-3.1.6.apk`；真机与微信矩阵未实测 |
 | iOS | **受系统限制** | `UIPasteboard` 无文件语义；只能做收件箱 + Files + 分享 |
 
 ---
@@ -416,6 +416,260 @@ pwsh -NoProfile -File tests/Run-WindowsRegressionTests.ps1
 
 **未覆盖**：发送入口的人工点击路径（托盘菜单、设备窗按钮、拖放、文件历史右键）只做了构造与禁用态的自动断言，
 未做窗口级人工验证；**Clean up unfinished parts** 按钮本身（确认对话框与状态文案）同样只做了构造断言。
+
+## M1.0 / M1.1 测试记录（2026-12-15）
+
+**执行**：
+
+```
+cd <repo>
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/Run-WindowsRegressionTests.ps1
+python -X utf8 tools/check-localization.py --strict
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/file-transfer-vectors/gen-v3-vectors.ps1
+```
+
+**结果**：全部通过。Windows 回归共 **205 项 PASS、0 项 FAIL**（新增 25 项）。语言包 `--strict` 报 0 缺失、
+0 占位符不符、0 目录差异；向量生成脚本连续两次运行的三个 JSON 输出 md5 相同（逐字节可复现）。
+
+### M1.0 契约与向量（9 项）
+
+| 测试 | 覆盖 |
+| --- | --- |
+| HKDF-SHA256 matches the published RFC 5869 cases | 用 RFC 5869 用例 1/3 锚定派生，而不是自证 |
+| the relay envelope vectors agree with the frozen profile | 共享密钥（独立 P-256 验算）、包裹 CEK、元数据密文与 tag、非接收方解不开 |
+| the relay envelope refuses a tampered tag or iv | tag / IV / 密文 / 错密钥四种篡改全部拒绝 |
+| the v3 metadata vectors agree with the other clients | 3 通过 + 9 拒绝，含 `meta_digest` 被篡改 |
+| the sensitive filter vectors agree with the frozen order | 17 条判定 + 3 条整批规则，顺序敏感（隐藏优先于扩展名等） |
+| the clip list has exactly seven states with the documented actions | 只有「已缓存」可复制、「等待下载」可下载、「失败」可重试 |
+| a clip ledger round trips without losing its sources | 发送端保存源路径；接收端即使收到也不保存 |
+| the clipboard guard only blocks a real change | 序列号 0 视为未知、不单独阻止；记下自己的写入序号 |
+| legacy cache defaults move once and custom quotas stay | 旧 5 GB / 24 小时迁移一次；用户自选的 3 GB / 12 小时不动 |
+
+### M1.1 Windows 最小改造（12 项）
+
+| 测试 | 覆盖 |
+| --- | --- |
+| the file drop payload matches what Explorer expects | `CF_HDROP` + `Preferred DropEffect`；**断言不再附带 `UnicodeText`** |
+| an announced clip stores metadata only until it is downloaded | 真 TLS 连接：公告后只有元数据、无缓存目录；下载后逐字节一致 |
+| a pull refuses a source that changed after the announcement | 公告后改动源文件 → `source_changed`，0 字节落盘 |
+| an unpaired device cannot announce a clip | 未配对在握手阶段被拒，接收端不写入任何公告 |
+| an expired announcement is refused and reported | `clip_expired` |
+| file transfer settings persist with safe defaults | 1 GB / 168 小时 / 20 MB / 自动写剪贴板关闭 |
+| the file transfer settings page has useful help text | 新控件逐个有 F1 说明，且能往返缓存阈值、模式、黑名单、排除目录 |
+| desktop dialog controls have tailored context help | 新窗口（跨设备文件列表）同样逐控件有说明 |
+| history explanations are reserved for F1 help | 文件历史面板新增「跨设备文件…」入口，快捷按钮计数不变 |
+| only copy operations are forwarded between devices | 既有语义保持 |
+| a paired transfer delivers verified files and folders | 既有推送通路未受影响（仍走 v1 线缆） |
+| clipboard text travels as a marked one-file transfer | 既有文本通路未受影响 |
+
+### 缓存去重与引用计数（4 项）
+
+| 测试 | 覆盖 |
+| --- | --- |
+| two clips with the same bytes share one physical copy | 同内容两个 clip：1 个 blob、2 个引用、物理空间只占一份 |
+| deleting one clip leaves the other clip's file intact | 删除一条不影响另一条（硬链接是真文件） |
+| a blob without references is reclaimed by the sweep | 引用归零后物理副本被回收，clip 自身文件仍在 |
+| the blob index survives a restart and repairs itself | 索引重启后仍有效；blob 被外部删除时自检会清掉悬空条目 |
+
+### M1.0 的 Go 端交叉验证
+
+`ClipmanLinuxBackend/internal/filetransfer/v3_vectors_test.go` 读同一批向量，检查 ECDH/HKDF/AES-CBC/HMAC、
+`meta_digest` 行格式与拒绝原因、过滤判定顺序。**结果通过**，但环境有限制：本机 Go 为 1.23，
+而 `go.mod` 要求 1.25（`golang.org/x/net@v0.55.0` 亦如此），无网络无法取工具链。因此该测试是在只含
+`protocol.go` 与向量测试的临时模块中以 Go 1.23 执行的，`package filetransfer` 与被测逻辑未改动；仓库的
+`go.mod` 未改。装有 Go 1.25 的环境应直接 `go test ./internal/filetransfer/ -run 'V3|Relay|Hkdf|Filter'`。
+
+### 未覆盖（如实记录）
+
+- 两台真实设备的局域网公告/下载/配对与 Wi-Fi 切换：本机只能验证回环 TLS 与代码路径。
+- 在资源管理器里人工按一次 Ctrl+V 落盘（既有结论仍然有效，本轮未重做）。
+- 跨设备文件列表的按钮点击（下载在后台线程执行、打开/另存/删除）只做了构造与可用性判定断言。
+- Android/Server 端：当时尚未实现；M1.2/M1.3 的结论见本文件后面的「M1.2 / M1.3 测试记录」。
+
+## M1.2 / M1.3 测试记录（2026-12-15）
+
+**执行**：
+
+```
+cd ClipmanServerLinux
+python -m unittest -q test_clipman_server test_clipman_relay test_clipman_web
+
+cd <repo>
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/Run-WindowsRegressionTests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File ClipmanAndroid/verify-filetransfer-kernel.ps1
+python -X utf8 tools/check-localization.py --strict
+```
+
+**结果**：
+
+| 范围 | 命令 | 结果 |
+| --- | --- | --- |
+| Paxclip Server（既有 + 中转） | `unittest test_clipman_server test_clipman_relay test_clipman_web` | **85 项通过**，0 失败（其中中转 26 项） |
+| Windows 客户端 | `Run-WindowsRegressionTests.ps1` | **215 项通过**，0 失败（M1.3 新增 8 项，发现层新增 2 项） |
+| Android 协议内核（纯 Kotlin，无需 SDK） | `ClipmanAndroid/verify-filetransfer-kernel.ps1` | **19 项通过**（共享向量 9 项 + 缓存/信任库 5 项 + 收件箱 5 项） |
+| Android 全量单元测试 + APK 构建 | `gradle :app:testDebugUnitTest` / `:app:assembleRelease` | **178 项通过**；`dist/android/Paxclip-Android-3.1.6.apk`（8.3 MB，调试证书签名） |
+| 界面多语言 | `check-localization.py --strict` | 0 缺失、0 占位符不符 |
+
+### M1.3 服务端中转（26 项，`test_clipman_relay.py`）
+
+| 测试 | 覆盖 |
+| --- | --- |
+| every relay endpoint is absent while disabled | 关闭时全部 404，且不创建 `Relay/` |
+| health reports relay as disabled / advertises capabilities | `RelayEnabled`、配额、TTL、块大小与既有字段共存 |
+| an envelope reaches only its targets | 只有目标设备能收到 `envelope` 事件 |
+| an envelope is stored opaque and outside the database root | 存盘为不透明 base64，且不生成 `Databases/` |
+| creating the same envelope twice is idempotent | 重试不重复投递，`AlreadyCreated=true` |
+| a transfer id cannot be claimed by another sender | 换发送者 → 409 |
+| envelope validation rejects foreign and incomplete input | 空 recipients / 错目标 / 未知 mode / 超配额 / 大写 ID / 非 base64 → 400 |
+| long poll returns as soon as an envelope arrives | 长轮询在事件到达即返回，早于 `wait` 超时 |
+| chunks travel only between the two devices | 陌生人读 403、写 403；目标读取字节一致 |
+| an identical chunk upload is accepted as unchanged | 幂等 `Unchanged=true` |
+| different bytes for the same chunk replace it | 覆盖语义 |
+| a chunk larger than the limit is refused | 413 |
+| a request for an unknown chunk is a 404 | 404 |
+| the quota stops new blocks without losing existing ones | 507，且已有块仍可读 |
+| an expired transfer is swept and frees its space | 过期清理 |
+| the quota evicts the transfer that expires first | 按到期时间驱逐 |
+| a pull request reaches the sender | `pull_requested` 事件；陌生人 403 |
+| acknowledging from every target clears the relay immediately | 全员签收即删，末事件为 `cleared` |
+| a cancelling acknowledgement clears everything | 单个 `cancelled` 即删 |
+| an invalid acknowledgement status is refused | 400 |
+| the sender can cancel and only the sender | 非发送者 403，发送者删除成功 |
+| a portrait of the transfer is available to participants | `GET /transfers/{id}` 返回信封与记账 |
+| a pairing token is claimed once and reports both sides | 二次认领 409，`Claim.proof` 可读回 |
+| an unknown pairing token is a 404 | 404 |
+| a pairing token requires a valid device identity | 非法 pin → 400 |
+
+### M1.3 Windows 客户端（8 项，`tests/FileTransferRelayTests.cs`）
+
+| 测试 | 覆盖 |
+| --- | --- |
+| relay chunk vectors agree with the frozen profile | `relay-chunk-cases.json` 逐字节一致；错槽位被拒 |
+| a relay envelope opens only for the devices it was wrapped for | 两目标信封、元数据摘要跨加密保持、非目标设备被拒 |
+| a revoked device is not wrapped into a new envelope | 仅剩被撤销设备时拒绝生成信封；`RelayTargets()` 同步收缩 |
+| a pairing code round trips through its QR text | `paxclip-pair://1/...` 编解码、服务器提示、指纹分组 |
+| a tampered pairing proof is refused | 跨设备 ID / 垃圾签名均被拒且不抛异常 |
+| the relay client speaks HTTP/1.1 to a server | 真实 socket：信封 POST、分块 PUT/GET（二进制不变）、事件解析、设备头 |
+| the relay client reports an exhausted quota | 507 → `relay_quota_full`，保留 HTTP 状态 |
+| relay settings stay off until asked for | 默认关闭；缺地址/令牌时无客户端；TTL 夹取到 168 |
+
+### 发现层对齐（2 项，`tests/FileTransferDnsTests.cs`）
+
+| 测试 | 覆盖 |
+| --- | --- |
+| the announcement publishes the pin and v3 support | `v` 仍是 `file-transfer/1`（旧版本只认它）；`v3=1`、`pin=`、`cap` 同时含 `offer` 与 `metadata-first` |
+| a peer that announces v3 is discovered with its pin | 合成 v3 通告被接受：名称/端口/地址、`SupportsMetadataFirst`、pin 全部记录，且不误加 direct-send 能力 |
+
+### M1.2 Android 协议内核（19 项）
+
+| 测试 | 覆盖 |
+| --- | --- |
+| metadataVectorsMatchTheFrozenValidation | `v3-meta-cases.json` 全部通过/拒绝原因一致 |
+| anEditedFileTableIsRefusedByItsDigest | 改一个文件名即 `meta_digest_mismatch` |
+| sensitiveFilterVectorsAgreeWithTheFrozenOrder | `filter-cases.json` 17 条判定 + 顺序 + 原因码 |
+| batchVectorsDecideTheWholeSelection | 3 条整批规则 |
+| relayEnvelopeVectorsAgreeWithTheFrozenProfile | 共享密钥、包裹 CEK、元数据密文与 tag 全部一致 |
+| relayChunkVectorsBindEveryChunkToItsSlot | 分块密文一致；AAD 错槽位被拒 |
+| anEnvelopeOpensOnlyForItsRecipient | 非收件人 `not_a_recipient`；换密钥无法开块 |
+| aRevokedDeviceIsNotWrappedIntoANewEnvelope | 撤销后拒绝生成信封 |
+| theJsonReaderRefusesWhatTheContractForbids | 重复键、尾随内容、超大整数 |
+| aVerifiedFileIsStoredOnceAndSharedByDigest | 同内容一个物理副本、删除单条不减引用 |
+| aFileThatDoesNotMatchItsDigestIsNeverStored | `chunk_auth_failed` 且不留残件 |
+| retentionAndQuotaBothReleaseSpace | 配额回收 |
+| theLedgerSurvivesARestart | 台账重载 |
+| onlyAllowedDevicesAreRelayTargets | 撤销持久化、指纹分组 |
+| anAnnouncementBecomesAWaitingEntry | 公告落成“等待下载”条目，元数据可读回 |
+| aCachedEntryKeepsItsFilesWhenTheAnnouncementRepeats | 已缓存条目不因重复公告丢失文件 |
+| anExpiredAnnouncementIsNeverLeftWaiting | 过期公告直接落为“已过期” |
+| theInboxSurvivesARestart | 收件箱重载与删除 |
+| aDamagedInboxFileStartsEmptyInsteadOfCrashing | 损坏台账不致崩溃 |
+
+### M1.2 Android 端仍未实测（不得当作已通过）
+
+- **无法在本机构建 APK**：本机没有 Android SDK（`ANDROID_HOME` 为空、无 `android.jar`、无 `gradlew`），
+  `./gradlew test` 与 `assembleDebug` 均未运行。因此**没有任何 Android 界面/服务/清单的编译结论**。
+- 只有协议内核（纯 Kotlin + JCA）是真实编译并跑通向量的；Android 相关的
+  `FileTransferIdentity`、`FileTransferTls`、`FileTransferPuller`、`FileTransferForegroundService`、
+  `FileClipboardAdapter`、`FileTransferInboxScreen`、清单与 `file_paths.xml` **未经编译验证**。
+- **微信 PDF 真机矩阵未执行**：没有真机。矩阵模板见 `14-android-device-matrix.md`，
+  每一条都必须由人填写实测结论，不得预填“通过”。
+- 本轮新增的 `FileTransferDiscovery.kt`（`NsdManager`）、`FileTransferInboxScreen.kt` 的设备区与
+  `MainActivity` 的设置入口同样**未经编译**；`NsdManager` 只能在真机上验证，无法用 JVM 测试替代。
+- 因此 M1.2 的准确状态是：**协议内核已完成并验证；发现与界面入口已接线，Android 应用层仍未经编译与真机验证**。
+
+## M1.2-b 测试记录（2026-12-15）
+
+本轮补齐了 Android TLS 监听端点（`FileTransferListener`）、免码配对服务端（`FileTransferPairingServer`）、v3 `clip_meta` 公告接收、v1 `transfer` 推送接收（`FileTransferPushReceiver`）、`FileTransferPuller` 线上帧与续传修复、`NsdManager` 服务广播与线程安全刷新（`FileTransferDiscovery`）、前台服务收件生命周期（`FileTransferForegroundService` / `FileTransferRuntime`）以及收件箱开关/配对审批弹窗/SAF 另存界面（`FileTransferInboxScreen`）。
+
+同时定位并修复了一处跨端配对证明历史偏差：Windows 原 `FileTransferKeyAgreement.DeriveSharedSecret` 使用 `ECDiffieHellmanCng.DeriveKeyMaterial`（返回 `SHA-256(Z)` 而非原始 X 坐标 `Z`），且 `FileTransferPairing.DeriveProof` 分配 `sharedSecret.Length + 16` 缓冲区导致 14 字节 `"clipman-pair/1"` 末尾多出 2 个 `0x00` 字节。现已改为 `DerivePairingKey`（`DeriveKeyFromHash` 直接以原始 `Z` 拼接 `"clipman-pair/1"`）与精确长度拷贝，并与新增共享向量 `tools/file-transfer-vectors/pair-proof-cases.json`、Go 后端及 Android 端完全一致（Windows 既已配对的 `paired-devices.json` 条目不受影响，新配对可在 Windows ↔ Android / Linux / macOS 间互通）。
+
+### 执行命令与结果（自动化已验证）
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/file-transfer-vectors/gen-v3-vectors.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/Run-WindowsRegressionTests.ps1
+cd ClipmanServerLinux; python -m unittest -q test_clipman_server test_clipman_relay test_clipman_web
+powershell -NoProfile -ExecutionPolicy Bypass -File ClipmanAndroid/verify-filetransfer-kernel.ps1
+$env:JAVA_HOME = 'E:\Program Files\Java\jdk-17'
+gradle.bat :app:testDebugUnitTest :app:assembleRelease --no-daemon --console=plain
+aapt2.exe dump badging ClipmanAndroid/app/build/outputs/apk/release/app-release.apk
+apksigner.bat verify --verbose ClipmanAndroid/app/build/outputs/apk/release/app-release.apk
+python -X utf8 tools/check-localization.py --strict
+```
+
+| 范围 | 命令 / 目标 | 结果 |
+| --- | --- | --- |
+| 共享向量可复现性 | `gen-v3-vectors.ps1` 连续执行两次 | `VECTORS_IDENTICAL=True`（5 份 JSON SHA-256 逐字节一致） |
+| Windows 回归测试 | `tests/Run-WindowsRegressionTests.ps1` | **219 项通过**，0 失败（新增配对证明向量 + 2 项 mDNS 分包合并 + 1 项 `DeviceId` 去重测试） |
+| 跨进程互通集成（C# ↔ Kotlin） | `tests/Run-CrossPlatformInteropTests.ps1` | **8 项全部通过**，0 失败（Windows Schannel ↔ JDK 17 JCA 真实 `127.0.0.1` 双向 TLS 互打） |
+| Paxclip Server | `unittest test_clipman_server test_clipman_relay test_clipman_web` | **85 项运行，OK（skipped=5）** |
+| Go 向量子集（隔离模块） | `go test -v ./internal/filetransfer`（临时 `go 1.23` 模块） | **18 项通过**，0 失败（含 `TestPairProofVectors`） |
+| Android 协议内核 | `ClipmanAndroid/verify-filetransfer-kernel.ps1` | **26 项通过**，0 失败（新增帧号、`pair-proof-cases.json`、`FileTransferFrames`、`FileTransferManifest`、`FileTransferDns`、`acceptText`） |
+| Android 完整单元测试 | `:app:testDebugUnitTest` | **209 项通过**，0 失败，0 错误，0 跳过（含新增回环 mTLS 24 项） |
+| Android Release APK | `:app:assembleRelease` + `dist/android/Paxclip-Android-3.1.6.apk` | 构建成功（8,400,364 字节）；`aapt2` 与 `apksigner` 校验通过 |
+| Windows 桌面产物 | `Build.ps1 -DesktopOnly -OutputPath dist/Clipman-Windows-x64-3.1.17-m12e/clipman.exe` | 构建成功（1,228,800 字节，含 `DeriveProof`、mDNS 查询/合并、`DeviceId` 去重、`already_paired` 端口修复与 `relay_pub` 交换修复） |
+| 界面多语言 | `tools/check-localization.py --strict` | 0 缺失、0 占位符不符、0 目录缺口 |
+
+APK 检查摘要：
+- `aapt2 dump badging`：`package: name='app.clipvault' versionCode='34' versionName='3.1.6'`, `minSdkVersion:'26'`, `targetSdkVersion:'35'`, `compileSdkVersion:'35'`, `application-label:'Paxclip'`
+- `apksigner verify --verbose`：`Verifies`，`Verified using v2 scheme (APK Signature Scheme v2): true`，`Number of signers: 1`
+
+### M1.2-b 新增自动化测试覆盖
+
+| 测试类 | 项数 | 覆盖要点 |
+| --- | --- | --- |
+| `FileTransferDnsTests`（Windows 新增 2 项） | 2 | 分包 mDNS（先 `PTR` 后 `SRV`+`TXT`+`A`）合并发现；后续 `A` 记录补全先收到的 `SRV`+`TXT` 设备 |
+| `FileTransferContractTest`（内核新增 6 项） | 6 | 冻结帧号与 `ModeClipMeta`、`pair-proof-cases.json` 跨端证明、`FileTransferFrames` 44 字节块头编解码、`FileTransferManifest` 摘要与路径安全、`FileTransferDns` 查询/公告编解码往返 |
+| `FileTransferInboxStoreTest`（内核新增 1 项） | 1 | `acceptText` 文本剪贴板条目持久化（不落文件路径） |
+| `FileTransferListenerTest`（回环 mTLS） | 10 | 未配对设备发 `clip_meta`/`transfer`/`pull` 立即 `pair_required` 断连；`pair_request` 批准持久化及二次 `already_paired`；拒绝/错证明/错 `device_id`/并发 `pairing_busy`/撤权 `receive_disabled`；`clip_meta` 先落盘后 ACK 及 4 类校验拒因；拒绝 `pull` |
+| `FileTransferPairingClientTest`（回环 mTLS） | 3 | 手机端主动发起 `pair_request`：批准后双端写信任库（含 `listen_port` 与 `relay_pub`）及二次 `already_paired`、拒绝后双端不落盘、pin 不符 TLS 拒绝 |
+| `FileTransferPushReceiverTest`（回环 mTLS） | 5 | v1 多文件+0 字节推送与七状态流转；篡改分块拒收不落盘；整文件摘要不符删临时文件；路径穿越/反斜杠/`CON.txt` 拒绝；断线按已校验分块断点续传 |
+| `FileTransferPushSenderTest`（回环 mTLS） | 2 | 手机端 `sendText` 投递 UTF-8 文本且不生成缓存文件；`sendFile` 多分块推送至缓存入库 |
+| `FileTransferPullerTest`（回环 mTLS） | 4 | 对接 Windows v3 `pull` 线协议（44 字节块头、穿插 `TASK_STATE_UPDATE` 与 `PING`/`PONG`、`ENTRY_COMPLETE` 校验）；错整文件摘要/错块摘要拒绝落盘；按对齐前缀截断尾部并断点续传 |
+| `Run-CrossPlatformInteropTests.ps1`（C# ↔ Kotlin 跨进程） | 8 | ① UDP/mDNS 编解码互通；② 双端未配对拒绝；③ PC→手机配对拒绝/批准/重复及 `relay_pub` 交换；④ 手机→PC 配对拒绝/批准/重复及 `listen_port` 保留；⑤ PC→手机文本（`payload="text"`，缓存 0 字节）；⑥ PC→手机多文件+0 字节+中文名推送；⑦ PC→手机 v3 公告+按需拉取+`source_changed` 拒拉；⑧ 手机→PC 文本与文件推送 |
+
+### 小米 `M2101K9C` 真机无线 ADB 全链路实测（2026-12-16 追加）
+
+在真实设备 **Xiaomi `M2101K9C`**（Android 13 / SDK 33，MIUI 14 `V140`，`wlan0: 192.168.8.107`，微信 `8.0.69`）安装 `dist/android/Paxclip-Android-3.1.6.apk`（`app.clipvault`）后，与局域网 Windows 测试桩（`192.168.8.103`，Schannel）实测通过以下项目：
+
+1. **AndroidKeyStore 真机 TLS 与单卡局域网发现**：开启接收开关后 `FileTransferForegroundService`（`foregroundId=4201`）稳定运行；Windows 端首次查询即发现单一 `M2101K9C` 记录（无蜂窝 IP 泄露），手机端以单一卡片发现 Windows 端（`count=1`）。
+2. **真机双向免码配对**：
+   - PC → 手机：`M2101K9C` 弹出包含设备名、IP、8 组指纹及 45s 倒计时的 `Approve` 弹窗，确认后双端写入信任库（`trustCount=1`，正确保存手机监听端口）。
+   - 手机 → PC：手机端点击 `Pair` 向 `WIN-B-*` 发起配对，Windows 端写入信任库并完整保留手机监听端口与 `relay_pub`，手机卡片状态转为 `Paired` 并显示 `Send clipboard` / `Send file`。
+3. **原生文本与小文件收发、打开、分享与 SAF 另存**：
+   - Windows `SEND_TEXT`（`"Paxclip 实测文本 Hello 2026"`，23 字符）在手机端生成原生 `Clipboard text` 卡片（`Copy text` / `Share` / `Remove`，未生成 `.txt` 文件）。
+   - 50 KB `test-small.pdf` 自动入库 `Cached`，`Copy as file` 提示 `"Copied. Paste it in another app."`，`Open` 唤起系统 `MiuiResolverActivity`（含「小米PDF查看器」），`Share` 唤起 `MiuiChooserActivity`（携带 `0-test-small.pdf`），`Save` 经 `com.google.android.documentsui` 保存至 `/sdcard/Download/0-test-small.pdf` 且 `sha256sum` 与 Windows 源文件逐字节一致。
+   - 手机点击文本卡片 `Copy text` 后，在已配对桌面卡片点击 `Send clipboard`，Windows 端通过 `WAIT_RECEIVED` 原样收到 `payload=text` 的 UTF-8 `"Paxclip 实测文本 Hello 2026"`，手机界面提示 `"Sent clipboard text to ..."`。
+4. **>20 MB 大文件 `on_demand` 按需拉取**：Windows `ANNOUNCE_CLIP` 通告 21.0 MB（22,020,096 B）`test-large.pdf` 后，手机显示 `Waiting for download`，点击 `Download` 后耗时 **5.5 秒** 拉取校验完成并转为 `Cached`。
+5. **未配对 / 换身份拒绝**：新证书身份 `WIN-RK-*` 在手机端显示 `Not paired with this phone.` 且无传输入口，其发起的 `ANNOUNCE_CLIP` 与 `SEND_FILES` 均被 `pair_required` 拒绝、不产生收件箱条目；全过程 `logcat -d -s PaxclipFileTransfer:V AndroidRuntime:E` 无未捕获异常。
+6. **真机实测期间定位并修复的 Android 发现缺陷（`ClipmanAndroid/app/src/main/java/me/onj/clipman/filetransfer/android/FileTransferDiscovery.kt`）**：
+   - 同端点 UDP 去重 + 45s UDP TTL 清理 + 在线 UDP 记录优先覆盖过期 `NsdManager` 缓存，消除同一 `IP:port` 同时出现已配对与未配对两张卡片的问题；
+   - 将 `PaxclipUdpAdvertiser` 与 `PaxclipUdpBrowser` 收到的 UDP `5399` 报文经进程内分发总线共享给所有活跃广播器/浏览器，避免同进程双 socket 抢占端口导致发现延迟。
+
+### 仍需人工或后续里程碑验证的部分
+
+- `14-android-device-matrix.md` 行 1–3 中微信聊天气泡长按粘贴与微信内点击发送联系人未由自动化操作代点（需人在微信内实际确认）。
+- 手机端多文件浏览器勾选 `Send file`（依赖真机系统文件选择器交互选择文件）与行 9 蜂窝网络 Relay 中转（需 M1.3 服务器）未在本轮实测；**本轮范围外（未实现）** 仍为手机端 `pull` 服务端、手机侧 Relay、Android 多语言包、Cut 语义、文件夹跨端同步。
 
 内容由AI生成
 

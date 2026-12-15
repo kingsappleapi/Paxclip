@@ -37,20 +37,20 @@ object WebsiteTitleFetcher {
         repeat(maxRedirects + 1) { redirectCount ->
             val response = request(current, deadlineNanos)
             if (response.status in setOf(301, 302, 303, 307, 308)) {
-                if (redirectCount >= maxRedirects) error("The website redirected too many times.")
-                val location = response.header("location") ?: error("The website returned a redirect without a destination.")
+                if (redirectCount >= maxRedirects) error(Localization.t("The website redirected too many times."))
+                val location = response.header("location") ?: error(Localization.t("The website returned a redirect without a destination."))
                 WebsiteTitlePolicy.requireUrlLength(location)
                 val redirected = WebsiteTitlePolicy.validate(current.resolve(location).toASCIIString())
                 if (current.scheme.equals("https", true) && redirected.scheme.equals("http", true)) {
-                    error("Paxclip refused a redirect from HTTPS to insecure HTTP.")
+                    error(Localization.t("Paxclip refused a redirect from HTTPS to insecure HTTP."))
                 }
                 current = redirected
                 return@repeat
             }
-            if (response.status !in 200..299) error("The website returned HTTP ${response.status}.")
+            if (response.status !in 200..299) error(Localization.format("The website returned HTTP {0}.", response.status))
             val contentType = response.header("content-type").orEmpty()
             if (!contentType.substringBefore(';').trim().equals("text/html", ignoreCase = true)) {
-                error("The website did not return an HTML page.")
+                error(Localization.t("The website did not return an HTML page."))
             }
             val contentEncoding = response.header("content-encoding").orEmpty().substringBefore(',').trim()
             val decoded = when {
@@ -58,7 +58,7 @@ object WebsiteTitleFetcher {
                     response.body.copyOf(minOf(response.body.size, maxDecodedBodyBytes))
                 contentEncoding.equals("gzip", ignoreCase = true) ->
                     GZIPInputStream(ByteArrayInputStream(response.body)).use { it.readPrefix(maxDecodedBodyBytes) }
-                else -> error("The website returned an unsupported content encoding.")
+                else -> error(Localization.t("The website returned an unsupported content encoding."))
             }
             val charset = contentType.substringAfter("charset=", "")
                 .substringBefore(';')
@@ -68,9 +68,9 @@ object WebsiteTitleFetcher {
                 ?.let { runCatching { Charset.forName(it) }.getOrNull() }
                 ?: StandardCharsets.UTF_8
             return WebsiteTitleDocument.extract(decoded.toString(charset), current.host)
-                ?: error("The website did not provide a usable title.")
+                ?: error(Localization.t("The website did not provide a usable title."))
         }
-        error("The website redirected too many times.")
+        error(Localization.t("The website redirected too many times."))
     }
 
     private fun request(uri: URI, deadlineNanos: Long): HttpResponse {
@@ -79,7 +79,7 @@ object WebsiteTitleFetcher {
         val port = if (secure) 443 else 80
         val addresses = resolveAddresses(host, deadlineNanos)
         if (addresses.isEmpty() || addresses.any { !WebsiteTitlePolicy.isGlobalAddress(it) }) {
-            error("Paxclip only retrieves titles from public internet addresses.")
+            error(Localization.t("Paxclip only retrieves titles from public internet addresses."))
         }
 
         var lastFailure: Throwable? = null
@@ -98,7 +98,7 @@ object WebsiteTitleFetcher {
                 lastFailure = error
             }
         }
-        throw IllegalStateException("Could not retrieve the website title.", lastFailure)
+        throw IllegalStateException(Localization.t("Could not retrieve the website title."), lastFailure)
     }
 
     private fun resolveAddresses(host: String, deadlineNanos: Long): List<InetAddress> {
@@ -140,18 +140,18 @@ object WebsiteTitleFetcher {
 
     private fun readResponse(socket: Socket, deadlineNanos: Long): HttpResponse {
         val buffered = BufferedInputStream(DeadlineInputStream(socket.getInputStream(), socket, deadlineNanos))
-        val statusLine = buffered.readAsciiLine(maxHeaderBytes) ?: throw EOFException("The website returned no response.")
+        val statusLine = buffered.readAsciiLine(maxHeaderBytes) ?: throw EOFException(Localization.t("The website returned no response."))
         val status = statusLine.split(' ').getOrNull(1)?.toIntOrNull()
-            ?: error("The website returned an invalid HTTP response.")
+            ?: error(Localization.t("The website returned an invalid HTTP response."))
         var headerBytes = statusLine.length + 2
         val headers = linkedMapOf<String, String>()
         while (true) {
             val line = buffered.readAsciiLine(maxHeaderBytes - headerBytes)
-                ?: throw EOFException("The website response headers were incomplete.")
+                ?: throw EOFException(Localization.t("The website response headers were incomplete."))
             headerBytes += line.length + 2
             if (line.isEmpty()) break
             val separator = line.indexOf(':')
-            if (separator <= 0) error("The website returned an invalid HTTP header.")
+            if (separator <= 0) error(Localization.t("The website returned an invalid HTTP header."))
             val key = line.substring(0, separator).trim().lowercase(Locale.ROOT)
             val value = line.substring(separator + 1).trim()
             headers[key] = headers[key]?.let { "$it, $value" } ?: value
@@ -163,7 +163,7 @@ object WebsiteTitleFetcher {
                 buffered.readChunkedPrefix(maxWireBodyBytes)
             headers["content-length"] != null -> {
                 val length = headers.getValue("content-length").toLongOrNull()
-                    ?: error("The website returned an invalid content length.")
+                    ?: error(Localization.t("The website returned an invalid content length."))
                 buffered.readExactly(minOf(length, maxWireBodyBytes.toLong()).toInt())
             }
             else -> buffered.readPrefix(maxWireBodyBytes)
@@ -174,16 +174,16 @@ object WebsiteTitleFetcher {
 
     private fun remainingMilliseconds(deadlineNanos: Long): Int {
         val remaining = (deadlineNanos - System.nanoTime()) / 1_000_000L
-        if (remaining <= 0) error("The website did not respond before the title request timed out.")
+        if (remaining <= 0) error(Localization.t("The website did not respond before the title request timed out."))
         return remaining.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
 
     private fun InputStream.readAsciiLine(maxBytes: Int): String? {
-        if (maxBytes <= 0) error("The website response headers are too large.")
+        if (maxBytes <= 0) error(Localization.t("The website response headers are too large."))
         val output = ByteArrayOutputStream()
         while (output.size() < maxBytes) {
             val next = read()
-            if (next < 0) return if (output.size() == 0) null else error("The website returned an incomplete HTTP line.")
+            if (next < 0) return if (output.size() == 0) null else error(Localization.t("The website returned an incomplete HTTP line."))
             if (next == '\n'.code) {
                 val bytes = output.toByteArray()
                 val length = if (bytes.lastOrNull() == '\r'.code.toByte()) bytes.size - 1 else bytes.size
@@ -191,15 +191,15 @@ object WebsiteTitleFetcher {
             }
             output.write(next)
         }
-        error("The website response headers are too large.")
+        error(Localization.t("The website response headers are too large."))
     }
 
     private fun InputStream.readChunkedPrefix(maxBytes: Int): ByteArray {
         val output = ByteArrayOutputStream()
         while (true) {
-            val sizeLine = readAsciiLine(128) ?: throw EOFException("The chunked website response ended early.")
+            val sizeLine = readAsciiLine(128) ?: throw EOFException(Localization.t("The chunked website response ended early."))
             val size = sizeLine.substringBefore(';').trim().toLongOrNull(16)
-                ?: error("The website returned an invalid chunked response.")
+                ?: error(Localization.t("The website returned an invalid chunked response."))
             if (size == 0L) {
                 while (true) {
                     val trailer = readAsciiLine(maxHeaderBytes) ?: break
@@ -213,7 +213,7 @@ object WebsiteTitleFetcher {
                 return output.toByteArray()
             }
             output.write(readExactly(size.toInt()))
-            if (read() != '\r'.code || read() != '\n'.code) error("The website returned an invalid chunk boundary.")
+            if (read() != '\r'.code || read() != '\n'.code) error(Localization.t("The website returned an invalid chunk boundary."))
         }
     }
 
@@ -222,7 +222,7 @@ object WebsiteTitleFetcher {
         var offset = 0
         while (offset < length) {
             val count = read(output, offset, length - offset)
-            if (count < 0) throw EOFException("The website response ended early.")
+            if (count < 0) throw EOFException(Localization.t("The website response ended early."))
             offset += count
         }
         return output
@@ -280,26 +280,26 @@ object WebsiteTitlePolicy {
 
     fun validate(value: String): URI {
         requireUrlLength(value)
-        val uri = runCatching { URI(value.trim()) }.getOrElse { error("This entry is not a valid website URL.") }
+        val uri = runCatching { URI(value.trim()) }.getOrElse { error(Localization.t("This entry is not a valid website URL.")) }
         val scheme = uri.scheme?.lowercase(Locale.ROOT)
-        require(scheme == "http" || scheme == "https") { "Only HTTP and HTTPS website titles can be retrieved." }
-        require(uri.rawUserInfo.isNullOrBlank()) { "Paxclip will not retrieve a title from a URL containing credentials." }
+        require(scheme == "http" || scheme == "https") { Localization.t("Only HTTP and HTTPS website titles can be retrieved.") }
+        require(uri.rawUserInfo.isNullOrBlank()) { Localization.t("Paxclip will not retrieve a title from a URL containing credentials.") }
         val expectedPort = if (scheme == "https") 443 else 80
-        require(uri.port == -1 || uri.port == expectedPort) { "Paxclip only retrieves titles over the default HTTP or HTTPS port." }
-        val host = uri.host?.trim('[', ']')?.trimEnd('.') ?: error("This website URL has no host name.")
+        require(uri.port == -1 || uri.port == expectedPort) { Localization.t("Paxclip only retrieves titles over the default HTTP or HTTPS port.") }
+        val host = uri.host?.trim('[', ']')?.trimEnd('.') ?: error(Localization.t("This website URL has no host name."))
         val asciiHost = if (host.contains(':')) {
             host.lowercase(Locale.ROOT)
         } else {
             runCatching { IDN.toASCII(host, IDN.USE_STD3_ASCII_RULES) }
-                .getOrElse { error("This website has an invalid host name.") }
+                .getOrElse { error(Localization.t("This website has an invalid host name.")) }
                 .lowercase(Locale.ROOT)
         }
-        require(asciiHost.isNotBlank()) { "This website URL has no host name." }
+        require(asciiHost.isNotBlank()) { Localization.t("This website URL has no host name.") }
         require(asciiHost != "localhost" && blockedHostSuffixes.none { asciiHost.endsWith(it) }) {
-            "Paxclip only retrieves titles from public internet websites."
+            Localization.t("Paxclip only retrieves titles from public internet websites.")
         }
         require(!looksLikeCapability(uri)) {
-            "Paxclip refused this URL because it contains a token-like path or a credential-related parameter."
+            Localization.t("Paxclip refused this URL because it contains a token-like path or a credential-related parameter.")
         }
         val authority = if (asciiHost.contains(':')) "[$asciiHost]" else asciiHost
         val port = if (uri.port == -1) "" else ":${uri.port}"
@@ -311,7 +311,7 @@ object WebsiteTitlePolicy {
     internal fun isWithinUrlLength(value: String): Boolean = value.length <= maxUrlCharacters
 
     internal fun requireUrlLength(value: String) {
-        require(isWithinUrlLength(value)) { "This website URL is longer than Paxclip's 8,192-character limit." }
+        require(isWithinUrlLength(value)) { Localization.t("This website URL is longer than Paxclip's 8,192-character limit.") }
     }
 
     internal fun looksLikeCapability(uri: URI): Boolean {

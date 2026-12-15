@@ -363,6 +363,11 @@ namespace Clipman
                         message = "A received file already existed in the cache.";
                         return false;
                     }
+                    // The verified file joins the content-addressed pool, so a second clip with the
+                    // same bytes only adds a link instead of another copy.
+                    string ignoredPath;
+                    string blobReason;
+                    cache.Blobs.TryAdopt(hash, entry.Size, part, Manifest.TransferId, out ignoredPath, out blobReason);
                     File.Move(part, finalPath);
                     ApplyModifiedTime(finalPath, entry.ModifiedTime);
                     if (!record.CompletedEntries.Contains(entry.EntryId))

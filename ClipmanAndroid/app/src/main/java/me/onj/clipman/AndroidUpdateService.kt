@@ -43,7 +43,7 @@ internal object AndroidUpdateService {
             ?: return@withContext null
         val assetUrl = candidate.downloadUrl
         require(assetUrl.startsWith("https://", ignoreCase = true)) {
-            "The Android update download did not use HTTPS."
+            Localization.t("The Android update download did not use HTTPS.")
         }
         candidate
     }
@@ -60,7 +60,7 @@ internal object AndroidUpdateService {
         val connection = open(candidate.downloadUrl)
         try {
             val length = connection.contentLengthLong
-            require(length in -1..MAX_APK_BYTES) { "The Android update is unexpectedly large." }
+            require(length in -1..MAX_APK_BYTES) { Localization.t("The Android update is unexpectedly large.") }
             connection.inputStream.use { input ->
                 partial.outputStream().buffered().use { output ->
                     val buffer = ByteArray(64 * 1024)
@@ -69,7 +69,7 @@ internal object AndroidUpdateService {
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
-                        require(total <= MAX_APK_BYTES) { "The Android update is unexpectedly large." }
+                        require(total <= MAX_APK_BYTES) { Localization.t("The Android update is unexpectedly large.") }
                         digest.update(buffer, 0, count)
                         output.write(buffer, 0, count)
                     }
@@ -85,10 +85,10 @@ internal object AndroidUpdateService {
         val actualDigest = digest.digest().joinToString("") { "%02x".format(it) }
         candidate.digest?.trim()?.takeIf { it.isNotEmpty() }?.let { expected ->
             require(expected.equals("sha256:$actualDigest", ignoreCase = true)) {
-                "The downloaded Android update failed its SHA-256 check."
+                Localization.t("The downloaded Android update failed its SHA-256 check.")
             }
         }
-        require(partial.renameTo(target)) { "Could not finish the Android update download." }
+        require(partial.renameTo(target)) { Localization.t("Could not finish the Android update download.") }
         validatePackage(context, target, candidate.version)
         target
     }
@@ -148,10 +148,10 @@ internal object AndroidUpdateService {
         connection.setRequestProperty("User-Agent", "clipvault-Android/${BuildConfig.VERSION_NAME}")
         connection.connect()
         require(connection.responseCode in 200..299) {
-            "The update service returned HTTP ${connection.responseCode}."
+            Localization.format("The update service returned HTTP {0}.", connection.responseCode)
         }
         require(connection.url.protocol.equals("https", ignoreCase = true)) {
-            "The update service redirected outside HTTPS."
+            Localization.t("The update service redirected outside HTTPS.")
         }
         return connection
     }
@@ -163,9 +163,9 @@ internal object AndroidUpdateService {
             manager.getPackageArchiveInfo(apk.path, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
         } else {
             manager.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES)
-        } ?: error("Android could not read the downloaded update package.")
-        require(archive.packageName == context.packageName) { "The downloaded update is not Paxclip." }
-        require(archive.versionName == expectedVersion) { "The downloaded update has the wrong version." }
+        } ?: error(Localization.t("Android could not read the downloaded update package."))
+        require(archive.packageName == context.packageName) { Localization.t("The downloaded update is not Paxclip.") }
+        require(archive.versionName == expectedVersion) { Localization.t("The downloaded update has the wrong version.") }
 
         val installed = if (Build.VERSION.SDK_INT >= 33) {
             manager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
@@ -185,7 +185,7 @@ internal object AndroidUpdateService {
             }
         }
         require(signerDigests(installed).intersect(signerDigests(archive)).isNotEmpty()) {
-            "The downloaded update was not signed by the installed Paxclip application."
+            Localization.t("The downloaded update was not signed by the installed Paxclip application.")
         }
     }
 }

@@ -15,35 +15,35 @@ object CloudHistoryBackup {
 
     fun write(context: Context, bytes: ByteArray, options: CloudBackupOptions): String? {
         if (!options.enabled) return null
-        if (options.treeUri.isBlank()) return "Choose a backup folder in Settings."
+        if (options.treeUri.isBlank()) return Localization.t("Choose a backup folder in Settings.")
         if (!ClipDatabaseFile.isEncrypted(bytes)) {
-            return "Cloud history backups require a nonblank history password."
+            return Localization.t("Cloud history backups require a nonblank history password.")
         }
         return runCatching {
             val tree = DocumentFile.fromTreeUri(context, Uri.parse(options.treeUri))
-                ?: error("The selected backup folder is no longer available.")
-            check(tree.canWrite()) { "Paxclip no longer has permission to write to the selected backup folder." }
+                ?: error(Localization.t("The selected backup folder is no longer available."))
+            check(tree.canWrite()) { Localization.t("Paxclip no longer has permission to write to the selected backup folder.") }
             val target = tree.findFile(fileName) ?: tree.createFile(mimeType, fileName)
-                ?: error("The backup file could not be created.")
+                ?: error(Localization.t("The backup file could not be created."))
             context.contentResolver.openOutputStream(target.uri, "wt")?.use { output ->
                 output.write(bytes)
                 output.flush()
-            } ?: error("The backup file could not be opened for writing.")
+            } ?: error(Localization.t("The backup file could not be opened for writing."))
         }.exceptionOrNull()?.let { it.message ?: it::class.java.simpleName }
     }
 
     fun read(context: Context, uri: Uri, password: String): ClipDatabase {
-        require(password.isNotEmpty()) { "Set and save a history password before restoring a cloud backup." }
+        require(password.isNotEmpty()) { Localization.t("Set and save a history password before restoring a cloud backup.") }
         val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
             ClipDatabaseFile.readDatabaseBlob(input)
-        } ?: error("The selected history backup could not be read.")
+        } ?: error(Localization.t("The selected history backup could not be read."))
         require(ClipDatabaseFile.isEncrypted(bytes)) {
-            "Cloud history backups must be encrypted with a nonblank history password."
+            Localization.t("Cloud history backups must be encrypted with a nonblank history password.")
         }
         return ClipDatabaseFile.load(bytes, password)
     }
 
     fun locationName(context: Context, treeUri: Uri): String =
         DocumentFile.fromTreeUri(context, treeUri)?.name?.takeIf { it.isNotBlank() }
-            ?: "Selected folder"
+            ?: Localization.t("Selected folder")
 }

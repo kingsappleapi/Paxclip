@@ -45,11 +45,11 @@ object ServerConnectionConfig {
             ?: if (uri?.scheme.equals("https", ignoreCase = true)) 443 else 80
         val token = tokenValue.trim().trim('"', '\'', ',', ';')
         require(host.isNotEmpty() && port in 1..65535 && token.isNotEmpty()) {
-            "Enter a valid server address, port, and token before exporting."
+            Localization.t("Enter a valid server address, port, and token before exporting.")
         }
         val authority = parseAuthority(caCertPem, address)
         require(authority == null || caHost.isBlank() || authority.host.equals(caHost.trim(), ignoreCase = true)) {
-            "The private certificate authority is configured for a different server host."
+            Localization.t("The private certificate authority is configured for a different server host.")
         }
         val value = buildJsonObject {
             put("clipman", JsonPrimitive("server-connection"))
@@ -66,10 +66,10 @@ object ServerConnectionConfig {
     fun parse(text: String): ServerConnectionDetails {
         val objectValue = Json.parseToJsonElement(text).jsonObject
         require(objectValue["clipman"]?.jsonPrimitive?.content == "server-connection") {
-            "This is not a Paxclip Server connection file."
+            Localization.t("This is not a Paxclip Server connection file.")
         }
         require(objectValue["version"]?.jsonPrimitive?.intOrNull == 1) {
-            "This Paxclip Server connection-file version is not supported."
+            Localization.t("This Paxclip Server connection-file version is not supported.")
         }
 
         var address = objectValue["address"]?.jsonPrimitive?.content?.trim().orEmpty()
@@ -86,7 +86,7 @@ object ServerConnectionConfig {
         address = address.trimEnd('/')
         val token = objectValue["token"]?.jsonPrimitive?.content?.trim().orEmpty().trim('"', '\'', ',', ';')
         require(address.isNotEmpty() && token.isNotEmpty()) {
-            "The connection file does not contain both a server address and token."
+            Localization.t("The connection file does not contain both a server address and token.")
         }
         val authority = parseAuthority(objectValue["ca_cert_pem"]?.jsonPrimitive?.content.orEmpty(), address)
         return ServerConnectionDetails(address, token, authority)
@@ -95,24 +95,24 @@ object ServerConnectionConfig {
     fun parseAuthority(pemValue: String, addressValue: String): ServerCertificateAuthority? {
         val pem = pemValue.trim()
         if (pem.isEmpty()) return null
-        require(pem.toByteArray(Charsets.UTF_8).size <= 32 * 1024) { "The private certificate authority exceeds the 32 KiB limit." }
-        require(!pem.contains("PRIVATE KEY", ignoreCase = true)) { "The private certificate authority must not contain private key material." }
+        require(pem.toByteArray(Charsets.UTF_8).size <= 32 * 1024) { Localization.t("The private certificate authority exceeds the 32 KiB limit.") }
+        require(!pem.contains("PRIVATE KEY", ignoreCase = true)) { Localization.t("The private certificate authority must not contain private key material.") }
         val match = Regex("""\A\s*-----BEGIN CERTIFICATE-----\s*([A-Za-z0-9+/=\r\n]+?)\s*-----END CERTIFICATE-----\s*\z""").matchEntire(pem)
-            ?: error("The private certificate authority must contain exactly one PEM CERTIFICATE block.")
+            ?: error(Localization.t("The private certificate authority must contain exactly one PEM CERTIFICATE block."))
         val der = java.util.Base64.getMimeDecoder().decode(match.groupValues[1])
         val certificates = CertificateFactory.getInstance("X.509")
             .generateCertificates(ByteArrayInputStream(der))
-        require(certificates.size == 1) { "The private certificate authority must contain exactly one certificate." }
+        require(certificates.size == 1) { Localization.t("The private certificate authority must contain exactly one certificate.") }
         val certificate = certificates.single() as X509Certificate
         certificate.checkValidity()
-        require(certificate.basicConstraints >= 0) { "The configured certificate is not marked as a certificate authority." }
+        require(certificate.basicConstraints >= 0) { Localization.t("The configured certificate is not marked as a certificate authority.") }
         val keyUsage = certificate.keyUsage
-        require(keyUsage == null || (keyUsage.size > 5 && keyUsage[5])) { "The configured certificate authority cannot sign certificates." }
+        require(keyUsage == null || (keyUsage.size > 5 && keyUsage[5])) { Localization.t("The configured certificate authority cannot sign certificates.") }
 
         val address = normalizeAddress(addressValue)
         val uri = runCatching { URI(address.replaceFirst(Regex("(?i)^clipman://"), "http://")) }.getOrNull()
         require(uri?.scheme.equals("https", ignoreCase = true) && !uri?.host.isNullOrBlank()) {
-            "A private certificate authority can be used only with an HTTPS server address."
+            Localization.t("A private certificate authority can be used only with an HTTPS server address.")
         }
         val canonical = java.util.Base64.getMimeEncoder(64, "\n".toByteArray())
             .encodeToString(certificate.encoded)

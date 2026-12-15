@@ -23,6 +23,13 @@ namespace Clipman
         /// decides whether the Send to device action is offered; it never implies trust.
         /// </summary>
         public bool SupportsOffer;
+        /// <summary>
+        /// The certificate pin the peer published, or empty. It is only ever compared with the pin
+        /// already stored while pairing: discovery never creates trust, it can only contradict it.
+        /// </summary>
+        public string CertificatePin;
+        /// <summary>True when the peer advertised that it speaks the metadata-first protocol.</summary>
+        public bool SupportsMetadataFirst;
 
         public FileTransferDiscoveredPeer()
         {
@@ -30,6 +37,7 @@ namespace Clipman
             DeviceId = string.Empty;
             Name = string.Empty;
             Address = string.Empty;
+            CertificatePin = string.Empty;
             SeenUtc = DateTime.UtcNow;
         }
 
@@ -42,7 +50,10 @@ namespace Clipman
                 Name = Name,
                 Address = Address,
                 Port = Port,
-                SeenUtc = SeenUtc
+                SeenUtc = SeenUtc,
+                SupportsOffer = SupportsOffer,
+                CertificatePin = CertificatePin,
+                SupportsMetadataFirst = SupportsMetadataFirst
             };
         }
     }
@@ -68,6 +79,8 @@ namespace Clipman
         private readonly Dictionary<string, string> addressRecords = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Dictionary<string, string>> textRecords =
             new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> knownInstances =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly Action<string, Exception> log;
 
         private Socket socket;
@@ -76,6 +89,7 @@ namespace Clipman
         private int servicePort;
         private string deviceId;
         private string deviceName;
+        private string certificatePin = string.Empty;
         private DateTime nextAnnounceUtc;
         private DateTime nextQueryUtc;
         private List<DiscoveryInterface> interfaces = new List<DiscoveryInterface>();
@@ -90,7 +104,12 @@ namespace Clipman
             LastError = string.Empty;
         }
 
-        public void Start(int port, string localDeviceId, string localDeviceName)
+        /// <summary>
+        /// Starts advertising and discovering. <paramref name="localCertificatePin"/> is published in the
+        /// TXT record so a peer can confirm the device it found is the one it paired with; it is a
+        /// public value (SHA-256 of the certificate) and never a secret.
+        /// </summary>
+        public void Start(int port, string localDeviceId, string localDeviceName, string localCertificatePin = null)
         {
             lock (sync)
             {
@@ -99,6 +118,7 @@ namespace Clipman
                 servicePort = port;
                 deviceId = localDeviceId ?? string.Empty;
                 deviceName = localDeviceName ?? string.Empty;
+                certificatePin = (localCertificatePin ?? string.Empty).Trim();
                 try
                 {
                     socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
@@ -129,6 +149,13 @@ namespace Clipman
                     if (!boundToMulticastPort)
                     {
                         socket.Bind(new IPEndPoint(IPAddress.Any, 0));
+                    }
+                    try
+                    {
+                        socket.EnableBroadcast = true;
+                    }
+                    catch (SocketException)
+                    {
                     }
 
                     var group = IPAddress.Parse(FileTransferProtocol.MdnsGroupAddress);
@@ -248,7 +275,7 @@ namespace Clipman
                     if (now >= nextQueryUtc)
                     {
                         nextQueryUtc = now.AddSeconds(5);
-                        Send(QueryPacket());
+                        SendQuery(QueryPacket());
                     }
                     if (!local.Poll(250000, SelectMode.SelectRead)) continue;
                     EndPoint remote = new IPEndPoint(IPAddress.Any, 0);
@@ -316,6 +343,73 @@ namespace Clipman
             catch (Exception ex)
             {
                 if (!(ex is SocketException || ex is ObjectDisposedException)) throw;
+            }
+        }
+
+        private void SendQuery(byte[] packet)
+        {
+            if (packet == null) return;
+            var local = socket;
+            if (local == null) return;
+
+            // Queries set the unicast-response bit, so they must go out from the open listening
+            // socket rather than an ephemeral sender that closes immediately afterwards.
+            lock (sync)
+            {
+                if (!running) return;
+                if (DateTime.UtcNow >= nextInterfaceRefreshUtc)
+                {
+                    nextInterfaceRefreshUtc = DateTime.UtcNow.AddSeconds(60);
+                    RefreshInterfaces();
+                }
+            }
+
+            var group = IPAddress.Parse(FileTransferProtocol.MdnsGroupAddress);
+            var ports = new[] { FileTransferProtocol.MdnsPort, FileTransferProtocol.DiscoveryFallbackPort };
+            var snapshot = interfaces;
+            var sent = false;
+            foreach (var iface in snapshot)
+            {
+                try
+                {
+                    local.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastInterface,
+                        BitConverter.GetBytes(iface.Index));
+                }
+                catch (SocketException)
+                {
+                }
+                catch (ObjectDisposedException)
+                {
+                    return;
+                }
+
+                for (var index = 0; index < ports.Length; index++)
+                {
+                    sent |= TrySendTo(local, packet, new IPEndPoint(group, ports[index]));
+                    if (iface.Broadcast != null)
+                    {
+                        sent |= TrySendTo(local, packet, new IPEndPoint(iface.Broadcast, ports[index]));
+                    }
+                }
+            }
+            if (sent) return;
+
+            TrySendTo(local, packet, new IPEndPoint(group, FileTransferProtocol.MdnsPort));
+            TrySendTo(local, packet, new IPEndPoint(group, FileTransferProtocol.DiscoveryFallbackPort));
+        }
+
+        private static bool TrySendTo(Socket local, byte[] packet, IPEndPoint target)
+        {
+            if (local == null || packet == null || target == null) return false;
+            try
+            {
+                local.SendTo(packet, target);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is SocketException || ex is ObjectDisposedException || ex is ArgumentException)) throw;
+                return false;
             }
         }
 
@@ -456,6 +550,8 @@ namespace Clipman
             }
 
             var instances = new List<string>();
+            var touchedInstances = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var instancesMissingDetails = new List<string>();
             var all = new List<FileTransferDnsRecord>();
             all.AddRange(message.Answers);
             all.AddRange(message.Authorities);
@@ -470,11 +566,17 @@ namespace Clipman
                         record.Target.EndsWith(ServiceInstanceSuffix, StringComparison.OrdinalIgnoreCase))
                     {
                         instances.Add(record.Target);
+                        knownInstances.Add(record.Target);
                         continue;
                     }
                     if (record.Type == FileTransferDnsRecord.TypeSrv)
                     {
                         serviceRecords[record.Name] = new KeyValuePair<string, int>(record.Target, record.Port);
+                        if (knownInstances.Contains(record.Name) ||
+                            record.Name.EndsWith(ServiceInstanceSuffix, StringComparison.OrdinalIgnoreCase))
+                        {
+                            touchedInstances.Add(record.Name);
+                        }
                         continue;
                     }
                     if (record.Type == FileTransferDnsRecord.TypeTxt)
@@ -487,16 +589,63 @@ namespace Clipman
                             values[text.Substring(0, split)] = text.Substring(split + 1);
                         }
                         textRecords[record.Name] = values;
+                        if (knownInstances.Contains(record.Name) ||
+                            record.Name.EndsWith(ServiceInstanceSuffix, StringComparison.OrdinalIgnoreCase))
+                        {
+                            touchedInstances.Add(record.Name);
+                        }
                         continue;
                     }
                     if (record.Type == FileTransferDnsRecord.TypeA && record.Address.Length > 0)
                     {
                         addressRecords[record.Name] = record.Address;
+                        foreach (var kvp in serviceRecords)
+                        {
+                            if (string.Equals(kvp.Value.Key, record.Name, StringComparison.OrdinalIgnoreCase))
+                            {
+                                touchedInstances.Add(kvp.Key);
+                            }
+                        }
                     }
                 }
 
-                foreach (var instance in instances) MergeLocked(instance, from == null ? null : from.Address);
+                var merged = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var instance in instances)
+                {
+                    if (merged.Add(instance)) MergeLocked(instance, from == null ? null : from.Address);
+                }
+                foreach (var instance in touchedInstances)
+                {
+                    if (merged.Add(instance)) MergeLocked(instance, from == null ? null : from.Address);
+                }
+
+                if (socket != null && instances.Count > 0)
+                {
+                    var seenPtr = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var instance in instances)
+                    {
+                        if (!seenPtr.Add(instance)) continue;
+                        if (!serviceRecords.ContainsKey(instance) || !textRecords.ContainsKey(instance))
+                        {
+                            instancesMissingDetails.Add(instance);
+                        }
+                    }
+                }
+
                 PruneLocked();
+            }
+
+            var local = socket;
+            if (local != null && instancesMissingDetails.Count > 0)
+            {
+                var groupEndpoint = new IPEndPoint(IPAddress.Parse(FileTransferProtocol.MdnsGroupAddress),
+                    FileTransferProtocol.MdnsPort);
+                foreach (var instance in instancesMissingDetails)
+                {
+                    var followUp = InstanceQueryPacket(instance);
+                    if (from != null) TrySendTo(local, followUp, from);
+                    TrySendTo(local, followUp, groupEndpoint);
+                }
             }
 
             var handler = Changed;
@@ -508,13 +657,46 @@ namespace Clipman
 
         private static bool HasCapability(string value)
         {
+            return HasCapability(value, FileTransferProtocol.CapabilityOffer);
+        }
+
+        private static bool HasCapability(string value, string capability)
+        {
             if (string.IsNullOrEmpty(value)) return false;
             var parts = value.Split(',');
             for (var index = 0; index < parts.Length; index++)
             {
-                if (string.Equals(parts[index].Trim(), FileTransferProtocol.CapabilityOffer, StringComparison.Ordinal)) return true;
+                if (string.Equals(parts[index].Trim(), capability, StringComparison.Ordinal)) return true;
             }
             return false;
+        }
+
+        /// <summary>The announcement this device multicasts; exposed so a test can decode it.</summary>
+        internal byte[] BuildAnnouncementForTest(int port, string localDeviceId, string localDeviceName,
+            string localCertificatePin)
+        {
+            lock (sync)
+            {
+                servicePort = port;
+                deviceId = localDeviceId ?? string.Empty;
+                deviceName = localDeviceName ?? string.Empty;
+                certificatePin = (localCertificatePin ?? string.Empty).Trim();
+                return AnnouncePacket();
+            }
+        }
+
+        /// <summary>Feeds one received packet through the same parser the socket uses.</summary>
+        internal void ObservePacketForTest(byte[] packet)
+        {
+            HandlePacket(packet, packet.Length, new IPEndPoint(new IPAddress(new byte[] { 192, 168, 0, 77 }), 5353));
+        }
+
+        internal List<FileTransferDiscoveredPeer> PeersSnapshotForTest()
+        {
+            lock (sync)
+            {
+                return peers.Values.Select(peer => peer.Clone()).ToList();
+            }
         }
 
         private void MergeLocked(string instance, IPAddress from)
@@ -526,7 +708,8 @@ namespace Clipman
             string version;
             if (texts.TryGetValue("v", out version) &&
                 !string.Equals(version, FileTransferProtocol.ProtocolId, StringComparison.Ordinal) &&
-                !string.Equals(version, FileTransferProtocol.ProtocolIdV2, StringComparison.Ordinal))
+                !string.Equals(version, FileTransferProtocol.ProtocolIdV2, StringComparison.Ordinal) &&
+                !string.Equals(version, FileTransferProtocol.ProtocolIdV3, StringComparison.Ordinal))
             {
                 // v1 peers stay visible for clipboard sync, v2 peers add direct send; anything else
                 // belongs to a build this one does not speak.
@@ -538,6 +721,10 @@ namespace Clipman
             peer.DeviceId = id;
             string capabilities;
             peer.SupportsOffer = texts.TryGetValue("cap", out capabilities) && HasCapability(capabilities);
+            peer.SupportsMetadataFirst = HasCapability(capabilities, FileTransferProtocol.CapabilityMetadataFirst) ||
+                (texts.ContainsKey("v3") && string.Equals(texts["v3"], "1", StringComparison.Ordinal));
+            string pin;
+            peer.CertificatePin = texts.TryGetValue("pin", out pin) && pin.Length == 64 ? pin.ToLowerInvariant() : string.Empty;
             string name;
             peer.Name = texts.TryGetValue("name", out name) && name.Length > 0
                 ? name
@@ -559,6 +746,14 @@ namespace Clipman
             }
             if (peer.Address.Length == 0 || peer.Port <= 0) return;
             peer.SeenUtc = DateTime.UtcNow;
+            foreach (var staleKey in peers
+                .Where(pair => string.Equals(pair.Value.DeviceId, id, StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(pair.Key, instance, StringComparison.OrdinalIgnoreCase))
+                .Select(pair => pair.Key)
+                .ToList())
+            {
+                peers.Remove(staleKey);
+            }
             peers[instance] = peer;
         }
 
@@ -572,6 +767,7 @@ namespace Clipman
             if (serviceRecords.Count > 64) serviceRecords.Clear();
             if (textRecords.Count > 64) textRecords.Clear();
             if (addressRecords.Count > 128) addressRecords.Clear();
+            if (knownInstances.Count > 128) knownInstances.Clear();
         }
 
         private byte[] QueryPacket()
@@ -586,6 +782,26 @@ namespace Clipman
                 Class = 1 | 0x8000 // unicast response requested
             };
             message.Questions.Add(question);
+            return FileTransferDns.Encode(message);
+        }
+
+        private static byte[] InstanceQueryPacket(string instance)
+        {
+            var message = new FileTransferDnsMessage();
+            message.Id = Environment.TickCount & 0xFFFF;
+            message.RecursionDesired = false;
+            message.Questions.Add(new FileTransferDnsRecord
+            {
+                Name = instance,
+                Type = FileTransferDnsRecord.TypeSrv,
+                Class = 1 | 0x8000 // unicast response requested
+            });
+            message.Questions.Add(new FileTransferDnsRecord
+            {
+                Name = instance,
+                Type = FileTransferDnsRecord.TypeTxt,
+                Class = 1 | 0x8000 // unicast response requested
+            });
             return FileTransferDns.Encode(message);
         }
 
@@ -641,7 +857,13 @@ namespace Clipman
             txt.Texts.Add("v=" + FileTransferProtocol.ProtocolId);
             txt.Texts.Add("id=" + deviceId);
             txt.Texts.Add("name=" + safeName);
-            txt.Texts.Add("cap=" + string.Join(",", FileTransferProtocol.Capabilities()));
+            var capabilities = new List<string>(FileTransferProtocol.Capabilities());
+            capabilities.AddRange(FileTransferProtocol.CapabilitiesV3());
+            txt.Texts.Add("cap=" + string.Join(",", capabilities.ToArray()));
+            // v3=1 is a separate key rather than v=file-transfer/3 on purpose: older builds reject an
+            // unknown "v" and would stop seeing this device at all (backward compatibility).
+            txt.Texts.Add("v3=1");
+            if (certificatePin.Length == 64) txt.Texts.Add("pin=" + certificatePin);
             message.Answers.Add(txt);
 
             var address = LocalAddress();

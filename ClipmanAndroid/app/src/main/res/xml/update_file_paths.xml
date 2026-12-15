@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<paths xmlns:android="http://schemas.android.com/apk/res/android">
+<!--
+  Paths the FileProvider may hand out. file-clipboard-cache is the receive cache for the cross-device
+  file clipboard: a cached file becomes a content:// URI, which is the only way Paxclip puts a file on
+  the clipboard or shares it.
+-->
+<paths>
     <cache-path name="updates" path="updates/" />
-    <cache-path name="shared_connections" path="shared-connections/" />
-    <cache-path name="clipboard_images" path="clipboard-images/" />
-    <cache-path name="shared_images" path="shared-images/" />
+    <cache-path name="shared-connections" path="shared-connections/" />
+    <cache-path name="clipboard-images" path="clipboard-images/" />
+    <cache-path name="shared-images" path="shared-images/" />
+    <cache-path name="file-clipboard-cache" path="file-clipboard-cache/" />
 </paths>

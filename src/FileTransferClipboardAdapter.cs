@@ -17,6 +17,11 @@ namespace Clipman
         internal const string PreferredDropEffectFormat = "Preferred DropEffect";
         internal const int DropEffectCopy = 1;
 
+        /// <summary>
+        /// Builds the native file drop. Only CF_HDROP and the copy drop effect are written: a plain
+        /// text copy of the paths made some applications paste a path instead of the file, so it is
+        /// deliberately absent (ADR-0006).
+        /// </summary>
         public static DataObject BuildCopyDataObject(IEnumerable<string> paths)
         {
             var files = CleanPaths(paths);
@@ -25,7 +30,6 @@ namespace Clipman
             fileList.AddRange(files.ToArray());
             var data = new DataObject();
             data.SetFileDropList(fileList);
-            data.SetText(string.Join(Environment.NewLine, files), TextDataFormat.UnicodeText);
             data.SetData(PreferredDropEffectFormat, false,
                 new MemoryStream(BitConverter.GetBytes(DropEffectCopy)));
             return data;
