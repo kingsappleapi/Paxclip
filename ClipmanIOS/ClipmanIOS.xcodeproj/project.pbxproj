@@ -87,7 +87,7 @@
 		C3868C0813B87AA305C70CCB /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C02D9422349D165D345B5D71 /* KeychainStore.swift */; };
 		C49DAD71C9E986DF7788283F /* Gzip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93D166EC7141EE64B5371FD2 /* Gzip.swift */; };
 		C676E48CA1A7CDAA51D4C9B5 /* EntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70E9160FA444DB6E3A61314E /* EntryView.swift */; };
-		C92ECA74DBEDB66CF34E1FEF /* ClipmanShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5978B390B6A5DBF6049D600A /* ClipmanShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C92ECA74DBEDB66CF34E1FEF /* Share to Paxclip.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5978B390B6A5DBF6049D600A /* Share to Paxclip.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C94D6E70CCECB51D737876DF /* ServerConnectionDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D9F1160B15E56B6C8602519 /* ServerConnectionDocument.swift */; };
 		CA66F823CB2FBC5F09963CC6 /* ClipDatabaseFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73C366AEA8A16804897C0B74 /* ClipDatabaseFile.swift */; };
 		CA8C88A2EBDE18E6F9D884B2 /* SharedFolderStorageClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8414DF9B18A4F4627ADF4A55 /* SharedFolderStorageClient.swift */; };
@@ -131,7 +131,7 @@
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				C92ECA74DBEDB66CF34E1FEF /* ClipmanShareExtension.appex in Embed Foundation Extensions */,
+				C92ECA74DBEDB66CF34E1FEF /* Share to Paxclip.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -140,7 +140,7 @@
 
 /* Begin PBXFileReference section */
 		00F18B48633E261F19EA0703 /* ClipmanQuickActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipmanQuickActions.swift; sourceTree = "<group>"; };
-		02004FB0D767D5C8C6F4A4FB /* ClipmanIOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ClipmanIOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		02004FB0D767D5C8C6F4A4FB /* Paxclip.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Paxclip.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		03032F860A00CBC6F3EB3214 /* SoundServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundServiceTests.swift; sourceTree = "<group>"; };
 		032F062DF28E39F5953D7824 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		034B2C3AA4CE7BEF91F64664 /* ServerDatabaseIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerDatabaseIdentity.swift; sourceTree = "<group>"; };
@@ -169,7 +169,7 @@
 		4E54439065F06408A2D77B13 /* HistoryMoreActionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryMoreActionsTests.swift; sourceTree = "<group>"; };
 		547D70B9E063E942FA55D88D /* ConnectionShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionShareSheet.swift; sourceTree = "<group>"; };
 		56A4B204CD27A6D152E8BC67 /* SharedFolderStorageClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedFolderStorageClientTests.swift; sourceTree = "<group>"; };
-		5978B390B6A5DBF6049D600A /* ClipmanShareExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ClipmanShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5978B390B6A5DBF6049D600A /* Share to Paxclip.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Share to Paxclip.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		59CAAE8407EA418223E6F30C /* SyncConflictResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncConflictResolver.swift; sourceTree = "<group>"; };
 		5E70064E80A3EF247968D286 /* ClipmanAppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipmanAppModel.swift; sourceTree = "<group>"; };
 		60F380468EAD667D829F4D30 /* off.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = off.wav; sourceTree = "<group>"; };
@@ -207,7 +207,7 @@
 		C622212374EB41352FE2ACC0 /* ShareSyncServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareSyncServiceTests.swift; sourceTree = "<group>"; };
 		C897A28F494E2398E450EF72 /* ClipmanShareExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ClipmanShareExtension.entitlements; sourceTree = "<group>"; };
 		C98DD96F176CD3DE6A07D271 /* SoundService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundService.swift; sourceTree = "<group>"; };
-		CAABFD55C652686EDC417F83 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		CAABFD55C652686EDC417F83 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		CB3C049A1958230E5EAFCBCC /* EmbeddedImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedImage.swift; sourceTree = "<group>"; };
 		CFF8D8C5ED8D543DEDFE7385 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		D2DD45D61DAC284441E87117 /* EmbeddedImageActionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedImageActionTests.swift; sourceTree = "<group>"; };
@@ -388,9 +388,9 @@
 		BCB5958E95794FE1CC7BB4B9 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				02004FB0D767D5C8C6F4A4FB /* ClipmanIOS.app */,
+				02004FB0D767D5C8C6F4A4FB /* Paxclip.app */,
 				F65C86632F475E92A20913C8 /* ClipmanIOSTests.xctest */,
-				5978B390B6A5DBF6049D600A /* ClipmanShareExtension.appex */,
+				5978B390B6A5DBF6049D600A /* Share to Paxclip.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -474,7 +474,7 @@
 			packageProductDependencies = (
 			);
 			productName = ClipmanShareExtension;
-			productReference = 5978B390B6A5DBF6049D600A /* ClipmanShareExtension.appex */;
+			productReference = 5978B390B6A5DBF6049D600A /* Share to Paxclip.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 		C44DC1B4AEA20F27D754E558 /* ClipmanIOS */ = {
@@ -495,7 +495,7 @@
 			packageProductDependencies = (
 			);
 			productName = ClipmanIOS;
-			productReference = 02004FB0D767D5C8C6F4A4FB /* ClipmanIOS.app */;
+			productReference = 02004FB0D767D5C8C6F4A4FB /* Paxclip.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -508,15 +508,13 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					434286D56B26FB137798DD6A = {
-						DevelopmentTeam = 83NN3HS237;
+						DevelopmentTeam = 8W266H5Z24;
 						ProvisioningStyle = Automatic;
 					};
 					6B733D235F1729AFCAFEBD77 = {
-						DevelopmentTeam = 83NN3HS237;
 						ProvisioningStyle = Automatic;
 					};
 					C44DC1B4AEA20F27D754E558 = {
-						DevelopmentTeam = 83NN3HS237;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -688,6 +686,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = ClipmanShareExtension/ClipmanShareExtension.entitlements;
 				CURRENT_PROJECT_VERSION = 311101;
+				DEVELOPMENT_TEAM = 8W266H5Z24;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ClipmanShareExtension/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -697,7 +696,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 3.1.11;
-				PRODUCT_BUNDLE_IDENTIFIER = app.clipvault.ios.share;
+				PRODUCT_BUNDLE_IDENTIFIER = app.paxclip.ios.share;
 				PRODUCT_NAME = "Share to Paxclip";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -713,6 +712,7 @@
 				CODE_SIGN_ENTITLEMENTS = ClipmanIOS/Support/ClipmanIOS.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 311101;
+				DEVELOPMENT_TEAM = 8W266H5Z24;
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -723,7 +723,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 3.1.11;
-				PRODUCT_BUNDLE_IDENTIFIER = app.clipvault.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = app.paxclip.ios;
 				PRODUCT_NAME = Paxclip;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -768,7 +768,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = 83NN3HS237;
+				DEVELOPMENT_TEAM = 8W266H5Z24;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -802,7 +802,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = app.clipvault.ios.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = app.paxclip.ios.tests;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Paxclip.app/Paxclip";
@@ -816,6 +816,7 @@
 				CODE_SIGN_ENTITLEMENTS = ClipmanIOS/Support/ClipmanIOS.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 311101;
+				DEVELOPMENT_TEAM = 8W266H5Z24;
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -826,7 +827,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 3.1.11;
-				PRODUCT_BUNDLE_IDENTIFIER = app.clipvault.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = app.paxclip.ios;
 				PRODUCT_NAME = Paxclip;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -847,7 +848,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = app.clipvault.ios.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = app.paxclip.ios.tests;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Paxclip.app/Paxclip";
@@ -890,7 +891,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = 83NN3HS237;
+				DEVELOPMENT_TEAM = 8W266H5Z24;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -925,6 +926,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = ClipmanShareExtension/ClipmanShareExtension.entitlements;
 				CURRENT_PROJECT_VERSION = 311101;
+				DEVELOPMENT_TEAM = 8W266H5Z24;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ClipmanShareExtension/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -934,7 +936,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 3.1.11;
-				PRODUCT_BUNDLE_IDENTIFIER = app.clipvault.ios.share;
+				PRODUCT_BUNDLE_IDENTIFIER = app.paxclip.ios.share;
 				PRODUCT_NAME = "Share to Paxclip";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;

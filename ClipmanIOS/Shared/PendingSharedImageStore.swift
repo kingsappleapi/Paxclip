@@ -31,7 +31,7 @@ enum PendingSharedImageError: LocalizedError, Equatable {
 }
 
 struct PendingSharedImageStore: Sendable {
-    static let appGroupIdentifier = "group.app.clipvault.ios"
+    static let appGroupIdentifier = "group.app.paxclip.ios"
     static let maximumInputBytes = 16 * 1024 * 1024
     static let maximumPendingItems = 4
 

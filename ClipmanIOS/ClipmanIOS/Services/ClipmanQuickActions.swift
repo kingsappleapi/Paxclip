@@ -1,9 +1,9 @@
 import UIKit
 
 enum ClipmanQuickAction: String {
-    case quickClip = "app.clipvault.ios.quick-clip"
-    case addClipboard = "app.clipvault.ios.add-clipboard"
-    case copyLatest = "app.clipvault.ios.copy-latest"
+    case quickClip = "app.paxclip.ios.quick-clip"
+    case addClipboard = "app.paxclip.ios.add-clipboard"
+    case copyLatest = "app.paxclip.ios.copy-latest"
 }
 
 @MainActor

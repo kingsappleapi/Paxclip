@@ -47,7 +47,7 @@ enum ClipDatabaseFile {
         private var order: [Data] = []
         private var values: [Data: DerivedKeys] = [:]
         private let capacity = 8
-        private let keychainService = "app.clipvault.ios.database-derived-keys"
+        private let keychainService = "app.paxclip.ios.database-derived-keys"
         private let keychainAccount = "cache-v1"
 
         init() {

@@ -33,7 +33,7 @@ final class ShareViewController: UIViewController {
     private let cancelButton = UIButton(type: .system)
     private var isAdding = false
     private var hasStarted = false
-    private let logger = Logger(subsystem: "app.clipvault.ios.share", category: "ShareImport")
+    private let logger = Logger(subsystem: "app.paxclip.ios.share", category: "ShareImport")
 
     override func viewDidLoad() {
         super.viewDidLoad()

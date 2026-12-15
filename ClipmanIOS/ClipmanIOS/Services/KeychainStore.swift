@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 enum KeychainStore {
-    private static let service = "app.clipvault.ios"
+    private static let service = "app.paxclip.ios"
 
     static func string(for key: String) -> String {
         var query = baseQuery(key: key)

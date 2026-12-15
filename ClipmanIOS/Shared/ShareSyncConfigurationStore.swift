@@ -43,7 +43,7 @@ enum ShareSyncConfigurationError: Error, LocalizedError {
 }
 
 enum ShareSyncConfigurationStore {
-    private static let appGroup = "group.app.clipvault.ios"
+    private static let appGroup = "group.app.paxclip.ios"
     private static let directoryName = "ShareSync"
     private static let configurationName = "configuration.json"
     private static let syncRulesName = "sync-rules.json"
@@ -200,8 +200,8 @@ private enum SharedShareKeychain {
         case historyPassword = "history-password"
     }
 
-    private static let service = "app.clipvault.ios.share-sync"
-    private static let accessGroup = "83NN3HS237.app.clipvault.shared"
+    private static let service = "app.paxclip.ios.share-sync"
+    private static let accessGroup = "8W266H5Z24.app.paxclip.shared"
 
     static func string(account: Account) -> String? {
         var query = baseQuery(account: account)

@@ -78,7 +78,7 @@
 | 深链 / MIME | `application/x-clipman-server-connection` |
 | 配置文件后缀 | `.clpconf` |
 | iOS App Group | `group.app.clipvault.ios` |
-| 签名 Team | `83NN3HS237` |
+| 签名 Team | macOS：`83NN3HS237`；iOS：`8W266H5Z24`（2026-12-14 起） |
 
 > 若后续要把内部标识也改为 Paxclip（包名、命名空间、模块名、数据目录、CLI 名、scheme、App Group 等），属于另一次迁移：需要各平台真实工具链构建验证、旧版本数据迁移方案与重新签名，不能在本机盲改。
 
@@ -173,10 +173,10 @@
 - 数据 / 配置文件名：`clipvault-history.clipdb`、`clipvault-settings.json`、`clipvault-server-settings.json`、`clipvault-server-connection.{txt,clpconf}`、`.clipvault-part`、`clipvault-shared-state*.json`、`~/.clipvault`。
 - 可执行 / 二进制名：`clipvault.exe`、`clipvault-cli`、`clipvaultserver`、`clipvault-linux`、`clipvault-gui-backend`。
 - 环境变量与协议：`CLIPVAULT_HOME` / `CLIPVAULT_CONFIG`、`application/x-clipvault-server-connection`、`application/x-clipman-server-connection`、`.clpconf`、HMAC 口径 `Clipman.ServerDatabaseId.v1`。
-- 平台身份：Android `applicationId = app.clipvault`、iOS Bundle ID `me.onj.clipman.*`、App Group `group.app.clipvault.ios`、Keychain 访问组 `83NN3HS237.app.clipvault.shared`、Linux 桌面 ID 与 systemd 单元名。
+- 平台身份：Android `applicationId = app.clipvault`、Linux 桌面 ID 与 systemd 单元名。iOS 已于 2026-12-14 改为 Bundle ID `app.paxclip.ios` / `app.paxclip.ios.share`（测试 `app.paxclip.ios.tests`）、App Group `group.app.paxclip.ios`、Keychain 访问组 `8W266H5Z24.app.paxclip.shared`，团队 `8W266H5Z24`。
 - 依赖名：Go module `github.com/OnjLouis/Clipman/ClipmanCli`、C# namespace `Clipman`。
 
-其中 iOS Bundle ID 与 App Group 必须先到 Apple 开发者后台创建对应 App ID / App Group 才能改（否则签名失败），Windows 可执行名与 Android 包名改完还需同步发布产物名与更新器期望名，建议作为独立一批处理。
+其中 iOS 的 App ID 与 App Group 已在 Apple 开发者后台（`8W266H5Z24` 团队）注册完成，Xcode 已添加 Keychain Sharing 能力；Windows 可执行名与 Android 包名改完还需同步发布产物名与更新器期望名，建议作为独立一批处理。
 
 ### 8.6 待定夺：服务端发布资产名尚未统一
 

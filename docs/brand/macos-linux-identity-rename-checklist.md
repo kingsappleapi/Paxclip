@@ -57,7 +57,7 @@
 
 - 数据 / 配置文件名：`clipvault-history.clipdb`、`clipvault-settings.json`、`clipvault-server-settings.json`、`clipvault-shared-state*.json` 等。
 - 深链 / MIME：`application/x-clipman-server-connection`；配置后缀 `.clpconf`。
-- 签名 Team：`83NN3HS237`；iOS App Group `group.app.clipvault.ios`（本清单不涉及）。
+- 签名 Team：macOS `83NN3HS237`；iOS `8W266H5Z24`，iOS App Group `group.app.paxclip.ios`（本清单不涉及）。
 - Go module 路径、C# namespace、Android namespace / applicationId（跨端另案）。
 
 > 若未来连数据文件名、MIME、scheme、Team 也要改，属于跨端大迁移，需另立 ADR 并配套旧版本读取、密钥串迁移与重新签名方案。

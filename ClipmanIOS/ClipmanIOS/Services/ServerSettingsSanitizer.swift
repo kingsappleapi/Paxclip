@@ -20,7 +20,7 @@ struct ServerCertificateAuthority: Equatable, Sendable {
 
 extension UTType {
     static let clipmanServerConnection = UTType(
-        exportedAs: "app.clipvault.server-connection",
+        exportedAs: "app.paxclip.server-connection",
         conformingTo: .json
     )
 }

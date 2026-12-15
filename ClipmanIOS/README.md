@@ -49,7 +49,7 @@ If XcodeGen is not installed:
 /opt/homebrew/bin/brew install xcodegen
 ```
 
-The iOS Tip Jar expects three consumable in-app purchase products in App Store Connect: `app.Paxclip.ios.tip.small`, `app.Paxclip.ios.tip.medium`, and `app.Paxclip.ios.tip.large`. Their customer-facing names and prices come from App Store Connect.
+The iOS Tip Jar expects three consumable in-app purchase products in App Store Connect: `app.paxclip.ios.tip.small`, `app.paxclip.ios.tip.medium`, and `app.paxclip.ios.tip.large`. Their customer-facing names and prices come from App Store Connect.
 
 ## Accessibility Notes
 

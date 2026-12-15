@@ -5,9 +5,9 @@ import UIKit
 @MainActor
 final class TipJarStore: ObservableObject {
     static let productIDs = [
-        "app.clipvault.ios.tip.small",
-        "app.clipvault.ios.tip.medium",
-        "app.clipvault.ios.tip.large"
+        "app.paxclip.ios.tip.small",
+        "app.paxclip.ios.tip.medium",
+        "app.paxclip.ios.tip.large"
     ]
 
     @Published private(set) var products: [Product] = []

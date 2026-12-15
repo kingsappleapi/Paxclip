@@ -1,13 +1,13 @@
 name: ClipmanIOS
 options:
-  bundleIdPrefix: me.onj
+  bundleIdPrefix: app.paxclip
   deploymentTarget:
     iOS: "16.0"
 settings:
   base:
     SWIFT_VERSION: "6.0"
     CODE_SIGN_STYLE: Automatic
-    DEVELOPMENT_TEAM: 83NN3HS237
+    DEVELOPMENT_TEAM: 8W266H5Z24
 targets:
   ClipmanIOS:
     type: application
@@ -20,7 +20,7 @@ targets:
       - path: ClipmanIOS/Resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: me.onj.clipman.ios
+        PRODUCT_BUNDLE_IDENTIFIER: app.paxclip.ios
         PRODUCT_NAME: Paxclip
         MARKETING_VERSION: "3.1.11"
         CURRENT_PROJECT_VERSION: "311101"
@@ -59,7 +59,7 @@ targets:
       - path: ClipmanIOS/Services/SharedFolderStorageClient.swift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: me.onj.clipman.ios.share
+        PRODUCT_BUNDLE_IDENTIFIER: app.paxclip.ios.share
         PRODUCT_NAME: Share to Paxclip
         MARKETING_VERSION: "3.1.11"
         CURRENT_PROJECT_VERSION: "311101"
@@ -82,7 +82,7 @@ targets:
       - path: ClipmanIOSTests
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: me.onj.clipman.ios.tests
+        PRODUCT_BUNDLE_IDENTIFIER: app.paxclip.ios.tests
         GENERATE_INFOPLIST_FILE: "YES"
         CODE_SIGNING_ALLOWED: "NO"
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Paxclip.app/Paxclip"

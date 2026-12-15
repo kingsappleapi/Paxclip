@@ -29,7 +29,7 @@
             <string>Owner</string>
             <key>LSItemContentTypes</key>
             <array>
-                <string>app.Paxclip.server-connection</string>
+                <string>app.paxclip.server-connection</string>
             </array>
         </dict>
     </array>
@@ -37,7 +37,7 @@
     <array>
         <dict>
             <key>UTTypeIdentifier</key>
-            <string>app.Paxclip.server-connection</string>
+            <string>app.paxclip.server-connection</string>
             <key>UTTypeDescription</key>
             <string>Paxclip Server Connection</string>
             <key>UTTypeConformsTo</key>
@@ -109,7 +109,7 @@
             <key>UIApplicationShortcutItemTitle</key>
             <string>Quick Clip</string>
             <key>UIApplicationShortcutItemType</key>
-            <string>app.Paxclip.ios.quick-clip</string>
+            <string>app.paxclip.ios.quick-clip</string>
         </dict>
         <dict>
             <key>UIApplicationShortcutItemIconType</key>
@@ -117,7 +117,7 @@
             <key>UIApplicationShortcutItemTitle</key>
             <string>Add Clipboard to Paxclip</string>
             <key>UIApplicationShortcutItemType</key>
-            <string>app.Paxclip.ios.add-clipboard</string>
+            <string>app.paxclip.ios.add-clipboard</string>
         </dict>
         <dict>
             <key>UIApplicationShortcutItemIconType</key>
@@ -125,7 +125,7 @@
             <key>UIApplicationShortcutItemTitle</key>
             <string>Copy Latest Clip</string>
             <key>UIApplicationShortcutItemType</key>
-            <string>app.Paxclip.ios.copy-latest</string>
+            <string>app.paxclip.ios.copy-latest</string>
         </dict>
     </array>
     <key>UISupportedInterfaceOrientations</key>

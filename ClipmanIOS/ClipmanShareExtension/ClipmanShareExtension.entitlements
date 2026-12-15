@@ -2,14 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>com.apple.security.application-groups</key>
-    <array>
-        <string>group.app.clipvault.ios</string>
-    </array>
-    <key>keychain-access-groups</key>
-    <array>
-        <string>$(AppIdentifierPrefix)app.clipvault.ios.share</string>
-        <string>$(AppIdentifierPrefix)app.clipvault.shared</string>
-    </array>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.app.paxclip.ios</string>
+	</array>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)app.paxclip.ios.share</string>
+		<string>$(AppIdentifierPrefix)app.paxclip.shared</string>
+	</array>
 </dict>
 </plist>

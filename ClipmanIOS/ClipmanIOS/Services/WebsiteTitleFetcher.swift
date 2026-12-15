@@ -473,7 +473,7 @@ private final class WebsiteTitlePinnedConnection: @unchecked Sendable {
     private let plan: WebsiteTitleConnectionPlan
     private let request: Data
     private let timeout: TimeInterval
-    private let queue = DispatchQueue(label: "app.clipvault.website-title-connection")
+    private let queue = DispatchQueue(label: "app.paxclip.website-title-connection")
     private let completion: @Sendable (Result<WebsiteTitleWireResponse, Error>) -> Void
     private var connection: NWConnection?
     private var received = Data()
