@@ -271,7 +271,7 @@ do {
     expect(unknownReloaded.Entries[0].unknownFields["FutureEntryField"] == .object(["Nested": .bool(true)]), "entry unknown field should be preserved")
 
     let linkCases: [(String, String)] = [
-        ("https://github.com/OnjLouis/Clipman/issues/50", "Issues 50; github.com/OnjLouis/Paxclip/issues/50"),
+        ("https://github.com/OnjLouis/Paxclip/issues/50", "Issues 50; github.com/OnjLouis/Paxclip/issues/50"),
         ("https://example.com/2024/03/how-to-fix-the-thing", "How to fix the thing; example.com/2024/03/how-to-fix-the-thing"),
         ("https://example.com/", "example.com"),
         ("https://www.example.com/a/b/8f3ac91e-2b1d-4c5a-9f11-6d2e7c0a5b3f", "B; example.com/a/b/8f3ac91e-2b1d-4c5a-9f11-6d2e7c0a5b3f"),

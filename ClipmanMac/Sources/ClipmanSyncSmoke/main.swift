@@ -33,7 +33,7 @@ do {
     let loaded = try ClipDatabaseFile.load(canonical, password: password)
     expect(loaded.Entries.contains(where: { $0.Id == "two" }), "atomic replacement should be readable")
 
-    let conflict = dir.appendingPathComponent("clipman-history (Laptop conflicted copy).clipdb")
+    let conflict = dir.appendingPathComponent("clipvault-history (Laptop conflicted copy).clipdb")
     let conflictDB = ClipDatabase(Entries: [
         ClipEntry(Id: "three", Text: "conflict entry", SourceMachine: "Other", CreatedUnixMs: 3, LastUsedUnixMs: 3, ManualOrder: 3)
     ])
