@@ -7,6 +7,7 @@ package rules
 import (
 	"encoding/json"
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"regexp"
 	"strings"
 
@@ -112,31 +113,31 @@ func ReadOnly(doc *Document) bool {
 // well-formedness, and device channel references.
 func Validate(doc *Document) error {
 	if doc == nil {
-		return fmt.Errorf("rules: document is nil")
+		return fmt.Errorf("%s", loc.T("rules: document is nil"))
 	}
 	if doc.Clipman != documentKind {
-		return fmt.Errorf("rules: Clipman field must be %q, got %q", documentKind, doc.Clipman)
+		return fmt.Errorf(loc.T("rules: Clipman field must be %q, got %q"), documentKind, doc.Clipman)
 	}
 
 	keys := make(map[string]bool, len(doc.Channels))
 	for _, channel := range doc.Channels {
 		key := ChannelKey(channel.Name)
 		if key == "" {
-			return fmt.Errorf("rules: channel name %q is not a valid channel key", channel.Name)
+			return fmt.Errorf(loc.T("rules: channel name %q is not a valid channel key"), channel.Name)
 		}
 		if reservedChannelKeys[key] {
-			return fmt.Errorf("rules: channel name %q is reserved", channel.Name)
+			return fmt.Errorf(loc.T("rules: channel name %q is reserved"), channel.Name)
 		}
 		if keys[key] {
-			return fmt.Errorf("rules: duplicate channel key %q", key)
+			return fmt.Errorf(loc.T("rules: duplicate channel key %q"), key)
 		}
 		keys[key] = true
 
 		if len(channel.Route.Groups) == 0 && len(channel.Route.SourceDevices) == 0 && channel.Route.Kind == "" {
-			return fmt.Errorf("rules: channel %q has a route with no conditions", channel.Name)
+			return fmt.Errorf(loc.T("rules: channel %q has a route with no conditions"), channel.Name)
 		}
 		if channel.Route.Kind != "" && channel.Route.Kind != richTextImagesKind {
-			return fmt.Errorf("rules: channel %q has unsupported route kind %q", channel.Name, channel.Route.Kind)
+			return fmt.Errorf(loc.T("rules: channel %q has unsupported route kind %q"), channel.Name, channel.Route.Kind)
 		}
 	}
 
@@ -149,14 +150,14 @@ func Validate(doc *Document) error {
 			}
 		}
 		if hasWildcard && len(device.Channels) != 1 {
-			return fmt.Errorf("rules: device %q mixes \"*\" with named channels in Channels", device.Name)
+			return fmt.Errorf(loc.T("rules: device %q mixes \"*\" with named channels in Channels"), device.Name)
 		}
 		for _, channelRef := range device.Channels {
 			if channelRef == "*" {
 				continue
 			}
 			if !keys[normalize(channelRef)] {
-				return fmt.Errorf("rules: device %q references unknown channel %q", device.Name, channelRef)
+				return fmt.Errorf(loc.T("rules: device %q references unknown channel %q"), device.Name, channelRef)
 			}
 		}
 	}
@@ -179,7 +180,7 @@ func ValidateForEdit(doc *Document) error {
 		key := ChannelKey(channel.Name)
 		folded := ChannelStorageName(key)
 		if other, ok := storageNames[folded]; ok {
-			return fmt.Errorf("rules: channel %q would share a storage file with channel %q: spaces and dashes are interchangeable in channel file names", channel.Name, other)
+			return fmt.Errorf(loc.T("rules: channel %q would share a storage file with channel %q: spaces and dashes are interchangeable in channel file names"), channel.Name, other)
 		}
 		storageNames[folded] = channel.Name
 	}
@@ -347,7 +348,7 @@ func Parse(data []byte) (*Document, error) {
 	}
 	if ReadOnly(&doc) {
 		if doc.Clipman != documentKind {
-			return nil, fmt.Errorf("rules: Clipman field must be %q, got %q", documentKind, doc.Clipman)
+			return nil, fmt.Errorf(loc.T("rules: Clipman field must be %q, got %q"), documentKind, doc.Clipman)
 		}
 		return &doc, nil
 	}

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"os"
 	"time"
 	"unicode/utf8"
@@ -56,8 +57,8 @@ func runAgent(g globals, args []string) error {
 
 func runAgentPermissions(g globals, args []string) error {
 	fs := newFlagSet("agent permissions")
-	read := fs.String("read", "", "allow or deny agent history reads")
-	yes := fs.Bool("yes", false, "acknowledge that returned clips may reach an AI provider")
+	read := fs.String("read", "", loc.T("allow or deny agent history reads"))
+	yes := fs.Bool("yes", false, loc.T("acknowledge that returned clips may reach an AI provider"))
 	if err := parseCommandFlags(fs, "agent permissions", args); err != nil {
 		return err
 	}
@@ -99,12 +100,12 @@ func parseAgentRequest(args []string, now time.Time) (agentRequest, error) {
 	fs := newFlagSet("agent " + request.command)
 	switch request.command {
 	case "search":
-		text := fs.String("query", "", "required literal text search")
-		from := fs.String("from", "", "first creation date, YYYY-MM-DD")
-		through := fs.String("through", "", "last creation date, YYYY-MM-DD")
-		group := fs.String("group", "", "exact group filter, ignoring case")
-		device := fs.String("device", "", "exact device filter, ignoring case")
-		limit := fs.Int("limit", agent.DefaultResults, "maximum results, 1 to 50")
+		text := fs.String("query", "", loc.T("required literal text search"))
+		from := fs.String("from", "", loc.T("first creation date, YYYY-MM-DD"))
+		through := fs.String("through", "", loc.T("last creation date, YYYY-MM-DD"))
+		group := fs.String("group", "", loc.T("exact group filter, ignoring case"))
+		device := fs.String("device", "", loc.T("exact device filter, ignoring case"))
+		limit := fs.Int("limit", agent.DefaultResults, loc.T("maximum results, 1 to 50"))
 		if err := parseCommandFlags(fs, "agent search", args[1:]); err != nil {
 			return request, err
 		}
@@ -117,7 +118,7 @@ func parseAgentRequest(args []string, now time.Time) (agentRequest, error) {
 			return request, fail(2, "%v", err)
 		}
 	case "get":
-		id := fs.String("id", "", "exact ID from a search result")
+		id := fs.String("id", "", loc.T("exact ID from a search result"))
 		if err := parseCommandFlags(fs, "agent get", args[1:]); err != nil {
 			return request, err
 		}
@@ -166,7 +167,7 @@ func executeAgentRead(ctx *appContext, request agentRequest) error {
 		return fail(2, "%v", err)
 	}
 	if _, err := os.Stdout.Write(data); err != nil {
-		return fmt.Errorf("cannot write agent response: %w", err)
+		return fmt.Errorf(loc.T("cannot write agent response: %w"), err)
 	}
 	return nil
 }

@@ -5,6 +5,7 @@ package platform
 import (
 	"encoding/base64"
 	"errors"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -29,7 +30,7 @@ const moveFileWriteThrough = 0x8
 func defaultConfigDir() (string, error) {
 	root := os.Getenv("LOCALAPPDATA")
 	if root == "" {
-		return "", errors.New("LOCALAPPDATA is unavailable")
+		return "", errors.New(loc.T("LOCALAPPDATA is unavailable"))
 	}
 	return filepath.Join(root, "Paxclip CLI"), nil
 }
@@ -42,7 +43,7 @@ func validatePrivate(path string) error {
 		return err
 	}
 	if info.Mode()&os.ModeSymlink != 0 {
-		return errors.New("refusing reparse-point protected file")
+		return errors.New(loc.T("refusing reparse-point protected file"))
 	}
 	return nil
 }

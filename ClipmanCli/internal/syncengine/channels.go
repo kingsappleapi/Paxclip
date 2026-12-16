@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"sort"
 	"strings"
 	"time"
@@ -429,7 +430,7 @@ func removeMarkerFor(markers []model.DeletedEntry, id string) []model.DeletedEnt
 // recorded at the last transfer.
 func (e *Engine) readView(ctx context.Context, deviceName string, now int64, restoreRules bool) (*ViewState, error) {
 	if e.Client == nil {
-		return nil, errors.New("no Paxclip Server is configured")
+		return nil, errors.New(loc.T("no Paxclip Server is configured"))
 	}
 	core, err := e.readChannel(ctx, "", e.Client.DatabaseID, now)
 	if err != nil {
@@ -615,7 +616,7 @@ func (e *Engine) putChannel(ctx context.Context, state *ChannelState, database m
 		state.exists = fresh.exists
 		database = merged
 	}
-	return fmt.Errorf("channel %q changed repeatedly; the change was not committed: %w", channelName(state.Key), last)
+	return fmt.Errorf(loc.T("channel %q changed repeatedly; the change was not committed: %w"), channelName(state.Key), last)
 }
 
 // writeThrough performs the one-shot fetch-merge-put of spec section 6 for a
@@ -624,7 +625,7 @@ func (e *Engine) putChannel(ctx context.Context, state *ChannelState, database m
 func (e *Engine) writeThrough(ctx context.Context, key string, entries []model.Entry, coreBlob []byte, now int64) error {
 	databaseID := identity.ChannelDatabaseID(e.syncToken(), e.Password, key)
 	if databaseID == "" {
-		return fmt.Errorf("cannot address the %q channel without a server token and history password", key)
+		return fmt.Errorf(loc.T("cannot address the %q channel without a server token and history password"), key)
 	}
 	state, err := e.readChannel(ctx, key, databaseID, now)
 	if err != nil {

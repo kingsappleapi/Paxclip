@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"time"
 
 	"github.com/OnjLouis/Clipman/ClipmanCli/internal/clipdb"
@@ -86,5 +87,5 @@ func (e *Engine) Mutate(ctx context.Context, mutation Mutation) (any, error) {
 		last = err
 		time.Sleep(time.Duration(30+attempt*40) * time.Millisecond)
 	}
-	return nil, fmt.Errorf("database changed repeatedly; operation was not committed: %w", last)
+	return nil, fmt.Errorf(loc.T("database changed repeatedly; operation was not committed: %w"), last)
 }

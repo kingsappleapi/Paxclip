@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"io"
 	"time"
 	"unicode/utf8"
@@ -32,8 +33,8 @@ const (
 	iterations          = 150000
 )
 
-var ErrPasswordRequired = errors.New("history password required")
-var ErrPasswordOrData = errors.New("history password is incorrect or the database is damaged")
+var ErrPasswordRequired = errors.New(loc.T("history password required"))
+var ErrPasswordOrData = errors.New(loc.T("history password is incorrect or the database is damaged"))
 
 type Limits struct {
 	MaxBlobBytes int64
@@ -55,21 +56,21 @@ func Decode(blob []byte, password string, limits Limits) (model.Database, error)
 	decoder := json.NewDecoder(bytes.NewReader(jsonBytes))
 	var database model.Database
 	if err := decoder.Decode(&database); err != nil {
-		return model.Database{}, fmt.Errorf("invalid Clipman JSON: %w", err)
+		return model.Database{}, fmt.Errorf(loc.T("invalid Clipman JSON: %w"), err)
 	}
 	var trailing any
 	if err := decoder.Decode(&trailing); err != io.EOF {
-		return model.Database{}, errors.New("invalid Clipman JSON: trailing data")
+		return model.Database{}, errors.New(loc.T("invalid Clipman JSON: trailing data"))
 	}
 	if int64(len(database.Entries)) > limits.MaxEntries {
-		return model.Database{}, fmt.Errorf("database exceeds %d-entry limit", limits.MaxEntries)
+		return model.Database{}, fmt.Errorf(loc.T("database exceeds %d-entry limit"), limits.MaxEntries)
 	}
 	if int64(len(database.Deleted)) > limits.MaxEntries {
-		return model.Database{}, fmt.Errorf("database exceeds %d-tombstone limit", limits.MaxEntries)
+		return model.Database{}, fmt.Errorf(loc.T("database exceeds %d-tombstone limit"), limits.MaxEntries)
 	}
 	for _, entry := range database.Entries {
 		if int64(len(entry.Text)) > limits.MaxTextBytes {
-			return model.Database{}, fmt.Errorf("entry %q exceeds %d-byte text limit", entry.ID, limits.MaxTextBytes)
+			return model.Database{}, fmt.Errorf(loc.T("entry %q exceeds %d-byte text limit"), entry.ID, limits.MaxTextBytes)
 		}
 	}
 	return database, nil
@@ -83,19 +84,19 @@ func DecodeFileHistory(blob []byte, password string, limits Limits) (model.FileD
 	decoder := json.NewDecoder(bytes.NewReader(jsonBytes))
 	var database model.FileDatabase
 	if err := decoder.Decode(&database); err != nil {
-		return model.FileDatabase{}, fmt.Errorf("invalid Clipman file-history JSON: %w", err)
+		return model.FileDatabase{}, fmt.Errorf(loc.T("invalid Clipman file-history JSON: %w"), err)
 	}
 	var trailing any
 	if err := decoder.Decode(&trailing); err != io.EOF {
-		return model.FileDatabase{}, errors.New("invalid Clipman file-history JSON: trailing data")
+		return model.FileDatabase{}, errors.New(loc.T("invalid Clipman file-history JSON: trailing data"))
 	}
 	if int64(len(database.Events)) > limits.MaxEntries {
-		return model.FileDatabase{}, fmt.Errorf("file history exceeds %d-event limit", limits.MaxEntries)
+		return model.FileDatabase{}, fmt.Errorf(loc.T("file history exceeds %d-event limit"), limits.MaxEntries)
 	}
 	for _, event := range database.Events {
 		for _, path := range event.Files {
 			if int64(len(path)) > limits.MaxTextBytes {
-				return model.FileDatabase{}, fmt.Errorf("file-history path exceeds %d-byte limit", limits.MaxTextBytes)
+				return model.FileDatabase{}, fmt.Errorf(loc.T("file-history path exceeds %d-byte limit"), limits.MaxTextBytes)
 			}
 		}
 	}
@@ -124,7 +125,7 @@ func decodeJSON(blob []byte, password string, limits Limits) ([]byte, Limits, er
 	}
 	jsonBytes = bytes.TrimPrefix(jsonBytes, []byte{0xEF, 0xBB, 0xBF})
 	if !utf8.Valid(jsonBytes) {
-		return nil, limits, errors.New("invalid Clipman JSON: text is not valid UTF-8")
+		return nil, limits, errors.New(loc.T("invalid Clipman JSON: text is not valid UTF-8"))
 	}
 	if err := checkJSONDepth(jsonBytes, limits.MaxJSONDepth); err != nil {
 		return nil, limits, err
@@ -138,7 +139,7 @@ func decodeJSON(blob []byte, password string, limits Limits) ([]byte, Limits, er
 // unless blob is an encrypted CLIPDB2 container.
 func decodeContainer(blob []byte, password string, limits Limits) (payload []byte, salt []byte, err error) {
 	if int64(len(blob)) > limits.MaxBlobBytes {
-		return nil, nil, fmt.Errorf("database exceeds %d-byte limit", limits.MaxBlobBytes)
+		return nil, nil, fmt.Errorf(loc.T("database exceeds %d-byte limit"), limits.MaxBlobBytes)
 	}
 	var compressed []byte
 	switch {
@@ -159,7 +160,7 @@ func decodeContainer(blob []byte, password string, limits Limits) (payload []byt
 	}
 	payload, err = gunzipLimited(compressed, limits.MaxJSONBytes)
 	if err != nil {
-		return nil, nil, fmt.Errorf("invalid Paxclip database: %w", err)
+		return nil, nil, fmt.Errorf(loc.T("invalid Paxclip database: %w"), err)
 	}
 	return payload, salt, nil
 }
@@ -268,7 +269,7 @@ func decrypt(blob []byte, password string) ([]byte, error) {
 	}
 	offset := len(encryptedMagic)
 	if blob[offset] != 1 {
-		return nil, fmt.Errorf("unsupported encrypted database version %d", blob[offset])
+		return nil, fmt.Errorf(loc.T("unsupported encrypted database version %d"), blob[offset])
 	}
 	offset++
 	salt := blob[offset : offset+16]
@@ -350,7 +351,7 @@ func gunzipLimited(value []byte, limit int64) ([]byte, error) {
 		return nil, err
 	}
 	if int64(len(out)) > limit {
-		return nil, fmt.Errorf("decompressed database exceeds %d-byte limit", limit)
+		return nil, fmt.Errorf(loc.T("decompressed database exceeds %d-byte limit"), limit)
 	}
 	return out, nil
 }
@@ -364,7 +365,7 @@ func checkJSONDepth(value []byte, maximum int) error {
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("invalid Clipman JSON: %w", err)
+			return fmt.Errorf(loc.T("invalid Clipman JSON: %w"), err)
 		}
 		delimiter, ok := token.(json.Delim)
 		if !ok {
@@ -374,7 +375,7 @@ func checkJSONDepth(value []byte, maximum int) error {
 		case '{', '[':
 			depth++
 			if depth > maximum {
-				return fmt.Errorf("Clipman JSON exceeds nesting depth %d", maximum)
+				return fmt.Errorf(loc.T("Clipman JSON exceeds nesting depth %d"), maximum)
 			}
 		case '}', ']':
 			depth--
@@ -383,12 +384,12 @@ func checkJSONDepth(value []byte, maximum int) error {
 }
 func pkcs7Pad(value []byte, size int) ([]byte, error) {
 	if size <= 0 || size > 255 {
-		return nil, fmt.Errorf("invalid PKCS#7 block size %d", size)
+		return nil, fmt.Errorf(loc.T("invalid PKCS#7 block size %d"), size)
 	}
 	padding := size - len(value)%size
 	maxInt := int(^uint(0) >> 1)
 	if len(value) > maxInt-padding {
-		return nil, errors.New("data is too large to pad")
+		return nil, errors.New(loc.T("data is too large to pad"))
 	}
 	out := make([]byte, len(value)+padding)
 	copy(out, value)

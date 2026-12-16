@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"image"
 	_ "image/jpeg"
 	_ "image/png"
@@ -50,7 +51,7 @@ func entryRichPayload(e model.Entry) *richPayload {
 
 func (s *Session) Rich(id string) (*RichDocument, error) {
 	if s == nil || s.state == nil {
-		return nil, errors.New("history is locked")
+		return nil, errors.New(loc.T("history is locked"))
 	}
 	for _, e := range s.state.View.Entries {
 		if e.ID != id {
@@ -61,7 +62,7 @@ func (s *Session) Rich(id string) (*RichDocument, error) {
 			break
 		}
 		if len(e.Text) > MaxClipBytes {
-			return nil, errors.New("entry exceeds the preview's 1 MiB text limit")
+			return nil, errors.New(loc.T("entry exceeds the preview's 1 MiB text limit"))
 		}
 		fragment, err := boundedRichHTML(payload.HtmlFragment)
 		if err != nil {
@@ -69,7 +70,7 @@ func (s *Session) Rich(id string) (*RichDocument, error) {
 		}
 		return &RichDocument{Text: e.Text, HTML: fragment, RTFOnly: payload.HtmlFragment == ""}, nil
 	}
-	return nil, errors.New("rich entry is no longer available; refresh history")
+	return nil, errors.New(loc.T("rich entry is no longer available; refresh history"))
 }
 
 // Only inspect image headers: never decode an untrusted image's pixels here.
@@ -88,21 +89,21 @@ func safeEmbeddedImage(src string) bool {
 
 func boundedRichHTML(fragment string) (string, error) {
 	if len(fragment) > MaxRichHTMLBytes {
-		return "", errors.New("formatted content exceeds the 768 KiB preview limit")
+		return "", errors.New(loc.T("formatted content exceeds the 768 KiB preview limit"))
 	}
 	if fragment == "" {
 		return "", nil
 	}
 	doc, err := html.Parse(strings.NewReader(fragment))
 	if err != nil {
-		return "", errors.New("formatted content could not be parsed")
+		return "", errors.New(loc.T("formatted content could not be parsed"))
 	}
 	count := 0
 	var body *html.Node
 	for node := range doc.Descendants() {
 		count++
 		if count > maxRichNodes {
-			return "", errors.New("formatted content is too complex to preview")
+			return "", errors.New(loc.T("formatted content is too complex to preview"))
 		}
 		if node.Type == html.ElementNode && node.Data == "body" {
 			body = node
@@ -120,7 +121,7 @@ func boundedRichHTML(fragment string) (string, error) {
 		node.Attr = attrs
 	}
 	if body == nil {
-		return "", errors.New("formatted content has no readable body")
+		return "", errors.New(loc.T("formatted content has no readable body"))
 	}
 	var output strings.Builder
 	for node := body.FirstChild; node != nil; node = node.NextSibling {
@@ -128,7 +129,7 @@ func boundedRichHTML(fragment string) (string, error) {
 			return "", err
 		}
 		if output.Len() > MaxRichHTMLBytes {
-			return "", errors.New("formatted content exceeds the preview limit")
+			return "", errors.New(loc.T("formatted content exceeds the preview limit"))
 		}
 	}
 	return output.String(), nil

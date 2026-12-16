@@ -7,6 +7,7 @@ package output
 
 import (
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"strings"
 	"time"
 
@@ -58,13 +59,13 @@ func Age(unixMs int64, now time.Time) string {
 	duration := now.Sub(time.UnixMilli(unixMs))
 	switch {
 	case duration < time.Minute:
-		return "now"
+		return loc.T("now")
 	case duration < time.Hour:
-		return fmt.Sprintf("%dm", int(duration.Minutes()))
+		return loc.Format("%dm", int(duration.Minutes()))
 	case duration < 24*time.Hour:
-		return fmt.Sprintf("%dh", int(duration.Hours()))
+		return loc.Format("%dh", int(duration.Hours()))
 	default:
-		return fmt.Sprintf("%dd", int(duration.Hours()/24))
+		return loc.Format("%dd", int(duration.Hours()/24))
 	}
 }
 
@@ -103,17 +104,17 @@ func PorcelainRow(index int, entry model.Entry, now time.Time) string {
 // column headers to explain what its values mean.
 func Describe(index int, entry model.Entry, now time.Time) string {
 	var builder strings.Builder
-	fmt.Fprintf(&builder, "%d. %s", index, Preview(entry))
+	fmt.Fprintf(&builder, loc.T("%d. %s"), index, Preview(entry))
 	if entry.Pinned {
-		builder.WriteString("; pinned")
+		builder.WriteString(loc.T("; pinned"))
 	}
 	if entry.IsTemplate {
-		builder.WriteString("; template")
+		builder.WriteString(loc.T("; template"))
 	}
 	if entry.Group != "" {
-		fmt.Fprintf(&builder, "; group %s", entry.Group)
+		fmt.Fprintf(&builder, loc.T("; group %s"), entry.Group)
 	}
-	fmt.Fprintf(&builder, "; from %s; used %s ago", EmptyDash(entry.SourceMachine), Age(entry.LastUsedUnixMs, now))
+	fmt.Fprintf(&builder, loc.T("; from %s; used %s ago"), EmptyDash(entry.SourceMachine), Age(entry.LastUsedUnixMs, now))
 	return builder.String()
 }
 

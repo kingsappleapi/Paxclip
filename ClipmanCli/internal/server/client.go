@@ -10,6 +10,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"io"
 	"net"
 	"net/http"
@@ -18,9 +19,9 @@ import (
 	"time"
 )
 
-var ErrNotFound = errors.New("database not found")
-var ErrConflict = errors.New("database revision conflict")
-var ErrUnauthorized = errors.New("server authentication failed")
+var ErrNotFound = errors.New(loc.T("database not found"))
+var ErrConflict = errors.New(loc.T("database revision conflict"))
+var ErrUnauthorized = errors.New(loc.T("server authentication failed"))
 
 type Client struct {
 	BaseURL, Token, DatabaseID, Version string
@@ -74,31 +75,31 @@ func ParsePrivateAuthority(value []byte, rawURL string) (AuthorityDetails, error
 		return AuthorityDetails{}, nil
 	}
 	if len(value) > 32*1024 {
-		return AuthorityDetails{}, errors.New("private certificate authority exceeds the 32 KiB limit")
+		return AuthorityDetails{}, errors.New(loc.T("private certificate authority exceeds the 32 KiB limit"))
 	}
 	if bytes.Contains(bytes.ToUpper(value), []byte("PRIVATE KEY")) {
-		return AuthorityDetails{}, errors.New("private certificate authority must not contain private key material")
+		return AuthorityDetails{}, errors.New(loc.T("private certificate authority must not contain private key material"))
 	}
 	block, rest := pem.Decode(value)
 	if block == nil || block.Type != "CERTIFICATE" || len(bytes.TrimSpace(rest)) != 0 {
-		return AuthorityDetails{}, errors.New("private certificate authority must contain exactly one PEM CERTIFICATE block")
+		return AuthorityDetails{}, errors.New(loc.T("private certificate authority must contain exactly one PEM CERTIFICATE block"))
 	}
 	certificate, err := x509.ParseCertificate(block.Bytes)
 	if err != nil {
-		return AuthorityDetails{}, fmt.Errorf("invalid private certificate authority: %w", err)
+		return AuthorityDetails{}, fmt.Errorf(loc.T("invalid private certificate authority: %w"), err)
 	}
 	if !certificate.IsCA {
-		return AuthorityDetails{}, errors.New("configured certificate is not marked as a certificate authority")
+		return AuthorityDetails{}, errors.New(loc.T("configured certificate is not marked as a certificate authority"))
 	}
 	if certificate.KeyUsage != 0 && certificate.KeyUsage&x509.KeyUsageCertSign == 0 {
-		return AuthorityDetails{}, errors.New("configured certificate authority cannot sign certificates")
+		return AuthorityDetails{}, errors.New(loc.T("configured certificate authority cannot sign certificates"))
 	}
 	now := time.Now()
 	if now.Before(certificate.NotBefore) {
-		return AuthorityDetails{}, errors.New("configured certificate authority is not valid yet")
+		return AuthorityDetails{}, errors.New(loc.T("configured certificate authority is not valid yet"))
 	}
 	if now.After(certificate.NotAfter) {
-		return AuthorityDetails{}, errors.New("configured certificate authority has expired")
+		return AuthorityDetails{}, errors.New(loc.T("configured certificate authority has expired"))
 	}
 	normalized, err := NormalizeURL(rawURL)
 	if err != nil {
@@ -106,7 +107,7 @@ func ParsePrivateAuthority(value []byte, rawURL string) (AuthorityDetails, error
 	}
 	parsed, _ := url.Parse(normalized)
 	if parsed == nil || parsed.Scheme != "https" || parsed.Hostname() == "" {
-		return AuthorityDetails{}, errors.New("a private certificate authority can be used only with an HTTPS server address")
+		return AuthorityDetails{}, errors.New(loc.T("a private certificate authority can be used only with an HTTPS server address"))
 	}
 	digest := sha256.Sum256(certificate.Raw)
 	parts := make([]string, len(digest))
@@ -126,7 +127,7 @@ func certPoolWithAdditionalPEM(data []byte) (*x509.CertPool, error) {
 		pool = x509.NewCertPool()
 	}
 	if !pool.AppendCertsFromPEM(data) {
-		return nil, errors.New("no valid certificates found in CA certificate data")
+		return nil, errors.New(loc.T("no valid certificates found in CA certificate data"))
 	}
 	return pool, nil
 }
@@ -141,7 +142,7 @@ func New(rawURL, token, databaseID, version string, opts ...Option) (*Client, er
 		opt(&settings)
 	}
 	if len(settings.caCertPEM) > 0 && len(settings.exclusiveCACertPEM) > 0 {
-		return nil, errors.New("additional and exclusive certificate authority options cannot be combined")
+		return nil, errors.New(loc.T("additional and exclusive certificate authority options cannot be combined"))
 	}
 	transport := &http.Transport{DialContext: (&net.Dialer{Timeout: 8 * time.Second, KeepAlive: 30 * time.Second}).DialContext, ResponseHeaderTimeout: 8 * time.Second, TLSHandshakeTimeout: 8 * time.Second}
 	if settings.insecureSkipVerify {
@@ -159,17 +160,17 @@ func New(rawURL, token, databaseID, version string, opts ...Option) (*Client, er
 		}
 		pool := x509.NewCertPool()
 		if !pool.AppendCertsFromPEM([]byte(authority.PEM)) {
-			return nil, errors.New("could not load private certificate authority")
+			return nil, errors.New(loc.T("could not load private certificate authority"))
 		}
 		transport.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
 	}
 	client := &http.Client{Transport: transport, Timeout: 30 * time.Second}
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) > 0 && (req.URL.Host != via[0].URL.Host || req.URL.Scheme != via[0].URL.Scheme) {
-			return errors.New("refusing to forward Paxclip credentials to another server")
+			return errors.New(loc.T("refusing to forward Paxclip credentials to another server"))
 		}
 		if len(via) >= 5 {
-			return errors.New("too many redirects")
+			return errors.New(loc.T("too many redirects"))
 		}
 		return nil
 	}
@@ -181,7 +182,7 @@ func NormalizeURL(value string) (string, error) {
 		value = extracted
 	}
 	if value == "" {
-		return "", errors.New("server address is required")
+		return "", errors.New(loc.T("server address is required"))
 	}
 	if !strings.Contains(value, "://") {
 		value = "clipman://" + value
@@ -194,13 +195,13 @@ func NormalizeURL(value string) (string, error) {
 		parsed.Scheme = "http"
 	}
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
-		return "", fmt.Errorf("unsupported server scheme %q", parsed.Scheme)
+		return "", fmt.Errorf(loc.T("unsupported server scheme %q"), parsed.Scheme)
 	}
 	if parsed.Host == "" {
-		return "", errors.New("server host is required")
+		return "", errors.New(loc.T("server host is required"))
 	}
 	if parsed.User != nil {
-		return "", errors.New("server addresses cannot contain embedded credentials")
+		return "", errors.New(loc.T("server addresses cannot contain embedded credentials"))
 	}
 	parsed.RawQuery = ""
 	parsed.Fragment = ""
@@ -229,7 +230,7 @@ func ConnectionProfile(value string) (serverURL, token, caCertPEM string, err er
 		if json.Unmarshal([]byte(value), &raw) == nil {
 			if marker, present := raw["clipman"]; present {
 				if marker != "server-connection" || jsonNumber(raw, "version") != "1" {
-					return "", "", "", errors.New("unsupported Paxclip Server connection-file version")
+					return "", "", "", errors.New(loc.T("unsupported Paxclip Server connection-file version"))
 				}
 			}
 			if item, ok := raw["ca_cert_pem"].(string); ok {
@@ -397,7 +398,7 @@ func (c *Client) Get(ctx context.Context) (Download, error) {
 		return Download{}, err
 	}
 	if int64(len(data)) > limit {
-		return Download{}, fmt.Errorf("server database exceeds %d-byte limit", limit)
+		return Download{}, fmt.Errorf(loc.T("server database exceeds %d-byte limit"), limit)
 	}
 	return Download{Data: data, Revision: revision(response)}, nil
 }

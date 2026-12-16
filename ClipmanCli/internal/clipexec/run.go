@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"io"
 	"os/exec"
 	"strings"
@@ -38,7 +39,7 @@ func (r Result) Succeeded() bool { return r.ExitCode == 0 && !r.Stopped }
 // separated from other start failures because it is the one the user can act on,
 // and because Go's own message ("exec: \"sort\": executable file not found in
 // %PATH%") is not a sentence anyone wants read aloud.
-var ErrProgramNotFound = errors.New("program not found")
+var ErrProgramNotFound = errors.New(loc.T("program not found"))
 
 // Run executes plan and captures what it produced.
 //
@@ -78,7 +79,7 @@ func Run(ctx context.Context, plan Plan) (Result, error) {
 			stdin.Close()
 		}
 		if errors.Is(err, exec.ErrNotFound) {
-			return result, fmt.Errorf("%w: %s", ErrProgramNotFound, plan.Args[0])
+			return result, fmt.Errorf(loc.T("%w: %s"), ErrProgramNotFound, plan.Args[0])
 		}
 		return result, err
 	}

@@ -3,7 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
-	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"path/filepath"
 	"strings"
 	"time"
@@ -48,7 +48,7 @@ func (b *Browser) beginRun() {
 		b.setStatus("There is nothing to run a command on.")
 		return
 	}
-	b.runLabel = fmt.Sprintf("Run on entry %d, %s: ", b.selected, output.Preview(entry))
+	b.runLabel = loc.Format("Run on entry %d, %s: ", b.selected, output.Preview(entry))
 	b.prompt.set("")
 	b.returnMode = b.mode
 	b.mode = modeRunCommand
@@ -63,8 +63,7 @@ func (b *Browser) beginRun() {
 // to be worth stating, because every other program that takes a command line
 // runs it through a shell and this one does not.
 func (b *Browser) runHeading() string {
-	return "One program, run directly. No shell. " + clipexec.Placeholder +
-		" stands for the clip text; without it the clip is piped in."
+	return loc.Format("One program, run directly. No shell. %s stands for the clip text; without it the clip is piped in.", clipexec.Placeholder)
 }
 
 func (b *Browser) handleRunKey(event *tcell.EventKey) {
@@ -188,24 +187,24 @@ func (b *Browser) openRunResult(result clipexec.Result) {
 	var body strings.Builder
 	switch {
 	case result.Stopped:
-		body.WriteString(fmt.Sprintf("%s was stopped before it finished.", name))
+		body.WriteString(loc.Format("%s was stopped before it finished.", name))
 	case result.Succeeded():
-		body.WriteString(fmt.Sprintf("%s finished successfully.", name))
+		body.WriteString(loc.Format("%s finished successfully.", name))
 	default:
-		body.WriteString(fmt.Sprintf("%s failed with exit status %d.", name, result.ExitCode))
+		body.WriteString(loc.Format("%s failed with exit status %d.", name, result.ExitCode))
 	}
 	if result.Truncated {
-		body.WriteString("\nOutput was longer than 1 MB and was cut off.")
+		body.WriteString("\n" + loc.T("Output was longer than 1 MB and was cut off."))
 	}
 
-	body.WriteString("\n\nOutput\n")
+	body.WriteString("\n\n" + loc.T("Output") + "\n")
 	if strings.TrimSpace(result.Stdout) == "" {
-		body.WriteString("None.\n")
+		body.WriteString(loc.T("None.") + "\n")
 	} else {
 		body.WriteString(strings.TrimRight(result.Stdout, "\n") + "\n")
 	}
 	if strings.TrimSpace(result.Stderr) != "" {
-		body.WriteString("\nErrors\n" + strings.TrimRight(result.Stderr, "\n") + "\n")
+		body.WriteString("\n" + loc.T("Errors") + "\n" + strings.TrimRight(result.Stderr, "\n") + "\n")
 	}
 
 	b.viewText = strings.TrimRight(body.String(), "\n")

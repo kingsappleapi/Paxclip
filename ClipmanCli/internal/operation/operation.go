@@ -3,6 +3,7 @@ package operation
 import (
 	"encoding/json"
 	"errors"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"sort"
 	"strings"
 
@@ -24,7 +25,7 @@ func ParseKind(value string) (Kind, error) {
 	case History, Templates, All:
 		return kind, nil
 	default:
-		return "", errors.New("kind must be history, templates, or all")
+		return "", errors.New(loc.T("kind must be history, templates, or all"))
 	}
 }
 
@@ -73,7 +74,7 @@ func Select(entries []model.Entry, selector Selector) (model.Entry, int, error) 
 	switch {
 	case selector.Index != nil:
 		if *selector.Index < 0 || *selector.Index >= len(entries) {
-			return model.Entry{}, -1, errors.New("entry not found")
+			return model.Entry{}, -1, errors.New(loc.T("entry not found"))
 		}
 		matches = []int{*selector.Index}
 	case selector.ID != "":
@@ -100,10 +101,10 @@ func Select(entries []model.Entry, selector Selector) (model.Entry, int, error) 
 		}
 	}
 	if len(matches) == 0 {
-		return model.Entry{}, -1, errors.New("entry not found")
+		return model.Entry{}, -1, errors.New(loc.T("entry not found"))
 	}
 	if len(matches) > 1 && !selector.First {
-		return model.Entry{}, -1, errors.New("selection is ambiguous")
+		return model.Entry{}, -1, errors.New(loc.T("selection is ambiguous"))
 	}
 	index := matches[0]
 	return entries[index], index, nil
@@ -206,7 +207,7 @@ func Delete(database *model.Database, id, machine string, now int64) (model.Entr
 			return entry, nil
 		}
 	}
-	return model.Entry{}, errors.New("entry was deleted by another client")
+	return model.Entry{}, errors.New(loc.T("entry was deleted by another client"))
 }
 func Touch(database *model.Database, id string, now int64) (model.Entry, error) {
 	for index := range database.Entries {
@@ -216,7 +217,7 @@ func Touch(database *model.Database, id string, now int64) (model.Entry, error) 
 			return database.Entries[index], nil
 		}
 	}
-	return model.Entry{}, errors.New("entry was deleted by another client")
+	return model.Entry{}, errors.New(loc.T("entry was deleted by another client"))
 }
 func equal(a, b string, sensitive bool) bool {
 	if sensitive {

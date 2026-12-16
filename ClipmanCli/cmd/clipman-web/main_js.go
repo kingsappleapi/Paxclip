@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"net/http"
 	"sync/atomic"
 	"syscall/js"
@@ -68,34 +69,34 @@ func main() {
 				session, err = webclient.Connect(ctx, r.Endpoint, r.Token, r.Password, r.Device, browserTransport{r.Key})
 			case "refresh":
 				if session == nil {
-					err = errors.New("history is locked")
+					err = errors.New(loc.T("history is locked"))
 				} else {
 					err = session.Refresh(ctx)
 				}
 			case "page":
 				if session == nil {
-					err = errors.New("history is locked")
+					err = errors.New(loc.T("history is locked"))
 				}
 			case "copy":
 				if session == nil {
-					err = errors.New("history is locked")
+					err = errors.New(loc.T("history is locked"))
 				} else {
 					out.Text, err = session.Copy(r.EntryID)
 				}
 			case "rich":
 				if session == nil {
-					err = errors.New("history is locked")
+					err = errors.New(loc.T("history is locked"))
 				} else {
 					out.Rich, err = session.Rich(r.EntryID)
 				}
 			case "add":
 				if session == nil {
-					err = errors.New("history is locked")
+					err = errors.New(loc.T("history is locked"))
 				} else {
 					err = session.Add(ctx, r.Text, r.Name)
 				}
 			default:
-				err = errors.New("unsupported action")
+				err = errors.New(loc.T("unsupported action"))
 			}
 			if err != nil {
 				out.Error = err.Error()

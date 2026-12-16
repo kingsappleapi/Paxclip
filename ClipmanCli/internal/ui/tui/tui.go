@@ -38,6 +38,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"io"
 	"os"
 	"path/filepath"
@@ -56,10 +57,10 @@ import (
 )
 
 // ErrCancelled reports that the user deliberately left without choosing.
-var ErrCancelled = errors.New("selection cancelled")
+var ErrCancelled = errors.New(loc.T("selection cancelled"))
 
 // ErrNoEntries reports that the requested view holds nothing to choose from.
-var ErrNoEntries = errors.New("no matching entries")
+var ErrNoEntries = errors.New(loc.T("no matching entries"))
 
 // Store is the history the browser works against. It is declared here rather
 // than imported so this package does not depend on the line renderer; the same
@@ -317,9 +318,9 @@ func (b *Browser) caretReport() string {
 func (b *Browser) promptParts() (label, typed string, cursor int, asking bool) {
 	switch b.mode {
 	case modeFilter:
-		return "Filter by text: ", b.prompt.String(), b.prompt.at(), true
+		return loc.T("Filter by text: "), b.prompt.String(), b.prompt.at(), true
 	case modeGoto:
-		return "Go to entry number: ", b.prompt.String(), b.prompt.at(), true
+		return loc.T("Go to entry number: "), b.prompt.String(), b.prompt.at(), true
 	case modeSavePath:
 		return b.saveLabel, b.prompt.String(), b.prompt.at(), true
 	case modeRunCommand:
@@ -361,7 +362,7 @@ func (b *Browser) visible() []model.Entry {
 }
 
 func (b *Browser) setStatus(format string, args ...any) {
-	b.status = fmt.Sprintf(format, args...)
+	b.status = loc.Format(format, args...)
 }
 
 // Run owns the terminal lifecycle: it initializes the screen, drives the loop,
@@ -370,10 +371,10 @@ func (b *Browser) setStatus(format string, args ...any) {
 // can be exercised while the screen is still readable.
 func (b *Browser) Run(ctx context.Context) (err error) {
 	if b.Screen == nil {
-		return errors.New("no terminal screen was supplied")
+		return errors.New(loc.T("no terminal screen was supplied"))
 	}
 	if initErr := b.Screen.Init(); initErr != nil {
-		return fmt.Errorf("this terminal cannot run the full-screen interface: %w", initErr)
+		return fmt.Errorf(loc.T("this terminal cannot run the full-screen interface: %w"), initErr)
 	}
 	// The terminal is restored even if drawing panics. Without this a crash
 	// leaves the user in a raw-mode terminal with no echo, which is a
@@ -385,7 +386,7 @@ func (b *Browser) Run(ctx context.Context) (err error) {
 		b.closeDebugLog()
 		b.Screen.Fini()
 		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("the full-screen interface stopped unexpectedly: %v", recovered)
+			err = fmt.Errorf(loc.T("the full-screen interface stopped unexpectedly: %v"), recovered)
 		}
 	}()
 	return b.loop(ctx)
@@ -437,19 +438,19 @@ func (b *Browser) loop(ctx context.Context) error {
 
 func (b *Browser) heading() string {
 	entries := b.visible()
-	kind := "history"
+	kind := loc.T("history")
 	switch b.Kind {
 	case operation.Templates:
-		kind = "templates"
+		kind = loc.T("templates")
 	case operation.All:
-		kind = "history and templates"
+		kind = loc.T("history and templates")
 	}
 	if b.filter != "" {
-		return fmt.Sprintf("Paxclip %s, filter %q: %s of %s",
-			kind, b.filter, output.Count(len(entries), "match", "matches"),
-			output.Count(len(b.entries), "entry", "entries"))
+		return loc.Format("Paxclip %s, filter %q: %s of %s",
+			kind, b.filter, output.Count(len(entries), loc.T("match"), loc.T("matches")),
+			output.Count(len(b.entries), loc.T("entry"), loc.T("entries")))
 	}
-	return fmt.Sprintf("Paxclip %s: %s", kind, output.Count(len(entries), "entry", "entries"))
+	return loc.Format("Paxclip %s: %s", kind, output.Count(len(entries), loc.T("entry"), loc.T("entries")))
 }
 
 // The chrome sits above the list and the list runs to the bottom of the
@@ -751,28 +752,28 @@ func spaceAfterNumber(row string) int {
 }
 
 var helpLines = []string{
-	"Keys:",
-	"  Up, Down, Page Up, Page Down, Home, End   move through the list",
-	"  g            go to an entry by number",
-	"  Enter        write the selected clip to standard output and exit",
-	"  v            read the whole clip; q closes it",
-	"  w            save the selected clip to a file",
-	"  x            run a program on the selected clip",
-	"  /            filter the list; Escape clears it",
-	"  Tab          switch between history, templates, and both",
-	"  d            delete the selected entry after confirmation",
-	"  r            reload from the server",
-	"  u            switch to the line interface",
-	"  ?            show these keys",
-	"  q or Escape  quit without writing anything",
-	"",
-	"While answering a question: Left and Right move through what you typed,",
-	"Home and End jump to its ends, Delete removes forward, and Ctrl+U clears",
-	"the line.",
-	"",
-	"This is the full-screen interface. The line interface asks for a command",
-	"and answers in whole sentences instead. Press u to switch to it; the choice",
-	"is remembered as your default.",
+	loc.T("Keys:"),
+	loc.T("  Up, Down, Page Up, Page Down, Home, End   move through the list"),
+	loc.T("  g            go to an entry by number"),
+	loc.T("  Enter        write the selected clip to standard output and exit"),
+	loc.T("  v            read the whole clip; q closes it"),
+	loc.T("  w            save the selected clip to a file"),
+	loc.T("  x            run a program on the selected clip"),
+	loc.T("  /            filter the list; Escape clears it"),
+	loc.T("  Tab          switch between history, templates, and both"),
+	loc.T("  d            delete the selected entry after confirmation"),
+	loc.T("  r            reload from the server"),
+	loc.T("  u            switch to the line interface"),
+	loc.T("  ?            show these keys"),
+	loc.T("  q or Escape  quit without writing anything"),
+	loc.T(""),
+	loc.T("While answering a question: Left and Right move through what you typed,"),
+	loc.T("Home and End jump to its ends, Delete removes forward, and Ctrl+U clears"),
+	loc.T("the line."),
+	loc.T(""),
+	loc.T("This is the full-screen interface. The line interface asks for a command"),
+	loc.T("and answers in whole sentences instead. Press u to switch to it; the choice"),
+	loc.T("is remembered as your default."),
 }
 
 func (b *Browser) text(entry model.Entry) string {

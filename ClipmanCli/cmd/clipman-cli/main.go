@@ -11,6 +11,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"io"
 	"net"
 	"net/url"
@@ -50,12 +51,12 @@ type appError struct {
 
 func (e appError) Error() string { return e.err.Error() }
 func fail(code int, format string, args ...any) error {
-	return appError{code: code, err: fmt.Errorf(format, args...)}
+	return appError{code: code, err: fmt.Errorf(loc.T(format), args...)}
 }
 
 // errHelpRequested reports that a command printed its own usage in response to
 // --help or -h. It is not a failure and must not be written to standard error.
-var errHelpRequested = errors.New("help requested")
+var errHelpRequested = errors.New(loc.T("help requested"))
 
 type optionalString struct {
 	value string
@@ -83,7 +84,7 @@ func run(args []string) int {
 		return printError(err)
 	}
 	if globals.showVersion {
-		if _, err := fmt.Printf("clipvault-cli %s (%s/%s)\n", version, runtime.GOOS, runtime.GOARCH); err != nil {
+		if _, err := fmt.Printf(loc.T("clipvault-cli %s (%s/%s)\n"), version, runtime.GOOS, runtime.GOARCH); err != nil {
 			return printError(fail(1, "cannot write output: %v", err))
 		}
 		return 0
@@ -168,7 +169,7 @@ func printError(err error) int {
 	if errors.As(err, &app) {
 		code = app.code
 	}
-	fmt.Fprintln(os.Stderr, "clipvault-cli:", err)
+	fmt.Fprintln(os.Stderr, loc.T("clipvault-cli:"), loc.T(err.Error()))
 	return code
 }
 
@@ -241,10 +242,10 @@ func parseGlobals(args []string) (globals, []string, error) {
 }
 
 func addOutputFlags(fs *flag.FlagSet, g *globals) {
-	fs.BoolVar(&g.json, "json", g.json, "write JSON output")
-	fs.BoolVar(&g.quiet, "quiet", g.quiet, "suppress status messages")
-	fs.BoolVar(&g.quiet, "q", g.quiet, "suppress status messages")
-	fs.BoolVar(&g.verbose, "verbose", g.verbose, "write diagnostic status messages")
+	fs.BoolVar(&g.json, "json", g.json, loc.T("write JSON output"))
+	fs.BoolVar(&g.quiet, "quiet", g.quiet, loc.T("suppress status messages"))
+	fs.BoolVar(&g.quiet, "q", g.quiet, loc.T("suppress status messages"))
+	fs.BoolVar(&g.verbose, "verbose", g.verbose, loc.T("write diagnostic status messages"))
 }
 
 // newFlagSet builds a command flag set that writes nothing itself, so that
@@ -321,7 +322,7 @@ func verbosef(g globals, format string, args ...any) {
 	if !g.verbose || g.quiet {
 		return
 	}
-	fmt.Fprintf(os.Stderr, "clipvault-cli: "+format+"\n", args...)
+	fmt.Fprintf(os.Stderr, loc.T("clipvault-cli: ")+format+"\n", args...)
 }
 
 // tlsOptionsForGlobals resolves the TLS trust options to use for a connection,
@@ -332,7 +333,7 @@ func tlsOptionsForGlobals(g globals, cfg config.Config) ([]server.Option, error)
 		return nil, fail(2, "--insecure and --ca-cert cannot be used together")
 	}
 	if g.insecure {
-		fmt.Fprintln(os.Stderr, "Warning: --insecure disables TLS certificate verification. Use only on a trusted private network.")
+		fmt.Fprintln(os.Stderr, loc.T("Warning: --insecure disables TLS certificate verification. Use only on a trusted private network."))
 		return []server.Option{server.WithInsecureSkipVerify()}, nil
 	}
 	if g.caCertFile != "" {
@@ -343,7 +344,7 @@ func tlsOptionsForGlobals(g globals, cfg config.Config) ([]server.Option, error)
 		return []server.Option{server.WithCACertPEM(pem)}, nil
 	}
 	if cfg.TLSInsecure {
-		fmt.Fprintln(os.Stderr, "Warning: this profile disables TLS certificate verification. Use only on a trusted private network.")
+		fmt.Fprintln(os.Stderr, loc.T("Warning: this profile disables TLS certificate verification. Use only on a trusted private network."))
 		return []server.Option{server.WithInsecureSkipVerify()}, nil
 	}
 	if cfg.CACertPEM != "" {
@@ -387,11 +388,11 @@ func fetchServerCertificates(ctx context.Context, rawURL string) (*x509.Certific
 		return nil, nil, err
 	}
 	if parsed.Scheme != "https" {
-		return nil, nil, errors.New("server does not use HTTPS")
+		return nil, nil, errors.New(loc.T("server does not use HTTPS"))
 	}
 	host := parsed.Hostname()
 	if host == "" {
-		return nil, nil, errors.New("server host is missing")
+		return nil, nil, errors.New(loc.T("server host is missing"))
 	}
 	port := parsed.Port()
 	if port == "" {
@@ -413,11 +414,11 @@ func fetchServerCertificates(ctx context.Context, rawURL string) (*x509.Certific
 	defer conn.Close()
 	tlsConn, ok := conn.(*tls.Conn)
 	if !ok {
-		return nil, nil, errors.New("server connection did not negotiate TLS")
+		return nil, nil, errors.New(loc.T("server connection did not negotiate TLS"))
 	}
 	state := tlsConn.ConnectionState()
 	if len(state.PeerCertificates) == 0 {
-		return nil, nil, errors.New("server did not present a certificate")
+		return nil, nil, errors.New(loc.T("server did not present a certificate"))
 	}
 	return state.PeerCertificates[0], state.PeerCertificates[len(state.PeerCertificates)-1], nil
 }
@@ -438,16 +439,16 @@ func certificateFingerprintSHA256(cert *x509.Certificate) string {
 func promptTrustCertificate(ctx context.Context, rawURL string) ([]byte, error) {
 	leaf, authority, err := fetchServerCertificates(ctx, rawURL)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Could not retrieve the server certificate to display: %v\n", err)
+		fmt.Fprintf(os.Stderr, loc.T("Could not retrieve the server certificate to display: %v\n"), err)
 		return nil, nil
 	}
-	fmt.Fprintln(os.Stderr, "The server's TLS certificate is not trusted.")
-	fmt.Fprintf(os.Stderr, "  Server subject: %s\n", leaf.Subject)
-	fmt.Fprintf(os.Stderr, "  Server issuer: %s\n", leaf.Issuer)
-	fmt.Fprintf(os.Stderr, "  Server certificate valid: %s to %s\n", leaf.NotBefore.Format("2006-01-02"), leaf.NotAfter.Format("2006-01-02"))
-	fmt.Fprintf(os.Stderr, "  Authority SHA-256 fingerprint: %s\n", certificateFingerprintSHA256(authority))
-	fmt.Fprintln(os.Stderr, "Compare the authority fingerprint with the one shown by the Paxclip Server administrator before trusting it.")
-	trust, err := promptYesNo("Trust this certificate for this server", false)
+	fmt.Fprintln(os.Stderr, loc.T("The server's TLS certificate is not trusted."))
+	fmt.Fprintf(os.Stderr, loc.T("  Server subject: %s\n"), leaf.Subject)
+	fmt.Fprintf(os.Stderr, loc.T("  Server issuer: %s\n"), leaf.Issuer)
+	fmt.Fprintf(os.Stderr, loc.T("  Server certificate valid: %s to %s\n"), leaf.NotBefore.Format("2006-01-02"), leaf.NotAfter.Format("2006-01-02"))
+	fmt.Fprintf(os.Stderr, loc.T("  Authority SHA-256 fingerprint: %s\n"), certificateFingerprintSHA256(authority))
+	fmt.Fprintln(os.Stderr, loc.T("Compare the authority fingerprint with the one shown by the Paxclip Server administrator before trusting it."))
+	trust, err := promptYesNo(loc.T("Trust this certificate for this server"), false)
 	if err != nil {
 		return nil, err
 	}
@@ -516,7 +517,7 @@ func resolvePassword(g globals, cfg config.Config, allowPrompt bool) (string, er
 		return "", fail(5, "history password is required; set CLIPMAN_PASSWORD or use --password")
 	} else {
 		var err error
-		password, err = promptPassword("History password: ")
+		password, err = promptPassword(loc.T("History password: "))
 		if err != nil {
 			return "", err
 		}
@@ -530,14 +531,14 @@ func resolvePassword(g globals, cfg config.Config, allowPrompt bool) (string, er
 func runInit(g globals, args []string) error {
 	fs := newFlagSet("init")
 	addOutputFlags(fs, &g)
-	tokenValue := fs.String("token", "", "server token (visible in process lists)")
-	tokenFile := fs.String("token-file", "", "read server token from a file")
-	connectionFile := fs.String("connection-file", "", "read server address and token from Paxclip connection details")
-	savePassword := fs.String("save-password", "none", "none or config")
-	machine := fs.String("machine", "", "source machine name")
-	nonInteractive := fs.Bool("non-interactive", false, "do not prompt")
-	force := fs.Bool("force", false, "replace existing configuration")
-	portable := fs.Bool("portable", false, "write the configuration beside this executable")
+	tokenValue := fs.String("token", "", loc.T("server token (visible in process lists)"))
+	tokenFile := fs.String("token-file", "", loc.T("read server token from a file"))
+	connectionFile := fs.String("connection-file", "", loc.T("read server address and token from Paxclip connection details"))
+	savePassword := fs.String("save-password", "none", loc.T("none or config"))
+	machine := fs.String("machine", "", loc.T("source machine name"))
+	nonInteractive := fs.Bool("non-interactive", false, loc.T("do not prompt"))
+	force := fs.Bool("force", false, loc.T("replace existing configuration"))
+	portable := fs.Bool("portable", false, loc.T("write the configuration beside this executable"))
 	if err := parseCommandFlags(fs, "init", args); err != nil {
 		return err
 	}
@@ -557,8 +558,8 @@ func runInit(g globals, args []string) error {
 	// settings.
 	saveBesideProgram := *portable
 	if !saveBesideProgram && shouldAskWhereToSave(g, *nonInteractive) {
-		fmt.Fprintln(os.Stderr, "Settings are normally saved for your user account, where every copy of Paxclip CLI shares them.")
-		answer, promptErr := promptYesNo("Save them beside this program instead, so only this copy uses them?", false)
+		fmt.Fprintln(os.Stderr, loc.T("Settings are normally saved for your user account, where every copy of Paxclip CLI shares them."))
+		answer, promptErr := promptYesNo(loc.T("Save them beside this program instead, so only this copy uses them?"), false)
 		if promptErr != nil {
 			return promptErr
 		}
@@ -587,12 +588,12 @@ func runInit(g globals, args []string) error {
 	serverURL := g.server
 	var connectionCACertPEM []byte
 	if *connectionFile == "" && *tokenValue == "" && *tokenFile == "" && serverURL == "" && !*nonInteractive {
-		useFile, promptErr := promptYesNo("Do you have a Paxclip Server connection file (.clpconf)?", false)
+		useFile, promptErr := promptYesNo(loc.T("Do you have a Paxclip Server connection file (.clpconf)?"), false)
 		if promptErr != nil {
 			return promptErr
 		}
 		if useFile {
-			filePath, promptErr := promptLine("Path to connection file: ")
+			filePath, promptErr := promptLine(loc.T("Path to connection file: "))
 			if promptErr != nil {
 				return promptErr
 			}
@@ -628,7 +629,7 @@ func runInit(g globals, args []string) error {
 		if *nonInteractive {
 			return fail(2, "--server is required in non-interactive mode")
 		}
-		serverURL, err = promptLine("Paxclip Server address: ")
+		serverURL, err = promptLine(loc.T("Paxclip Server address: "))
 		if err != nil {
 			return err
 		}
@@ -650,7 +651,7 @@ func runInit(g globals, args []string) error {
 		} else if *nonInteractive {
 			return fail(2, "a token is required in non-interactive mode")
 		} else {
-			token, err = promptPassword("Paxclip Server token: ")
+			token, err = promptPassword(loc.T("Paxclip Server token: "))
 			if err != nil {
 				return err
 			}
@@ -668,7 +669,7 @@ func runInit(g globals, args []string) error {
 	} else if *nonInteractive {
 		return fail(2, "provide a nonblank --password in non-interactive mode")
 	} else {
-		password, err = promptPassword("History password: ")
+		password, err = promptPassword(loc.T("History password: "))
 		if err != nil {
 			return err
 		}
@@ -677,7 +678,7 @@ func runInit(g globals, args []string) error {
 		return fail(5, "Paxclip Server requires a nonblank history password")
 	}
 	if !savePasswordExplicit && !*nonInteractive {
-		save, promptErr := promptYesNo("Save the history password in the configuration file so it is not requested again?", false)
+		save, promptErr := promptYesNo(loc.T("Save the history password in the configuration file so it is not requested again?"), false)
 		if promptErr != nil {
 			return promptErr
 		}
@@ -685,9 +686,9 @@ func runInit(g globals, args []string) error {
 			*savePassword = "config"
 			if !g.quiet {
 				if runtime.GOOS == "windows" {
-					fmt.Fprintln(os.Stderr, "The password will be saved, encrypted for this Windows user account.")
+					fmt.Fprintln(os.Stderr, loc.T("The password will be saved, encrypted for this Windows user account."))
 				} else {
-					fmt.Fprintln(os.Stderr, "The password will be saved in the configuration file, protected only by file permissions (owner-only, not encrypted). Anyone with access to this account or root can read it.")
+					fmt.Fprintln(os.Stderr, loc.T("The password will be saved in the configuration file, protected only by file permissions (owner-only, not encrypted). Anyone with access to this account or root can read it."))
 				}
 			}
 		}
@@ -697,7 +698,7 @@ func runInit(g globals, args []string) error {
 		return fail(2, "invalid server address: %v", err)
 	}
 	if server.IsInsecureRemoteURL(normalized) {
-		fmt.Fprintln(os.Stderr, "Warning: plain HTTP exposes the server token on the network. Use HTTPS, a VPN, or a trusted private network.")
+		fmt.Fprintln(os.Stderr, loc.T("Warning: plain HTTP exposes the server token on the network. Use HTTPS, a VPN, or a trusted private network."))
 	}
 	if g.insecure && g.caCertFile != "" {
 		return fail(2, "--insecure and --ca-cert cannot be used together")
@@ -712,7 +713,7 @@ func runInit(g globals, args []string) error {
 		caCertPEM = connectionCACertPEM
 		tlsOptions = append(tlsOptions, server.WithExclusiveCACertPEM(caCertPEM))
 	case g.insecure:
-		fmt.Fprintln(os.Stderr, "Warning: --insecure disables TLS certificate verification. Use only on a trusted private network.")
+		fmt.Fprintln(os.Stderr, loc.T("Warning: --insecure disables TLS certificate verification. Use only on a trusted private network."))
 		tlsOptions = append(tlsOptions, server.WithInsecureSkipVerify())
 	case g.caCertFile != "":
 		caCertPEM, err = readCACertFile(g.caCertFile)
@@ -747,7 +748,7 @@ func runInit(g globals, args []string) error {
 			_, healthErr = client.Health(retryCtx)
 			retryCancel()
 			if healthErr == nil && !g.quiet {
-				fmt.Fprintln(os.Stderr, "Certificate trusted; it will be remembered for this server.")
+				fmt.Fprintln(os.Stderr, loc.T("Certificate trusted; it will be remembered for this server."))
 			}
 		}
 	}
@@ -809,9 +810,9 @@ func runInit(g globals, args []string) error {
 	if g.json {
 		return writeJSON(map[string]any{"server": normalized, "bucket_fingerprint": fingerprint(databaseID), "bucket_exists": exists, "password_validated": validated, "config_path": path})
 	}
-	fmt.Fprintf(os.Stderr, "Paxclip CLI configured at %s.\n", path)
+	fmt.Fprintf(os.Stderr, loc.T("Paxclip CLI configured at %s.\n"), path)
 	if !exists {
-		fmt.Fprintln(os.Stderr, "No database exists for this token/password combination. The password cannot be validated until this bucket contains data.")
+		fmt.Fprintln(os.Stderr, loc.T("No database exists for this token/password combination. The password cannot be validated until this bucket contains data."))
 	}
 	return nil
 }
@@ -833,7 +834,7 @@ func shouldAskWhereToSave(g globals, nonInteractive bool) bool {
 func runStatus(ctx *appContext, args []string) error {
 	fs := newFlagSet("status")
 	addOutputFlags(fs, &ctx.globals)
-	refresh := fs.Bool("refresh", false, "download and validate the database")
+	refresh := fs.Bool("refresh", false, loc.T("download and validate the database"))
 	if err := parseCommandFlags(fs, "status", args); err != nil {
 		return err
 	}
@@ -871,16 +872,16 @@ func runStatus(ctx *appContext, args []string) error {
 	// The interface is reported here because it is the one question an
 	// interactive session cannot answer for you: it names which of the two
 	// browsers `menu` will open, from outside either of them.
-	if _, err = fmt.Printf("Configuration: %s\nServer: %s\nDatabase: %s\nInterface: %s\n", ctx.configPath, ctx.client.BaseURL, map[bool]string{true: "available", false: "not yet created"}[exists], ctx.config.Renderer); err != nil {
+	if _, err = fmt.Printf(loc.T("Configuration: %s\nServer: %s\nDatabase: %s\nInterface: %s\n"), ctx.configPath, ctx.client.BaseURL, map[bool]string{true: loc.T("available"), false: loc.T("not yet created")}[exists], ctx.config.Renderer); err != nil {
 		return fail(1, "cannot write output: %v", err)
 	}
 	if exists {
-		if _, err = fmt.Printf("Revision: %s\nSize: %d bytes\n", metadata.Revision, metadata.Length); err != nil {
+		if _, err = fmt.Printf(loc.T("Revision: %s\nSize: %d bytes\n"), metadata.Revision, metadata.Length); err != nil {
 			return fail(1, "cannot write output: %v", err)
 		}
 	}
 	if entries != nil {
-		if _, err = fmt.Printf("Entries: %d\n", entries); err != nil {
+		if _, err = fmt.Printf(loc.T("Entries: %d\n"), entries); err != nil {
 			return fail(1, "cannot write output: %v", err)
 		}
 	}
@@ -914,9 +915,9 @@ func runSync(ctx *appContext, args []string) error {
 		// history password or token differs from the one that holds the data,
 		// so saying "history is current" here would hide a typed password.
 		if !exists {
-			fmt.Fprintln(os.Stderr, "No history exists on the server for this token and history password yet.")
+			fmt.Fprintln(os.Stderr, loc.T("No history exists on the server for this token and history password yet."))
 		} else {
-			fmt.Fprintf(os.Stderr, "History is current: %d entries.\n", len(view.View.Entries))
+			fmt.Fprintf(os.Stderr, loc.T("History is current: %d entries.\n"), len(view.View.Entries))
 		}
 	}
 	return nil
@@ -925,13 +926,13 @@ func runSync(ctx *appContext, args []string) error {
 func runList(ctx *appContext, args []string) error {
 	fs := newFlagSet("list")
 	addOutputFlags(fs, &ctx.globals)
-	count := fs.Int("n", 20, "maximum entries")
-	all := fs.Bool("all", false, "list all entries")
-	group := fs.String("group", "", "filter group")
-	search := fs.String("search", "", "search name and text")
-	kind := fs.String("kind", ctx.config.DefaultKind, "history, templates, or all")
-	pinned := fs.Bool("pinned-first", ctx.config.PinnedFirst, "show pinned entries first")
-	porcelain := fs.Bool("porcelain", false, "stable tab-separated output")
+	count := fs.Int("n", 20, loc.T("maximum entries"))
+	all := fs.Bool("all", false, loc.T("list all entries"))
+	group := fs.String("group", "", loc.T("filter group"))
+	search := fs.String("search", "", loc.T("search name and text"))
+	kind := fs.String("kind", ctx.config.DefaultKind, loc.T("history, templates, or all"))
+	pinned := fs.Bool("pinned-first", ctx.config.PinnedFirst, loc.T("show pinned entries first"))
+	porcelain := fs.Bool("porcelain", false, loc.T("stable tab-separated output"))
 	if err := parseCommandFlags(fs, "list", args); err != nil {
 		return err
 	}
@@ -1033,13 +1034,13 @@ func runGet(ctx *appContext, args []string) error {
 func runPut(ctx *appContext, args []string) error {
 	fs := newFlagSet("put")
 	addOutputFlags(fs, &ctx.globals)
-	file := fs.String("file", "", "read text from file")
-	textValue := fs.String("text", "", "text to store")
-	name := fs.String("name", "", "entry name")
-	group := fs.String("group", "", "entry group")
-	pin := fs.Bool("pin", false, "pin the entry")
-	template := fs.Bool("template", false, "create a template entry")
-	duplicate := fs.String("duplicate", "movetotop", "ignore, movetotop, or keep")
+	file := fs.String("file", "", loc.T("read text from file"))
+	textValue := fs.String("text", "", loc.T("text to store"))
+	name := fs.String("name", "", loc.T("entry name"))
+	group := fs.String("group", "", loc.T("entry group"))
+	pin := fs.Bool("pin", false, loc.T("pin the entry"))
+	template := fs.Bool("template", false, loc.T("create a template entry"))
+	duplicate := fs.String("duplicate", "movetotop", loc.T("ignore, movetotop, or keep"))
 	if err := parseCommandFlags(fs, "put", args); err != nil {
 		return err
 	}
@@ -1089,7 +1090,7 @@ func runPut(ctx *appContext, args []string) error {
 	}
 	if !ctx.globals.quiet {
 		entry := result["entry"].(model.Entry)
-		fmt.Fprintf(os.Stderr, "%s %s\n", result["outcome"], entry.ID)
+		fmt.Fprintf(os.Stderr, loc.T("%s %s\n"), result["outcome"], entry.ID)
 	}
 	return nil
 }
@@ -1097,12 +1098,12 @@ func runPut(ctx *appContext, args []string) error {
 func runRemove(ctx *appContext, args []string) error {
 	fs := newFlagSet("rm")
 	addOutputFlags(fs, &ctx.globals)
-	id := fs.String("id", "", "exact entry ID")
-	name := fs.String("name", "", "exact entry name")
-	search := fs.String("search", "", "search entry text or name")
-	kindValue := fs.String("kind", ctx.config.DefaultKind, "history, templates, or all")
-	yes := fs.Bool("yes", false, "skip confirmation")
-	caseSensitive := fs.Bool("case-sensitive", false, "case-sensitive name/search")
+	id := fs.String("id", "", loc.T("exact entry ID"))
+	name := fs.String("name", "", loc.T("exact entry name"))
+	search := fs.String("search", "", loc.T("search entry text or name"))
+	kindValue := fs.String("kind", ctx.config.DefaultKind, loc.T("history, templates, or all"))
+	yes := fs.Bool("yes", false, loc.T("skip confirmation"))
+	caseSensitive := fs.Bool("case-sensitive", false, loc.T("case-sensitive name/search"))
 	if err := parseCommandFlags(fs, "rm", permuteArgs(fs, args)); err != nil {
 		return err
 	}
@@ -1124,7 +1125,7 @@ func runRemove(ctx *appContext, args []string) error {
 		return selectionError(err)
 	}
 	if !*yes {
-		answer, askErr := promptLine(fmt.Sprintf("Delete entry %d (%s)? Type yes to confirm: ", index, output.Preview(entry)))
+		answer, askErr := promptLine(loc.Format("Delete entry %d (%s)? Type yes to confirm: ", index, output.Preview(entry)))
 		if askErr != nil {
 			return askErr
 		}
@@ -1149,7 +1150,7 @@ func runRemove(ctx *appContext, args []string) error {
 		return writeJSON(map[string]any{"id": removed.ID, "index": index, "kind": *kindValue})
 	}
 	if !ctx.globals.quiet {
-		fmt.Fprintf(os.Stderr, "Deleted %s.\n", removed.ID)
+		fmt.Fprintf(os.Stderr, loc.T("Deleted %s.\n"), removed.ID)
 	}
 	return nil
 }
@@ -1315,7 +1316,7 @@ func switchTo(ctx *appContext, options interactiveOptions, request *handoff.Requ
 	// are, the configuration is untouched, and they are told why.
 	screen, err := tcell.NewScreen()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "The full-screen interface is unavailable on this terminal (%v).\nStaying in the line interface.\n", err)
+		fmt.Fprintf(os.Stderr, loc.T("The full-screen interface is unavailable on this terminal (%v).\nStaying in the line interface.\n"), err)
 		return options
 	}
 	options.renderer = rendererTUI
@@ -1333,7 +1334,7 @@ func saveRenderer(ctx *appContext, name string) {
 	updated := ctx.config
 	updated.Renderer = name
 	if err := config.Save(ctx.configPath, updated); err != nil {
-		fmt.Fprintf(os.Stderr, "Switched, but the choice could not be saved: %v\nUse --renderer %s to make it permanent.\n", err, name)
+		fmt.Fprintf(os.Stderr, loc.T("Switched, but the choice could not be saved: %v\nUse --renderer %s to make it permanent.\n"), err, name)
 		return
 	}
 	ctx.config = updated
@@ -1406,7 +1407,7 @@ func runTUI(options interactiveOptions, pickOnly bool) error {
 	// scrollback afterwards. Anything printed on the way out is discarded when
 	// the screen is restored.
 	if options.debugPath != "" {
-		fmt.Fprintf(os.Stderr, "Writing a caret trace to %s\n", options.debugPath)
+		fmt.Fprintf(os.Stderr, loc.T("Writing a caret trace to %s\n"), options.debugPath)
 	}
 	browser := &tui.Browser{
 		Store: options.store, Screen: screen, Stdout: os.Stdout,
@@ -1435,15 +1436,15 @@ func runTUI(options interactiveOptions, pickOnly bool) error {
 // pick, which offers one choice and exits, it bounds the whole list.
 func parseInteractiveOptions(ctx *appContext, args []string, command string) (interactiveOptions, error) {
 	fs := newFlagSet(command)
-	count := fs.Int("n", 20, "entries announced at once")
-	all := fs.Bool("all", false, "announce every entry without paging")
-	kindValue := fs.String("kind", ctx.config.DefaultKind, "history, templates, or all")
-	pinned := fs.Bool("pinned-first", ctx.config.PinnedFirst, "show pinned entries first")
-	rendererValue := fs.String("renderer", ctx.config.Renderer, "line or tui")
-	useTUI := fs.Bool("tui", false, "shorthand for --renderer tui")
-	useLine := fs.Bool("line", false, "shorthand for --renderer line")
-	debug := fs.Bool("debug", false, "write a caret trace beside this program")
-	debugLog := fs.String("debug-log", "", "write the caret trace to this file")
+	count := fs.Int("n", 20, loc.T("entries announced at once"))
+	all := fs.Bool("all", false, loc.T("announce every entry without paging"))
+	kindValue := fs.String("kind", ctx.config.DefaultKind, loc.T("history, templates, or all"))
+	pinned := fs.Bool("pinned-first", ctx.config.PinnedFirst, loc.T("show pinned entries first"))
+	rendererValue := fs.String("renderer", ctx.config.Renderer, loc.T("line or tui"))
+	useTUI := fs.Bool("tui", false, loc.T("shorthand for --renderer tui"))
+	useLine := fs.Bool("line", false, loc.T("shorthand for --renderer line"))
+	debug := fs.Bool("debug", false, loc.T("write a caret trace beside this program"))
+	debugLog := fs.String("debug-log", "", loc.T("write the caret trace to this file"))
 	if err := parseCommandFlags(fs, command, args); err != nil {
 		return interactiveOptions{}, err
 	}
@@ -1511,17 +1512,17 @@ func debugTracePath(enabled bool, explicit string) string {
 func parseGet(args []string, cfg config.Config, g *globals) (operation.Selector, operation.Kind, bool, bool, bool, bool, error) {
 	fs := newFlagSet("get")
 	addOutputFlags(fs, g)
-	id := fs.String("id", "", "exact entry ID")
-	name := fs.String("name", "", "exact entry name")
-	search := fs.String("search", "", "search entry text or name")
-	kind := fs.String("kind", cfg.DefaultKind, "history, templates, or all")
-	first := fs.Bool("first", false, "use first ambiguous match")
-	caseSensitive := fs.Bool("case-sensitive", false, "case-sensitive name/search")
-	pinned := fs.Bool("pinned-first", cfg.PinnedFirst, "show pinned entries first")
-	touch := fs.Bool("touch", false, "mark the entry used")
-	newline := fs.Bool("newline", false, "ensure a final LF")
-	raw := fs.Bool("raw", false, "do not resolve template variables")
-	fs.BoolVar(newline, "n", false, "ensure a final LF")
+	id := fs.String("id", "", loc.T("exact entry ID"))
+	name := fs.String("name", "", loc.T("exact entry name"))
+	search := fs.String("search", "", loc.T("search entry text or name"))
+	kind := fs.String("kind", cfg.DefaultKind, loc.T("history, templates, or all"))
+	first := fs.Bool("first", false, loc.T("use first ambiguous match"))
+	caseSensitive := fs.Bool("case-sensitive", false, loc.T("case-sensitive name/search"))
+	pinned := fs.Bool("pinned-first", cfg.PinnedFirst, loc.T("show pinned entries first"))
+	touch := fs.Bool("touch", false, loc.T("mark the entry used"))
+	newline := fs.Bool("newline", false, loc.T("ensure a final LF"))
+	raw := fs.Bool("raw", false, loc.T("do not resolve template variables"))
+	fs.BoolVar(newline, "n", false, loc.T("ensure a final LF"))
 	if err := parseCommandFlags(fs, "get", permuteArgs(fs, args)); err != nil {
 		return operation.Selector{}, operation.History, false, false, false, false, err
 	}
@@ -1661,9 +1662,9 @@ func promptLine(label string) (string, error) {
 	return strings.TrimRight(line, "\r\n"), nil
 }
 func promptYesNo(label string, defaultYes bool) (bool, error) {
-	suffix := " [y/N]: "
+	suffix := loc.T(" [y/N]: ")
 	if defaultYes {
-		suffix = " [Y/n]: "
+		suffix = loc.T(" [Y/n]: ")
 	}
 	for {
 		line, err := promptLine(label + suffix)
@@ -1678,7 +1679,7 @@ func promptYesNo(label string, defaultYes bool) (bool, error) {
 		case "n", "no":
 			return false, nil
 		default:
-			fmt.Fprintln(os.Stderr, "Please answer y or n.")
+			fmt.Fprintln(os.Stderr, loc.T("Please answer y or n."))
 		}
 	}
 }
@@ -1701,32 +1702,32 @@ func writeJSON(value any) error {
 	return encoder.Encode(value)
 }
 func printUsage(out io.Writer) {
-	fmt.Fprintln(out, "Paxclip CLI - terminal access to Paxclip text history\n\nUsage: clipvault-cli [global options] <command> [options]\n\nCommands:\n  init     Configure a Paxclip Server profile\n  status   Check server and history status\n  list     List text-history entries\n  get      Write one entry to standard output\n  put      Read UTF-8 text and add it to history\n  rm       Delete exactly one entry\n  pick     Select one entry and write it to standard output\n  menu     Browse history interactively; the default when no command is given\n  sync     Download and validate current history\n  agent    Opt-in bounded, read-only history search for integrations\n  rules    Manage sync channels and device subscriptions\n\nGlobal options:\n  --config PATH     Select a configuration file\n  --server URL      Override the configured server\n  --password VALUE  Supply the history password\n  --ca-cert FILE    Trust an additional PEM CA/certificate for a self-signed server\n  --insecure        Disable TLS certificate verification (use only on a trusted network)\n  --json            Emit structured JSON where supported\n  --quiet, -q       Suppress nonessential messages\n  --verbose         Write diagnostic messages to standard error\n  --version         Show version information")
+	fmt.Fprintln(out, loc.T("Paxclip CLI - terminal access to Paxclip text history\n\nUsage: clipvault-cli [global options] <command> [options]\n\nCommands:\n  init     Configure a Paxclip Server profile\n  status   Check server and history status\n  list     List text-history entries\n  get      Write one entry to standard output\n  put      Read UTF-8 text and add it to history\n  rm       Delete exactly one entry\n  pick     Select one entry and write it to standard output\n  menu     Browse history interactively; the default when no command is given\n  sync     Download and validate current history\n  agent    Opt-in bounded, read-only history search for integrations\n  rules    Manage sync channels and device subscriptions\n\nGlobal options:\n  --config PATH     Select a configuration file\n  --server URL      Override the configured server\n  --password VALUE  Supply the history password\n  --ca-cert FILE    Trust an additional PEM CA/certificate for a self-signed server\n  --insecure        Disable TLS certificate verification (use only on a trusted network)\n  --json            Emit structured JSON where supported\n  --quiet, -q       Suppress nonessential messages\n  --verbose         Write diagnostic messages to standard error\n  --version         Show version information"))
 }
 
 func printCommandUsage(out io.Writer, command string) bool {
 	usage := map[string]string{
-		"agent":                "Usage: clipvault-cli [--config PATH] agent <permissions|search|get> ...\n  agent permissions [--read allow|deny] [--yes]\n  agent search --query TEXT [--from YYYY-MM-DD] [--through YYYY-MM-DD] [--group NAME] [--device NAME] [--limit COUNT]\n  agent get --id ID\n  Agent reads are disabled by default, never prompt for credentials, and always return bounded JSON.",
-		"agent permissions":    "Usage: clipvault-cli [--config PATH] agent permissions [--read allow|deny] [--yes]\n  Enabling reads requires --yes to acknowledge disclosure of ordinary history to the requesting agent.",
-		"agent search":         "Usage: clipvault-cli [--config PATH] agent search --query TEXT [--from YYYY-MM-DD] [--through YYYY-MM-DD] [--group NAME] [--device NAME] [--limit COUNT]\n  Defaults to today in the computer's timezone. Maximum 31 calendar days and 50 results.",
-		"agent get":            "Usage: clipvault-cli [--config PATH] agent get --id ID\n  Returns one plain-text entry, without resolving templates or modifying the clipboard. Maximum JSON response: 64 KiB.",
-		"init":                 "Usage: clipvault-cli [global options] init [--connection-file FILE | --token-file FILE | --token VALUE] [--save-password none|config] [--machine NAME] [--non-interactive] [--force] [--portable]\n  (use the global --ca-cert FILE or --insecure option before init to trust a self-signed server certificate)\n  (without --save-password, an interactive run asks whether to save the history password)\n  (--portable writes config.toml beside this executable; it is then used automatically by that copy)",
-		"status":               "Usage: clipvault-cli [global options] status [--refresh] [--json]",
-		"list":                 "Usage: clipvault-cli [global options] list [-n COUNT | --all] [--group NAME] [--search TEXT] [--kind history|templates|all] [--pinned-first] [--porcelain] [--json]",
-		"get":                  "Usage: clipvault-cli [global options] get [INDEX | --id ID | --name NAME | --search TEXT] [--kind history|templates|all] [--first] [--touch] [--newline] [--raw] [--json]",
-		"put":                  "Usage: clipvault-cli [global options] put [--file FILE | --text TEXT] [--name NAME] [--group NAME] [--pin] [--template] [--duplicate ignore|movetotop|keep] [--json]",
-		"rm":                   "Usage: clipvault-cli [global options] rm [INDEX | --id ID | --name NAME | --search TEXT] [--kind history|templates|all] [--case-sensitive] [--yes] [--json]",
-		"sync":                 "Usage: clipvault-cli [global options] sync [--json] [--quiet]",
-		"pick":                 "Usage: clipvault-cli [global options] pick [-n COUNT | --all] [--kind history|templates|all] [--pinned-first] [--renderer line|tui | --tui | --line]\n  (-n sets how many entries are announced at once; n and p move between pages)",
-		"menu":                 "Usage: clipvault-cli [global options] menu [-n COUNT | --all] [--kind history|templates|all] [--pinned-first] [--renderer line|tui | --tui | --line]\n  (-n sets the page size; every entry stays reachable by paging, and --all announces them at once)\n  (line renderer: NUMBER reads an entry a page at a time, o NUMBER outputs, w NUMBER saves to a file, x NUMBER runs a program, d NUMBER deletes, /TEXT searches, n and p page, a adds, r reloads, u switches interface, ? helps, q quits)\n  (full-screen renderer: arrows move, g goes to a number, Enter outputs, v reads the whole clip, w saves to a file, x runs a program, / filters, Tab switches kind, d deletes, r reloads, u switches interface, ? shows keys, q quits)\n  (--debug writes a caret trace beside this program; --debug-log FILE chooses where)",
-		"help":                 "Usage: clipvault-cli help",
-		"rules":                "Usage: clipvault-cli [global options] rules <show|enable|disable|channel|device> ...\n  rules show                                        Print the sync rules document\n  rules enable                                       Turn sync channels on\n  rules disable                                      Turn sync channels off\n  rules channel add <name> [--group G]... [--source-device D]... [--kind richtextimages]\n  rules channel remove <name>\n  rules device set <device> --channels <k1,k2|*>",
-		"rules show":           "Usage: clipvault-cli [global options] rules show [--json]",
-		"rules enable":         "Usage: clipvault-cli [global options] rules enable [--json]",
-		"rules disable":        "Usage: clipvault-cli [global options] rules disable [--json]",
-		"rules channel add":    "Usage: clipvault-cli [global options] rules channel add <name> [--group GROUP]... [--source-device DEVICE]... [--kind richtextimages] [--json]",
-		"rules channel remove": "Usage: clipvault-cli [global options] rules channel remove <name> [--json]",
-		"rules device set":     "Usage: clipvault-cli [global options] rules device set <device> --channels <k1,k2|*> [--json]",
+		"agent":                loc.T("Usage: clipvault-cli [--config PATH] agent <permissions|search|get> ...\n  agent permissions [--read allow|deny] [--yes]\n  agent search --query TEXT [--from YYYY-MM-DD] [--through YYYY-MM-DD] [--group NAME] [--device NAME] [--limit COUNT]\n  agent get --id ID\n  Agent reads are disabled by default, never prompt for credentials, and always return bounded JSON."),
+		"agent permissions":    loc.T("Usage: clipvault-cli [--config PATH] agent permissions [--read allow|deny] [--yes]\n  Enabling reads requires --yes to acknowledge disclosure of ordinary history to the requesting agent."),
+		"agent search":         loc.T("Usage: clipvault-cli [--config PATH] agent search --query TEXT [--from YYYY-MM-DD] [--through YYYY-MM-DD] [--group NAME] [--device NAME] [--limit COUNT]\n  Defaults to today in the computer's timezone. Maximum 31 calendar days and 50 results."),
+		"agent get":            loc.T("Usage: clipvault-cli [--config PATH] agent get --id ID\n  Returns one plain-text entry, without resolving templates or modifying the clipboard. Maximum JSON response: 64 KiB."),
+		"init":                 loc.T("Usage: clipvault-cli [global options] init [--connection-file FILE | --token-file FILE | --token VALUE] [--save-password none|config] [--machine NAME] [--non-interactive] [--force] [--portable]\n  (use the global --ca-cert FILE or --insecure option before init to trust a self-signed server certificate)\n  (without --save-password, an interactive run asks whether to save the history password)\n  (--portable writes config.toml beside this executable; it is then used automatically by that copy)"),
+		"status":               loc.T("Usage: clipvault-cli [global options] status [--refresh] [--json]"),
+		"list":                 loc.T("Usage: clipvault-cli [global options] list [-n COUNT | --all] [--group NAME] [--search TEXT] [--kind history|templates|all] [--pinned-first] [--porcelain] [--json]"),
+		"get":                  loc.T("Usage: clipvault-cli [global options] get [INDEX | --id ID | --name NAME | --search TEXT] [--kind history|templates|all] [--first] [--touch] [--newline] [--raw] [--json]"),
+		"put":                  loc.T("Usage: clipvault-cli [global options] put [--file FILE | --text TEXT] [--name NAME] [--group NAME] [--pin] [--template] [--duplicate ignore|movetotop|keep] [--json]"),
+		"rm":                   loc.T("Usage: clipvault-cli [global options] rm [INDEX | --id ID | --name NAME | --search TEXT] [--kind history|templates|all] [--case-sensitive] [--yes] [--json]"),
+		"sync":                 loc.T("Usage: clipvault-cli [global options] sync [--json] [--quiet]"),
+		"pick":                 loc.T("Usage: clipvault-cli [global options] pick [-n COUNT | --all] [--kind history|templates|all] [--pinned-first] [--renderer line|tui | --tui | --line]\n  (-n sets how many entries are announced at once; n and p move between pages)"),
+		"menu":                 loc.T("Usage: clipvault-cli [global options] menu [-n COUNT | --all] [--kind history|templates|all] [--pinned-first] [--renderer line|tui | --tui | --line]\n  (-n sets the page size; every entry stays reachable by paging, and --all announces them at once)\n  (line renderer: NUMBER reads an entry a page at a time, o NUMBER outputs, w NUMBER saves to a file, x NUMBER runs a program, d NUMBER deletes, /TEXT searches, n and p page, a adds, r reloads, u switches interface, ? helps, q quits)\n  (full-screen renderer: arrows move, g goes to a number, Enter outputs, v reads the whole clip, w saves to a file, x runs a program, / filters, Tab switches kind, d deletes, r reloads, u switches interface, ? shows keys, q quits)\n  (--debug writes a caret trace beside this program; --debug-log FILE chooses where)"),
+		"help":                 loc.T("Usage: clipvault-cli help"),
+		"rules":                loc.T("Usage: clipvault-cli [global options] rules <show|enable|disable|channel|device> ...\n  rules show                                        Print the sync rules document\n  rules enable                                       Turn sync channels on\n  rules disable                                      Turn sync channels off\n  rules channel add <name> [--group G]... [--source-device D]... [--kind richtextimages]\n  rules channel remove <name>\n  rules device set <device> --channels <k1,k2|*>"),
+		"rules show":           loc.T("Usage: clipvault-cli [global options] rules show [--json]"),
+		"rules enable":         loc.T("Usage: clipvault-cli [global options] rules enable [--json]"),
+		"rules disable":        loc.T("Usage: clipvault-cli [global options] rules disable [--json]"),
+		"rules channel add":    loc.T("Usage: clipvault-cli [global options] rules channel add <name> [--group GROUP]... [--source-device DEVICE]... [--kind richtextimages] [--json]"),
+		"rules channel remove": loc.T("Usage: clipvault-cli [global options] rules channel remove <name> [--json]"),
+		"rules device set":     loc.T("Usage: clipvault-cli [global options] rules device set <device> --channels <k1,k2|*> [--json]"),
 	}
 	text, ok := usage[command]
 	if !ok {

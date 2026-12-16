@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"io"
 	"net/http"
 	"net/url"
@@ -53,7 +54,7 @@ type Session struct {
 
 func Connect(ctx context.Context, endpoint, token, password, device string, transport http.RoundTripper) (*Session, error) {
 	if strings.TrimSpace(token) == "" || strings.TrimSpace(password) == "" || strings.TrimSpace(device) == "" {
-		return nil, errors.New("server token, history password and device name are required")
+		return nil, errors.New(loc.T("server token, history password and device name are required"))
 	}
 	client, err := server.New(endpoint, token, identity.DatabaseID(token, password), "web-preview")
 	if err != nil {
@@ -65,7 +66,7 @@ func Connect(ctx context.Context, endpoint, token, password, device string, tran
 	client.HTTP.Transport = encryptedTransport{base: transport}
 	if _, err := client.Head(ctx); err != nil {
 		if errors.Is(err, server.ErrNotFound) {
-			return nil, errors.New("no existing history for this password; this preview cannot create a new history")
+			return nil, errors.New(loc.T("no existing history for this password; this preview cannot create a new history"))
 		}
 		return nil, err
 	}
@@ -90,7 +91,7 @@ func (t encryptedTransport) RoundTrip(request *http.Request) (*http.Response, er
 	header := make([]byte, len(encryptedContainerHeader))
 	if _, err := io.ReadFull(response.Body, header); err != nil || string(header) != encryptedContainerHeader {
 		_ = response.Body.Close()
-		return nil, errors.New("browser history requires an encrypted Paxclip database")
+		return nil, errors.New(loc.T("browser history requires an encrypted Paxclip database"))
 	}
 	response.Body = struct {
 		io.Reader
@@ -103,7 +104,7 @@ func (t encryptedTransport) RoundTrip(request *http.Request) (*http.Response, er
 
 func (s *Session) Refresh(ctx context.Context) error {
 	if s == nil || s.engine == nil {
-		return errors.New("history is locked")
+		return errors.New(loc.T("history is locked"))
 	}
 	state, err := s.engine.ReadViewReadOnly(ctx, s.device)
 	if err != nil {
@@ -191,29 +192,29 @@ func isLinkOnlyText(text string) bool {
 
 func (s *Session) Copy(id string) (string, error) {
 	if s == nil || s.state == nil {
-		return "", errors.New("history is locked")
+		return "", errors.New(loc.T("history is locked"))
 	}
 	for _, e := range s.state.View.Entries {
 		if e.ID != id || !agent.Eligible(e) {
 			continue
 		}
 		if len(e.Text) > MaxClipBytes {
-			return "", errors.New("entry exceeds the preview's 1 MiB clipboard limit")
+			return "", errors.New(loc.T("entry exceeds the preview's 1 MiB clipboard limit"))
 		}
 		return e.Text, nil
 	}
-	return "", errors.New("entry is no longer available; refresh history")
+	return "", errors.New(loc.T("entry is no longer available; refresh history"))
 }
 
 func (s *Session) Add(ctx context.Context, text, name string) error {
 	if s == nil || s.engine == nil {
-		return errors.New("history is locked")
+		return errors.New(loc.T("history is locked"))
 	}
 	if strings.TrimSpace(text) == "" {
-		return errors.New("enter text or a link first")
+		return errors.New(loc.T("enter text or a link first"))
 	}
 	if len(text) > MaxClipBytes || len(name) > 1024 {
-		return errors.New("clip or name exceeds the preview's size limit")
+		return errors.New(loc.T("clip or name exceeds the preview's size limit"))
 	}
 	// Use the normal channel-aware mutation path, not a replacement snapshot.
 	state, err := s.engine.MutateView(ctx, s.device, func(db *model.Database) error {

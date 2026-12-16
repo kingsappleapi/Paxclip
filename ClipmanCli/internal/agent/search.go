@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"sort"
 	"strings"
 	"time"
@@ -60,36 +61,36 @@ func DateRange(from, through string, now time.Time) (time.Time, time.Time, error
 	if from != "" {
 		start, err = time.ParseInLocation(time.DateOnly, from, now.Location())
 		if err != nil {
-			return time.Time{}, time.Time{}, errors.New("from must be YYYY-MM-DD")
+			return time.Time{}, time.Time{}, errors.New(loc.T("from must be YYYY-MM-DD"))
 		}
 	}
 	if through != "" {
 		last, err = time.ParseInLocation(time.DateOnly, through, now.Location())
 		if err != nil {
-			return time.Time{}, time.Time{}, errors.New("through must be YYYY-MM-DD")
+			return time.Time{}, time.Time{}, errors.New(loc.T("through must be YYYY-MM-DD"))
 		}
 	} else if from != "" {
 		last = start
 	}
 	if last.Before(start) || !last.Before(start.AddDate(0, 0, MaxRangeDays)) {
-		return time.Time{}, time.Time{}, errors.New("date range must cover between 1 and 31 calendar days")
+		return time.Time{}, time.Time{}, errors.New(loc.T("date range must cover between 1 and 31 calendar days"))
 	}
 	return start, last.AddDate(0, 0, 1), nil
 }
 
 func (q Query) Validate() error {
 	if strings.TrimSpace(q.Text) == "" || !utf8.ValidString(q.Text) || utf8.RuneCountInString(q.Text) > MaxQueryRunes {
-		return errors.New("query must contain between 1 and 256 characters of nonblank UTF-8 text")
+		return errors.New(loc.T("query must contain between 1 and 256 characters of nonblank UTF-8 text"))
 	}
 	if q.Limit < 1 || q.Limit > MaxResults {
-		return errors.New("limit must be between 1 and 50")
+		return errors.New(loc.T("limit must be between 1 and 50"))
 	}
 	if !q.Through.After(q.From) || q.Through.After(q.From.AddDate(0, 0, MaxRangeDays)) {
-		return errors.New("date range must cover between 1 and 31 calendar days")
+		return errors.New(loc.T("date range must cover between 1 and 31 calendar days"))
 	}
 	for _, filter := range []string{q.Group, q.Device} {
 		if !utf8.ValidString(filter) || utf8.RuneCountInString(filter) > MaxQueryRunes {
-			return errors.New("group and device filters must be valid UTF-8 of at most 256 characters")
+			return errors.New(loc.T("group and device filters must be valid UTF-8 of at most 256 characters"))
 		}
 	}
 	return nil
@@ -164,20 +165,20 @@ func Search(entries []model.Entry, q Query) (SearchResult, error) {
 
 func Get(entries []model.Entry, id string) (Entry, error) {
 	if id == "" || len(id) > MaxIDBytes || !utf8.ValidString(id) {
-		return Entry{}, errors.New("an exact entry ID of at most 128 UTF-8 bytes is required")
+		return Entry{}, errors.New(loc.T("an exact entry ID of at most 128 UTF-8 bytes is required"))
 	}
 	for _, e := range entries {
 		if e.ID != id || !Eligible(e) {
 			continue
 		}
 		if len(e.Text) > MaxResponseBytes {
-			return Entry{}, errors.New("entry exceeds the 64 KiB response limit; view it in Clipman instead")
+			return Entry{}, errors.New(loc.T("entry exceeds the 64 KiB response limit; view it in Clipman instead"))
 		}
 		item := metadata(e)
 		item.Text = &e.Text
 		return item, nil
 	}
-	return Entry{}, errors.New("entry not found in accessible plain-text history")
+	return Entry{}, errors.New(loc.T("entry not found in accessible plain-text history"))
 }
 
 func Encode(value any) ([]byte, error) {
@@ -186,7 +187,7 @@ func Encode(value any) ([]byte, error) {
 		return nil, err
 	}
 	if len(data)+1 > MaxResponseBytes {
-		return nil, fmt.Errorf("response exceeds the %d-byte limit; narrow the search or view the entry in Clipman", MaxResponseBytes)
+		return nil, fmt.Errorf(loc.T("response exceeds the %d-byte limit; narrow the search or view the entry in Clipman"), MaxResponseBytes)
 	}
 	return append(data, '\n'), nil
 }

@@ -14,11 +14,17 @@ the clients look up at runtime:
 * iOS: SwiftUI literals (``Text(...)``, ``Button(...)``, ...) and
   ``Localization.t`` / ``Localization.format``;
 * Android: ``Localization.t`` / ``Localization.format`` calls, plus the Android string
-  resources (``res/values/strings.xml`` against ``res/values-zh-rCN/strings.xml``).
+  resources (``res/values/strings.xml`` against ``res/values-zh-rCN/strings.xml``);
+* Web: ``data-i18n`` attributes, browser JavaScript ``L.t`` / ``L.format`` calls, and
+  worker-side error keys;
+* CLI: ``loc.T`` / ``loc.Format`` calls, plus ``fail`` / ``refuse`` / status format keys;
+* Server: ``L.t`` / ``L.format`` calls in ``ClipmanServerLinux/clipman_server.py``.
 
 It then reports the sentences the pack does not cover, translations whose
 ``{0}``-style placeholders disagree with the key, and stale generated catalogs
-(``Localizable.strings`` on Apple platforms, ``LocalizationCatalog.kt`` on Android).
+(``Localizable.strings`` on Apple platforms, ``LocalizationCatalog.kt`` on Android,
+``localizations.js`` on Web, ``catalog_gen.go`` on CLI, and the embedded block in
+``clipman_server.py`` on Server).
 Brand names and units are expected to be absent by design.
 """
 
@@ -60,6 +66,7 @@ PATTERNS = [
 ]
 
 PLACEHOLDER = re.compile(r"\{(\d+)\}")
+PRINTF_PLACEHOLDER = re.compile(r"%(?:%|[-+# 0']*\d*(?:\.\d+)?[diouxXeEfFgGcrsavbqtw])")
 # One ``"key" = "value";`` line of a generated Localizable.strings file.
 STRINGS_ENTRY = re.compile(r'^"((?:\\.|[^"\\])*)"\s*=\s*"((?:\\.|[^"\\])*)"\s*;')
 
@@ -68,6 +75,9 @@ PLATFORM_NAMES = {
     "macos": "macos (Swift)",
     "ios": "ios (Swift)",
     "android": "android (Kotlin)",
+    "web": "web (JavaScript)",
+    "cli": "cli (Go)",
+    "server": "server (Python)",
 }
 
 RESOURCE_ROOTS = {
@@ -80,6 +90,13 @@ ANDROID_CATALOG = os.path.join(
     REPO, "ClipmanAndroid", "app", "src", "main", "java", "me", "onj", "clipman", "LocalizationCatalog.kt"
 )
 ANDROID_STRING = re.compile(r'<string\s+name="([^"]+)"[^>]*>(.*?)</string>', re.DOTALL)
+WEB_CATALOG = os.path.join(
+    REPO, "ClipmanCli", "cmd", "clipman-web-preview", "ui", "localizations.js"
+)
+CLI_CATALOG = os.path.join(
+    REPO, "ClipmanCli", "internal", "localization", "catalog_gen.go"
+)
+SERVER_SOURCE = os.path.join(REPO, "ClipmanServerLinux", "clipman_server.py")
 
 
 def load_apple_tools():
@@ -98,6 +115,54 @@ def load_android_tools():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def load_web_tools():
+    """Import the browser generator next to this script so both tools share one scanner."""
+    path = os.path.join(TOOLS, "build-web-localizations.py")
+    spec = importlib.util.spec_from_file_location("build_web_localizations", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_cli_tools():
+    """Import the CLI generator next to this script so both tools share one scanner."""
+    path = os.path.join(TOOLS, "build-cli-localizations.py")
+    spec = importlib.util.spec_from_file_location("build_cli_localizations", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_server_tools():
+    """Import the server generator next to this script so both tools share one scanner."""
+    path = os.path.join(TOOLS, "build-server-localizations.py")
+    spec = importlib.util.spec_from_file_location("build_server_localizations", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def read_web_catalog(path: str) -> dict[str, dict[str, str]]:
+    """Parse the generated browser catalog; ``{}`` when the file does not exist."""
+    if not os.path.exists(path):
+        return {}
+    languages: dict[str, dict[str, str]] = {}
+    current: dict[str, str] | None = None
+    language_line = re.compile(r'^\s*("(?:\\.|[^"\\])*")\s*:\s*\{$')
+    entry_line = re.compile(r'^\s*("(?:\\.|[^"\\])*")\s*:\s*("(?:\\.|[^"\\])*")\s*,?$')
+    for raw in open(path, encoding="utf-8"):
+        line = raw.rstrip("\n")
+        match = language_line.match(line)
+        if match:
+            current = {}
+            languages[json.loads(match.group(1))] = current
+            continue
+        match = entry_line.match(line)
+        if match and current is not None:
+            current[json.loads(match.group(1))] = json.loads(match.group(2))
+    return languages
 
 
 def read_android_catalog(path: str) -> dict[str, dict[str, str]]:
@@ -155,7 +220,9 @@ def unescape_strings(value: str) -> str:
 
 
 def placeholder_set(text: str) -> set[str]:
-    return set(PLACEHOLDER.findall(text))
+    return {f"{{{index}}}" for index in PLACEHOLDER.findall(text)} | set(
+        PRINTF_PLACEHOLDER.findall(text)
+    )
 
 
 def collect_windows() -> dict[str, set[str]]:
@@ -195,7 +262,11 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--strict", action="store_true")
     parser.add_argument("--language", default="zh-CN")
-    parser.add_argument("--only", choices=["windows", "macos", "ios", "android"], default=None)
+    parser.add_argument(
+        "--only",
+        choices=["windows", "macos", "ios", "android", "web", "cli", "server"],
+        default=None,
+    )
     args = parser.parse_args()
 
     pack_path = os.path.join(REPO, "locales", args.language + ".json")
@@ -206,14 +277,24 @@ def main() -> int:
 
     apple = load_apple_tools()
     android = load_android_tools()
+    web = load_web_tools()
+    cli = load_cli_tools()
+    server = load_server_tools()
     sources = {
         "windows": collect_windows(),
         "macos": {key: {"ClipmanMac"} for key in apple.scan_macos_keys()},
         "ios": {key: {"ClipmanIOS"} for key in apple.scan_ios_keys()},
         "android": {key: {"ClipmanAndroid"} for key in android.scan_android_keys()},
+        "web": {key: {"ClipmanWeb"} for key in web.scan_web_keys()},
+        "cli": {key: {"clipman-cli"} for key in cli.scan_cli_keys()},
+        "server": {key: {"clipman_server.py"} for key in server.scan_server_keys()},
     }
 
-    platforms = [args.only] if args.only else ["windows", "macos", "ios", "android"]
+    platforms = (
+        [args.only]
+        if args.only
+        else ["windows", "macos", "ios", "android", "web", "cli", "server"]
+    )
     active = {platform: sources[platform] for platform in platforms}
 
     missing: dict[str, list[str]] = {}
@@ -260,6 +341,42 @@ def main() -> int:
             for name in sorted(translated_names - source_names):
                 catalog_gaps.append(f"{label}: res/values-zh-rCN/strings.xml holds stale {name}")
             continue
+        if platform == "web":
+            catalogs = read_web_catalog(WEB_CATALOG)
+            if not catalogs:
+                catalog_gaps.append(f"{label}: localizations.js is missing")
+                continue
+            catalog = catalogs.get(args.language, {})
+            expected = {key for key in sources[platform] if key in pack}
+            for key in sorted(expected - set(catalog)):
+                catalog_gaps.append(f"{label}: catalog is missing {json.dumps(key, ensure_ascii=False)}")
+            for key in sorted(set(catalog) - expected):
+                catalog_gaps.append(f"{label}: catalog holds stale {json.dumps(key, ensure_ascii=False)}")
+            continue
+        if platform == "cli":
+            catalogs = cli.read_generated_catalog(CLI_CATALOG)
+            if not catalogs:
+                catalog_gaps.append(f"{label}: catalog_gen.go is missing")
+                continue
+            catalog = catalogs.get(args.language, {})
+            expected = {key for key in sources[platform] if key in pack}
+            for key in sorted(expected - set(catalog)):
+                catalog_gaps.append(f"{label}: catalog_gen.go is missing {json.dumps(key, ensure_ascii=False)}")
+            for key in sorted(set(catalog) - expected):
+                catalog_gaps.append(f"{label}: catalog_gen.go holds stale {json.dumps(key, ensure_ascii=False)}")
+            continue
+        if platform == "server":
+            catalogs = server.read_generated_catalog(SERVER_SOURCE)
+            if not catalogs:
+                catalog_gaps.append(f"{label}: embedded catalog is missing")
+                continue
+            catalog = catalogs.get(args.language, {})
+            expected = {key for key in sources[platform] if key in pack}
+            for key in sorted(expected - set(catalog)):
+                catalog_gaps.append(f"{label}: embedded catalog is missing {json.dumps(key, ensure_ascii=False)}")
+            for key in sorted(set(catalog) - expected):
+                catalog_gaps.append(f"{label}: embedded catalog holds stale {json.dumps(key, ensure_ascii=False)}")
+            continue
         catalog = read_catalog(
             os.path.join(RESOURCE_ROOTS[platform], f"{language_folder}.lproj", "Localizable.strings")
         )
@@ -299,8 +416,10 @@ def main() -> int:
 
     if catalog_gaps:
         problems = True
-        print("\nGenerated catalogs are out of date (add the translations and run")
-        print("python3 tools/build-apple-localizations.py catalog):")
+        print("\nGenerated catalogs are out of date (add the translations and regenerate with")
+        print("python3 tools/build-apple-localizations.py catalog, tools/build-android-localizations.py catalog,")
+        print("tools/build-web-localizations.py catalog, tools/build-cli-localizations.py catalog")
+        print("or tools/build-server-localizations.py catalog):")
         for item in catalog_gaps:
             print(f"  - {item}")
 

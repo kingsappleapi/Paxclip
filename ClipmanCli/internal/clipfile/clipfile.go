@@ -13,6 +13,7 @@ package clipfile
 import (
 	"errors"
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,7 +33,7 @@ const Mode = 0o600
 func Resolve(typed string) (string, error) {
 	path := strings.TrimSpace(typed)
 	if path == "" {
-		return "", errors.New("no file name was given")
+		return "", errors.New(loc.T("no file name was given"))
 	}
 	switch {
 	case path == "~":
@@ -50,7 +51,7 @@ func Resolve(typed string) (string, error) {
 	case strings.HasPrefix(path, "~"):
 		// ~otheruser is not resolvable without a user database this program has
 		// no business consulting, and guessing would write to the wrong place.
-		return "", fmt.Errorf("%q names another user's home directory, which Paxclip cannot resolve; type the full path instead", path)
+		return "", fmt.Errorf(loc.T("%q names another user's home directory, which Paxclip cannot resolve; type the full path instead"), path)
 	}
 	absolute, err := filepath.Abs(path)
 	if err != nil {
@@ -81,7 +82,7 @@ func IsDirectory(path string) bool {
 // clip out of Paxclip cannot disagree about its contents.
 func Write(path, text string) error {
 	if IsDirectory(path) {
-		return fmt.Errorf("%s is a directory", path)
+		return fmt.Errorf(loc.T("%s is a directory"), path)
 	}
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, Mode)
 	if err != nil {

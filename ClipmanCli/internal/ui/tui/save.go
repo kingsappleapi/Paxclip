@@ -1,7 +1,7 @@
 package tui
 
 import (
-	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"path/filepath"
 
 	"github.com/gdamore/tcell/v2"
@@ -35,7 +35,7 @@ func (b *Browser) beginSave() {
 	}
 	// The question names its target because the viewer draws no marker, so
 	// "save to file" alone would leave the user guessing which clip.
-	b.saveLabel = fmt.Sprintf("Save entry %d, %s, to file: ", b.selected, output.Preview(entry))
+	b.saveLabel = loc.Format("Save entry %d, %s, to file: ", b.selected, output.Preview(entry))
 	b.prompt.set("")
 	b.returnMode = b.mode
 	b.mode = modeSavePath
@@ -104,7 +104,7 @@ func (b *Browser) writeClip(path string) {
 		return
 	}
 	b.notice("Saved %s to %s. Press any key to continue.",
-		output.Count(clipfile.LineCount(text), "line", "lines"), path)
+		output.Count(clipfile.LineCount(text), loc.T("line"), loc.T("lines")), path)
 }
 
 // notice holds a message until a key is pressed.

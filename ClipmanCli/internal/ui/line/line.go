@@ -22,6 +22,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"io"
 	"strconv"
 	"strings"
@@ -36,10 +37,10 @@ import (
 
 // ErrCancelled reports that the user deliberately abandoned a selection. The
 // caller maps it to the usage exit code, because nothing failed.
-var ErrCancelled = errors.New("selection cancelled")
+var ErrCancelled = errors.New(loc.T("selection cancelled"))
 
 // ErrNoEntries reports that the requested view holds nothing to choose from.
-var ErrNoEntries = errors.New("no matching entries")
+var ErrNoEntries = errors.New(loc.T("no matching entries"))
 
 // Store is the history the browser works against. Load returns the canonical
 // view for the selected kind and pinned preference; Delete and Create commit
@@ -167,26 +168,26 @@ func (b *Browser) announceList() {
 	total := len(entries)
 	now := b.now()
 	if b.query == "" {
-		b.Console.Say(fmt.Sprintf("Paxclip history: %s.", output.Count(total, "entry", "entries")))
+		b.Console.Say(loc.Format("Paxclip history: %s.", output.Count(total, loc.T("entry"), loc.T("entries"))))
 	} else {
-		b.Console.Say(fmt.Sprintf("Search %q: %s of %s.", b.query, output.Count(total, "match", "matches"), output.Count(len(b.entries), "entry", "entries")))
+		b.Console.Say(loc.Format("Search %q: %s of %s.", b.query, output.Count(total, loc.T("match"), loc.T("matches")), output.Count(len(b.entries), loc.T("entry"), loc.T("entries"))))
 	}
 	if total == 0 {
 		if b.query != "" {
-			b.Console.Say("Type / on its own to clear the search.")
+			b.Console.Say(loc.T("Type / on its own to clear the search."))
 		}
 		return
 	}
 	start, end := b.window(total)
 	if pages := b.pageCount(total); pages > 1 {
-		b.Console.Say(fmt.Sprintf("Page %d of %d, entries %d to %d.", b.page+1, pages, start, end-1))
+		b.Console.Say(loc.Format("Page %d of %d, entries %d to %d.", b.page+1, pages, start, end-1))
 	}
 	for index := start; index < end; index++ {
 		b.Console.Say(output.Describe(index, entries[index], now))
 	}
 }
 
-const helpText = `Commands:
+var helpText = loc.T(`Commands:
   NUMBER      view an entry, a page at a time
   v NUMBER    the same as typing the number
   w NUMBER    save an entry to a file
@@ -206,7 +207,7 @@ const helpText = `Commands:
 This is the line interface, which asks for a command and answers in whole
 sentences. The full-screen interface moves through the list with the arrow
 keys instead. Type u to switch to it; the choice is remembered as your
-default.`
+default.`)
 
 // Run drives the interactive manager until the user quits or emits a clip.
 func (b *Browser) Run(ctx context.Context) error {
@@ -221,7 +222,7 @@ func (b *Browser) Run(ctx context.Context) error {
 	// interfaces ship, and a user who is never told which one they are in has no
 	// reason to look for the other; naming it costs one word per launch and is
 	// what makes the choice discoverable at all.
-	b.Console.Say("Paxclip line interface. Type ? for commands.")
+	b.Console.Say(loc.T("Paxclip line interface. Type ? for commands."))
 	b.applyArrival()
 	b.announceList()
 	b.announceArrival()
@@ -249,7 +250,7 @@ func (b *Browser) Run(ctx context.Context) error {
 // out cannot be relied on to be heard; a question that must be answered is the
 // one thing that is certain to have been read.
 func (b *Browser) switchInterface() (bool, error) {
-	answer, err := b.Console.ReadLine("Switch to the full-screen interface? It uses the arrow keys and takes over the whole window. Press u inside it to come back here. This also becomes your default. Type yes to confirm: ")
+	answer, err := b.Console.ReadLine(loc.T("Switch to the full-screen interface? It uses the arrow keys and takes over the whole window. Press u inside it to come back here. This also becomes your default. Type yes to confirm: "))
 	if err != nil {
 		return false, err
 	}
@@ -257,7 +258,7 @@ func (b *Browser) switchInterface() (bool, error) {
 	case "y", "yes":
 		return true, &handoff.Request{Selected: b.firstOnPage(), Filter: b.query, Kind: b.Kind}
 	}
-	b.Console.Say("Staying in the line interface.")
+	b.Console.Say(loc.T("Staying in the line interface."))
 	return false, nil
 }
 
@@ -298,12 +299,12 @@ func (b *Browser) announceArrival() {
 	if b.Arrival.Selected < 0 || b.Arrival.Selected >= len(entries) {
 		return
 	}
-	b.Console.Say(fmt.Sprintf("You were on entry %d.", b.Arrival.Selected))
+	b.Console.Say(loc.Format("You were on entry %d.", b.Arrival.Selected))
 }
 
 // ReadCommand prompts for the next command.
 func (b *Browser) ReadCommand() (string, error) {
-	answer, err := b.Console.ReadLine("Command (? for help): ")
+	answer, err := b.Console.ReadLine(loc.T("Command (? for help): "))
 	if err != nil {
 		return "", err
 	}
@@ -313,7 +314,7 @@ func (b *Browser) ReadCommand() (string, error) {
 // dispatch runs one command and reports whether the session should end.
 func (b *Browser) dispatch(ctx context.Context, answer string) (bool, error) {
 	if answer == "" {
-		b.Console.Say("Type a command, or ? for the list of commands.")
+		b.Console.Say(loc.T("Type a command, or ? for the list of commands."))
 		return false, nil
 	}
 	// A search is handled before the word split so the text may contain
@@ -330,7 +331,7 @@ func (b *Browser) dispatch(ctx context.Context, answer string) (bool, error) {
 	}
 	switch strings.ToLower(action) {
 	case "q", "quit":
-		b.Console.Say("Leaving Paxclip history.")
+		b.Console.Say(loc.T("Leaving Paxclip history."))
 		return true, nil
 	case "?", "h", "help":
 		b.Console.Say(helpText)
@@ -344,7 +345,7 @@ func (b *Browser) dispatch(ctx context.Context, answer string) (bool, error) {
 		if err := b.load(ctx); err != nil {
 			return false, err
 		}
-		b.Console.Say("Reloaded from the server.")
+		b.Console.Say(loc.T("Reloaded from the server."))
 		b.announceList()
 		return false, nil
 	case "n", "next":
@@ -379,7 +380,7 @@ func (b *Browser) dispatch(ctx context.Context, answer string) (bool, error) {
 			return false, nil
 		}
 		if _, err := io.WriteString(b.Stdout, b.text(entry)); err != nil {
-			return false, fmt.Errorf("cannot write clip text: %w", err)
+			return false, fmt.Errorf(loc.T("cannot write clip text: %w"), err)
 		}
 		return true, nil
 	case "d", "delete", "rm":
@@ -412,7 +413,7 @@ func (b *Browser) setQuery(query string) {
 	b.query = query
 	b.page = 0
 	if query == "" {
-		b.Console.Say("Search cleared.")
+		b.Console.Say(loc.T("Search cleared."))
 	}
 	b.announceList()
 }
@@ -421,16 +422,16 @@ func (b *Browser) turnPage(delta int) {
 	total := len(b.visible())
 	pages := b.pageCount(total)
 	if pages <= 1 {
-		b.Console.Say("There is only one page.")
+		b.Console.Say(loc.T("There is only one page."))
 		return
 	}
 	target := b.page + delta
 	if target < 0 {
-		b.Console.Say("This is the first page.")
+		b.Console.Say(loc.T("This is the first page."))
 		return
 	}
 	if target >= pages {
-		b.Console.Say("This is the last page.")
+		b.Console.Say(loc.T("This is the last page."))
 		return
 	}
 	b.page = target
@@ -442,32 +443,32 @@ func (b *Browser) turnPage(delta int) {
 func (b *Browser) resolveIndex(value string) (model.Entry, bool) {
 	entries := b.visible()
 	if value == "" {
-		b.Console.Say("That command needs an entry number.")
+		b.Console.Say(loc.T("That command needs an entry number."))
 		return model.Entry{}, false
 	}
 	index, err := strconv.Atoi(value)
 	if err != nil {
-		b.Console.Say(fmt.Sprintf("%q is not a command or an entry number. Type ? for the list of commands.", value))
+		b.Console.Say(loc.Format("%q is not a command or an entry number. Type ? for the list of commands.", value))
 		return model.Entry{}, false
 	}
 	if len(entries) == 0 {
-		b.Console.Say("There are no entries to choose from.")
+		b.Console.Say(loc.T("There are no entries to choose from."))
 		return model.Entry{}, false
 	}
 	if index < 0 || index >= len(entries) {
-		b.Console.Say(fmt.Sprintf("Entry %d does not exist. Numbers run from 0 to %d.", index, len(entries)-1))
+		b.Console.Say(loc.Format("Entry %d does not exist. Numbers run from 0 to %d.", index, len(entries)-1))
 		return model.Entry{}, false
 	}
 	return entries[index], true
 }
 
 func (b *Browser) deleteEntry(ctx context.Context, entry model.Entry) error {
-	confirmation, err := b.Console.ReadLine(fmt.Sprintf("Delete %s? Type yes to confirm: ", output.Preview(entry)))
+	confirmation, err := b.Console.ReadLine(loc.Format("Delete %s? Type yes to confirm: ", output.Preview(entry)))
 	if err != nil {
 		return err
 	}
 	if !strings.EqualFold(strings.TrimSpace(confirmation), "yes") {
-		b.Console.Say("Deletion cancelled.")
+		b.Console.Say(loc.T("Deletion cancelled."))
 		return nil
 	}
 	if err := b.Store.Delete(ctx, entry.ID); err != nil {
@@ -482,7 +483,7 @@ func (b *Browser) deleteEntry(ctx context.Context, entry model.Entry) error {
 		}
 	}
 	b.entries = remaining
-	b.Console.Say(fmt.Sprintf("Deleted %s.", output.Preview(entry)))
+	b.Console.Say(loc.Format("Deleted %s.", output.Preview(entry)))
 	b.announceList()
 	return nil
 }
@@ -491,11 +492,11 @@ func (b *Browser) deleteEntry(ctx context.Context, entry model.Entry) error {
 // line holding a single period, and a line of two periods stores one, so any
 // text remains expressible.
 func (b *Browser) addEntry(ctx context.Context) error {
-	b.Console.Say("Type the new clip. Finish with a single period on a line by itself.")
-	b.Console.Say("A line of two periods stores one period. Type !cancel on a line by itself to abandon it.")
+	b.Console.Say(loc.T("Type the new clip. Finish with a single period on a line by itself."))
+	b.Console.Say(loc.T("A line of two periods stores one period. Type !cancel on a line by itself to abandon it."))
 	var lines []string
 	for {
-		input, err := b.Console.ReadLine("clip> ")
+		input, err := b.Console.ReadLine(loc.T("clip> "))
 		if err != nil {
 			return err
 		}
@@ -503,7 +504,7 @@ func (b *Browser) addEntry(ctx context.Context) error {
 		case input == ".":
 			return b.commitEntry(ctx, strings.Join(lines, "\n"))
 		case input == "!cancel":
-			b.Console.Say("New clip abandoned.")
+			b.Console.Say(loc.T("New clip abandoned."))
 			return nil
 		case input == "..":
 			lines = append(lines, ".")
@@ -515,10 +516,10 @@ func (b *Browser) addEntry(ctx context.Context) error {
 
 func (b *Browser) commitEntry(ctx context.Context, text string) error {
 	if strings.TrimSpace(text) == "" {
-		b.Console.Say("Nothing was typed, so no clip was added.")
+		b.Console.Say(loc.T("Nothing was typed, so no clip was added."))
 		return nil
 	}
-	name, err := b.Console.ReadLine("Name for this clip, or press Enter to skip: ")
+	name, err := b.Console.ReadLine(loc.T("Name for this clip, or press Enter to skip: "))
 	if err != nil {
 		return err
 	}
@@ -539,7 +540,7 @@ func (b *Browser) commitEntry(ctx context.Context, text string) error {
 	operation.SortView(b.entries, b.PinnedFirst)
 	b.query = ""
 	b.page = 0
-	b.Console.Say(fmt.Sprintf("Added %s.", output.Preview(entry)))
+	b.Console.Say(loc.Format("Added %s.", output.Preview(entry)))
 	b.announceList()
 	return nil
 }
@@ -555,7 +556,7 @@ func (b *Browser) Pick(ctx context.Context) error {
 	}
 	b.announceList()
 	for {
-		answer, err := b.Console.ReadLine("Select an entry number, v NUMBER to read one, n or p to page, or q to cancel: ")
+		answer, err := b.Console.ReadLine(loc.T("Select an entry number, v NUMBER to read one, n or p to page, or q to cancel: "))
 		if err != nil {
 			return err
 		}
@@ -578,10 +579,10 @@ func (b *Browser) Pick(ctx context.Context) error {
 			}
 			continue
 		case "w", "save":
-			b.Console.Say("pick cannot write files. Use menu to save a clip to a file.")
+			b.Console.Say(loc.T("pick cannot write files. Use menu to save a clip to a file."))
 			continue
 		case "x", "run":
-			b.Console.Say("pick cannot run commands. Use menu to run a command on a clip.")
+			b.Console.Say(loc.T("pick cannot run commands. Use menu to run a command on a clip."))
 			continue
 		}
 		switch strings.ToLower(answer) {
@@ -599,7 +600,7 @@ func (b *Browser) Pick(ctx context.Context) error {
 			// cannot switch back from. Saving a preference as a side effect of
 			// `pick | ssh host` would also be a surprise write to a file that
 			// holds a credential.
-			b.Console.Say("pick cannot change interface. Use menu to switch.")
+			b.Console.Say(loc.T("pick cannot change interface. Use menu to switch."))
 			continue
 		}
 		entry, ok := b.resolveIndex(answer)

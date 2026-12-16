@@ -4,6 +4,7 @@ package platform
 
 import (
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"os"
 	"path/filepath"
 	"strings"
@@ -37,10 +38,10 @@ func validatePrivate(path string) error {
 		return err
 	}
 	if info.Mode()&os.ModeSymlink != 0 {
-		return fmt.Errorf("refusing symlinked protected file %s", path)
+		return fmt.Errorf(loc.T("refusing symlinked protected file %s"), path)
 	}
 	if info.Mode().Perm()&0077 != 0 {
-		return fmt.Errorf("protected file %s is accessible by other users; run chmod 600", path)
+		return fmt.Errorf(loc.T("protected file %s is accessible by other users; run chmod 600"), path)
 	}
 	return nil
 }
@@ -58,14 +59,14 @@ func validateOwner(path string, directory bool) error {
 		return err
 	}
 	if info.Mode()&os.ModeSymlink != 0 {
-		return fmt.Errorf("refusing symlinked protected path %s", path)
+		return fmt.Errorf(loc.T("refusing symlinked protected path %s"), path)
 	}
 	if directory && !info.IsDir() {
-		return fmt.Errorf("protected directory path is not a directory: %s", path)
+		return fmt.Errorf(loc.T("protected directory path is not a directory: %s"), path)
 	}
 	stat, ok := info.Sys().(*syscall.Stat_t)
 	if !ok || int(stat.Uid) != os.Geteuid() {
-		return fmt.Errorf("protected path is not owned by the current user: %s", path)
+		return fmt.Errorf(loc.T("protected path is not owned by the current user: %s"), path)
 	}
 	return nil
 }
@@ -89,7 +90,7 @@ func rejectUnsafeSymlinkComponents(path string) error {
 			continue
 		}
 		if index == len(parts)-1 || !trustedSystemSymlinkParent(parent) {
-			return fmt.Errorf("refusing protected path containing an untrusted symlink: %s", path)
+			return fmt.Errorf(loc.T("refusing protected path containing an untrusted symlink: %s"), path)
 		}
 	}
 	return nil

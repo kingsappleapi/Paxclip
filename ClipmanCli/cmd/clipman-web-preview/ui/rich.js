@@ -1,7 +1,7 @@
 "use strict";
 globalThis.ClipmanRich = {
   clean(html, preview = false) {
-    if (!DOMPurify.isSupported) throw new Error("This browser cannot safely display formatted content.");
+    if (!DOMPurify.isSupported) throw new Error(globalThis.ClipmanLocalization.t("This browser cannot safely display formatted content."));
     return DOMPurify.sanitize(html, {
       ALLOWED_TAGS: ["p", "div", "span", "br", "hr", "b", "strong", "i", "em", "u", "s", "sub", "sup", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "pre", "code", "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption", "a", "img"],
       ALLOWED_ATTR: ["href", "src", "alt", "title", "colspan", "rowspan"],
@@ -28,17 +28,17 @@ globalThis.ClipmanRich = {
   },
   async pngBlob(document) {
     const source = this.imageSource(document);
-    if (!source) throw new Error("No supported standalone image.");
+    if (!source) throw new Error(globalThis.ClipmanLocalization.t("No supported standalone image."));
     const [header, base64] = source.split(",");
     const bytes = Uint8Array.from(atob(base64), character=>character.charCodeAt(0));
     const blob = new Blob([bytes], {type:header === "data:image/png;base64" ? "image/png" : "image/jpeg"});
     if (blob.type === "image/png") return blob;
     const bitmap = await createImageBitmap(blob);
     try {
-      if (bitmap.width > 2048 || bitmap.height > 2048) throw new Error("Image exceeds the clipboard limit.");
+      if (bitmap.width > 2048 || bitmap.height > 2048) throw new Error(globalThis.ClipmanLocalization.t("Image exceeds the clipboard limit."));
       const canvas = globalThis.document.createElement("canvas"); canvas.width=bitmap.width; canvas.height=bitmap.height;
       canvas.getContext("2d").drawImage(bitmap,0,0);
-      return await new Promise((resolve,reject)=>canvas.toBlob(value=>value ? resolve(value) : reject(new Error("Image conversion failed.")),"image/png"));
+      return await new Promise((resolve,reject)=>canvas.toBlob(value=>value ? resolve(value) : reject(new Error(globalThis.ClipmanLocalization.t("Image conversion failed."))),"image/png"));
     } finally { bitmap.close(); }
   }
 };

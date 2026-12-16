@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
@@ -282,14 +283,14 @@ func (b *Browser) viewerHeading() string {
 	// command. Calling either of those "Viewing entry 0" would be a lie, and the
 	// heading is the first thing a reader hears.
 	if b.viewTitle != "" {
-		return fmt.Sprintf("%s: %s.", b.viewTitle, output.Count(lines, "line", "lines"))
+		return loc.Format("%s: %s.", b.viewTitle, output.Count(lines, loc.T("line"), loc.T("lines")))
 	}
 	entries := b.visible()
 	if b.selected < 0 || b.selected >= len(entries) {
-		return fmt.Sprintf("Clip viewer: %s.", output.Count(lines, "line", "lines"))
+		return loc.Format("Clip viewer: %s.", output.Count(lines, loc.T("line"), loc.T("lines")))
 	}
-	return fmt.Sprintf("Viewing entry %d, %s: %s.",
-		b.selected, output.Preview(entries[b.selected]), output.Count(lines, "line", "lines"))
+	return loc.Format("Viewing entry %d, %s: %s.",
+		b.selected, output.Preview(entries[b.selected]), output.Count(lines, loc.T("line"), loc.T("lines")))
 }
 
 // drawViewer writes the clip rows. Every row carries its line number and the
@@ -316,7 +317,7 @@ func (b *Browser) drawViewer(listRows int) {
 		b.drawLine(screenRow, style, marker+item.label()+item.text)
 	}
 	if b.viewText == "" {
-		b.drawLine(firstListRow, plain, selectedMarker+"1. This clip is empty.")
+		b.drawLine(firstListRow, plain, selectedMarker+loc.T("1. This clip is empty."))
 	}
 }
 
@@ -433,7 +434,7 @@ func runesBefore(text string, count int) string {
 func (b *Browser) openHelp() {
 	b.viewText = strings.Join(helpLines, "\n")
 	b.viewIsClip = false
-	b.viewTitle = "Paxclip keys"
+	b.viewTitle = loc.T("Paxclip keys")
 	b.viewRows = nil
 	b.viewWidth = 0
 	b.viewCursor = 0

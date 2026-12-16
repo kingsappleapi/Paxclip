@@ -2,7 +2,7 @@ package line
 
 import (
 	"context"
-	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"strings"
 
 	"github.com/OnjLouis/Clipman/ClipmanCli/internal/clipexec"
@@ -48,17 +48,17 @@ func (b *Browser) viewEntry(ctx context.Context, entry model.Entry) error {
 			end = len(lines)
 		}
 
-		b.Console.Say(fmt.Sprintf("%s: %s.", output.Preview(entry), output.Count(len(lines), "line", "lines")))
+		b.Console.Say(loc.Format("%s: %s.", output.Preview(entry), output.Count(len(lines), loc.T("line"), loc.T("lines"))))
 		if pages > 1 {
-			b.Console.Say(fmt.Sprintf("Page %d of %d, lines %d to %d.", page+1, pages, start+1, end))
+			b.Console.Say(loc.Format("Page %d of %d, lines %d to %d.", page+1, pages, start+1, end))
 		}
 		for index := start; index < end; index++ {
 			// Numbered for the same reason list rows are: the number is the
 			// first thing heard, so knowing where you are costs no extra words.
-			b.Console.Say(fmt.Sprintf("%d. %s", index+1, lines[index]))
+			b.Console.Say(loc.Format("%d. %s", index+1, lines[index]))
 		}
 
-		answer, err := b.Console.ReadLine("View (n next, p previous, w save, x run, q close): ")
+		answer, err := b.Console.ReadLine(loc.T("View (n next, p previous, w save, x run, q close): "))
 		if err != nil {
 			return err
 		}
@@ -67,13 +67,13 @@ func (b *Browser) viewEntry(ctx context.Context, entry model.Entry) error {
 			return nil
 		case "n", "next":
 			if page+1 >= pages {
-				b.Console.Say("This is the last page.")
+				b.Console.Say(loc.T("This is the last page."))
 				continue
 			}
 			page++
 		case "p", "prev", "previous":
 			if page == 0 {
-				b.Console.Say("This is the first page.")
+				b.Console.Say(loc.T("This is the first page."))
 				continue
 			}
 			page--
@@ -86,19 +86,19 @@ func (b *Browser) viewEntry(ctx context.Context, entry model.Entry) error {
 				return err
 			}
 		default:
-			b.Console.Say("Type n, p, w, x, or q.")
+			b.Console.Say(loc.T("Type n, p, w, x, or q."))
 		}
 	}
 }
 
 // saveEntry writes a clip to a file the user names.
 func (b *Browser) saveEntry(entry model.Entry) error {
-	typed, err := b.Console.ReadLine(fmt.Sprintf("Save %s to file: ", output.Preview(entry)))
+	typed, err := b.Console.ReadLine(loc.Format("Save %s to file: ", output.Preview(entry)))
 	if err != nil {
 		return err
 	}
 	if strings.TrimSpace(typed) == "" {
-		b.Console.Say("Not saved.")
+		b.Console.Say(loc.T("Not saved."))
 		return nil
 	}
 	path, resolveErr := clipfile.Resolve(typed)
@@ -107,28 +107,28 @@ func (b *Browser) saveEntry(entry model.Entry) error {
 		return nil
 	}
 	if clipfile.IsDirectory(path) {
-		b.Console.Say(fmt.Sprintf("%s is a directory, not a file.", path))
+		b.Console.Say(loc.Format("%s is a directory, not a file.", path))
 		return nil
 	}
 	if clipfile.Exists(path) {
 		// The one branch that destroys something the user did not name.
-		confirm, confirmErr := b.Console.ReadLine(fmt.Sprintf("%s already exists. Overwrite it? Type yes to confirm: ", path))
+		confirm, confirmErr := b.Console.ReadLine(loc.Format("%s already exists. Overwrite it? Type yes to confirm: ", path))
 		if confirmErr != nil {
 			return confirmErr
 		}
 		switch strings.ToLower(strings.TrimSpace(confirm)) {
 		case "y", "yes":
 		default:
-			b.Console.Say("Not saved.")
+			b.Console.Say(loc.T("Not saved."))
 			return nil
 		}
 	}
 	text := b.text(entry)
 	if writeErr := clipfile.Write(path, text); writeErr != nil {
-		b.Console.Say(fmt.Sprintf("Could not save: %v", writeErr))
+		b.Console.Say(loc.Format("Could not save: %v", writeErr))
 		return nil
 	}
-	b.Console.Say(fmt.Sprintf("Saved %s to %s.", output.Count(clipfile.LineCount(text), "line", "lines"), path))
+	b.Console.Say(loc.Format("Saved %s to %s.", output.Count(clipfile.LineCount(text), loc.T("line"), loc.T("lines")), path))
 	return nil
 }
 
@@ -138,14 +138,13 @@ func (b *Browser) saveEntry(entry model.Entry) error {
 // every other program that takes a command line hands it to a shell and this one
 // does not, so saying it once costs less than a refusal per attempt.
 func (b *Browser) runOnEntry(ctx context.Context, entry model.Entry) error {
-	b.Console.Say("One program, run directly. No shell. " + clipexec.Placeholder +
-		" stands for the clip text; without it the clip is piped in.")
-	typed, err := b.Console.ReadLine("Run: ")
+	b.Console.Say(loc.Format("One program, run directly. No shell. %s stands for the clip text; without it the clip is piped in.", clipexec.Placeholder))
+	typed, err := b.Console.ReadLine(loc.T("Run: "))
 	if err != nil {
 		return err
 	}
 	if strings.TrimSpace(typed) == "" {
-		b.Console.Say("Nothing was run.")
+		b.Console.Say(loc.T("Nothing was run."))
 		return nil
 	}
 	plan, buildErr := clipexec.Build(typed, b.text(entry))
@@ -156,10 +155,10 @@ func (b *Browser) runOnEntry(ctx context.Context, entry model.Entry) error {
 		return nil
 	}
 
-	b.Console.Say(fmt.Sprintf("Running %s.", plan.Args[0]))
+	b.Console.Say(loc.Format("Running %s.", plan.Args[0]))
 	result, runErr := clipexec.Run(ctx, plan)
 	if runErr != nil {
-		b.Console.Say(fmt.Sprintf("%s could not be run: %v", plan.Args[0], runErr))
+		b.Console.Say(loc.Format("%s could not be run: %v", plan.Args[0], runErr))
 		return nil
 	}
 	b.announceResult(result)
@@ -174,18 +173,18 @@ func (b *Browser) runOnEntry(ctx context.Context, entry model.Entry) error {
 func (b *Browser) announceResult(result clipexec.Result) {
 	switch {
 	case result.Stopped:
-		b.Console.Say(fmt.Sprintf("%s was stopped before it finished.", result.Program))
+		b.Console.Say(loc.Format("%s was stopped before it finished.", result.Program))
 	case result.Succeeded():
-		b.Console.Say(fmt.Sprintf("%s finished successfully.", result.Program))
+		b.Console.Say(loc.Format("%s finished successfully.", result.Program))
 	default:
-		b.Console.Say(fmt.Sprintf("%s failed with exit status %d.", result.Program, result.ExitCode))
+		b.Console.Say(loc.Format("%s failed with exit status %d.", result.Program, result.ExitCode))
 	}
 	if result.Truncated {
-		b.Console.Say("Output was longer than 1 MB and was cut off.")
+		b.Console.Say(loc.T("Output was longer than 1 MB and was cut off."))
 	}
-	b.announceBlock("Output", result.Stdout)
+	b.announceBlock(loc.T("Output"), result.Stdout)
 	if strings.TrimSpace(result.Stderr) != "" {
-		b.announceBlock("Errors", result.Stderr)
+		b.announceBlock(loc.T("Errors"), result.Stderr)
 	}
 }
 
@@ -193,10 +192,10 @@ func (b *Browser) announceResult(result clipexec.Result) {
 // chatty command cannot produce one unstoppable announcement.
 func (b *Browser) announceBlock(label, text string) {
 	if strings.TrimSpace(text) == "" {
-		b.Console.Say(label + ": none.")
+		b.Console.Say(loc.Format("%s: none.", label))
 		return
 	}
-	b.Console.Say(label + ":")
+	b.Console.Say(loc.Format("%s:", label))
 	lines := output.PlainLines(strings.TrimRight(text, "\n"))
 	size := b.pageSize()
 	if size < 1 {
@@ -208,17 +207,17 @@ func (b *Browser) announceBlock(label, text string) {
 			end = len(lines)
 		}
 		for index := start; index < end; index++ {
-			b.Console.Say(fmt.Sprintf("%d. %s", index+1, lines[index]))
+			b.Console.Say(loc.Format("%d. %s", index+1, lines[index]))
 		}
 		if end >= len(lines) {
 			return
 		}
-		answer, err := b.Console.ReadLine("More output (Enter continues, q stops): ")
+		answer, err := b.Console.ReadLine(loc.T("More output (Enter continues, q stops): "))
 		if err != nil {
 			return
 		}
 		if strings.EqualFold(strings.TrimSpace(answer), "q") {
-			b.Console.Say(fmt.Sprintf("Stopped after %d of %s.", end, output.Count(len(lines), "line", "lines")))
+			b.Console.Say(loc.Format("Stopped after %d of %s.", end, output.Count(len(lines), loc.T("line"), loc.T("lines"))))
 			return
 		}
 	}

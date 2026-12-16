@@ -21,6 +21,7 @@ package clipexec
 import (
 	"errors"
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"strings"
 )
 
@@ -50,7 +51,7 @@ type Plan struct {
 }
 
 // ErrEmptyCommand reports that nothing was typed.
-var ErrEmptyCommand = errors.New("no command was given")
+var ErrEmptyCommand = errors.New(loc.T("no command was given"))
 
 // RefusalError is a command this package will not run, carrying the sentence the
 // user should hear. The wording is the point: every refusal names what was found,
@@ -60,20 +61,20 @@ type RefusalError struct{ Message string }
 func (e *RefusalError) Error() string { return e.Message }
 
 func refuse(format string, args ...any) error {
-	return &RefusalError{Message: fmt.Sprintf(format, args...)}
+	return &RefusalError{Message: fmt.Sprintf(loc.T(format), args...)}
 }
 
 // operatorEffect describes what each shell operator would have done, so a
 // refusal can say what was lost rather than only that something was wrong.
 var operatorEffect = map[string]string{
-	"|":  "instead of piping",
-	"||": "instead of running the next command",
-	">":  "instead of redirecting",
-	">>": "instead of redirecting",
-	"<":  "instead of redirecting",
-	";":  "instead of starting another command",
-	"&":  "instead of running it in the background",
-	"&&": "instead of running the next command",
+	"|":  loc.T("instead of piping"),
+	"||": loc.T("instead of running the next command"),
+	">":  loc.T("instead of redirecting"),
+	">>": loc.T("instead of redirecting"),
+	"<":  loc.T("instead of redirecting"),
+	";":  loc.T("instead of starting another command"),
+	"&":  loc.T("instead of running it in the background"),
+	"&&": loc.T("instead of running the next command"),
 }
 
 // Build parses commandLine and places clip into it.
@@ -123,9 +124,9 @@ func Build(commandLine, clip string) (Plan, error) {
 // checkToken refuses the mistakes that would otherwise be silent.
 func checkToken(text, program string) error {
 	if effect, ok := operatorEffect[text]; ok {
-		hint := "Run one program at a time"
+		hint := loc.T("Run one program at a time")
 		if text == ">" || text == ">>" {
-			hint = "Press w to save the clip to a file"
+			hint = loc.T("Press w to save the clip to a file")
 		}
 		return refuse("No shell is used, so %q would be handed to %s as an ordinary argument %s. %s, or put %q in quotes if you meant it literally.",
 			text, program, effect, hint, text)

@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"os"
 	"strconv"
 	"strings"
@@ -49,7 +50,7 @@ func Load(path string) (Config, error) {
 		}
 		parts := strings.SplitN(text, "=", 2)
 		if len(parts) != 2 {
-			return result, fmt.Errorf("invalid config line %d", line)
+			return result, fmt.Errorf(loc.T("invalid config line %d"), line)
 		}
 		key := strings.TrimSpace(parts[0])
 		raw := strings.TrimSpace(parts[1])
@@ -57,7 +58,7 @@ func Load(path string) (Config, error) {
 			raw = strings.TrimSpace(raw[:hash])
 		}
 		if err := assign(&result, section, key, raw); err != nil {
-			return result, fmt.Errorf("config line %d: %w", line, err)
+			return result, fmt.Errorf(loc.T("config line %d: %w"), line, err)
 		}
 	}
 	if err := scanner.Err(); err != nil {
@@ -74,7 +75,7 @@ func Save(path string, value Config) error {
 		return err
 	}
 	var out strings.Builder
-	writeString := func(key, value string) { fmt.Fprintf(&out, "%s = %s\n", key, strconv.Quote(value)) }
+	writeString := func(key, value string) { fmt.Fprintf(&out, loc.T("%s = %s\n"), key, strconv.Quote(value)) }
 	writeString("server", value.Server)
 	if value.TokenProtected != "" {
 		writeString("token_protected", value.TokenProtected)
@@ -135,13 +136,13 @@ func Exists(path string) bool                       { _, err := os.Stat(path); r
 
 func Validate(value Config) error {
 	if value.Token != "" && value.TokenProtected != "" {
-		return errors.New("configuration contains both token and token_protected")
+		return errors.New(loc.T("configuration contains both token and token_protected"))
 	}
 	if value.Password != "" && value.PasswordProtected != "" {
-		return errors.New("configuration contains both password and password_protected")
+		return errors.New(loc.T("configuration contains both password and password_protected"))
 	}
 	if value.TLSInsecure && value.CACertPEM != "" {
-		return errors.New("configuration cannot set both tls_insecure and ca_cert_pem")
+		return errors.New(loc.T("configuration cannot set both tls_insecure and ca_cert_pem"))
 	}
 	if value.CACertPEM != "" {
 		if value.CAExclusive {
@@ -150,33 +151,33 @@ func Validate(value Config) error {
 				return err
 			}
 			if value.CAHost != "" && !strings.EqualFold(strings.TrimSpace(value.CAHost), authority.Host) {
-				return errors.New("private certificate authority is configured for a different server host")
+				return errors.New(loc.T("private certificate authority is configured for a different server host"))
 			}
 		} else if !x509.NewCertPool().AppendCertsFromPEM([]byte(value.CACertPEM)) {
-			return errors.New("ca_cert_pem does not contain a valid certificate")
+			return errors.New(loc.T("ca_cert_pem does not contain a valid certificate"))
 		}
 	} else if value.CAHost != "" || value.CAExclusive {
-		return errors.New("ca_host and ca_exclusive require ca_cert_pem")
+		return errors.New(loc.T("ca_host and ca_exclusive require ca_cert_pem"))
 	}
 	if !strings.EqualFold(value.PasswordMode, "config") && (value.Password != "" || value.PasswordProtected != "") {
-		return errors.New("saved password values require password_mode config")
+		return errors.New(loc.T("saved password values require password_mode config"))
 	}
 	switch strings.ToLower(strings.TrimSpace(value.Renderer)) {
 	case "line", "tui":
 	default:
-		return errors.New("renderer must be line or tui")
+		return errors.New(loc.T("renderer must be line or tui"))
 	}
 	switch strings.ToLower(strings.TrimSpace(value.DefaultKind)) {
 	case "history", "templates", "all":
 	default:
-		return errors.New("default_kind must be history, templates, or all")
+		return errors.New(loc.T("default_kind must be history, templates, or all"))
 	}
 	switch strings.ToLower(strings.TrimSpace(value.PasswordMode)) {
 	case "prompt", "config":
 	case "passwordless":
-		return errors.New("passwordless Paxclip Server profiles are no longer supported; run clipvault-cli init with a nonblank history password")
+		return errors.New(loc.T("passwordless Paxclip Server profiles are no longer supported; run clipvault-cli init with a nonblank history password"))
 	default:
-		return errors.New("password_mode must be prompt or config")
+		return errors.New(loc.T("password_mode must be prompt or config"))
 	}
 	limits := []struct {
 		name       string
@@ -189,7 +190,7 @@ func Validate(value Config) error {
 	}
 	for _, limit := range limits {
 		if limit.value <= 0 || limit.value > limit.max {
-			return fmt.Errorf("%s must be between 1 and %d", limit.name, limit.max)
+			return fmt.Errorf(loc.T("%s must be between 1 and %d"), limit.name, limit.max)
 		}
 	}
 	return nil
@@ -197,7 +198,7 @@ func Validate(value Config) error {
 
 func assign(c *Config, section, key, raw string) error {
 	if section != "" && section != "limits" {
-		return fmt.Errorf("unknown config section %q", section)
+		return fmt.Errorf(loc.T("unknown config section %q"), section)
 	}
 	if section == "limits" {
 		value, err := strconv.ParseInt(raw, 10, 64)
@@ -214,14 +215,14 @@ func assign(c *Config, section, key, raw string) error {
 		case "max_text_bytes":
 			c.Limits.MaxTextBytes = value
 		default:
-			return fmt.Errorf("unknown limits key %q", key)
+			return fmt.Errorf(loc.T("unknown limits key %q"), key)
 		}
 		return nil
 	}
 	stringValue := func() (string, error) {
 		value, err := strconv.Unquote(raw)
 		if err != nil {
-			return "", errors.New("strings must be quoted")
+			return "", errors.New(loc.T("strings must be quoted"))
 		}
 		return value, nil
 	}
@@ -281,7 +282,7 @@ func assign(c *Config, section, key, raw string) error {
 		}
 		c.TLSInsecure = value
 	default:
-		return fmt.Errorf("unknown config key %q", key)
+		return fmt.Errorf(loc.T("unknown config key %q"), key)
 	}
 	return nil
 }

@@ -93,6 +93,7 @@ MAX_WEB_BUNDLE_BYTES = 32 * 1024 * 1024
 WEB_BUNDLE = ""
 WEB_ASSETS = {
     "index.html": "text/html; charset=utf-8", "app.js": "text/javascript",
+    "localizations.js": "text/javascript", "localization.js": "text/javascript",
     "pagination.js": "text/javascript", "links.js": "text/javascript",
     "purify.min.js": "text/javascript", "rich.js": "text/javascript",
     "worker.js": "text/javascript", "style.css": "text/css",
@@ -102,6 +103,271 @@ WEB_ASSETS = {
 WEB_CSP = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; "
            "style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; "
            "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+# --- BEGIN GENERATED LOCALIZATION CATALOG ---
+LOCALIZATION_CATALOG: Dict[str, Dict[str, str]] = {
+    "zh-CN": {
+        "  %s  size=%d bytes  last_activity=%s": "  %s  大小=%d 字节  最后活动=%s",
+        "%dd ago": "%d 天前",
+        "%dh ago": "%d 小时前",
+        "%dm ago": "%d 分钟前",
+        "%ds ago": "%d 秒前",
+        "%s  size=%d bytes  last_seen=%s  last_written=%s  backups=%d": "%s  大小=%d 字节  最后访问=%s  最后写入=%s  备份=%d",
+        "--prune-databases-days must be greater than zero.": "--prune-databases-days 必须大于零。",
+        "--share-minutes must be between 1 and 60.": "--share-minutes 必须在 1 到 60 之间。",
+        "A private certificate authority can be exported only for an HTTPS server.": "只有 HTTPS 服务器才能导出私有证书颁发机构。",
+        "A public temporary setup page requires HTTPS.": "公开的临时设置页面需要使用 HTTPS。",
+        "A public temporary setup page requires HTTPS. Configure SetupBaseUrl with the public HTTPS address.": "公开的临时设置页面需要使用 HTTPS。请使用公开的 HTTPS 地址配置 SetupBaseUrl。",
+        "A wildcard listening address cannot be used by Paxclip clients. Set AdvertiseHost to the DNS name or IP address clients use. On installed Linux servers, run: clipvaultserver host <listening-address> <client-address>": "Paxclip 客户端无法使用通配符监听地址。请将 AdvertiseHost 设置为客户端使用的 DNS 名称或 IP 地址。在已安装的 Linux 服务器上，请运行：clipvaultserver host <监听地址> <客户端地址>",
+        "Add a DNS name to a generated HTTPS certificate. May be repeated.": "为生成的 HTTPS 证书添加 DNS 名称。可重复指定。",
+        "Add an IP address to a generated HTTPS certificate. May be repeated.": "为生成的 HTTPS 证书添加 IP 地址。可重复指定。",
+        "Additional hostnames, comma-separated (blank for none): ": "其他主机名，以逗号分隔（留空表示无）： ",
+        "AdvertiseUrl cannot contain credentials, parameters, a query, or a fragment.": "AdvertiseUrl 不能包含凭据、参数、查询字符串或片段。",
+        "AdvertiseUrl must be an HTTPS URL with a host name.": "AdvertiseUrl 必须是带主机名的 HTTPS URL。",
+        "AdvertiseUrl must have a valid TCP port.": "AdvertiseUrl 必须包含有效的 TCP 端口。",
+        "AdvertiseUrl must not contain a path.": "AdvertiseUrl 不能包含路径。",
+        "Allow --delete-database to move a bucket touched in the last 24 hours. Use only after checking --list-databases-json.": "允许 --delete-database 移动最近 24 小时内访问过的存储桶。仅在检查 --list-databases-json 后使用。",
+        "Allow non-local HTTP listeners without TLS. Use only behind a VPN, firewall, or reverse proxy.": "允许非本地 HTTP 监听器不使用 TLS。仅限在 VPN、防火墙或反向代理后面使用。",
+        "Another Paxclip Server process is already using the data root %s. Stop that server before starting another one with the same data root.": "另一个 Paxclip 服务器进程正在使用数据根目录 %s。请先停止该服务器，再启动使用相同数据根目录的服务器。",
+        "Authority SHA-256 fingerprint: %s": "证书颁发机构 SHA-256 指纹：%s",
+        "Browser URL: %s/web/": "浏览器 URL：%s/web/",
+        "Browser access disabled.": "浏览器访问已禁用。",
+        "Browser access enabled: %s/web/": "浏览器访问已启用：%s/web/",
+        "Browser access is disabled.": "浏览器访问已禁用。",
+        "Browser access is unavailable: %s": "浏览器访问不可用：%s",
+        "Browser access requires direct HTTPS or explicitly trusted HTTPS proxy IP addresses.": "浏览器访问需要直接使用 HTTPS，或使用明确受信任的 HTTPS 代理 IP 地址。",
+        "Certificate URL: %s": "证书 URL：%s",
+        "Certificate authority: %s": "证书颁发机构：%s",
+        "Certificate creation cancelled.": "证书创建已取消。",
+        "Certificate sharing stopped: %s.": "证书共享已停止：%s。",
+        "Confirm a database maintenance action that moves buckets to DeletedDatabases.": "确认将存储桶移动到 DeletedDatabases 的数据库维护操作。",
+        "Connect Paxclip to this server": "将 Paxclip 连接到此服务器",
+        "Connection details written to %s": "连接详情已写入 %s",
+        "Connection-file download limit for --create-setup-link (1 to %d; default %d).": "--create-setup-link 的连接文件下载次数上限（1 到 %d，默认 %d）。",
+        "Connection-file downloads: %d": "连接文件下载次数：%d",
+        "Could not create the HTTPS certificate: %s": "无法创建 HTTPS 证书：%s",
+        "Could not create the temporary setup link: %s": "无法创建临时设置链接：%s",
+        "Could not enable browser access: %s": "无法启用浏览器访问：%s",
+        "Could not find an available Paxclip Server port.": "找不到可用的 Paxclip 服务器端口。",
+        "Could not inspect the private certificate authority: %s": "无法检查私有证书颁发机构：%s",
+        "Could not open a temporary certificate sharing port: %s": "无法打开临时证书共享端口：%s",
+        "Could not save SetupBaseUrl: %s": "无法保存 SetupBaseUrl：%s",
+        "Could not share the certificate authority: %s": "无法共享证书颁发机构：%s",
+        "Could not write the Paxclip Server connection files: %s": "无法写入 Paxclip 服务器连接文件：%s",
+        "Create a temporary browser setup link and exit.": "创建临时浏览器设置链接并退出。",
+        "Create or renew a private-CA HTTPS certificate, update settings, and exit.": "创建或续期私有 CA 的 HTTPS 证书，更新设置并退出。",
+        "Database bucket not found: %s": "未找到数据库存储桶：%s",
+        "Database buckets older than %d days that would be moved:": "将被移动的、超过 %d 天未活动的数据库存储桶：",
+        "Database buckets:": "数据库存储桶：",
+        "Delete the downloaded connection file when setup is complete.": "设置完成后，请删除下载的连接文件。",
+        "Detected non-loopback IP addresses:": "检测到的非回环 IP 地址：",
+        "Disable the browser client, save settings and exit; restart the server afterwards.": "禁用浏览器客户端，保存设置并退出；之后重启服务器。",
+        "Download Paxclip server connection": "下载 Paxclip 服务器连接",
+        "Download the connection file on the device where you want to configure Paxclip.": "请在要配置 Paxclip 的设备上下载连接文件。",
+        "Each --web-proxy-address must be an explicit IP address.": "每个 --web-proxy-address 都必须是明确的 IP 地址。",
+        "Enable the HTTPS browser client, save settings and exit; restart the server afterwards.": "启用 HTTPS 浏览器客户端，保存设置并退出；之后重启服务器。",
+        "Enter your history password. The server never receives or stores it.": "输入你的历史记录密码。服务器永远不会接收或存储该密码。",
+        "Expires: %s": "过期时间：%s",
+        "Explicit IP of a trusted HTTPS reverse proxy; may be repeated. Proxy must replace Host and X-Forwarded-Proto.": "受信任的 HTTPS 反向代理的明确 IP；可重复指定。代理必须替换 Host 和 X-Forwarded-Proto。",
+        "Finish setup in Paxclip": "在 Paxclip 中完成设置",
+        "Get Paxclip": "获取 Paxclip",
+        "HTTPS certificate file": "HTTPS 证书文件",
+        "Import the refreshed .clpconf file in current Paxclip clients, then restart Paxclip Server.": "请在当前 Paxclip 客户端中导入更新后的 .clpconf 文件，然后重启 Paxclip 服务器。",
+        "Importable connection file written to %s": "可导入的连接文件已写入 %s",
+        "Include all detected addresses in the certificate? [Y/n] ": "是否将所有检测到的地址包含在证书中？[Y/n] ",
+        "Invalid AdvertiseUrl: %s": "无效的 AdvertiseUrl：%s",
+        "Invalid certificate DNS name: %s": "无效的证书 DNS 名称：%s",
+        "Invalid certificate IP address: %s": "无效的证书 IP 地址：%s",
+        "It contains the server token. It does not contain your clipboard history password.": "它包含服务器令牌，但不包含你的剪贴板历史记录密码。",
+        "Keep the downloaded file private.": "请妥善保管下载的文件，不要泄露。",
+        "Keep this file private. After every Paxclip client has been configured,": "请妥善保管此文件。所有 Paxclip 客户端配置完成后，",
+        "Lifetime for --create-setup-link (1 to %d; default %d).": "--create-setup-link 的有效时长（1 到 %d，默认 %d）。",
+        "List database buckets as JSON and exit.": "以 JSON 格式列出数据库存储桶并退出。",
+        "List database buckets known to this server and exit.": "列出此服务器已知的数据库存储桶并退出。",
+        "List database buckets whose last activity is older than this many days. Add --confirm to move them to DeletedDatabases.": "列出最后活动时间早于指定天数的数据库存储桶。添加 --confirm 可将它们移动到 DeletedDatabases。",
+        "Minutes to share the public authority with --share-ca (1 to 60; default 10).": "通过 --share-ca 共享公共证书颁发机构的分钟数（1 到 60，默认 10）。",
+        "Move one database bucket to DeletedDatabases. Requires --confirm and refuses buckets touched in the last 24 hours unless --force-recent is also passed.": "将一个数据库存储桶移动到 DeletedDatabases。需要 --confirm，且除非同时传入 --force-recent，否则拒绝移动最近 24 小时内访问过的存储桶。",
+        "Moved %s to %s": "已将 %s 移动到 %s",
+        "Moved database bucket to %s": "已将数据库存储桶移动到 %s",
+        "No Paxclip Server database buckets found.": "未找到 Paxclip 服务器数据库存储桶。",
+        "No database buckets older than %d days.": "没有超过 %d 天的数据库存储桶。",
+        "No non-loopback IP addresses were detected. Localhost remains included automatically.": "未检测到非回环 IP 地址。localhost 仍会自动包含在内。",
+        "No private certificate authority is configured.": "未配置私有证书颁发机构。",
+        "No temporary setup link is active.": "当前没有生效的临时设置链接。",
+        "No usable DNS name or IP address was available for the server certificate.": "没有可用于服务器证书的 DNS 名称或 IP 地址。",
+        "Nothing was changed. Add --confirm to move these buckets to DeletedDatabases.": "未做任何更改。添加 --confirm 可将这些存储桶移动到 DeletedDatabases。",
+        "Older clients may still require the public authority to be installed in the operating system trust store.": "较旧的客户端可能仍需要将公共证书颁发机构安装到操作系统的信任存储中。",
+        "On this Android device, download the connection file and open it with Paxclip.": "在这台 Android 设备上下载连接文件，然后用 Paxclip 打开。",
+        "On this Linux computer, download the connection file, then import it from Paxclip Settings.": "在这台 Linux 计算机上下载连接文件，然后在 Paxclip 设置中导入。",
+        "On this Mac, download the connection file, then import it from Paxclip Settings.": "在这台 Mac 上下载连接文件，然后在 Paxclip 设置中导入。",
+        "On this Windows computer, download the connection file, then import it from Paxclip Preferences.": "在这台 Windows 计算机上下载连接文件，然后在 Paxclip 首选项中导入。",
+        "On this iPhone or iPad, download the connection file and choose Paxclip when iOS asks how to open it.": "在这台 iPhone 或 iPad 上下载连接文件，并在 iOS 询问打开方式时选择 Paxclip。",
+        "Open the downloaded <code>.clpconf</code> file with Paxclip, or use <strong>Import server connection file</strong> in Paxclip Settings or Preferences.": "用 Paxclip 打开下载的 <code>.clpconf</code> 文件，或在 Paxclip 设置/首选项中使用<strong>导入服务器连接文件</strong>。",
+        "OpenSSL failed: %s": "OpenSSL 执行失败：%s",
+        "OpenSSL returned an unrecognized certificate date: %s": "OpenSSL 返回了无法识别的证书日期：%s",
+        "OpenSSL was not found. Install OpenSSL (Git for Windows includes it), then try again.": "未找到 OpenSSL。请安装 OpenSSL（Git for Windows 自带），然后重试。",
+        "Override database path and save it.": "覆盖数据库路径并保存。",
+        "Override listen host for this run and save it.": "覆盖本次运行的监听主机并保存。",
+        "Override listen port for this run and save it.": "覆盖本次运行的监听端口并保存。",
+        "Override log path and save it.": "覆盖日志路径并保存。",
+        "Override the host written to connection details for this run and save it.": "覆盖本次运行写入连接详情的主机并保存。",
+        "Override the listen host used by --share-ca.": "覆盖 --share-ca 使用的监听主机。",
+        "Path to server settings JSON.": "服务器设置 JSON 文件路径。",
+        "Paxclip Server %s listening on %s": "Paxclip 服务器 %s 正在监听 %s",
+        "Paxclip Server HTTPS certificate was not found: %s": "未找到 Paxclip 服务器 HTTPS 证书：%s",
+        "Paxclip Server HTTPS private key was not found: %s": "未找到 Paxclip 服务器 HTTPS 私钥：%s",
+        "Paxclip Server HTTPS requires both CertFile and KeyFile. No listener was started.": "Paxclip 服务器 HTTPS 需要同时提供 CertFile 和 KeyFile。未启动监听器。",
+        "Paxclip Server connection details": "Paxclip 服务器连接详情",
+        "Paxclip Server could not acquire an exclusive lock for data root %s: %s": "Paxclip 服务器无法获取数据根目录 %s 的独占锁：%s",
+        "Paxclip Server could not load its HTTPS certificate and key: %s": "Paxclip 服务器无法加载其 HTTPS 证书和密钥：%s",
+        "Paxclip Server could not open its data-root lock at %s: %s": "Paxclip 服务器无法打开位于 %s 的数据根目录锁：%s",
+        "Paxclip Server stopping.": "Paxclip 服务器正在停止。",
+        "Paxclip for iPhone and iPad on the App Store": "在 App Store 获取 Paxclip iPhone 和 iPad 版",
+        "Please answer yes or no.": "请回答 yes 或 no。",
+        "Port: %s": "端口：%s",
+        "Print an available persistent server port and exit.": "输出一个可用的持久服务器端口并退出。",
+        "Print detected non-loopback IP addresses suitable for a generated HTTPS certificate and exit.": "输出检测到的可用于生成 HTTPS 证书的非回环 IP 地址并退出。",
+        "Print the Paxclip Server version and exit.": "输出 Paxclip 服务器版本并退出。",
+        "Print the bearer token and exit.": "输出持有者令牌并退出。",
+        "Print the configured private authority SHA-256 fingerprint and exit.": "输出已配置私有证书颁发机构的 SHA-256 指纹并退出。",
+        "Print the enabled HTTPS browser URL and exit; never prints credentials.": "输出已启用的 HTTPS 浏览器 URL 并退出；绝不会输出凭据。",
+        "Private CA SHA-256 fingerprint: %s": "私有 CA SHA-256 指纹：%s",
+        "Private CA expires: %s": "私有 CA 过期时间：%s",
+        "Private CA host: %s": "私有 CA 主机：%s",
+        "Private CA subject: %s": "私有 CA 主题：%s",
+        "Public HTTP or HTTPS root used when creating a setup link; public addresses require HTTPS. Saves SetupBaseUrl.": "创建设置链接时使用的公共 HTTP 或 HTTPS 根地址；公共地址需要 HTTPS。保存到 SetupBaseUrl。",
+        "Public HTTPS root written to connection files behind a reverse proxy; may include a nonstandard port. Saves AdvertiseUrl.": "反向代理后写入连接文件的公共 HTTPS 根地址；可包含非标准端口。保存到 AdvertiseUrl。",
+        "Python cannot inspect the configured HTTPS certificate on this system.": "此系统上的 Python 无法检查已配置的 HTTPS 证书。",
+        "Refusing to move a database bucket without --confirm. This is intentionally not automatic.": "拒绝在没有 --confirm 的情况下移动数据库存储桶。此操作有意不自动执行。",
+        "Refusing to move recently active database bucket %s. Last activity was %s. Wait 24 hours or add --force-recent if you are certain this is the right bucket.": "拒绝移动最近活跃的数据库存储桶 %s。最后活动时间为 %s。请等待 24 小时，或确认无误后添加 --force-recent。",
+        "Refusing to start an insecure remote Paxclip Server listener.\nUse --cert-file and --key-file for direct HTTPS, run behind a TLS reverse proxy, bind to localhost/private VPN address, or pass --allow-insecure-remote only for deliberate private-network testing.": "拒绝启动不安全的远程 Paxclip 服务器监听器。\n请使用 --cert-file 和 --key-file 直接启用 HTTPS，在 TLS 反向代理后运行，绑定到 localhost/专用 VPN 地址，或仅在有意进行专用网络测试时传入 --allow-insecure-remote。",
+        "Replace the private certificate authority when generating HTTPS. Existing clients must trust the new authority.": "生成 HTTPS 时替换私有证书颁发机构。现有客户端必须信任新的证书颁发机构。",
+        "Restart Paxclip Server to apply this setting. History and tokens are unchanged.": "重启 Paxclip 服务器以应用此设置。历史记录和令牌保持不变。",
+        "Review the server address.": "核对服务器地址。",
+        "Revoke early with --revoke-setup-link.": "可使用 --revoke-setup-link 提前撤销。",
+        "Revoke the current temporary browser setup link and exit.": "撤销当前的临时浏览器设置链接并退出。",
+        "Run a Paxclip history server.": "运行 Paxclip 历史记录服务器。",
+        "SHA-256 fingerprint: %s": "SHA-256 指纹：%s",
+        "Save the settings and confirm that history loads.": "保存设置并确认历史记录可以加载。",
+        "Server address: %s": "服务器地址：%s",
+        "Server certificate expires: %s": "服务器证书过期时间：%s",
+        "Server certificate: %s": "服务器证书：%s",
+        "Set AdvertiseHost to the DNS name or IP address clients use before exporting a private authority.": "导出私有证书颁发机构前，请将 AdvertiseHost 设置为客户端使用的 DNS 名称或 IP 地址。",
+        "Set AdvertiseHost, or pass --share-host with an address the client can reach.": "请设置 AdvertiseHost，或传入客户端可访问的地址作为 --share-host。",
+        "Setup URL: %s": "设置 URL：%s",
+        "Setup link downloads must be between 1 and %d.": "设置链接的下载次数必须在 1 到 %d 之间。",
+        "Setup link minutes must be between 1 and %d.": "设置链接的有效分钟数必须在 1 到 %d 之间。",
+        "SetupBaseUrl cannot contain credentials, a query, or a fragment.": "SetupBaseUrl 不能包含凭据、查询字符串或片段。",
+        "SetupBaseUrl must be an HTTP or HTTPS URL with a host name.": "SetupBaseUrl 必须是带主机名的 HTTP 或 HTTPS URL。",
+        "SetupBaseUrl must not contain a path.": "SetupBaseUrl 不能包含路径。",
+        "Sharing stops after the first download or %d minute%s.": "首次下载后或 %d 分钟%s后停止共享。",
+        "TLS certificate PEM file for direct HTTPS and save it.": "用于直接 HTTPS 的 TLS 证书 PEM 文件并保存。",
+        "TLS private key PEM file for direct HTTPS and save it.": "用于直接 HTTPS 的 TLS 私钥 PEM 文件并保存。",
+        "Temporarily share only the public certificate authority over HTTP and exit after one download or the time limit.": "仅通过 HTTP 临时共享公共证书颁发机构，并在一次下载或到达时间限制后退出。",
+        "Temporary setup link revoked.": "临时设置链接已撤销。",
+        "The %s does not contain a PEM certificate.": "%s 不包含 PEM 证书。",
+        "The %s exceeds the %d-byte limit.": "%s 超过 %d 字节限制。",
+        "The %s must contain exactly one PEM CERTIFICATE block.": "%s 必须恰好包含一个 PEM CERTIFICATE 块。",
+        "The %s must not contain private key material.": "%s 不能包含私钥内容。",
+        "The certificate authority was not found. Create the HTTPS certificate first.": "未找到证书颁发机构。请先创建 HTTPS 证书。",
+        "The configured HTTPS certificate could not be inspected.": "无法检查已配置的 HTTPS 证书。",
+        "The configured HTTPS certificate file was not found.": "未找到已配置的 HTTPS 证书文件。",
+        "The configured HTTPS certificate is not valid for advertised host %s.": "已配置的 HTTPS 证书对通告主机 %s 无效。",
+        "The configured authority certificate cannot sign certificates.": "已配置的证书颁发机构证书不能签发证书。",
+        "The configured authority certificate does not expose valid dates.": "已配置的证书颁发机构证书未提供有效日期。",
+        "The configured authority certificate has expired.": "已配置的证书颁发机构证书已过期。",
+        "The configured authority certificate is not marked as a certificate authority.": "已配置的证书颁发机构证书未标记为证书颁发机构。",
+        "The configured authority certificate is not valid yet.": "已配置的证书颁发机构证书尚未生效。",
+        "The configured authority file is not a public PEM certificate.": "已配置的证书颁发机构文件不是公共 PEM 证书。",
+        "The configured private certificate authority file was not found.": "未找到已配置的私有证书颁发机构文件。",
+        "The generated server certificate failed its usage checks.": "生成的服务器证书未通过用途检查。",
+        "The listening port must be between 1 and 65535.": "监听端口必须在 1 到 65535 之间。",
+        "This page does not inspect your device, load external resources or send analytics. Its platform suggestion uses only the browser identification sent with this request.": "此页面不会检查你的设备、加载外部资源或发送分析数据。其平台建议仅使用本次请求附带的浏览器标识。",
+        "This temporary page expires at %s or after %d more connection-file downloads.": "此临时页面将于 %s 过期，或在再下载 %d 次连接文件后失效。",
+        "Token: %s": "令牌：%s",
+        "Use --list-databases-json for full IDs and exact timestamps.": "使用 --list-databases-json 可查看完整 ID 和精确时间戳。",
+        "Use --show-token to print the bearer token for client setup.": "使用 --show-token 可输出用于客户端设置的持有者令牌。",
+        "WebProxyAddresses must be a list of explicit proxy IP addresses.": "WebProxyAddresses 必须是明确的代理 IP 地址列表。",
+        "Windows, macOS, Linux and Android downloads": "Windows、macOS、Linux 和 Android 下载",
+        "Write importable and plain text server connection files beside the settings file.": "在设置文件旁写入可导入的和纯文本的服务器连接文件。",
+        "delete this file or move the details to your password manager.": "删除此文件，或将详情移入密码管理器。",
+        "download completed": "下载已完成",
+        "private certificate authority": "私有证书颁发机构",
+        "time limit reached": "已到时间限制",
+        "unknown": "未知",
+        "unknown error": "未知错误"
+    }
+}
+# --- END GENERATED LOCALIZATION CATALOG ---
+
+
+class Localization:
+    """English sentence lookup with a bundled Simplified Chinese catalog."""
+
+    _language = "en"
+
+    @staticmethod
+    def resolve_language(locale: Optional[str]) -> str:
+        if not locale:
+            return "en"
+        normalized = str(locale).strip().lower().replace("_", "-")
+        normalized = re.split(r"[.@]", normalized, maxsplit=1)[0]
+        if normalized in {"", "c", "posix"}:
+            return "en"
+        if normalized.startswith("zh"):
+            parts = normalized.split("-")[1:]
+            if "hant" in normalized or any(part in {"tw", "hk", "mo"} for part in parts):
+                return "en"
+            return "zh-CN"
+        return "en"
+
+    @classmethod
+    def configure(cls, locale: Optional[str] = None) -> str:
+        if locale is None:
+            locale = os.environ.get("CLIPMAN_LANG", "")
+            if not locale:
+                for name in ("LC_ALL", "LC_MESSAGES", "LANG"):
+                    locale = os.environ.get(name, "")
+                    if locale:
+                        break
+        cls._language = cls.resolve_language(locale)
+        return cls._language
+
+    @classmethod
+    def language(cls) -> str:
+        return cls._language
+
+    @classmethod
+    def t(cls, text: str, language: Optional[str] = None) -> str:
+        lang = cls._language if language is None else language
+        translations = LOCALIZATION_CATALOG.get(lang)
+        if translations and text in translations and translations[text]:
+            return translations[text]
+        return text
+
+    @classmethod
+    def format(cls, template: str, *args: Any, language: Optional[str] = None) -> str:
+        translated = cls.t(template, language)
+        return translated % args if args else translated
+
+    @classmethod
+    def resolve_accept_language(cls, header: str) -> str:
+        for part in str(header or "").split(","):
+            pieces = [piece.strip() for piece in part.split(";")]
+            token = pieces[0].lower()
+            if not token:
+                continue
+            if any(piece.replace(" ", "").lower() == "q=0" or piece.replace(" ", "").lower().startswith("q=0.0") for piece in pieces[1:]):
+                continue
+            if token.startswith("zh"):
+                return cls.resolve_language(token)
+            if token.split("-", 1)[0] == "en":
+                return "en"
+        return "en"
+
+
+L = Localization
+Localization.configure()
 
 
 def now_ms() -> int:
@@ -124,7 +390,7 @@ def find_available_server_port(attempts: int = 256) -> int:
             pass
         finally:
             probe.close()
-    raise RuntimeError("Could not find an available Paxclip Server port.")
+    raise RuntimeError(L.t("Could not find an available Paxclip Server port."))
 
 
 def random_token() -> str:
@@ -255,20 +521,20 @@ def create_tls_context(settings: Dict[str, Any]) -> ssl.SSLContext | None:
     certificate = str(settings.get("CertFile", "")).strip()
     key = str(settings.get("KeyFile", "")).strip()
     if bool(certificate) != bool(key):
-        raise SystemExit("Paxclip Server HTTPS requires both CertFile and KeyFile. No listener was started.")
+        raise SystemExit(L.t("Paxclip Server HTTPS requires both CertFile and KeyFile. No listener was started."))
     if not certificate:
         return None
     certificate_path = Path(certificate).expanduser()
     key_path = Path(key).expanduser()
     if not certificate_path.is_file():
-        raise SystemExit(f"Paxclip Server HTTPS certificate was not found: {certificate_path}")
+        raise SystemExit(L.format("Paxclip Server HTTPS certificate was not found: %s", certificate_path))
     if not key_path.is_file():
-        raise SystemExit(f"Paxclip Server HTTPS private key was not found: {key_path}")
+        raise SystemExit(L.format("Paxclip Server HTTPS private key was not found: %s", key_path))
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     try:
         context.load_cert_chain(str(certificate_path), str(key_path))
     except (OSError, ssl.SSLError) as error:
-        raise SystemExit(f"Paxclip Server could not load its HTTPS certificate and key: {error}")
+        raise SystemExit(L.format("Paxclip Server could not load its HTTPS certificate and key: %s", error))
     return context
 
 
@@ -284,11 +550,11 @@ def advertised_host(settings: Dict[str, Any]) -> str:
     value = str(settings.get("AdvertiseHost", "")).strip()
     host = value or str(settings["Host"]).strip()
     if host.strip("[]") in {"0.0.0.0", "::"}:
-        raise RuntimeError(
+        raise RuntimeError(L.t(
             "A wildcard listening address cannot be used by Paxclip clients. "
             "Set AdvertiseHost to the DNS name or IP address clients use. On installed Linux servers, "
             "run: clipvaultserver host <listening-address> <client-address>"
-        )
+        ))
     return host
 
 
@@ -296,17 +562,17 @@ def validate_advertise_url(value: str) -> str:
     value = value.strip()
     parsed = urlparse(value)
     if any(character.isspace() for character in value) or parsed.scheme != "https" or not parsed.hostname:
-        raise ValueError("AdvertiseUrl must be an HTTPS URL with a host name.")
+        raise ValueError(L.t("AdvertiseUrl must be an HTTPS URL with a host name."))
     if parsed.username or parsed.password or parsed.params or parsed.query or parsed.fragment:
-        raise ValueError("AdvertiseUrl cannot contain credentials, parameters, a query, or a fragment.")
+        raise ValueError(L.t("AdvertiseUrl cannot contain credentials, parameters, a query, or a fragment."))
     if parsed.path not in {"", "/"}:
-        raise ValueError("AdvertiseUrl must not contain a path.")
+        raise ValueError(L.t("AdvertiseUrl must not contain a path."))
     try:
         port = parsed.port
     except ValueError as error:
-        raise ValueError("AdvertiseUrl must have a valid TCP port.") from error
+        raise ValueError(L.t("AdvertiseUrl must have a valid TCP port.")) from error
     if parsed.netloc.endswith(":") or (port is not None and not 1 <= port <= 65535):
-        raise ValueError("AdvertiseUrl must have a valid TCP port.")
+        raise ValueError(L.t("AdvertiseUrl must have a valid TCP port."))
     return f"https://{parsed.netloc}"
 
 
@@ -349,19 +615,19 @@ def setup_base_url(settings: Dict[str, Any], override: str = "") -> str:
     if configured:
         parsed = urlparse(configured)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-            raise ValueError("SetupBaseUrl must be an HTTP or HTTPS URL with a host name.")
+            raise ValueError(L.t("SetupBaseUrl must be an HTTP or HTTPS URL with a host name."))
         if parsed.username or parsed.password or parsed.query or parsed.fragment:
-            raise ValueError("SetupBaseUrl cannot contain credentials, a query, or a fragment.")
+            raise ValueError(L.t("SetupBaseUrl cannot contain credentials, a query, or a fragment."))
         if parsed.path not in {"", "/"}:
-            raise ValueError("SetupBaseUrl must not contain a path.")
+            raise ValueError(L.t("SetupBaseUrl must not contain a path."))
         if parsed.scheme == "http" and not is_local_or_private_setup_host(parsed.hostname):
-            raise ValueError("A public temporary setup page requires HTTPS.")
+            raise ValueError(L.t("A public temporary setup page requires HTTPS."))
         return configured.rstrip("/")
 
     host = advertised_host(settings)
     if not has_tls(settings) and not is_local_or_private_setup_host(host.strip("[]")):
         raise ValueError(
-            "A public temporary setup page requires HTTPS. Configure SetupBaseUrl with the public HTTPS address."
+            L.t("A public temporary setup page requires HTTPS. Configure SetupBaseUrl with the public HTTPS address.")
         )
     host_for_url = f"[{host}]" if ":" in host and not host.startswith("[") else host
     return f"{listen_scheme(settings)}://{host_for_url}:{int(settings['Port'])}"
@@ -375,9 +641,9 @@ def create_setup_link(
     base_url_override: str = "",
 ) -> Tuple[str, Dict[str, Any]]:
     if not 1 <= minutes <= SETUP_MAX_MINUTES:
-        raise ValueError(f"Setup link minutes must be between 1 and {SETUP_MAX_MINUTES}.")
+        raise ValueError(L.format("Setup link minutes must be between 1 and %d.", SETUP_MAX_MINUTES))
     if not 1 <= downloads <= SETUP_MAX_DOWNLOADS:
-        raise ValueError(f"Setup link downloads must be between 1 and {SETUP_MAX_DOWNLOADS}.")
+        raise ValueError(L.format("Setup link downloads must be between 1 and %d.", SETUP_MAX_DOWNLOADS))
     base_url = setup_base_url(settings, base_url_override)
     code = random_token()
     state = {
@@ -457,11 +723,11 @@ def validate_network_security(settings: Dict[str, Any]) -> None:
     if bool(settings.get("AllowInsecureRemote", False)):
         logging.warning("Insecure remote HTTP listener allowed by configuration. Use only behind a VPN, firewall, or reverse proxy.")
         return
-    raise SystemExit(
+    raise SystemExit(L.t(
         "Refusing to start an insecure remote Paxclip Server listener.\n"
         "Use --cert-file and --key-file for direct HTTPS, run behind a TLS reverse proxy, "
         "bind to localhost/private VPN address, or pass --allow-insecure-remote only for deliberate private-network testing."
-    )
+    ))
 
 
 def configure_logging(settings: Dict[str, Any]) -> None:
@@ -523,7 +789,7 @@ class DataRootLock:
             make_private_file(self.path)
         except OSError as error:
             raise DataRootLockError(
-                f"Paxclip Server could not open its data-root lock at {self.path}: {error}"
+                L.format("Paxclip Server could not open its data-root lock at %s: %s", self.path, error)
             ) from error
 
         try:
@@ -545,11 +811,11 @@ class DataRootLock:
             collision_codes = {errno.EACCES, errno.EAGAIN, errno.EDEADLK}
             if isinstance(error, BlockingIOError) or error.errno in collision_codes:
                 raise DataRootLockError(
-                    f"Another Paxclip Server process is already using the data root {self.root}. "
-                    "Stop that server before starting another one with the same data root."
+                    L.format("Another Paxclip Server process is already using the data root %s. "
+                             "Stop that server before starting another one with the same data root.", self.root)
                 ) from error
             raise DataRootLockError(
-                f"Paxclip Server could not acquire an exclusive lock for data root {self.root}: {error}"
+                L.format("Paxclip Server could not acquire an exclusive lock for data root %s: %s", self.root, error)
             ) from error
 
         self._handle = handle
@@ -612,7 +878,7 @@ def find_openssl() -> str:
         if candidate and Path(candidate).is_file():
             return candidate
     raise RuntimeError(
-        "OpenSSL was not found. Install OpenSSL (Git for Windows includes it), then try again."
+        L.t("OpenSSL was not found. Install OpenSSL (Git for Windows includes it), then try again.")
     )
 
 
@@ -628,18 +894,18 @@ def run_openssl(openssl: str, arguments: List[str]) -> str:
     )
     if completed.returncode != 0:
         detail = (completed.stderr or completed.stdout).strip()
-        raise RuntimeError(f"OpenSSL failed: {detail or 'unknown error'}")
+        raise RuntimeError(L.format("OpenSSL failed: %s", detail or L.t("unknown error")))
     return completed.stdout.strip()
 
 
 def _single_certificate_pem(data: bytes, description: str) -> bytes:
     if len(data) > MAX_CA_CERTIFICATE_BYTES:
-        raise RuntimeError(f"The {description} exceeds the {MAX_CA_CERTIFICATE_BYTES}-byte limit.")
+        raise RuntimeError(L.format("The %s exceeds the %d-byte limit.", description, MAX_CA_CERTIFICATE_BYTES))
     if b"PRIVATE KEY" in data:
-        raise RuntimeError(f"The {description} must not contain private key material.")
+        raise RuntimeError(L.format("The %s must not contain private key material.", description))
     match = PEM_CERTIFICATE_PATTERN.fullmatch(data)
     if match is None:
-        raise RuntimeError(f"The {description} must contain exactly one PEM CERTIFICATE block.")
+        raise RuntimeError(L.format("The %s must contain exactly one PEM CERTIFICATE block.", description))
     return match.group(1) + b"\n"
 
 
@@ -648,7 +914,7 @@ def _first_certificate_pem(data: bytes, description: str) -> bytes:
     end_marker = b"-----END CERTIFICATE-----"
     end = data.find(end_marker, begin)
     if begin < 0 or end < 0:
-        raise RuntimeError(f"The {description} does not contain a PEM certificate.")
+        raise RuntimeError(L.format("The %s does not contain a PEM certificate.", description))
     end += len(end_marker)
     return data[begin:end] + b"\n"
 
@@ -657,7 +923,7 @@ def _openssl_certificate_time(value: str) -> datetime:
     try:
         return datetime.strptime(value.strip(), "%b %d %H:%M:%S %Y %Z").replace(tzinfo=timezone.utc)
     except ValueError as error:
-        raise RuntimeError(f"OpenSSL returned an unrecognized certificate date: {value}") from error
+        raise RuntimeError(L.format("OpenSSL returned an unrecognized certificate date: %s", value)) from error
 
 
 def _dns_certificate_name_matches(pattern: str, host: str) -> bool:
@@ -678,11 +944,11 @@ def _dns_certificate_name_matches(pattern: str, host: str) -> bool:
 def validate_certificate_host(certificate: Path, host: str) -> None:
     decoder = getattr(getattr(ssl, "_ssl", None), "_test_decode_cert", None)
     if decoder is None:
-        raise RuntimeError("Python cannot inspect the configured HTTPS certificate on this system.")
+        raise RuntimeError(L.t("Python cannot inspect the configured HTTPS certificate on this system."))
     try:
         decoded = decoder(str(certificate))
     except (OSError, ssl.SSLError, ValueError) as error:
-        raise RuntimeError("The configured HTTPS certificate could not be inspected.") from error
+        raise RuntimeError(L.t("The configured HTTPS certificate could not be inspected.")) from error
 
     subject_alt_names = list(decoded.get("subjectAltName", ()))
     try:
@@ -709,7 +975,7 @@ def validate_certificate_host(certificate: Path, host: str) -> None:
             except ValueError:
                 continue
     if not matched:
-        raise RuntimeError(f"The configured HTTPS certificate is not valid for advertised host {host}.")
+        raise RuntimeError(L.format("The configured HTTPS certificate is not valid for advertised host %s.", host))
 
 
 def inspect_private_ca(settings: Dict[str, Any]) -> Dict[str, str] | None:
@@ -717,21 +983,21 @@ def inspect_private_ca(settings: Dict[str, Any]) -> Dict[str, str] | None:
     if not configured:
         return None
     if not has_tls(settings):
-        raise RuntimeError("A private certificate authority can be exported only for an HTTPS server.")
+        raise RuntimeError(L.t("A private certificate authority can be exported only for an HTTPS server."))
 
     host = advertised_host(settings).strip().strip("[]")
     if not host or host in {"0.0.0.0", "::"}:
-        raise RuntimeError("Set AdvertiseHost to the DNS name or IP address clients use before exporting a private authority.")
+        raise RuntimeError(L.t("Set AdvertiseHost to the DNS name or IP address clients use before exporting a private authority."))
 
     ca_path = Path(configured).expanduser()
     cert_path = Path(str(settings.get("CertFile", ""))).expanduser()
     if not ca_path.is_file():
-        raise RuntimeError("The configured private certificate authority file was not found.")
+        raise RuntimeError(L.t("The configured private certificate authority file was not found."))
     if not cert_path.is_file():
-        raise RuntimeError("The configured HTTPS certificate file was not found.")
+        raise RuntimeError(L.t("The configured HTTPS certificate file was not found."))
 
-    ca_pem = _single_certificate_pem(ca_path.read_bytes(), "private certificate authority")
-    leaf_pem = _first_certificate_pem(cert_path.read_bytes(), "HTTPS certificate file")
+    ca_pem = _single_certificate_pem(ca_path.read_bytes(), L.t("private certificate authority"))
+    leaf_pem = _first_certificate_pem(cert_path.read_bytes(), L.t("HTTPS certificate file"))
     openssl = find_openssl()
     with tempfile.TemporaryDirectory(prefix="clipman-ca-check-") as staging_text:
         staging = Path(staging_text)
@@ -742,19 +1008,19 @@ def inspect_private_ca(settings: Dict[str, Any]) -> Dict[str, str] | None:
 
         details = run_openssl(openssl, ["x509", "-in", str(staged_ca), "-noout", "-text"])
         if "CA:TRUE" not in details:
-            raise RuntimeError("The configured authority certificate is not marked as a certificate authority.")
+            raise RuntimeError(L.t("The configured authority certificate is not marked as a certificate authority."))
         if "X509v3 Key Usage" in details and "Certificate Sign" not in details:
-            raise RuntimeError("The configured authority certificate cannot sign certificates.")
+            raise RuntimeError(L.t("The configured authority certificate cannot sign certificates."))
 
         date_text = run_openssl(openssl, ["x509", "-in", str(staged_ca), "-noout", "-dates"])
         date_values = dict(line.split("=", 1) for line in date_text.splitlines() if "=" in line)
         if "notBefore" not in date_values or "notAfter" not in date_values:
-            raise RuntimeError("The configured authority certificate does not expose valid dates.")
+            raise RuntimeError(L.t("The configured authority certificate does not expose valid dates."))
         now = datetime.now(timezone.utc)
         if now < _openssl_certificate_time(date_values["notBefore"]):
-            raise RuntimeError("The configured authority certificate is not valid yet.")
+            raise RuntimeError(L.t("The configured authority certificate is not valid yet."))
         if now > _openssl_certificate_time(date_values["notAfter"]):
-            raise RuntimeError("The configured authority certificate has expired.")
+            raise RuntimeError(L.t("The configured authority certificate has expired."))
 
         run_openssl(openssl, ["verify", "-CAfile", str(staged_ca), str(staged_leaf)])
         validate_certificate_host(staged_leaf, host)
@@ -901,21 +1167,21 @@ def prompt_certificate_names(
 ) -> Tuple[List[str], List[str]]:
     selected_ips: List[str] = []
     if detected_ips:
-        write("Detected non-loopback IP addresses:")
+        write(L.t("Detected non-loopback IP addresses:"))
         for value in detected_ips:
             write(f"  {value}")
         while True:
-            answer = read("Include all detected addresses in the certificate? [Y/n] ").strip().lower()
+            answer = read(L.t("Include all detected addresses in the certificate? [Y/n] ")).strip().lower()
             if answer in {"", "y", "yes"}:
                 selected_ips.extend(detected_ips)
                 break
             if answer in {"n", "no"}:
                 break
-            write("Please answer yes or no.")
+            write(L.t("Please answer yes or no."))
     else:
-        write("No non-loopback IP addresses were detected. Localhost remains included automatically.")
+        write(L.t("No non-loopback IP addresses were detected. Localhost remains included automatically."))
 
-    raw_hosts = read("Additional hostnames, comma-separated (blank for none): ")
+    raw_hosts = read(L.t("Additional hostnames, comma-separated (blank for none): "))
     hosts = [value.strip() for value in raw_hosts.split(",") if value.strip()]
     return hosts, selected_ips
 
@@ -935,7 +1201,7 @@ def normalized_certificate_names(settings: Dict[str, Any], extra_hosts: List[str
             return
         except ValueError:
             if force_ip:
-                raise ValueError(f"Invalid certificate IP address: {clean}")
+                raise ValueError(L.format("Invalid certificate IP address: %s", clean))
         labels = clean.split(".")
         if len(clean) > 253 or any(
             not label
@@ -943,7 +1209,7 @@ def normalized_certificate_names(settings: Dict[str, Any], extra_hosts: List[str
             or not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?", label)
             for label in labels
         ):
-            raise ValueError(f"Invalid certificate DNS name: {clean}")
+            raise ValueError(L.format("Invalid certificate DNS name: %s", clean))
         lowered = clean.lower()
         if lowered not in dns_names:
             dns_names.append(lowered)
@@ -959,7 +1225,7 @@ def normalized_certificate_names(settings: Dict[str, Any], extra_hosts: List[str
     for address in extra_ips:
         add(address, True)
     if not dns_names and not ip_addresses:
-        raise ValueError("No usable DNS name or IP address was available for the server certificate.")
+        raise ValueError(L.t("No usable DNS name or IP address was available for the server certificate."))
     return dns_names, ip_addresses
 
 
@@ -1036,7 +1302,7 @@ def create_tls_certificate(
         run_openssl(openssl, ["verify", "-CAfile", str(staged_ca_cert), str(staged_server_cert)])
         details = run_openssl(openssl, ["x509", "-in", str(staged_server_cert), "-noout", "-text"])
         if "TLS Web Server Authentication" not in details or "CA:FALSE" not in details:
-            raise RuntimeError("The generated server certificate failed its usage checks.")
+            raise RuntimeError(L.t("The generated server certificate failed its usage checks."))
         staged_fullchain.write_bytes(staged_server_cert.read_bytes() + staged_ca_cert.read_bytes())
 
         for path in [staged_ca_key, staged_server_key]:
@@ -1106,15 +1372,15 @@ def share_certificate_authority(settings: Dict[str, Any], bind_override: str, mi
             configured = str(Path(cert_value).expanduser().parent / "clipvault-server-ca.crt")
     ca_path = Path(configured).expanduser()
     if not ca_path.is_file():
-        raise RuntimeError("The certificate authority was not found. Create the HTTPS certificate first.")
+        raise RuntimeError(L.t("The certificate authority was not found. Create the HTTPS certificate first."))
     certificate_data = ca_path.read_bytes()
     if b"BEGIN CERTIFICATE" not in certificate_data or b"PRIVATE KEY" in certificate_data:
-        raise RuntimeError("The configured authority file is not a public PEM certificate.")
+        raise RuntimeError(L.t("The configured authority file is not a public PEM certificate."))
 
     bind_host = (bind_override or str(settings.get("Host", ""))).strip() or "127.0.0.1"
     advertised = (str(settings.get("AdvertiseHost", "")).strip() or bind_host).strip()
     if advertised in {"0.0.0.0", "::"}:
-        raise RuntimeError("Set AdvertiseHost, or pass --share-host with an address the client can reach.")
+        raise RuntimeError(L.t("Set AdvertiseHost, or pass --share-host with an address the client can reach."))
     server = None
     last_error: Exception | None = None
     for _ in range(20):
@@ -1124,7 +1390,7 @@ def share_certificate_authority(settings: Dict[str, Any], bind_override: str, mi
         except OSError as error:
             last_error = error
     if server is None:
-        raise RuntimeError(f"Could not open a temporary certificate sharing port: {last_error}")
+        raise RuntimeError(L.format("Could not open a temporary certificate sharing port: %s", last_error))
 
     server.download_path = "/clipman-ca-" + secrets.token_urlsafe(18) + ".crt"  # type: ignore[attr-defined]
     server.certificate_data = certificate_data  # type: ignore[attr-defined]
@@ -1136,9 +1402,9 @@ def share_certificate_authority(settings: Dict[str, Any], bind_override: str, mi
         openssl,
         ["x509", "-in", str(ca_path), "-noout", "-fingerprint", "-sha256"],
     ).partition("=")[2]
-    print(f"Certificate URL: {url}", flush=True)
-    print(f"SHA-256 fingerprint: {fingerprint}", flush=True)
-    print(f"Sharing stops after the first download or {minutes} minute{'s' if minutes != 1 else ''}.", flush=True)
+    print(L.format("Certificate URL: %s", url), flush=True)
+    print(L.format("SHA-256 fingerprint: %s", fingerprint), flush=True)
+    print(L.format("Sharing stops after the first download or %d minute%s.", minutes, "" if minutes == 1 else "s"), flush=True)
     logging.info("Certificate authority sharing started on %s for at most %s minutes.", url, minutes)
     deadline = time.monotonic() + minutes * 60
     try:
@@ -1150,9 +1416,9 @@ def share_certificate_authority(settings: Dict[str, Any], bind_override: str, mi
             server.handle_request()
     finally:
         server.server_close()
-    reason = "download completed" if server.downloaded.is_set() else "time limit reached"  # type: ignore[attr-defined]
+    reason = L.t("download completed") if server.downloaded.is_set() else L.t("time limit reached")  # type: ignore[attr-defined]
     logging.info("Certificate authority sharing stopped: %s.", reason)
-    print(f"Certificate sharing stopped: {reason}.", flush=True)
+    print(L.format("Certificate sharing stopped: %s.", reason), flush=True)
     return 0
 
 
@@ -1221,11 +1487,11 @@ def validate_web_client(settings: Dict[str, Any]) -> str:
     address = validate_advertise_url(client_server_address(settings))
     proxies = settings.get("WebProxyAddresses", [])
     if not isinstance(proxies, list):
-        raise ValueError("WebProxyAddresses must be a list of explicit proxy IP addresses.")
+        raise ValueError(L.t("WebProxyAddresses must be a list of explicit proxy IP addresses."))
     for proxy in proxies:
         ipaddress.ip_address(proxy)
     if not has_tls(settings) and not proxies:
-        raise ValueError("Browser access requires direct HTTPS or explicitly trusted HTTPS proxy IP addresses.")
+        raise ValueError(L.t("Browser access requires direct HTTPS or explicitly trusted HTTPS proxy IP addresses."))
     for name in WEB_ASSETS:
         source, _ = open_web_asset(name)
         source.close()
@@ -1238,24 +1504,24 @@ def write_connection_info(config_path: Path, settings: Dict[str, Any]) -> Path:
     authority = inspect_private_ca(settings)
     address, _host, port = client_connection_endpoint(settings)
     lines = [
-        "Paxclip Server connection details",
+        L.t("Paxclip Server connection details"),
         "",
-        f"Server address: {address}",
-        f"Port: {port}",
-        f"Token: {settings['AuthToken']}",
+        L.format("Server address: %s", address),
+        L.format("Port: %s", port),
+        L.format("Token: %s", settings['AuthToken']),
     ]
     if authority is not None:
         lines.extend([
             "",
-            f"Private CA host: {authority['host']}",
-            f"Private CA subject: {authority['subject']}",
-            f"Private CA expires: {authority['expires']}",
-            f"Private CA SHA-256 fingerprint: {authority['fingerprint']}",
+            L.format("Private CA host: %s", authority['host']),
+            L.format("Private CA subject: %s", authority['subject']),
+            L.format("Private CA expires: %s", authority['expires']),
+            L.format("Private CA SHA-256 fingerprint: %s", authority['fingerprint']),
         ])
     lines.extend([
         "",
-        "Keep this file private. After every Paxclip client has been configured,",
-        "delete this file or move the details to your password manager.",
+        L.t("Keep this file private. After every Paxclip client has been configured,"),
+        L.t("delete this file or move the details to your password manager."),
     ])
     tmp = target.with_suffix(target.suffix + ".tmp")
     tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -1974,18 +2240,18 @@ def list_database_infos(settings: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 def format_age(timestamp_ms: int) -> str:
     if timestamp_ms <= 0:
-        return "unknown"
+        return L.t("unknown")
     seconds = max(0, int(time.time() - (timestamp_ms / 1000)))
     if seconds < 60:
-        return f"{seconds}s ago"
+        return L.format("%ds ago", seconds)
     minutes = seconds // 60
     if minutes < 60:
-        return f"{minutes}m ago"
+        return L.format("%dm ago", minutes)
     hours = minutes // 60
     if hours < 48:
-        return f"{hours}h ago"
+        return L.format("%dh ago", hours)
     days = hours // 24
-    return f"{days}d ago"
+    return L.format("%dd ago", days)
 
 
 def print_database_list(settings: Dict[str, Any], as_json: bool) -> None:
@@ -1994,20 +2260,19 @@ def print_database_list(settings: Dict[str, Any], as_json: bool) -> None:
         print(json.dumps({"Databases": items}, indent=2, sort_keys=True))
         return
     if not items:
-        print("No Paxclip Server database buckets found.")
+        print(L.t("No Paxclip Server database buckets found."))
         return
-    print("Database buckets:")
+    print(L.t("Database buckets:"))
     for item in items:
         database_id = str(item["DatabaseId"])
         display_id = database_id[:12] + "..." if len(database_id) > 15 else database_id
-        print(
-            f"{display_id}  size={item['Length']} bytes  "
-            f"last_seen={format_age(int(item['LastSeenUnixMs']))}  "
-            f"last_written={format_age(int(item['LastWrittenUnixMs']))}  "
-            f"backups={item['BackupCount']}"
-        )
+        print(L.format(
+            "%s  size=%d bytes  last_seen=%s  last_written=%s  backups=%d",
+            display_id, item['Length'], format_age(int(item['LastSeenUnixMs'])),
+            format_age(int(item['LastWrittenUnixMs'])), item['BackupCount']
+        ))
     print()
-    print("Use --list-databases-json for full IDs and exact timestamps.")
+    print(L.t("Use --list-databases-json for full IDs and exact timestamps."))
 
 
 def matching_stale_databases(settings: Dict[str, Any], older_than_days: int) -> List[Dict[str, Any]]:
@@ -2018,7 +2283,7 @@ def matching_stale_databases(settings: Dict[str, Any], older_than_days: int) -> 
 def move_database_bucket_to_deleted(settings: Dict[str, Any], database_id: str) -> Path:
     source = database_bucket_path(settings, database_id)
     if not source.exists() or not source.is_dir():
-        raise SystemExit(f"Database bucket not found: {database_id}")
+        raise SystemExit(L.format("Database bucket not found: %s", database_id))
     target_root = deleted_database_root(settings)
     make_private_dir(target_root)
     stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime())
@@ -2049,39 +2314,40 @@ def ensure_database_is_not_recent(settings: Dict[str, Any], database_id: str, fo
         return
     age_ms = now_ms() - last_activity
     if age_ms < 24 * 60 * 60 * 1000:
-        raise SystemExit(
-            f"Refusing to move recently active database bucket {database_id}. "
-            f"Last activity was {format_age(last_activity)}. "
-            "Wait 24 hours or add --force-recent if you are certain this is the right bucket."
-        )
+        raise SystemExit(L.format(
+            "Refusing to move recently active database bucket %s. "
+            "Last activity was %s. "
+            "Wait 24 hours or add --force-recent if you are certain this is the right bucket.",
+            database_id, format_age(last_activity)
+        ))
 
 
 def delete_database_bucket(settings: Dict[str, Any], database_id: str, confirm: bool, force_recent: bool) -> int:
     if not confirm:
-        raise SystemExit("Refusing to move a database bucket without --confirm. This is intentionally not automatic.")
+        raise SystemExit(L.t("Refusing to move a database bucket without --confirm. This is intentionally not automatic."))
     ensure_database_is_not_recent(settings, database_id, force_recent)
     target = move_database_bucket_to_deleted(settings, database_id)
-    print(f"Moved database bucket to {target}")
+    print(L.format("Moved database bucket to %s", target))
     return 0
 
 
 def prune_database_buckets(settings: Dict[str, Any], older_than_days: int, confirm: bool) -> int:
     if older_than_days <= 0:
-        raise SystemExit("--prune-databases-days must be greater than zero.")
+        raise SystemExit(L.t("--prune-databases-days must be greater than zero."))
     matches = matching_stale_databases(settings, older_than_days)
     if not matches:
-        print(f"No database buckets older than {older_than_days} days.")
+        print(L.format("No database buckets older than %d days.", older_than_days))
         return 0
     if not confirm:
-        print(f"Database buckets older than {older_than_days} days that would be moved:")
+        print(L.format("Database buckets older than %d days that would be moved:", older_than_days))
         for item in matches:
-            print(f"  {item['DatabaseId']}  size={item['Length']} bytes  last_activity={format_age(int(item['LastActivityUnixMs']))}")
+            print(L.format("  %s  size=%d bytes  last_activity=%s", item['DatabaseId'], item['Length'], format_age(int(item['LastActivityUnixMs']))))
         print()
-        print("Nothing was changed. Add --confirm to move these buckets to DeletedDatabases.")
+        print(L.t("Nothing was changed. Add --confirm to move these buckets to DeletedDatabases."))
         return 0
     for item in matches:
         target = move_database_bucket_to_deleted(settings, str(item["DatabaseId"]))
-        print(f"Moved {item['DatabaseId']} to {target}")
+        print(L.format("Moved %s to %s", item['DatabaseId'], target))
     return 0
 
 
@@ -2121,28 +2387,30 @@ def start_database_prune_thread(settings: Dict[str, Any]) -> None:
     Thread(target=worker, daemon=True).start()
 
 
-def setup_page_html(code: str, state: Dict[str, Any], user_agent: str) -> bytes:
+def setup_page_html(code: str, state: Dict[str, Any], user_agent: str, accept_language: str = "") -> bytes:
+    language = L.resolve_accept_language(accept_language)
     agent = user_agent.lower()
     if "iphone" in agent or "ipad" in agent:
-        suggestion = "On this iPhone or iPad, download the connection file and choose Paxclip when iOS asks how to open it."
+        suggestion = L.t("On this iPhone or iPad, download the connection file and choose Paxclip when iOS asks how to open it.", language)
     elif "android" in agent:
-        suggestion = "On this Android device, download the connection file and open it with Paxclip."
+        suggestion = L.t("On this Android device, download the connection file and open it with Paxclip.", language)
     elif "macintosh" in agent or "mac os" in agent:
-        suggestion = "On this Mac, download the connection file, then import it from Paxclip Settings."
+        suggestion = L.t("On this Mac, download the connection file, then import it from Paxclip Settings.", language)
     elif "windows" in agent:
-        suggestion = "On this Windows computer, download the connection file, then import it from Paxclip Preferences."
+        suggestion = L.t("On this Windows computer, download the connection file, then import it from Paxclip Preferences.", language)
     elif "linux" in agent:
-        suggestion = "On this Linux computer, download the connection file, then import it from Paxclip Settings."
+        suggestion = L.t("On this Linux computer, download the connection file, then import it from Paxclip Settings.", language)
     else:
-        suggestion = "Download the connection file on the device where you want to configure Paxclip."
+        suggestion = L.t("Download the connection file on the device where you want to configure Paxclip.", language)
     expires = datetime.fromtimestamp(int(state["expires_unix_ms"]) / 1000, tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     download_path = "/setup/" + code + "/connection.clpconf"
+    title = html.escape(L.t("Connect Paxclip to this server", language))
     document = f"""<!doctype html>
-<html lang="en">
+<html lang="{language}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Connect Paxclip to this server</title>
+  <title>{title}</title>
   <style>
     body {{ margin: 0; font: 1rem/1.55 system-ui, sans-serif; color: #181818; background: #fff; }}
     main {{ max-width: 44rem; margin: 0 auto; padding: 1.25rem; }}
@@ -2154,25 +2422,25 @@ def setup_page_html(code: str, state: Dict[str, Any], user_agent: str) -> bytes:
 </head>
 <body>
 <main>
-  <h1>Connect Paxclip to this server</h1>
+  <h1>{title}</h1>
   <p>{html.escape(suggestion)}</p>
-  <p><a class="download" href="{html.escape(download_path, quote=True)}" download>Download Paxclip server connection</a></p>
-  <p class="notice"><strong>Keep the downloaded file private.</strong> It contains the server token. It does not contain your clipboard history password.</p>
-  <p>This temporary page expires at {html.escape(expires)} or after {int(state['remaining_downloads'])} more connection-file downloads.</p>
-  <h2>Finish setup in Paxclip</h2>
+  <p><a class="download" href="{html.escape(download_path, quote=True)}" download>{html.escape(L.t("Download Paxclip server connection", language))}</a></p>
+  <p class="notice"><strong>{html.escape(L.t("Keep the downloaded file private.", language))}</strong> {html.escape(L.t("It contains the server token. It does not contain your clipboard history password.", language))}</p>
+  <p>{html.escape(L.format("This temporary page expires at %s or after %d more connection-file downloads.", expires, int(state['remaining_downloads']), language=language))}</p>
+  <h2>{html.escape(L.t("Finish setup in Paxclip", language))}</h2>
   <ol>
-    <li>Open the downloaded <code>.clpconf</code> file with Paxclip, or use <strong>Import server connection file</strong> in Paxclip Settings or Preferences.</li>
-    <li>Review the server address.</li>
-    <li>Enter your history password. The server never receives or stores it.</li>
-    <li>Save the settings and confirm that history loads.</li>
-    <li>Delete the downloaded connection file when setup is complete.</li>
+    <li>{L.t("Open the downloaded <code>.clpconf</code> file with Paxclip, or use <strong>Import server connection file</strong> in Paxclip Settings or Preferences.", language)}</li>
+    <li>{html.escape(L.t("Review the server address.", language))}</li>
+    <li>{html.escape(L.t("Enter your history password. The server never receives or stores it.", language))}</li>
+    <li>{html.escape(L.t("Save the settings and confirm that history loads.", language))}</li>
+    <li>{html.escape(L.t("Delete the downloaded connection file when setup is complete.", language))}</li>
   </ol>
-  <h2>Get Paxclip</h2>
+  <h2>{html.escape(L.t("Get Paxclip", language))}</h2>
   <ul>
-    <li><a href="https://github.com/OnjLouis/Clipman/releases/latest">Windows, macOS, Linux and Android downloads</a></li>
-    <li><a href="https://apps.apple.com/app/clipman/id6793250105">Paxclip for iPhone and iPad on the App Store</a></li>
+    <li><a href="https://github.com/OnjLouis/Clipman/releases/latest">{html.escape(L.t("Windows, macOS, Linux and Android downloads", language))}</a></li>
+    <li><a href="https://apps.apple.com/app/clipman/id6793250105">{html.escape(L.t("Paxclip for iPhone and iPad on the App Store", language))}</a></li>
   </ul>
-  <p>This page does not inspect your device, load external resources or send analytics. Its platform suggestion uses only the browser identification sent with this request.</p>
+  <p>{html.escape(L.t("This page does not inspect your device, load external resources or send analytics. Its platform suggestion uses only the browser identification sent with this request.", language))}</p>
 </main>
 </body>
 </html>
@@ -2403,7 +2671,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 'attachment; filename="clipvault-server-connection.clpconf"',
             )
             return
-        self.send_setup_response(200, setup_page_html(code, state, self.headers.get("User-Agent", "")), "text/html; charset=utf-8")
+        self.send_setup_response(200, setup_page_html(code, state, self.headers.get("User-Agent", ""), self.headers.get("Accept-Language", "")), "text/html; charset=utf-8")
 
     def send_setup_response(self, status_code: int, data: bytes, content_type: str, disposition: str = "") -> None:
         self.send_response(status_code)
@@ -3155,46 +3423,46 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run a Paxclip history server.")
-    parser.add_argument("--version", action="store_true", help="Print the Paxclip Server version and exit.")
-    parser.add_argument("--config", default=str(Path.cwd() / "Settings" / DEFAULT_CONFIG), help="Path to server settings JSON.")
-    parser.add_argument("--host", help="Override listen host for this run and save it.")
-    parser.add_argument("--advertise-host", help="Override the host written to connection details for this run and save it.")
-    parser.add_argument("--advertise-url", help="Public HTTPS root written to connection files behind a reverse proxy; may include a nonstandard port. Saves AdvertiseUrl.")
-    parser.add_argument("--port", type=int, help="Override listen port for this run and save it.")
-    parser.add_argument("--suggest-port", action="store_true", help="Print an available persistent server port and exit.")
-    parser.add_argument("--database", help="Override database path and save it.")
-    parser.add_argument("--log", help="Override log path and save it.")
-    parser.add_argument("--cert-file", help="TLS certificate PEM file for direct HTTPS and save it.")
-    parser.add_argument("--key-file", help="TLS private key PEM file for direct HTTPS and save it.")
-    parser.add_argument("--create-tls-certificate", action="store_true", help="Create or renew a private-CA HTTPS certificate, update settings, and exit.")
-    parser.add_argument("--list-certificate-ips", action="store_true", help="Print detected non-loopback IP addresses suitable for a generated HTTPS certificate and exit.")
-    parser.add_argument("--cert-host", action="append", default=[], help="Add a DNS name to a generated HTTPS certificate. May be repeated.")
-    parser.add_argument("--cert-ip", action="append", default=[], help="Add an IP address to a generated HTTPS certificate. May be repeated.")
-    parser.add_argument("--new-ca", action="store_true", help="Replace the private certificate authority when generating HTTPS. Existing clients must trust the new authority.")
-    parser.add_argument("--show-ca-fingerprint", action="store_true", help="Print the configured private authority SHA-256 fingerprint and exit.")
-    parser.add_argument("--share-ca", action="store_true", help="Temporarily share only the public certificate authority over HTTP and exit after one download or the time limit.")
-    parser.add_argument("--share-minutes", type=int, default=10, help="Minutes to share the public authority with --share-ca (1 to 60; default 10).")
-    parser.add_argument("--share-host", help="Override the listen host used by --share-ca.")
-    parser.add_argument("--allow-insecure-remote", action="store_true", help="Allow non-local HTTP listeners without TLS. Use only behind a VPN, firewall, or reverse proxy.")
-    parser.add_argument("--show-token", action="store_true", help="Print the bearer token and exit.")
-    parser.add_argument("--write-connection-info", action="store_true", help="Write importable and plain text server connection files beside the settings file.")
-    parser.add_argument("--create-setup-link", action="store_true", help="Create a temporary browser setup link and exit.")
-    parser.add_argument("--revoke-setup-link", action="store_true", help="Revoke the current temporary browser setup link and exit.")
-    parser.add_argument("--setup-minutes", type=int, default=SETUP_DEFAULT_MINUTES, help=f"Lifetime for --create-setup-link (1 to {SETUP_MAX_MINUTES}; default {SETUP_DEFAULT_MINUTES}).")
-    parser.add_argument("--setup-downloads", type=int, default=SETUP_DEFAULT_DOWNLOADS, help=f"Connection-file download limit for --create-setup-link (1 to {SETUP_MAX_DOWNLOADS}; default {SETUP_DEFAULT_DOWNLOADS}).")
-    parser.add_argument("--setup-base-url", help="Public HTTP or HTTPS root used when creating a setup link; public addresses require HTTPS. Saves SetupBaseUrl.")
+    parser = argparse.ArgumentParser(description=L.t("Run a Paxclip history server."))
+    parser.add_argument("--version", action="store_true", help=L.t("Print the Paxclip Server version and exit."))
+    parser.add_argument("--config", default=str(Path.cwd() / "Settings" / DEFAULT_CONFIG), help=L.t("Path to server settings JSON."))
+    parser.add_argument("--host", help=L.t("Override listen host for this run and save it."))
+    parser.add_argument("--advertise-host", help=L.t("Override the host written to connection details for this run and save it."))
+    parser.add_argument("--advertise-url", help=L.t("Public HTTPS root written to connection files behind a reverse proxy; may include a nonstandard port. Saves AdvertiseUrl."))
+    parser.add_argument("--port", type=int, help=L.t("Override listen port for this run and save it."))
+    parser.add_argument("--suggest-port", action="store_true", help=L.t("Print an available persistent server port and exit."))
+    parser.add_argument("--database", help=L.t("Override database path and save it."))
+    parser.add_argument("--log", help=L.t("Override log path and save it."))
+    parser.add_argument("--cert-file", help=L.t("TLS certificate PEM file for direct HTTPS and save it."))
+    parser.add_argument("--key-file", help=L.t("TLS private key PEM file for direct HTTPS and save it."))
+    parser.add_argument("--create-tls-certificate", action="store_true", help=L.t("Create or renew a private-CA HTTPS certificate, update settings, and exit."))
+    parser.add_argument("--list-certificate-ips", action="store_true", help=L.t("Print detected non-loopback IP addresses suitable for a generated HTTPS certificate and exit."))
+    parser.add_argument("--cert-host", action="append", default=[], help=L.t("Add a DNS name to a generated HTTPS certificate. May be repeated."))
+    parser.add_argument("--cert-ip", action="append", default=[], help=L.t("Add an IP address to a generated HTTPS certificate. May be repeated."))
+    parser.add_argument("--new-ca", action="store_true", help=L.t("Replace the private certificate authority when generating HTTPS. Existing clients must trust the new authority."))
+    parser.add_argument("--show-ca-fingerprint", action="store_true", help=L.t("Print the configured private authority SHA-256 fingerprint and exit."))
+    parser.add_argument("--share-ca", action="store_true", help=L.t("Temporarily share only the public certificate authority over HTTP and exit after one download or the time limit."))
+    parser.add_argument("--share-minutes", type=int, default=10, help=L.t("Minutes to share the public authority with --share-ca (1 to 60; default 10)."))
+    parser.add_argument("--share-host", help=L.t("Override the listen host used by --share-ca."))
+    parser.add_argument("--allow-insecure-remote", action="store_true", help=L.t("Allow non-local HTTP listeners without TLS. Use only behind a VPN, firewall, or reverse proxy."))
+    parser.add_argument("--show-token", action="store_true", help=L.t("Print the bearer token and exit."))
+    parser.add_argument("--write-connection-info", action="store_true", help=L.t("Write importable and plain text server connection files beside the settings file."))
+    parser.add_argument("--create-setup-link", action="store_true", help=L.t("Create a temporary browser setup link and exit."))
+    parser.add_argument("--revoke-setup-link", action="store_true", help=L.t("Revoke the current temporary browser setup link and exit."))
+    parser.add_argument("--setup-minutes", type=int, default=SETUP_DEFAULT_MINUTES, help=L.format("Lifetime for --create-setup-link (1 to %d; default %d).", SETUP_MAX_MINUTES, SETUP_DEFAULT_MINUTES))
+    parser.add_argument("--setup-downloads", type=int, default=SETUP_DEFAULT_DOWNLOADS, help=L.format("Connection-file download limit for --create-setup-link (1 to %d; default %d).", SETUP_MAX_DOWNLOADS, SETUP_DEFAULT_DOWNLOADS))
+    parser.add_argument("--setup-base-url", help=L.t("Public HTTP or HTTPS root used when creating a setup link; public addresses require HTTPS. Saves SetupBaseUrl."))
     web_mode = parser.add_mutually_exclusive_group()
-    web_mode.add_argument("--enable-web-client", action="store_true", help="Enable the HTTPS browser client, save settings and exit; restart the server afterwards.")
-    web_mode.add_argument("--disable-web-client", action="store_true", help="Disable the browser client, save settings and exit; restart the server afterwards.")
-    parser.add_argument("--show-web-url", action="store_true", help="Print the enabled HTTPS browser URL and exit; never prints credentials.")
-    parser.add_argument("--web-proxy-address", action="append", default=None, help="Explicit IP of a trusted HTTPS reverse proxy; may be repeated. Proxy must replace Host and X-Forwarded-Proto.")
-    parser.add_argument("--list-databases", action="store_true", help="List database buckets known to this server and exit.")
-    parser.add_argument("--list-databases-json", action="store_true", help="List database buckets as JSON and exit.")
-    parser.add_argument("--delete-database", help="Move one database bucket to DeletedDatabases. Requires --confirm and refuses buckets touched in the last 24 hours unless --force-recent is also passed.")
-    parser.add_argument("--prune-databases-days", type=int, help="List database buckets whose last activity is older than this many days. Add --confirm to move them to DeletedDatabases.")
-    parser.add_argument("--confirm", action="store_true", help="Confirm a database maintenance action that moves buckets to DeletedDatabases.")
-    parser.add_argument("--force-recent", action="store_true", help="Allow --delete-database to move a bucket touched in the last 24 hours. Use only after checking --list-databases-json.")
+    web_mode.add_argument("--enable-web-client", action="store_true", help=L.t("Enable the HTTPS browser client, save settings and exit; restart the server afterwards."))
+    web_mode.add_argument("--disable-web-client", action="store_true", help=L.t("Disable the browser client, save settings and exit; restart the server afterwards."))
+    parser.add_argument("--show-web-url", action="store_true", help=L.t("Print the enabled HTTPS browser URL and exit; never prints credentials."))
+    parser.add_argument("--web-proxy-address", action="append", default=None, help=L.t("Explicit IP of a trusted HTTPS reverse proxy; may be repeated. Proxy must replace Host and X-Forwarded-Proto."))
+    parser.add_argument("--list-databases", action="store_true", help=L.t("List database buckets known to this server and exit."))
+    parser.add_argument("--list-databases-json", action="store_true", help=L.t("List database buckets as JSON and exit."))
+    parser.add_argument("--delete-database", help=L.t("Move one database bucket to DeletedDatabases. Requires --confirm and refuses buckets touched in the last 24 hours unless --force-recent is also passed."))
+    parser.add_argument("--prune-databases-days", type=int, help=L.t("List database buckets whose last activity is older than this many days. Add --confirm to move them to DeletedDatabases."))
+    parser.add_argument("--confirm", action="store_true", help=L.t("Confirm a database maintenance action that moves buckets to DeletedDatabases."))
+    parser.add_argument("--force-recent", action="store_true", help=L.t("Allow --delete-database to move a bucket touched in the last 24 hours. Use only after checking --list-databases-json."))
     return parser.parse_args()
 
 
@@ -3250,17 +3518,17 @@ def run_server(
     logging.info("Data root: %s", database_root(settings))
     start_backup_prune_thread(settings, server)
     start_database_prune_thread(settings)
-    print(f"Paxclip Server {APP_VERSION} listening on {listen_prefix(settings)}")
-    print("Use --show-token to print the bearer token for client setup.")
+    print(L.format("Paxclip Server %s listening on %s", APP_VERSION, listen_prefix(settings)))
+    print(L.t("Use --show-token to print the bearer token for client setup."))
     if connection_info:
-        print(f"Connection details written to {connection_info}")
+        print(L.format("Connection details written to %s", connection_info))
     if connection_config:
-        print(f"Importable connection file written to {connection_config}")
+        print(L.format("Importable connection file written to %s", connection_config))
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print()
-        print("Paxclip Server stopping.")
+        print(L.t("Paxclip Server stopping."))
         stop_reason = "keyboard interrupt"
         logging.info("Paxclip Server stopped by keyboard interrupt.")
     finally:
@@ -3282,7 +3550,7 @@ def main() -> int:
             print(address)
         return 0
     if args.port is not None and not 1 <= args.port <= 65535:
-        print("The listening port must be between 1 and 65535.", file=sys.stderr)
+        print(L.t("The listening port must be between 1 and 65535."), file=sys.stderr)
         return 2
     config_path = Path(args.config).expanduser().resolve()
     settings, settings_created = load_settings(config_path)
@@ -3297,7 +3565,7 @@ def main() -> int:
         try:
             validated_url = validate_advertise_url(str(settings["AdvertiseUrl"]))
         except ValueError as error:
-            print(f"Invalid AdvertiseUrl: {error}", file=sys.stderr)
+            print(L.format("Invalid AdvertiseUrl: %s", error), file=sys.stderr)
             return 2
         if args.advertise_url:
             settings["AdvertiseUrl"] = validated_url
@@ -3317,14 +3585,14 @@ def main() -> int:
         try:
             settings["WebProxyAddresses"] = [str(ipaddress.ip_address(value)) for value in args.web_proxy_address]
         except ValueError:
-            print("Each --web-proxy-address must be an explicit IP address.", file=sys.stderr)
+            print(L.t("Each --web-proxy-address must be an explicit IP address."), file=sys.stderr)
             return 2
     if args.enable_web_client:
         settings["WebClientEnabled"] = True
         try:
             validate_web_client(settings)
         except ValueError as error:
-            print(f"Could not enable browser access: {error}", file=sys.stderr)
+            print(L.format("Could not enable browser access: %s", error), file=sys.stderr)
             return 2
     if args.disable_web_client:
         settings["WebClientEnabled"] = False
@@ -3332,29 +3600,32 @@ def main() -> int:
         try:
             settings["SetupBaseUrl"] = setup_base_url(settings, args.setup_base_url)
         except ValueError as error:
-            print(f"Could not save SetupBaseUrl: {error}", file=sys.stderr)
+            print(L.format("Could not save SetupBaseUrl: %s", error), file=sys.stderr)
             return 2
     if settings != settings_before_overrides:
         save_settings(config_path, settings)
     if args.enable_web_client or args.disable_web_client:
-        print("Browser access " + ("enabled: " + client_server_address(settings) + "/web/" if args.enable_web_client else "disabled."))
-        print("Restart Paxclip Server to apply this setting. History and tokens are unchanged.")
+        if args.enable_web_client:
+            print(L.format("Browser access enabled: %s/web/", client_server_address(settings)))
+        else:
+            print(L.t("Browser access disabled."))
+        print(L.t("Restart Paxclip Server to apply this setting. History and tokens are unchanged."))
         return 0
     if args.show_web_url:
         if settings.get("WebClientEnabled") is not True:
-            print("Browser access is disabled.", file=sys.stderr)
+            print(L.t("Browser access is disabled."), file=sys.stderr)
             return 2
         try:
-            print("Browser URL: " + validate_web_client(settings) + "/web/")
+            print(L.format("Browser URL: %s/web/", validate_web_client(settings)))
         except ValueError as error:
-            print(f"Browser access is unavailable: {error}", file=sys.stderr)
+            print(L.format("Browser access is unavailable: %s", error), file=sys.stderr)
             return 2
         return 0
     try:
         connection_info = maybe_write_connection_info(config_path, settings, settings_created, args.write_connection_info)
         connection_config = maybe_write_connection_config(config_path, settings, settings_created, args.write_connection_info)
     except RuntimeError as error:
-        print(f"Could not write the Paxclip Server connection files: {error}", file=sys.stderr)
+        print(L.format("Could not write the Paxclip Server connection files: %s", error), file=sys.stderr)
         return 1
     configure_logging(settings)
 
@@ -3368,17 +3639,17 @@ def main() -> int:
                 args.setup_base_url or "",
             )
         except (OSError, RuntimeError, ValueError) as error:
-            print(f"Could not create the temporary setup link: {error}", file=sys.stderr)
+            print(L.format("Could not create the temporary setup link: %s", error), file=sys.stderr)
             return 1
         expires = datetime.fromtimestamp(int(state["expires_unix_ms"]) / 1000, tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-        print(f"Setup URL: {url}")
-        print(f"Expires: {expires}")
-        print(f"Connection-file downloads: {state['remaining_downloads']}")
-        print("Revoke early with --revoke-setup-link.")
+        print(L.format("Setup URL: %s", url))
+        print(L.format("Expires: %s", expires))
+        print(L.format("Connection-file downloads: %d", state['remaining_downloads']))
+        print(L.t("Revoke early with --revoke-setup-link."))
         return 0
     if args.revoke_setup_link:
         removed = revoke_setup_link(config_path)
-        print("Temporary setup link revoked." if removed else "No temporary setup link is active.")
+        print(L.t("Temporary setup link revoked.") if removed else L.t("No temporary setup link is active."))
         return 0
 
     if args.create_tls_certificate:
@@ -3388,38 +3659,38 @@ def main() -> int:
             try:
                 certificate_hosts, certificate_ips = prompt_certificate_names(discover_certificate_ip_addresses())
             except (EOFError, KeyboardInterrupt):
-                print("Certificate creation cancelled.", file=sys.stderr)
+                print(L.t("Certificate creation cancelled."), file=sys.stderr)
                 return 130
         try:
             result = create_tls_certificate(config_path, settings, certificate_hosts, certificate_ips, args.new_ca)
         except (OSError, RuntimeError, ValueError) as error:
-            print(f"Could not create the HTTPS certificate: {error}", file=sys.stderr)
+            print(L.format("Could not create the HTTPS certificate: %s", error), file=sys.stderr)
             return 1
-        print(f"Certificate authority: {result['authority']}")
-        print(f"Server certificate: {result['certificate']}")
-        print(f"Server certificate expires: {result['expires']}")
-        print(f"Authority SHA-256 fingerprint: {result['fingerprint']}")
-        print("Import the refreshed .clpconf file in current Paxclip clients, then restart Paxclip Server.")
-        print("Older clients may still require the public authority to be installed in the operating system trust store.")
+        print(L.format("Certificate authority: %s", result['authority']))
+        print(L.format("Server certificate: %s", result['certificate']))
+        print(L.format("Server certificate expires: %s", result['expires']))
+        print(L.format("Authority SHA-256 fingerprint: %s", result['fingerprint']))
+        print(L.t("Import the refreshed .clpconf file in current Paxclip clients, then restart Paxclip Server."))
+        print(L.t("Older clients may still require the public authority to be installed in the operating system trust store."))
         return 0
     if args.show_ca_fingerprint:
         try:
             authority = inspect_private_ca(settings)
         except RuntimeError as error:
-            print(f"Could not inspect the private certificate authority: {error}", file=sys.stderr)
+            print(L.format("Could not inspect the private certificate authority: %s", error), file=sys.stderr)
             return 1
         if authority is None:
-            print("No private certificate authority is configured.", file=sys.stderr)
+            print(L.t("No private certificate authority is configured."), file=sys.stderr)
             return 1
         print(authority["fingerprint"])
         return 0
     if args.share_ca:
         if args.share_minutes < 1 or args.share_minutes > 60:
-            raise SystemExit("--share-minutes must be between 1 and 60.")
+            raise SystemExit(L.t("--share-minutes must be between 1 and 60."))
         try:
             return share_certificate_authority(settings, args.share_host or "", args.share_minutes)
         except (OSError, RuntimeError, ValueError) as error:
-            print(f"Could not share the certificate authority: {error}", file=sys.stderr)
+            print(L.format("Could not share the certificate authority: %s", error), file=sys.stderr)
             return 1
     if args.show_token:
         print(settings["AuthToken"])

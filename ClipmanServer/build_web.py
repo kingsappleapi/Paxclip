@@ -34,8 +34,8 @@ def main():
         parser.error('Upgrade Go: the browser release requires fixed security vulnerabilities.')
     output.mkdir(parents=True, exist_ok=True)
     ui = root / 'ClipmanCli' / 'cmd' / 'clipman-web-preview' / 'ui'
-    for name in ['index.html', 'app.js', 'pagination.js', 'links.js', 'purify.min.js',
-                 'rich.js', 'worker.js', 'style.css', 'DOMPurify-LICENSE.txt']:
+    for name in ['index.html', 'app.js', 'localizations.js', 'localization.js', 'pagination.js', 'links.js',
+                 'purify.min.js', 'rich.js', 'worker.js', 'style.css', 'DOMPurify-LICENSE.txt']:
         shutil.copy2(ui / name, output / name)
     goroot = subprocess.check_output([args.go, 'env', 'GOROOT'], text=True).strip()
     shutil.copy2(Path(goroot) / 'lib' / 'wasm' / 'wasm_exec.js', output / 'wasm_exec.js')

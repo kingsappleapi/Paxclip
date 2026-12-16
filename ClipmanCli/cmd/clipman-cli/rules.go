@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	loc "github.com/OnjLouis/Clipman/ClipmanCli/internal/localization"
 	"os"
 	"path/filepath"
 	"sort"
@@ -198,7 +199,7 @@ func absorbWriteThrough(ctx *appContext, err error) error {
 	sort.Strings(keys)
 	if !ctx.globals.quiet {
 		for _, key := range keys {
-			fmt.Fprintf(os.Stderr, "Added entry could not reach channel %s yet; will retry on next sync.\n", key)
+			fmt.Fprintf(os.Stderr, loc.T("Added entry could not reach channel %s yet; will retry on next sync.\n"), key)
 		}
 	}
 	if !pending.Committed {
@@ -255,7 +256,7 @@ func retryPendingWrites(ctx *appContext) {
 			continue
 		}
 		if !ctx.globals.quiet {
-			fmt.Fprintf(os.Stderr, "Delivered %d pending entr%s to channel %s.\n", len(entries), pluralIES(len(entries)), target)
+			fmt.Fprintf(os.Stderr, loc.T("Delivered %d pending entr%s to channel %s.\n"), len(entries), pluralIES(len(entries)), target)
 		}
 	}
 	_ = savePendingWrites(ctx.configPath, remaining)
@@ -285,7 +286,7 @@ func retryToCore(ctx *appContext, entries []model.Entry) []model.Entry {
 	}
 	cacheRulesFromView(ctx, view)
 	if !ctx.globals.quiet {
-		fmt.Fprintf(os.Stderr, "Delivered %d pending entr%s to core.\n", len(entries), pluralIES(len(entries)))
+		fmt.Fprintf(os.Stderr, loc.T("Delivered %d pending entr%s to core.\n"), len(entries), pluralIES(len(entries)))
 	}
 	return nil
 }
@@ -304,7 +305,7 @@ func pluralIES(n int) string {
 func writeThroughToChannel(ctx *appContext, key string, entries []model.Entry) error {
 	databaseID := identity.ChannelDatabaseID(ctx.token, ctx.password, key)
 	if databaseID == "" {
-		return fmt.Errorf("cannot address the %q channel without a server token and history password", key)
+		return fmt.Errorf(loc.T("cannot address the %q channel without a server token and history password"), key)
 	}
 	client := bucketClientFor(ctx, databaseID)
 	callCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -397,7 +398,7 @@ func fetchCoreBlob(ctx *appContext) []byte {
 func fetchRulesDocument(ctx *appContext) (doc *rules.Document, revision string, blob []byte, exists bool, err error) {
 	rulesID := identity.SyncRulesDatabaseID(ctx.token, ctx.password)
 	if rulesID == "" {
-		return nil, "", nil, false, errors.New("cannot address the sync rules bucket without a server token and history password")
+		return nil, "", nil, false, errors.New(loc.T("cannot address the sync rules bucket without a server token and history password"))
 	}
 	client := bucketClientFor(ctx, rulesID)
 	callCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -430,7 +431,7 @@ func fetchRulesDocument(ctx *appContext) (doc *rules.Document, revision string, 
 func putRulesDocument(ctx *appContext, doc *rules.Document, revision string, existingBlob []byte, createOnly bool) error {
 	rulesID := identity.SyncRulesDatabaseID(ctx.token, ctx.password)
 	if rulesID == "" {
-		return errors.New("cannot address the sync rules bucket without a server token and history password")
+		return errors.New(loc.T("cannot address the sync rules bucket without a server token and history password"))
 	}
 	payload, err := rules.Serialize(doc)
 	if err != nil {
@@ -525,18 +526,18 @@ func nextTimestamp(prev int64) int64 {
 func describeRoute(route rules.Route) string {
 	var parts []string
 	if len(route.Groups) > 0 {
-		parts = append(parts, "group is one of: "+strings.Join(route.Groups, ", "))
+		parts = append(parts, loc.Format("group is one of: %s", strings.Join(route.Groups, ", ")))
 	}
 	if len(route.SourceDevices) > 0 {
-		parts = append(parts, "source device is one of: "+strings.Join(route.SourceDevices, ", "))
+		parts = append(parts, loc.Format("source device is one of: %s", strings.Join(route.SourceDevices, ", ")))
 	}
 	if route.Kind != "" {
-		parts = append(parts, "kind is "+route.Kind)
+		parts = append(parts, loc.Format("kind is %s", route.Kind))
 	}
 	if len(parts) == 0 {
-		return "matches nothing"
+		return loc.T("matches nothing")
 	}
-	return strings.Join(parts, " and ")
+	return strings.Join(parts, loc.T(" and "))
 }
 
 func refuseIfReadOnly(doc *rules.Document) error {
@@ -653,28 +654,28 @@ func runRulesShow(ctx *appContext, args []string) error {
 		return writeJSON(view.Rules)
 	}
 	if view.Rules == nil || !view.Rules.Enabled {
-		fmt.Println("Sync rules are not enabled.")
+		fmt.Println(loc.T("Sync rules are not enabled."))
 		return nil
 	}
-	fmt.Println("Sync rules are enabled.")
+	fmt.Println(loc.T("Sync rules are enabled."))
 	if len(view.Rules.Channels) == 0 {
-		fmt.Println("No channels are defined.")
+		fmt.Println(loc.T("No channels are defined."))
 	} else {
-		fmt.Println("Channels:")
+		fmt.Println(loc.T("Channels:"))
 		for _, channel := range view.Rules.Channels {
-			fmt.Printf("  %s: %s\n", channel.Name, describeRoute(channel.Route))
+			fmt.Printf(loc.T("  %s: %s\n"), channel.Name, describeRoute(channel.Route))
 		}
 	}
 	if len(view.Rules.Devices) == 0 {
-		fmt.Println("No devices are registered.")
+		fmt.Println(loc.T("No devices are registered."))
 	} else {
-		fmt.Println("Devices:")
+		fmt.Println(loc.T("Devices:"))
 		for _, device := range view.Rules.Devices {
-			fmt.Printf("  %s: %s\n", device.Name, strings.Join(device.Channels, ", "))
+			fmt.Printf(loc.T("  %s: %s\n"), device.Name, strings.Join(device.Channels, ", "))
 		}
 	}
 	if rules.ReadOnly(view.Rules) {
-		fmt.Println("Note: this document uses a newer format; only what this version understands is applied, and it will not be rewritten.")
+		fmt.Println(loc.T("Note: this document uses a newer format; only what this version understands is applied, and it will not be rewritten."))
 	}
 	return nil
 }
@@ -725,7 +726,7 @@ func runRulesEnable(ctx *appContext, args []string) error {
 		return writeJSON(doc)
 	}
 	if !ctx.globals.quiet {
-		fmt.Println("Sync rules are enabled.")
+		fmt.Println(loc.T("Sync rules are enabled."))
 	}
 	return nil
 }
@@ -748,7 +749,7 @@ func runRulesDisable(ctx *appContext, args []string) error {
 			return writeJSON(nil)
 		}
 		if !ctx.globals.quiet {
-			fmt.Println("Sync rules are not enabled.")
+			fmt.Println(loc.T("Sync rules are not enabled."))
 		}
 		return nil
 	}
@@ -768,7 +769,7 @@ func runRulesDisable(ctx *appContext, args []string) error {
 		return writeJSON(doc)
 	}
 	if !ctx.globals.quiet {
-		fmt.Println("Sync rules are disabled.")
+		fmt.Println(loc.T("Sync rules are disabled."))
 	}
 	return nil
 }
@@ -777,9 +778,9 @@ func runRulesChannelAdd(ctx *appContext, args []string) error {
 	fs := newFlagSet("rules channel add")
 	addOutputFlags(fs, &ctx.globals)
 	var groups, sourceDevices stringListFlag
-	fs.Var(&groups, "group", "match entries in this group (repeatable)")
-	fs.Var(&sourceDevices, "source-device", "match entries captured on this device (repeatable)")
-	kind := fs.String("kind", "", "match by kind: richtextimages")
+	fs.Var(&groups, "group", loc.T("match entries in this group (repeatable)"))
+	fs.Var(&sourceDevices, "source-device", loc.T("match entries captured on this device (repeatable)"))
+	kind := fs.String("kind", "", loc.T("match by kind: richtextimages"))
 	if err := parseCommandFlags(fs, "rules channel add", permuteArgs(fs, args)); err != nil {
 		return err
 	}
@@ -829,7 +830,7 @@ func runRulesChannelAdd(ctx *appContext, args []string) error {
 		return writeJSON(candidate)
 	}
 	if !ctx.globals.quiet {
-		fmt.Printf("Added channel %q.\n", name)
+		fmt.Printf(loc.T("Added channel %q.\n"), name)
 	}
 	return nil
 }
@@ -965,7 +966,7 @@ func runRulesChannelRemove(ctx *appContext, args []string) error {
 		return writeJSON(finalDoc)
 	}
 	if !ctx.globals.quiet {
-		fmt.Printf("Removed channel %q.\n", name)
+		fmt.Printf(loc.T("Removed channel %q.\n"), name)
 	}
 	return nil
 }
@@ -973,7 +974,7 @@ func runRulesChannelRemove(ctx *appContext, args []string) error {
 func runRulesDeviceSet(ctx *appContext, args []string) error {
 	fs := newFlagSet("rules device set")
 	addOutputFlags(fs, &ctx.globals)
-	channelsValue := fs.String("channels", "", "comma-separated channel names, or *")
+	channelsValue := fs.String("channels", "", loc.T("comma-separated channel names, or *"))
 	if err := parseCommandFlags(fs, "rules device set", permuteArgs(fs, args)); err != nil {
 		return err
 	}
@@ -1034,7 +1035,7 @@ func runRulesDeviceSet(ctx *appContext, args []string) error {
 		return writeJSON(candidate)
 	}
 	if !ctx.globals.quiet {
-		fmt.Printf("Set %q subscriptions to %s.\n", deviceName, strings.Join(channelRefs, ", "))
+		fmt.Printf(loc.T("Set %q subscriptions to %s.\n"), deviceName, strings.Join(channelRefs, ", "))
 	}
 	return nil
 }

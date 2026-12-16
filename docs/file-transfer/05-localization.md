@@ -1,6 +1,6 @@
 # 界面多语言（简体中文）
 
-本次为 Windows 与 Linux 客户端接入了界面本地化，并附带完整的简体中文语言包；macOS / iOS / Android 复用同一语言包接入。
+本次为 Windows 与 Linux 客户端接入了界面本地化，并附带完整的简体中文语言包；macOS / iOS / Android / Web / CLI / 服务端复用同一语言包接入。
 
 ---
 
@@ -84,11 +84,14 @@ Localization.Text(label, "Cache folder:");   // 显示中文，同时记住英�
 | 全部 MessageBox 正文与标题（74 处调用） | ✅ |
 | 文件传输的状态与错误提示 | ✅ |
 | Android 界面（主界面、设置、快速剪贴、跨设备文件、通知与分享入口） | ✅ |
+| Web 端（浏览器历史界面与状态/错误提示） | ✅ |
+| CLI（命令帮助、行式/全屏界面、状态与错误提示） | ✅ |
+| 服务端（CLI 帮助与运行提示、临时设置页） | ✅ |
 | 品牌名（Clipman / Paxclip）、单位（GB） | 保留原文 |
 | 历史「详细信息」面板的字段名 | 保留英文（它们是 F1 帮助的查找键） |
 | 更新/诊断日志 | 保留英文（面向维护者） |
 
-当前语言包共 2,484 条（数字随开发演进，以审计输出为准）。用 `python tools/check-localization.py` 审计覆盖率（同时扫描 Windows / macOS / iOS / Android 四端源码，`--only` 可按平台过滤，例如 `--only android`）；`--strict` 在缺失时返回非零退出码，并额外校验译文的占位符与 Apple / Android 生成目录的新旧。
+当前语言包共 3,248 条（数字随开发演进，以审计输出为准）。用 `python tools/check-localization.py` 审计覆盖率（同时扫描 Windows / macOS / iOS / Android / Web / CLI / 服务端七端源码，`--only` 可按平台过滤，例如 `--only android`、`--only web`、`--only cli`、`--only server`）；`--strict` 在缺失时返回非零退出码，并额外校验译文的 `{0}` / printf 占位符与 Apple / Android / Web / CLI / 服务端生成目录的新旧。
 
 ## 4.1 macOS / iOS 接入方式
 
@@ -111,6 +114,45 @@ Android 运行时读不到仓库里的 `locales/*.json`，因此通过 `tools/bu
 - `res/values/strings.xml` 与 `res/values-zh-rCN/strings.xml` 只保留启动器/通知等少量系统资源文案，审计脚本会核对两边资源名一致；
 - 单元测试通过 `Localization.installLookup` 固定翻译表，Gradle 测试任务显式设置 `user.language=en`，避免中文系统上英文断言失效。
 
+## 4.3 Web 端接入方式
+
+浏览器读不到仓库里的 `locales/*.json`，因此通过 `tools/build-web-localizations.py` 把共享语言包
+生成 `ClipmanCli/cmd/clipman-web-preview/ui/localizations.js`，由手写的 `ui/localization.js`
+提供 `ClipmanLocalization.t` / `format` / `apply` 运行时。
+
+- 静态 HTML 文案使用 `data-i18n`、`data-i18n-aria-label`；JavaScript 文案统一走
+  `L.t("English sentence")` 与 `L.format("... {0} ...", arg)`，未翻译时回退英文原句；
+- 新增或修改 Web 文案：先改 `index.html` / `app.js` / `rich.js`，补齐 `locales/zh-CN.json`，再执行
+  `python tools/build-web-localizations.py catalog` 重新生成 `localizations.js`；
+- 常用命令：`scan`（列出扫描到的 Web 本地化键）、`missing`（列出语言包缺失的键）、`catalog`（生成 `localizations.js`）；
+- 界面语言跟随浏览器语言列表：简体中文（`zh-CN`、`zh-Hans`、`zh-SG`）使用中文，繁体中文（`zh-Hant`、`zh-TW`、`zh-HK`、`zh-MO`）及其他语言保持英文；
+- 新增前端资源文件时，需同步更新 `cmd/clipman-web-preview/main.go`、`ClipmanServer/build_web.py` 与 `ClipmanServerLinux/clipman_server.py` 的资源白名单；
+- 单元测试位于 `ui_test/localization.test.cjs`，验证语言解析、回退、占位符格式化与 DOM 应用。
+
+## 4.4 CLI（Go）接入方式
+
+CLI 通过 `ClipmanCli/internal/localization` 读取共享语言包，`catalog_gen.go` 由
+`tools/build-cli-localizations.py` 从 `locales/zh-CN.json` 生成。
+
+- 文案统一走 `loc.T("English sentence")` 与 `loc.Format("... %s ...", args...)`；未翻译时回退英文原句；
+- 新增或修改 CLI 文案：补齐 `locales/zh-CN.json`，再执行 `python tools/build-cli-localizations.py catalog`；
+- 常用命令：`scan`、`missing`、`catalog`；
+- 语言跟随 `CLIPMAN_LANG`，未设置时依次检查 `LC_ALL`、`LC_MESSAGES`、`LANG`；简体中文（`zh-CN`、`zh-Hans`、`zh-SG`）使用中文，繁体中文及其他语言保持英文；
+- 配置文件 TOML 字段、JSON 协议字段、命令名、品牌名与 `--verbose` 诊断保持英文；
+- 单元测试位于 `ClipmanCli/internal/localization/localization_test.go`。
+
+## 4.5 服务端（Python）接入方式
+
+`ClipmanServerLinux/clipman_server.py` 内嵌 `Localization` 运行时与由
+`tools/build-server-localizations.py` 生成的翻译目录（标记为 `BEGIN/END GENERATED LOCALIZATION CATALOG`）。
+
+- 命令行与服务端输出使用 `L.t("English sentence")` / `L.format("... %s ...", args...)`；
+- 临时设置页按请求的 `Accept-Language` 独立选择语言，未提供或为不支持的语言时显示英文；
+- 新增或修改服务端文案：补齐 `locales/zh-CN.json`，再执行 `python tools/build-server-localizations.py catalog`；
+- 常用命令：`scan`、`missing`、`catalog`；
+- 服务端进程语言跟随 `CLIPMAN_LANG`，未设置时依次检查 `LC_ALL`、`LC_MESSAGES`、`LANG`；协议 JSON 校验错误与诊断日志有意保留英文；
+- 单元测试位于 `ClipmanServerLinux/test_clipman_localization.py`。
+
 ## 5. 新增一种语言
 
 1. 复制 `locales/zh-CN.json` 为 `locales/<code>.json`（例如 `de-DE.json`）。
@@ -121,7 +163,7 @@ Android 运行时读不到仓库里的 `locales/*.json`，因此通过 `tools/bu
    ```
    并在 `SettingsStore.Normalize` 与 `Localization.ResolveLanguage` 里接受该代码。
 4. 保留占位符 `{0}`、`{1}` 与转义 `\r\n`、`\t` 不动。
-5. 生成各平台目录：`python tools/build-apple-localizations.py` 与 `python tools/build-android-localizations.py catalog`；Android 还需在 `Localization.resolveLanguage` 中接受新语言代码。
+5. 生成各平台目录：`python tools/build-apple-localizations.py`、`python tools/build-android-localizations.py catalog`、`python tools/build-web-localizations.py catalog`、`python tools/build-cli-localizations.py catalog` 与 `python tools/build-server-localizations.py catalog`；Android 还需在 `Localization.resolveLanguage` 中接受新语言代码，Web 还需在 `ui/localization.js` 的 `resolveLanguage` 中接受新语言代码并扩充 `localizations.js` 的目录，CLI 与服务端还需在各自的 `ResolveLanguage` / `resolve_language` 中接受新语言代码。
 6. 跑测试：Windows 执行 `powershell -ExecutionPolicy Bypass -File tests/Run-WindowsRegressionTests.ps1`；Android 在 `ClipmanAndroid` 目录执行 Gradle `testDebugUnitTest`。
 
 ## 5.1 M1.1 新增文案与单位例外
@@ -143,6 +185,7 @@ M1.1 新增的 80 条英文句子（跨设备文件列表、过滤设置、七�
   文案走 `Localization.t/format` 和生成的 `LocalizationCatalog.kt`，审计脚本已扫描 Android 并核对目录项与 `strings.xml` 资源名。
   Android 界面语言跟随系统设置，只提供简体中文与英文；繁体中文系统保持英文。
 - macOS / iOS 的界面语言跟随系统设置，且只提供简体中文与英文两种。
+- Web 端跟随浏览器首选语言，只提供简体中文与英文两种；不提供页面内语言切换。
 - 不提供运行时热切换。
 - 译文长度按中文设计，切换到更长的语言（如德语）可能出现控件被截断，需要逐窗体核对布局。
 - 语言包是本地文件，可被用户修改；它只影响显示文本，无法改变行为或权限。
