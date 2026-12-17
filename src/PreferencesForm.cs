@@ -241,11 +241,11 @@ namespace Clipman
             AddFullRow(fileHistoryLayout, NewNote("Use 0 to include no file-history event details in diagnostics. The total event count is still shown."));
             fileHistory.Controls.Add(fileHistoryLayout);
 
-            showHotkey = NewHotkeyBox(settings.ShowHistoryHotkey, "Show or hide clipboard history global hotkey");
-            toggleHotkey = NewHotkeyBox(settings.ToggleActiveHotkey, "Toggle clipboard monitoring global hotkey");
-            saveCurrentClipboardHotkey = NewHotkeyBox(settings.SaveCurrentClipboardHotkey, "Save current clipboard to history global hotkey, optional");
-            quickClipHotkey = NewHotkeyBox(settings.QuickClipHotkey, "Quick Clip global hotkey, optional");
-            quickClipHotkey.AccessibleDescription = "Show or hide one unfinished Quick Clip. Hiding keeps the draft until it is saved, cancelled, or Paxclip quits. " + quickClipHotkey.AccessibleDescription;
+            showHotkey = NewHotkeyBox(settings.ShowHistoryHotkey, Localization.T("Show or hide clipboard history global hotkey"));
+            toggleHotkey = NewHotkeyBox(settings.ToggleActiveHotkey, Localization.T("Toggle clipboard monitoring global hotkey"));
+            saveCurrentClipboardHotkey = NewHotkeyBox(settings.SaveCurrentClipboardHotkey, Localization.T("Save current clipboard to history global hotkey, optional"));
+            quickClipHotkey = NewHotkeyBox(settings.QuickClipHotkey, Localization.T("Quick Clip global hotkey, optional"));
+            quickClipHotkey.AccessibleDescription = Localization.T("Show or hide one unfinished Quick Clip. Hiding keeps the draft until it is saved, cancelled, or Paxclip quits. ") + quickClipHotkey.AccessibleDescription;
             confirmSingleModifierHotkeys = NewCheckBox("&Warn before saving single-modifier global hotkeys", settings.ConfirmSingleModifierHotkeys);
             confirmSingleModifierHotkeys.AccessibleDescription = "When checked, Paxclip warns before saving an allowed global hotkey that uses only one modifier. You can also turn this warning off from its confirmation dialog.";
             var hotkeyLayout = NewRows();
@@ -714,7 +714,7 @@ namespace Clipman
             bool suppressFuturePrompts;
             var accepted = SingleModifierHotkeyConfirmationForm.Ask(
                 this,
-                "One of your global hotkeys uses only one modifier. Paxclip allows this for compatibility, but it is more likely to conflict with other apps or keyboard layouts. Keep this hotkey anyway?",
+                Localization.T("One of your global hotkeys uses only one modifier. Paxclip allows this for compatibility, but it is more likely to conflict with other apps or keyboard layouts. Keep this hotkey anyway?"),
                 out suppressFuturePrompts);
             if (accepted)
             {
@@ -751,7 +751,7 @@ namespace Clipman
         {
             using (var dialog = new FolderBrowserDialog())
             {
-                dialog.Description = "Choose the Paxclip data folder. Paxclip will use clipvault-history.clipdb inside this folder.";
+                dialog.Description = Localization.T("Choose the Paxclip data folder. Paxclip will use clipvault-history.clipdb inside this folder.");
                 dialog.ShowNewFolderButton = true;
                 var dir = DisplayDatabaseFolder(databasePath.Text);
                 if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))

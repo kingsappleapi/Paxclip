@@ -21,7 +21,7 @@ namespace Clipman
             if (identity == null || peer == null || string.IsNullOrEmpty(peer.Address) || peer.Port <= 0)
             {
                 result.Reason = "peer_unavailable";
-                result.Message = "The device that offered this clip is not reachable.";
+                result.Message = Localization.T("The device that offered this clip is not reachable.");
                 return result;
             }
             result.PeerName = peer.Name;
@@ -90,7 +90,7 @@ namespace Clipman
                             target.Cancel();
                             result.Cancelled = true;
                             result.Reason = "cancelled";
-                            result.Message = "The download was cancelled.";
+                            result.Message = Localization.T("The download was cancelled.");
                             return result;
                         }
                         var missing = target.MissingChunks(entryIndex);
@@ -145,7 +145,7 @@ namespace Clipman
                                 target.Cancel();
                                 result.Cancelled = true;
                                 result.Reason = "cancelled_by_peer";
-                                result.Message = "The other device cancelled the download.";
+                                result.Message = Localization.T("The other device cancelled the download.");
                                 return result;
                             }
                             if (frame.Type != FileTransferFrames.ChunkData)
@@ -164,7 +164,7 @@ namespace Clipman
                                 entry != entryIndex)
                             {
                                 result.Reason = "chunk_malformed";
-                                result.Message = "A downloaded chunk could not be read.";
+                                result.Message = Localization.T("A downloaded chunk could not be read.");
                                 target.Fail(result.Reason, result.Message);
                                 return result;
                             }
@@ -197,7 +197,7 @@ namespace Clipman
                     {
                         result.Reason = FileTransferJson.GetString(confirmation, "reason", "entry_rejected");
                         result.Message = FileTransferJson.GetString(confirmation, "message",
-                            "The other device could not confirm this file.");
+                            Localization.T("The other device could not confirm this file."));
                         target.Fail(result.Reason, result.Message);
                         return result;
                     }
@@ -237,7 +237,7 @@ namespace Clipman
                     throw;
                 }
                 result.Reason = "connection_failed";
-                result.Message = "The download could not finish: " + ex.Message;
+                result.Message = Localization.T("The download could not finish: ") + ex.Message;
                 target.Fail(result.Reason, result.Message);
                 return result;
             }
@@ -258,7 +258,7 @@ namespace Clipman
                 if (frame == null)
                 {
                     reason = "sender_disconnected";
-                    message = "The other device disconnected before confirming the file.";
+                    message = Localization.T("The other device disconnected before confirming the file.");
                     return null;
                 }
                 if (frame.Type == FileTransferFrames.Ping)

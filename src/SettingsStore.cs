@@ -85,7 +85,7 @@ namespace Clipman
                 if (warningLogger != null)
                 {
                     warningLogger(
-                        "Paxclip continued startup with its existing settings because the normalized settings file was temporarily unavailable for writing.",
+                        Localization.T("Paxclip continued startup with its existing settings because the normalized settings file was temporarily unavailable for writing."),
                         ex);
                 }
             }
@@ -368,9 +368,9 @@ namespace Clipman
                     catch (Exception ex)
                     {
                         throw new IOException(
-                            "Paxclip could not read the settings file in the configured data folder:\r\n\r\n" +
+                            Localization.T("Paxclip could not read the settings file in the configured data folder:\r\n\r\n") +
                             pointerSettingsPath +
-                            "\r\n\r\nPaxclip did not switch to a different data folder. Restore access to this file, then start Paxclip again.",
+                            Localization.T("\r\n\r\nPaxclip did not switch to a different data folder. Restore access to this file, then start Paxclip again."),
                             ex);
                     }
                 }
@@ -378,10 +378,10 @@ namespace Clipman
                 if (!Directory.Exists(pointerFolder))
                 {
                     throw new IOException(
-                        "Paxclip cannot reach the configured data folder:\r\n\r\n" +
+                        Localization.T("Paxclip cannot reach the configured data folder:\r\n\r\n") +
                         pointerFolder +
-                        "\r\n\r\nReconnect the drive, cloud service, or network share, then start Paxclip again. " +
-                        "Paxclip did not switch to the default data folder.");
+                        Localization.T("\r\n\r\nReconnect the drive, cloud service, or network share, then start Paxclip again. ") +
+                        Localization.T("Paxclip did not switch to the default data folder."));
                 }
 
                 var databasePath = Path.Combine(pointerFolder, "clipvault-history.clipdb");
@@ -389,10 +389,10 @@ namespace Clipman
                 {
                     // This pointer is saved after the machine settings. A visible cloud folder can still be missing its files.
                     throw new IOException(
-                        "Paxclip cannot find this computer's settings file in the configured data folder:\r\n\r\n" +
+                        Localization.T("Paxclip cannot find this computer's settings file in the configured data folder:\r\n\r\n") +
                         pointerSettingsPath +
-                        "\r\n\r\nWait for the folder to sync, or restore the settings file, then start Paxclip again. " +
-                        "Paxclip did not replace your settings or change the data folder.");
+                        Localization.T("\r\n\r\nWait for the folder to sync, or restore the settings file, then start Paxclip again. ") +
+                        Localization.T("Paxclip did not replace your settings or change the data folder."));
                 }
 
                 var localPath = Path.Combine(AppSettingsDirectory, MachineSettingsFileName());
@@ -448,9 +448,9 @@ namespace Clipman
             catch (Exception ex)
             {
                 throw new IOException(
-                    "Paxclip could not read its data-folder pointer:\r\n\r\n" +
+                    Localization.T("Paxclip could not read its data-folder pointer:\r\n\r\n") +
                     path +
-                    "\r\n\r\nPaxclip did not switch to the default data folder.",
+                    Localization.T("\r\n\r\nPaxclip did not switch to the default data folder."),
                     ex);
             }
         }
@@ -465,7 +465,7 @@ namespace Clipman
             if (pointer == null && File.Exists(path))
             {
                 throw new IOException(
-                    "Paxclip could not update its data-folder pointer because the existing file is unreadable:\r\n\r\n" +
+                    Localization.T("Paxclip could not update its data-folder pointer because the existing file is unreadable:\r\n\r\n") +
                     path);
             }
             pointer = pointer ?? new SettingsLocationPointer();
@@ -478,9 +478,9 @@ namespace Clipman
             catch (Exception ex)
             {
                 throw new IOException(
-                    "Paxclip saved the settings but could not save the data-folder pointer:\r\n\r\n" +
+                    Localization.T("Paxclip saved the settings but could not save the data-folder pointer:\r\n\r\n") +
                     path +
-                    "\r\n\r\nThe selected data folder cannot be used safely until this pointer can be written.",
+                    Localization.T("\r\n\r\nThe selected data folder cannot be used safely until this pointer can be written."),
                     ex);
             }
         }

@@ -17,15 +17,15 @@ enum PendingSharedTextError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .appGroupUnavailable:
-            return "Paxclip's shared text storage is unavailable."
+            return Localization.t("Paxclip's shared text storage is unavailable.")
         case .emptyText:
-            return "The shared item does not contain readable text or a link."
+            return Localization.t("The shared item does not contain readable text or a link.")
         case .textTooLarge:
-            return "The shared text exceeds Paxclip's 1 MiB input limit."
+            return Localization.t("The shared text exceeds Paxclip's 1 MiB input limit.")
         case .queueFull:
-            return "Paxclip already has 16 text items waiting to be added. Open Paxclip before sharing another."
+            return Localization.t("Paxclip already has 16 text items waiting to be added. Open Paxclip before sharing another.")
         case .invalidQueueItem:
-            return "A pending shared text item is incomplete."
+            return Localization.t("A pending shared text item is incomplete.")
         }
     }
 }

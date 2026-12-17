@@ -328,7 +328,7 @@ namespace Clipman
                 MessageBox.Show(Localization.T("Paxclip was updated, but it could not be restarted automatically.") +
                     Environment.NewLine +
                     Environment.NewLine +
-                    "Please start Paxclip from its installed folder or shortcut." +
+                    Localization.T("Please start Paxclip from its installed folder or shortcut.") +
                     Environment.NewLine +
                     Environment.NewLine +
                     ex.Message,

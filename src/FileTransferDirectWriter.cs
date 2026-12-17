@@ -106,7 +106,7 @@ namespace Clipman
             if (entry == null)
             {
                 reason = "entry_missing";
-                message = "The file list contained an empty item.";
+                message = Localization.T("The file list contained an empty item.");
                 return false;
             }
             string relative = singleRoot ? StripRoot(entry.RelativePath) : entry.RelativePath;
@@ -128,14 +128,14 @@ namespace Clipman
                         throw;
                     }
                     reason = "destination_unwritable";
-                    message = "Paxclip could not create the destination folder: " + ex.Message;
+                    message = Localization.T("Paxclip could not create the destination folder: ") + ex.Message;
                     return false;
                 }
             }
             string full;
             if (!FileTransferPathPolicy.TryCombine(BaseDirectory, relative, out full, out reason))
             {
-                message = "The sending device proposed a path Paxclip will not create.";
+                message = Localization.T("The sending device proposed a path Paxclip will not create.");
                 return false;
             }
             full = ToFileSystemPath(full);
@@ -171,7 +171,7 @@ namespace Clipman
                     throw;
                 }
                 reason = "destination_unwritable";
-                message = "Paxclip could not create the destination folder: " + ex.Message;
+                message = Localization.T("Paxclip could not create the destination folder: ") + ex.Message;
                 return false;
             }
         }
@@ -189,7 +189,7 @@ namespace Clipman
             if (!entries.TryGetValue(entry.Index, out direct))
             {
                 reason = "entry_not_prepared";
-                message = "The receiving side lost track of a file.";
+                message = Localization.T("The receiving side lost track of a file.");
                 return false;
             }
             try
@@ -234,7 +234,7 @@ namespace Clipman
                     throw;
                 }
                 reason = "destination_unwritable";
-                message = "Paxclip could not open a file for writing: " + ex.Message;
+                message = Localization.T("Paxclip could not open a file for writing: ") + ex.Message;
                 return false;
             }
         }
@@ -250,7 +250,7 @@ namespace Clipman
             {
                 // Only entries declared in a window may receive chunks (ADR §7.2).
                 reason = "chunk_before_declaration";
-                message = "A file arrived before it was declared.";
+                message = Localization.T("A file arrived before it was declared.");
                 return false;
             }
             var expectedOffset = (long)chunkIndex * chunkSize;
@@ -258,14 +258,14 @@ namespace Clipman
             if (expectedOffset != direct.ReceivedBytes)
             {
                 reason = "chunk_out_of_order";
-                message = "Chunks arrived out of order.";
+                message = Localization.T("Chunks arrived out of order.");
                 return false;
             }
             if (digest == null || digest.Length != 32 ||
                 !FileTransferHashing.ConstantTimeEquals(digest, FileTransferHashing.HashBytes(data, 0, length)))
             {
                 reason = "chunk_digest_mismatch";
-                message = "A chunk was damaged in transit.";
+                message = Localization.T("A chunk was damaged in transit.");
                 return false;
             }
             try
@@ -286,7 +286,7 @@ namespace Clipman
                     throw;
                 }
                 reason = "destination_unwritable";
-                message = "Paxclip could not write a received file: " + ex.Message;
+                message = Localization.T("Paxclip could not write a received file: ") + ex.Message;
                 return false;
             }
         }
@@ -304,7 +304,7 @@ namespace Clipman
             if (!entries.TryGetValue(entry.Index, out direct) || direct.Stream == null)
             {
                 reason = "entry_not_prepared";
-                message = "The receiving side lost track of a file.";
+                message = Localization.T("The receiving side lost track of a file.");
                 return false;
             }
             try
@@ -319,13 +319,13 @@ namespace Clipman
                 if (expectedSize >= 0 && length != expectedSize)
                 {
                     reason = "source_changed";
-                    message = "The file changed size while it was being sent.";
+                    message = Localization.T("The file changed size while it was being sent.");
                     return false;
                 }
                 if (!string.Equals(actual, expectedSha256, StringComparison.Ordinal))
                 {
                     reason = "file_digest_mismatch";
-                    message = "A received file did not match the checksum the sender reported.";
+                    message = Localization.T("A received file did not match the checksum the sender reported.");
                     TryDelete(direct.PartPath);
                     return false;
                 }
@@ -334,7 +334,7 @@ namespace Clipman
                 if (expectedModifiedUnix < 0)
                 {
                     reason = "source_changed";
-                    message = "The file changed while it was being sent.";
+                    message = Localization.T("The file changed while it was being sent.");
                     return false;
                 }
                 if (File.Exists(direct.FinalPath))
@@ -354,7 +354,7 @@ namespace Clipman
                     throw;
                 }
                 reason = "destination_unwritable";
-                message = "Paxclip could not finish a received file: " + ex.Message;
+                message = Localization.T("Paxclip could not finish a received file: ") + ex.Message;
                 return false;
             }
         }
@@ -393,7 +393,7 @@ namespace Clipman
             if (available < neededBytes + FileTransferProtocol.DiskHeadroomBytes)
             {
                 reason = "no_disk_space";
-                message = "The destination does not have enough free space. The partial file is kept so it can resume.";
+                message = Localization.T("The destination does not have enough free space. The partial file is kept so it can resume.");
                 return false;
             }
             return true;

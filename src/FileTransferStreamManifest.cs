@@ -312,13 +312,13 @@ namespace Clipman
             if (window == null)
             {
                 reason = "window_missing";
-                message = "The sending device sent an empty file list.";
+                message = Localization.T("The sending device sent an empty file list.");
                 return false;
             }
             if (window.Window != windows)
             {
                 reason = "window_out_of_order";
-                message = "The file list arrived out of order.";
+                message = Localization.T("The file list arrived out of order.");
                 return false;
             }
             for (var index = 0; index < window.Entries.Count; index++)
@@ -326,13 +326,13 @@ namespace Clipman
                 var entry = window.Entries[index];
                 if (!FileTransferPathPolicy.TryValidateRelativePath(entry.RelativePath, limits, out reason))
                 {
-                    message = "The sending device proposed a name Paxclip will not create.";
+                    message = Localization.T("The sending device proposed a name Paxclip will not create.");
                     return false;
                 }
                 if (table.Contains(entry.RelativePath))
                 {
                     reason = "duplicate_path";
-                    message = "The file list repeated the same name.";
+                    message = Localization.T("The file list repeated the same name.");
                     return false;
                 }
                 var slash = entry.RelativePath.LastIndexOf('/');
@@ -343,7 +343,7 @@ namespace Clipman
                     {
                         // Parents must be declared before their children; the table is append only.
                         reason = "parent_directory_missing";
-                        message = "The file list skipped a required folder.";
+                        message = Localization.T("The file list skipped a required folder.");
                         return false;
                     }
                 }
@@ -352,14 +352,14 @@ namespace Clipman
                     if (entry.Size != 0)
                     {
                         reason = "directory_has_size";
-                        message = "The file list described a folder as a file.";
+                        message = Localization.T("The file list described a folder as a file.");
                         return false;
                     }
                 }
                 else if (entry.Size < 0)
                 {
                     reason = "entry_size_invalid";
-                    message = "The file list did not say how large a file is.";
+                    message = Localization.T("The file list did not say how large a file is.");
                     return false;
                 }
                 entry.Index = table.Count;
@@ -374,7 +374,7 @@ namespace Clipman
             if (table.Count > limits.MaximumEntries)
             {
                 reason = "too_many_entries";
-                message = "This selection has more items than one direct send can index. Compress it into one archive first, or send it per subfolder.";
+                message = Localization.T("This selection has more items than one direct send can index. Compress it into one archive first, or send it per subfolder.");
                 return false;
             }
             return true;
@@ -425,7 +425,7 @@ namespace Clipman
             if (end == null)
             {
                 reason = "manifest_end_missing";
-                message = "The file list never ended.";
+                message = Localization.T("The file list never ended.");
                 return false;
             }
             if (end.TotalFiles != FileCount() ||
@@ -434,19 +434,19 @@ namespace Clipman
                 end.Windows != windows)
             {
                 reason = "counters_mismatch";
-                message = "The file list did not match its own item counts.";
+                message = Localization.T("The file list did not match its own item counts.");
                 return false;
             }
             if (!string.Equals(end.ManifestDigest, ComputeDigest(), StringComparison.Ordinal))
             {
                 reason = "manifest_digest_mismatch";
-                message = "The file list was altered in transit.";
+                message = Localization.T("The file list was altered in transit.");
                 return false;
             }
             if (table.Count == 0)
             {
                 reason = "empty_manifest";
-                message = "There was nothing to copy.";
+                message = Localization.T("There was nothing to copy.");
                 return false;
             }
             return true;

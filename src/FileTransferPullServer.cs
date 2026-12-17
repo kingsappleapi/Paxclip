@@ -23,14 +23,14 @@ namespace Clipman
             if (hello == null)
             {
                 WriteState(stream, string.Empty, FileTransferTaskState.Failed, "hello_missing",
-                    "The other device did not identify itself.");
+                    Localization.T("The other device did not identify itself."));
                 result.Reason = "hello_missing";
                 return result;
             }
             if (!string.Equals(hello.Mode, ModePull, StringComparison.Ordinal))
             {
                 WriteState(stream, hello.TransferId, FileTransferTaskState.Failed, "mode_not_supported",
-                    "This device only serves announced clips in pull mode.");
+                    Localization.T("This device only serves announced clips in pull mode."));
                 result.Reason = "mode_not_supported";
                 return result;
             }
@@ -39,15 +39,15 @@ namespace Clipman
             if (record == null)
             {
                 WriteState(stream, hello.TransferId, FileTransferTaskState.Failed, "clip_unknown",
-                    "This device no longer offers that clip.");
+                    Localization.T("This device no longer offers that clip."));
                 result.Reason = "clip_unknown";
-                result.Message = "This device no longer offers that clip.";
+                result.Message = Localization.T("This device no longer offers that clip.");
                 return result;
             }
             if (record.IsExpired(FileTransferProtocol.NowUnixMs()))
             {
                 WriteState(stream, hello.TransferId, FileTransferTaskState.Expired, "clip_expired",
-                    "That clip is past its lifetime.");
+                    Localization.T("That clip is past its lifetime."));
                 result.Reason = "clip_expired";
                 result.State = FileTransferTaskState.Expired;
                 return result;
@@ -56,7 +56,7 @@ namespace Clipman
             if (meta == null)
             {
                 WriteState(stream, hello.TransferId, FileTransferTaskState.Failed, "clip_unreadable",
-                    "This device cannot read the announcement it stored.");
+                    Localization.T("This device cannot read the announcement it stored."));
                 result.Reason = "clip_unreadable";
                 return result;
             }
@@ -125,7 +125,7 @@ namespace Clipman
                         if (entryIndex < 0 || entryIndex >= meta.Files.Count)
                         {
                             var refusal = FileTransferSession.EntryCompleteJson(entryIndex, false, "entry_out_of_range",
-                                "The other device finished a file that is not in the clip.");
+                                Localization.T("The other device finished a file that is not in the clip."));
                             FileTransferFrames.WriteJson(stream, FileTransferFrames.EntryComplete, refusal);
                             WriteState(stream, meta.ClipId, FileTransferTaskState.Failed, "entry_out_of_range", string.Empty);
                             result.Reason = "entry_out_of_range";
@@ -168,7 +168,7 @@ namespace Clipman
                     return result;
                 }
                 result.Reason = "peer_closed";
-                result.Message = "The other device closed the connection before the clip finished.";
+                result.Message = Localization.T("The other device closed the connection before the clip finished.");
                 result.State = FileTransferTaskState.Paused;
                 return result;
             }
@@ -182,7 +182,7 @@ namespace Clipman
                     throw;
                 }
                 result.Reason = "connection_failed";
-                result.Message = "Serving the clip failed: " + ex.Message;
+                result.Message = Localization.T("Serving the clip failed: ") + ex.Message;
                 if (log != null) log("Paxclip could not serve an announced clip.", ex);
                 return result;
             }
@@ -205,21 +205,21 @@ namespace Clipman
             catch (InvalidDataException)
             {
                 reason = "chunk_request_malformed";
-                message = "A download request could not be read.";
+                message = Localization.T("A download request could not be read.");
                 return false;
             }
             var clipId = FileTransferJson.GetString(request, "transfer_id", string.Empty);
             if (!string.Equals(clipId, meta.ClipId, StringComparison.Ordinal))
             {
                 reason = "clip_mismatch";
-                message = "A download request named a different clip.";
+                message = Localization.T("A download request named a different clip.");
                 return false;
             }
             var entryIndex = FileTransferJson.GetInt(request, "entry_index", -1);
             if (entryIndex < 0 || entryIndex >= meta.Files.Count)
             {
                 reason = "entry_out_of_range";
-                message = "A download request named a file that is not in the clip.";
+                message = Localization.T("A download request named a file that is not in the clip.");
                 return false;
             }
             var fromChunk = FileTransferJson.GetInt(request, "from_chunk", -1);
@@ -227,7 +227,7 @@ namespace Clipman
             if (fromChunk < 0 || count <= 0 || count > FileTransferProtocol.PullRequestMaximumChunks)
             {
                 reason = "chunk_request_invalid";
-                message = "A download request asked for an unusable range.";
+                message = Localization.T("A download request asked for an unusable range.");
                 return false;
             }
             return true;
@@ -248,27 +248,27 @@ namespace Clipman
             if (fromChunk >= chunkCount)
             {
                 reason = "chunk_out_of_range";
-                message = "A download request asked for a chunk past the end of the file.";
+                message = Localization.T("A download request asked for a chunk past the end of the file.");
                 return false;
             }
             var source = record.SourcePathFor(entryIndex);
             if (string.IsNullOrEmpty(source) || !File.Exists(source))
             {
                 reason = "source_missing";
-                message = "The file this clip offered is no longer on the sending device.";
+                message = Localization.T("The file this clip offered is no longer on the sending device.");
                 return false;
             }
             var info = new FileInfo(source);
             if (info.Length != file.Size)
             {
                 reason = "source_changed";
-                message = "The file changed after this clip was announced, so the download was stopped.";
+                message = Localization.T("The file changed after this clip was announced, so the download was stopped.");
                 return false;
             }
             if (IsModifiedTimeAwayFrom(file.ModifiedUnixMs, info.LastWriteTimeUtc))
             {
                 reason = "source_changed";
-                message = "The file changed after this clip was announced, so the download was stopped.";
+                message = Localization.T("The file changed after this clip was announced, so the download was stopped.");
                 return false;
             }
 
@@ -310,14 +310,14 @@ namespace Clipman
             if (string.IsNullOrEmpty(source) || !File.Exists(source))
             {
                 reason = "source_missing";
-                detail = "The file this clip offered is no longer on the sending device.";
+                detail = Localization.T("The file this clip offered is no longer on the sending device.");
                 return null;
             }
             var info = new FileInfo(source);
             if (info.Length != file.Size || IsModifiedTimeAwayFrom(file.ModifiedUnixMs, info.LastWriteTimeUtc))
             {
                 reason = "source_changed";
-                detail = "The file changed after this clip was announced, so the download was stopped.";
+                detail = Localization.T("The file changed after this clip was announced, so the download was stopped.");
                 return null;
             }
             long hashed;
@@ -325,13 +325,13 @@ namespace Clipman
             if (hashed != file.Size)
             {
                 reason = "source_changed";
-                detail = "The file changed while it was being read, so the download was stopped.";
+                detail = Localization.T("The file changed while it was being read, so the download was stopped.");
                 return null;
             }
             if (file.HasHash && !string.Equals(digest, file.Sha256, StringComparison.Ordinal))
             {
                 reason = "source_changed";
-                detail = "The file no longer matches the digest in the clip.";
+                detail = Localization.T("The file no longer matches the digest in the clip.");
                 return null;
             }
             return digest;

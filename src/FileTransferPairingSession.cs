@@ -56,7 +56,7 @@ namespace Clipman
             if (string.IsNullOrEmpty(code) || code.Length < 4)
             {
                 result.Reason = "code_required";
-                result.Message = "Enter the pairing code shown on the other device.";
+                result.Message = Localization.T("Enter the pairing code shown on the other device.");
                 return result;
             }
 
@@ -100,7 +100,7 @@ namespace Clipman
                     if (frame == null || frame.Type != FileTransferFrames.HelloAck)
                     {
                         result.Reason = "pairing_refused";
-                        result.Message = "The other device is not accepting pairing right now.";
+                        result.Message = Localization.T("The other device is not accepting pairing right now.");
                         return result;
                     }
                     var ack = FileTransferJson.ParseObject(frame.PayloadText);
@@ -108,7 +108,7 @@ namespace Clipman
                     {
                         result.Reason = FileTransferJson.GetString(ack, "reason", "pairing_refused");
                         result.Message = FileTransferJson.GetString(ack, "message",
-                            "The other device refused pairing. Start pairing there first to see its code.");
+                            Localization.T("The other device refused pairing. Start pairing there first to see its code."));
                         return result;
                     }
                     var peerPointText = FileTransferJson.GetString(ack, "eph", string.Empty);
@@ -135,7 +135,7 @@ namespace Clipman
                     if (serverProofFrame == null || serverProofFrame.Type != FileTransferFrames.PairProof)
                     {
                         result.Reason = "pairing_failed";
-                        result.Message = "Pairing did not complete. Check that the code matches.";
+                        result.Message = Localization.T("Pairing did not complete. Check that the code matches.");
                         return result;
                     }
                     var serverProof = FileTransferJson.ParseObject(serverProofFrame.PayloadText);
@@ -144,7 +144,7 @@ namespace Clipman
                     if (!FileTransferPairing.VerifyProof(expected, FileTransferJson.GetString(serverProof, "proof", string.Empty)))
                     {
                         result.Reason = "pairing_code_mismatch";
-                        result.Message = "The pairing code did not match the other device.";
+                        result.Message = Localization.T("The pairing code did not match the other device.");
                         return result;
                     }
 
@@ -178,7 +178,7 @@ namespace Clipman
                 }
                 if (log != null) log("File transfer pairing failed.", ex);
                 result.Reason = "pairing_connection_failed";
-                result.Message = "Paxclip could not reach the other device: " + ex.Message;
+                result.Message = Localization.T("Paxclip could not reach the other device: ") + ex.Message;
                 return result;
             }
             finally
@@ -401,8 +401,8 @@ namespace Clipman
             {
                 if (log != null) log("Paxclip's pairing request was refused before the greeting.", ex);
                 result.Reason = "pairing_tls_refused";
-                result.Message = "The other device refused the secure connection. Check that Paxclip is running there, " +
-                                 "that both devices are on the same network, and that both run the same version of Paxclip.";
+                result.Message = Localization.T("The other device refused the secure connection. Check that Paxclip is running there, ") +
+                                 Localization.T("that both devices are on the same network, and that both run the same version of Paxclip.");
                 return result;
             }
             catch (Exception ex)
@@ -415,8 +415,8 @@ namespace Clipman
                 }
                 if (log != null) log("Paxclip's pairing request did not reach the other device.", ex);
                 result.Reason = "pairing_connection_failed";
-                result.Message = "Paxclip could not reach the other device. Check the address and that both devices are " +
-                                 "on the same network.";
+                result.Message = Localization.T("Paxclip could not reach the other device. Check the address and that both devices are ") +
+                                 Localization.T("on the same network.");
                 return result;
             }
             finally
@@ -596,13 +596,13 @@ namespace Clipman
             if (hello == null || !string.Equals(hello.Mode, "pair", StringComparison.Ordinal))
             {
                 result.Reason = "not_pairing";
-                result.Message = "This device is not pairing.";
+                result.Message = Localization.T("This device is not pairing.");
                 return result;
             }
             if (string.IsNullOrEmpty(expectedCode) || peerCertificate == null)
             {
                 result.Reason = "pairing_closed";
-                result.Message = "The pairing window on this device has closed.";
+                result.Message = Localization.T("The pairing window on this device has closed.");
                 return result;
             }
 
@@ -644,7 +644,7 @@ namespace Clipman
                 if (proofFrame == null || proofFrame.Type != FileTransferFrames.PairProof)
                 {
                     result.Reason = "pairing_failed";
-                    result.Message = "The other device did not prove the pairing code.";
+                    result.Message = Localization.T("The other device did not prove the pairing code.");
                     return result;
                 }
                 var supplied = FileTransferJson.ParseObject(proofFrame.PayloadText);
@@ -653,7 +653,7 @@ namespace Clipman
                 if (!FileTransferPairing.VerifyProof(expectedClient, FileTransferJson.GetString(supplied, "proof", string.Empty)))
                 {
                     result.Reason = "pairing_code_mismatch";
-                    result.Message = "The pairing code the other device entered is wrong.";
+                    result.Message = Localization.T("The pairing code the other device entered is wrong.");
                     return result;
                 }
 

@@ -194,7 +194,7 @@ namespace Clipman
             if (cleaned.Count == 0)
             {
                 reason = "no_selection";
-                message = "There was nothing to send.";
+                message = Localization.T("There was nothing to send.");
                 return null;
             }
 
@@ -232,7 +232,7 @@ namespace Clipman
                 if (plan.Count == 0)
                 {
                     reason = "no_selection";
-                    message = "There was nothing to send.";
+                    message = Localization.T("There was nothing to send.");
                     return Abandon(plan);
                 }
 
@@ -329,12 +329,12 @@ namespace Clipman
             if (plan.Contains(relative))
             {
                 reason = "duplicate_path";
-                message = "The same folder appears twice in this selection.";
+                message = Localization.T("The same folder appears twice in this selection.");
                 return false;
             }
             if (!FileTransferPathPolicy.TryValidateRelativePath(relative, limits, out reason))
             {
-                message = "Paxclip cannot create this folder name on every platform.";
+                message = Localization.T("Paxclip cannot create this folder name on every platform.");
                 return false;
             }
             var entry = new FileTransferStreamEntry();
@@ -353,12 +353,12 @@ namespace Clipman
             if (plan.Contains(relative))
             {
                 reason = "duplicate_path";
-                message = "The same file appears twice in this selection.";
+                message = Localization.T("The same file appears twice in this selection.");
                 return false;
             }
             if (!FileTransferPathPolicy.TryValidateRelativePath(relative, limits, out reason))
             {
-                message = "Paxclip cannot create this file name on every platform.";
+                message = Localization.T("Paxclip cannot create this file name on every platform.");
                 return false;
             }
             long size;
@@ -386,7 +386,7 @@ namespace Clipman
             if (plan.Count > limits.MaximumEntries)
             {
                 reason = "too_many_entries";
-                message = "This selection has more items than one direct send can index. Compress it into one archive first, or send it per subfolder.";
+                message = Localization.T("This selection has more items than one direct send can index. Compress it into one archive first, or send it per subfolder.");
                 return false;
             }
             return true;

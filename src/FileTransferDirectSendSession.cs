@@ -23,7 +23,7 @@ namespace Clipman
         public bool OpenFolder;
         public string DestinationDirectory = string.Empty;
         public string Reason = "user_declined";
-        public string Message = "The other person declined this transfer.";
+        public string Message = Localization.T("The other person declined this transfer.");
     }
 
     internal interface IFileTransferOfferApprover
@@ -56,7 +56,7 @@ namespace Clipman
             if (identity == null || stream == null || plan == null || offer == null)
             {
                 result.Reason = "peer_unavailable";
-                result.Message = "There was nothing to offer.";
+                result.Message = Localization.T("There was nothing to offer.");
                 result.State = FileTransferTaskState.Failed;
                 return result;
             }
@@ -92,7 +92,7 @@ namespace Clipman
                 if (!HasCapability(capabilities, FileTransferProtocol.CapabilityOffer))
                 {
                     result.Reason = "direct_send_unsupported";
-                    result.Message = "The other device cannot receive a direct send. Update Paxclip there first.";
+                    result.Message = Localization.T("The other device cannot receive a direct send. Update Paxclip there first.");
                     result.State = FileTransferTaskState.Failed;
                     return result;
                 }
@@ -106,7 +106,7 @@ namespace Clipman
                     !string.Equals(ackDeviceId, expectedId, StringComparison.OrdinalIgnoreCase))
                 {
                     result.Reason = "device_id_mismatch";
-                    result.Message = "The device that answered is not the device that owns that certificate.";
+                    result.Message = Localization.T("The device that answered is not the device that owns that certificate.");
                     result.State = FileTransferTaskState.Failed;
                     return result;
                 }
@@ -129,8 +129,8 @@ namespace Clipman
                     result.Reason = reason;
                     result.Message = FileTransferJson.GetString(decision, "message",
                         string.Equals(reason, "user_declined", StringComparison.Ordinal)
-                            ? "The other person declined this transfer."
-                            : "The other device could not accept this transfer.");
+                            ? Localization.T("The other person declined this transfer.")
+                            : Localization.T("The other device could not accept this transfer."));
                     result.State = string.Equals(reason, "user_declined", StringComparison.Ordinal)
                         ? FileTransferTaskState.Declined
                         : FileTransferTaskState.Failed;
@@ -163,7 +163,7 @@ namespace Clipman
                     if (windowAck == null)
                     {
                         result.Reason = "window_ack_invalid";
-                        result.Message = "The other device sent an unusable acknowledgement.";
+                        result.Message = Localization.T("The other device sent an unusable acknowledgement.");
                         result.State = FileTransferTaskState.Failed;
                         return result;
                     }
@@ -198,7 +198,7 @@ namespace Clipman
                     throw;
                 }
                 result.Reason = "connection_failed";
-                result.Message = "The direct send could not finish: " + ex.Message;
+                result.Message = Localization.T("The direct send could not finish: ") + ex.Message;
                 result.State = FileTransferTaskState.Failed;
                 return result;
             }
@@ -215,7 +215,7 @@ namespace Clipman
             if (string.IsNullOrEmpty(source) || !FileTransferStreamScanner.TryStat(source, out size, out modified))
             {
                 result.Reason = "source_missing";
-                result.Message = "A file in this selection disappeared before it could be sent.";
+                result.Message = Localization.T("A file in this selection disappeared before it could be sent.");
                 result.State = FileTransferTaskState.Failed;
                 return false;
             }
@@ -223,7 +223,7 @@ namespace Clipman
             {
                 // ADR-004: without a pre-hash the stat snapshot is the best "did it change?" probe.
                 result.Reason = "source_changed";
-                result.Message = "A file changed after the offer was made. Send it again to quote the new size.";
+                result.Message = Localization.T("A file changed after the offer was made. Send it again to quote the new size.");
                 result.State = FileTransferTaskState.Failed;
                 return false;
             }
@@ -263,7 +263,7 @@ namespace Clipman
                     if (read != length)
                     {
                         result.Reason = "source_changed";
-                        result.Message = "A file ended earlier than the offer said it would.";
+                        result.Message = Localization.T("A file ended earlier than the offer said it would.");
                         result.State = FileTransferTaskState.Failed;
                         return false;
                     }
@@ -413,7 +413,7 @@ namespace Clipman
                         !string.Equals(expected, hello.DeviceId, StringComparison.OrdinalIgnoreCase))
                     {
                         result.Reason = "device_id_mismatch";
-                        result.Message = "The device claimed an identity its certificate does not back.";
+                        result.Message = Localization.T("The device claimed an identity its certificate does not back.");
                         result.State = FileTransferTaskState.Failed;
                         return result;
                     }
@@ -438,7 +438,7 @@ namespace Clipman
                 if (offer == null)
                 {
                     FileTransferFrames.WriteJson(stream, FileTransferFrames.OfferResult,
-                        Refusal("offer_invalid", "The offer could not be read."));
+                        Refusal("offer_invalid", Localization.T("The offer could not be read.")));
                     result.Reason = "offer_invalid";
                     result.Message = offerError;
                     result.State = FileTransferTaskState.Failed;
@@ -475,7 +475,7 @@ namespace Clipman
                 {
                     var declineReason = decision == null ? "offer_timeout" : decision.Reason;
                     var declineMessage = decision == null
-                        ? "Nobody answered this offer in time."
+                        ? Localization.T("Nobody answered this offer in time.")
                         : decision.Message;
                     FileTransferFrames.WriteJson(stream, FileTransferFrames.OfferResult,
                         Refusal(declineReason, declineMessage));
@@ -522,7 +522,7 @@ namespace Clipman
                     if (frame == null)
                     {
                         result.Reason = "peer_closed";
-                        result.Message = "The other device closed the connection before the file list ended.";
+                        result.Message = Localization.T("The other device closed the connection before the file list ended.");
                         result.State = FileTransferTaskState.Failed;
                         return result;
                     }
@@ -553,7 +553,7 @@ namespace Clipman
                         var errorReason = offerError;
                         if (window == null)
                         {
-                            Fail(stream, result, "manifest_invalid", "The file list could not be read: " + errorReason); return result;
+                            Fail(stream, result, "manifest_invalid", Localization.T("The file list could not be read: ") + errorReason); return result;
                         }
                         int firstIndex;
                         if (!streamIndex.AppendWindow(window, out firstIndex, out reason, out message))
@@ -599,7 +599,7 @@ namespace Clipman
                         var end = FileTransferManifestEnd.FromJson(frame.PayloadText, out offerError);
                         if (end == null)
                         {
-                            Fail(stream, result, "manifest_invalid", "The file list could not be read: " + offerError); return result;
+                            Fail(stream, result, "manifest_invalid", Localization.T("The file list could not be read: ") + offerError); return result;
                         }
                         if (!streamIndex.TryFinish(end, out reason, out message))
                         {
@@ -627,13 +627,13 @@ namespace Clipman
                         int length;
                         if (!FileTransferFrames.TryReadChunk(frame, out entryIndex, out chunkIndex, out digest, out data, out length))
                         {
-                            Fail(stream, result, "chunk_invalid", "A chunk frame was malformed."); return result;
+                            Fail(stream, result, "chunk_invalid", Localization.T("A chunk frame was malformed.")); return result;
                         }
                         FileTransferStreamEntry entry;
                         if (TryEntry(streamIndex, entryIndex, out entry) == null)
                         {
                             // Windows outside the declared table are never tolerated (ADR §7.2).
-                            Fail(stream, result, "chunk_before_declaration", "A file arrived before it was declared."); return result;
+                            Fail(stream, result, "chunk_before_declaration", Localization.T("A file arrived before it was declared.")); return result;
                         }
                         if (!writer.TryWriteChunk(entry, chunkIndex, digest, data, length, out reason, out message))
                         {
@@ -653,12 +653,12 @@ namespace Clipman
                         if (!ok)
                         {
                             Fail(stream, result, "entry_rejected",
-                                FileTransferJson.GetString(complete, "message", "The other device could not send a file.")); return result;
+                                FileTransferJson.GetString(complete, "message", Localization.T("The other device could not send a file."))); return result;
                         }
                         FileTransferStreamEntry entry;
                         if (TryEntry(streamIndex, entryIndex, out entry) == null)
                         {
-                            Fail(stream, result, "chunk_before_declaration", "A file completed before it was declared."); return result;
+                            Fail(stream, result, "chunk_before_declaration", Localization.T("A file completed before it was declared.")); return result;
                         }
                         var sha = FileTransferJson.GetString(complete, "sha256", string.Empty);
                         var size = FileTransferJson.GetLong(complete, "size", -1);
@@ -683,7 +683,7 @@ namespace Clipman
                     throw;
                 }
                 result.Reason = "connection_failed";
-                result.Message = "The direct send could not finish: " + ex.Message;
+                result.Message = Localization.T("The direct send could not finish: ") + ex.Message;
                 result.State = FileTransferTaskState.Failed;
                 return result;
             }
@@ -753,7 +753,7 @@ namespace Clipman
                 if (frame == null)
                 {
                     result.Reason = "peer_closed";
-                    result.Message = "The other device closed the connection part way through.";
+                    result.Message = Localization.T("The other device closed the connection part way through.");
                     result.State = FileTransferTaskState.Failed;
                     return false;
                 }
@@ -789,12 +789,12 @@ namespace Clipman
                     int length;
                     if (!FileTransferFrames.TryReadChunk(frame, out entryIndex, out chunkIndex, out digest, out data, out length))
                     {
-                        return Fail(stream, result, "chunk_invalid", "A chunk frame was malformed.");
+                        return Fail(stream, result, "chunk_invalid", Localization.T("A chunk frame was malformed."));
                     }
                     FileTransferStreamEntry entry;
                     if (TryEntry(index, entryIndex, out entry) == null)
                     {
-                        return Fail(stream, result, "chunk_before_declaration", "A file arrived before it was declared.");
+                        return Fail(stream, result, "chunk_before_declaration", Localization.T("A file arrived before it was declared."));
                     }
                     if (!writer.TryWriteChunk(entry, chunkIndex, digest, data, length, out reason, out message))
                     {
@@ -813,12 +813,12 @@ namespace Clipman
                     if (!FileTransferJson.GetBool(complete, "ok", false))
                     {
                         return Fail(stream, result, "entry_rejected",
-                            FileTransferJson.GetString(complete, "message", "The other device could not send a file."));
+                            FileTransferJson.GetString(complete, "message", Localization.T("The other device could not send a file.")));
                     }
                     FileTransferStreamEntry entry;
                     if (TryEntry(index, entryIndex, out entry) == null)
                     {
-                        return Fail(stream, result, "chunk_before_declaration", "A file completed before it was declared.");
+                        return Fail(stream, result, "chunk_before_declaration", Localization.T("A file completed before it was declared."));
                     }
                     var sha = FileTransferJson.GetString(complete, "sha256", string.Empty);
                     var size = FileTransferJson.GetLong(complete, "size", -1);

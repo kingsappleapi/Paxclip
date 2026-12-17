@@ -95,7 +95,7 @@ namespace Clipman
             if (roots.Count == 0)
             {
                 result.ErrorReason = "no_selection";
-                result.ErrorMessage = "The clipboard did not contain usable file paths.";
+                result.ErrorMessage = Localization.T("The clipboard did not contain usable file paths.");
                 return result;
             }
 
@@ -120,19 +120,19 @@ namespace Clipman
                 if (rootName.Length == 0)
                 {
                     result.ErrorReason = ReasonNameInvalid;
-                    result.ErrorMessage = "This selection has no usable name.";
+                    result.ErrorMessage = Localization.T("This selection has no usable name.");
                     return result;
                 }
             }
             else
             {
-                rootName = "Paxclip selection";
+                rootName = Localization.T("Paxclip selection");
             }
             string rootReason;
             if (!FileTransferPathPolicy.TryValidateRootName(rootName, limits, out rootReason))
             {
                 result.ErrorReason = ReasonNameInvalid;
-                result.ErrorMessage = "This selection has a name Paxclip cannot send (" + rootReason + ").";
+                result.ErrorMessage = Localization.T("This selection has a name Paxclip cannot send ({0}).", rootReason);
                 return result;
             }
             manifest.RootName = rootName;
@@ -191,8 +191,8 @@ namespace Clipman
                     {
                         result.ErrorReason = directoryError;
                         result.ErrorMessage = directoryError == ReasonTooMany
-                            ? "This selection has more items than Paxclip can transfer at once."
-                            : "This folder could not be read completely, so nothing was sent.";
+                            ? Localization.T("This selection has more items than Paxclip can transfer at once.")
+                            : Localization.T("This folder could not be read completely, so nothing was sent.");
                         return result;
                     }
                 }
@@ -211,7 +211,7 @@ namespace Clipman
             if (manifest.Entries.Count == 0)
             {
                 result.ErrorReason = "nothing_transferable";
-                result.ErrorMessage = "Nothing in this selection can be copied between devices.";
+                result.ErrorMessage = Localization.T("Nothing in this selection can be copied between devices.");
                 return result;
             }
 

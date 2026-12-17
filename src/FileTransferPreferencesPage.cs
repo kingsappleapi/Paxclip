@@ -275,7 +275,7 @@ namespace Clipman
                 text += ".";
             }
             if (service.PairingOpen) text += " " + Localization.T("Pairing is open for one minute.");
-            if (!string.IsNullOrEmpty(service.LastError)) text += " " + service.LastError;
+            if (!string.IsNullOrEmpty(service.LastError)) text += " " + Localization.T(service.LastError);
             status.Text = text;
         }
 
@@ -283,7 +283,7 @@ namespace Clipman
         {
             using (var dialog = new FolderBrowserDialog())
             {
-                dialog.Description = "Choose the folder for received files";
+                dialog.Description = Localization.T("Choose the folder for received files");
                 dialog.ShowNewFolderButton = true;
                 var current = (cacheDirectory.Text ?? string.Empty).Trim();
                 if (current.Length > 0 && Directory.Exists(current)) dialog.SelectedPath = current;
@@ -297,7 +297,7 @@ namespace Clipman
             if (service == null) return;
             if (!service.EnsureRunningForPairing())
             {
-                status.Text = service.LastError;
+                status.Text = Localization.T(service.LastError);
                 return;
             }
             using (var dialog = new FileTransferPairForm(service)) dialog.ShowDialog(Page.FindForm());
@@ -310,7 +310,7 @@ namespace Clipman
             if (service == null) return;
             if (!service.EnsureRunningForPairing())
             {
-                status.Text = service.LastError;
+                status.Text = Localization.T(service.LastError);
                 return;
             }
             using (var dialog = new FileTransferDevicesForm(service)) dialog.ShowDialog(Page.FindForm());
@@ -323,7 +323,7 @@ namespace Clipman
             if (service == null) return;
             if (!service.EnsureRunningForPairing())
             {
-                status.Text = service.LastError;
+                status.Text = Localization.T(service.LastError);
                 return;
             }
             using (var dialog = new FileTransferClipCenterForm(service)) dialog.ShowDialog(Page.FindForm());
@@ -405,7 +405,7 @@ namespace Clipman
             if (service == null) return;
             if (!service.EnsureRunningForPairing())
             {
-                status.Text = service.LastError;
+                status.Text = Localization.T(service.LastError);
                 return;
             }
             using (var dialog = new FileTransferHistoryForm(service)) dialog.ShowDialog(Page.FindForm());
@@ -436,7 +436,7 @@ namespace Clipman
             if (service == null) return;
             var answer = MessageBox.Show(Page.FindForm(),
                 Localization.T("Delete received files that are not on the clipboard any more?\r\n\r\n") +
-                "Files you can still paste are kept, and running transfers are not interrupted.",
+                Localization.T("Files you can still paste are kept, and running transfers are not interrupted."),
                 Localization.T("Paxclip File Transfer"), MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
             if (answer != DialogResult.Yes) return;
             try

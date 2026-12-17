@@ -156,7 +156,7 @@ struct EntryView: View {
         if entry.ManualOrder > 0 {
             lines.append("Manual order: \(entry.ManualOrder)")
         }
-        lines.append("Text length: \(entry.Text.count) characters")
+        lines.append(Localization.format("Text length: {0} characters", entry.Text.count))
         lines.append("Links: \(links.count)")
         if !entry.Id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             lines.append("Entry ID: \(entry.Id)")

@@ -178,7 +178,7 @@ namespace Clipman
             if (id.Length == 0) return;
             var name = list.SelectedItems[0].Text;
             var answer = MessageBox.Show(this,
-                Localization.T("Remove trust from \"") + name + "\"?\r\n\r\nThat device will not be able to send files here until it is paired again.",
+                Localization.T("Remove trust from \"{0}\"?\r\n\r\nThat device will not be able to send files here until it is paired again.", name),
                 Localization.T("Paxclip Paired Devices"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
             if (answer != DialogResult.Yes) return;
             service.RemoveDevice(id);

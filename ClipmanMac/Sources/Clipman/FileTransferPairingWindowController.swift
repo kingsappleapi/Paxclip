@@ -67,7 +67,7 @@ final class FileTransferPairingWindowController: NSWindowController {
         localAddressLabel.setAccessibilityLabel(Localization.t("This Mac address"))
         stack.addArrangedSubview(labeledRow("This Mac address", localAddressLabel))
         localPortLabel.setAccessibilityLabel(Localization.t("This Mac listening port"))
-        stack.addArrangedSubview(labeledRow("This Mac port", localPortLabel))
+        stack.addArrangedSubview(labeledRow(Localization.t("This Mac port"), localPortLabel))
 
         createCodeButton.target = self
         createCodeButton.action = #selector(createCode)
@@ -100,7 +100,7 @@ final class FileTransferPairingWindowController: NSWindowController {
 
         remoteCodeField.placeholderString = Localization.t("Six-digit code from the other Mac")
         remoteCodeField.setAccessibilityLabel(Localization.t("Pairing code from the other Mac"))
-        stack.addArrangedSubview(labeledRow("Other Mac code", remoteCodeField))
+        stack.addArrangedSubview(labeledRow(Localization.t("Other Mac code"), remoteCodeField))
 
         sendButton.target = self
         sendButton.action = #selector(sendRequest)

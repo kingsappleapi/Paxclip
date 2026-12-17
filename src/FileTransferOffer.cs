@@ -128,7 +128,7 @@ namespace Clipman
             if (!string.Equals(payload, FileTransferProtocol.PayloadFiles, StringComparison.Ordinal))
             {
                 reason = "payload_not_supported";
-                message = "Direct send only carries files. Copy text and it goes through the ordinary clipboard sync.";
+                message = Localization.T("Direct send only carries files. Copy text and it goes through the ordinary clipboard sync.");
                 return false;
             }
 
@@ -136,26 +136,26 @@ namespace Clipman
                 !string.Equals(Layout, FileTransferProtocol.LayoutSingleRoot, StringComparison.Ordinal))
             {
                 reason = "layout_not_supported";
-                message = "The sending device used a folder layout this version does not understand.";
+                message = Localization.T("The sending device used a folder layout this version does not understand.");
                 return false;
             }
 
             if (!TryValidateRootName(RootName, limits, out reason))
             {
-                message = "The sending device offered a top-level name Paxclip will not create.";
+                message = Localization.T("The sending device offered a top-level name Paxclip will not create.");
                 return false;
             }
             if (TopLevel == null || TopLevel.Count == 0)
             {
                 reason = "empty_selection";
-                message = "The sending device did not name anything to send.";
+                message = Localization.T("The sending device did not name anything to send.");
                 return false;
             }
             for (var index = 0; index < TopLevel.Count; index++)
             {
                 if (!TryValidateRootName(TopLevel[index], limits, out reason))
                 {
-                    message = "The sending device offered a top-level name Paxclip will not create.";
+                    message = Localization.T("The sending device offered a top-level name Paxclip will not create.");
                     return false;
                 }
             }
@@ -164,14 +164,14 @@ namespace Clipman
                 ChunkSize > FileTransferProtocol.MaximumChunkSize)
             {
                 reason = "chunk_size_out_of_range";
-                message = "The sending device proposed an unsupported chunk size.";
+                message = Localization.T("The sending device proposed an unsupported chunk size.");
                 return false;
             }
 
             if (EntriesEstimate.HasValue && EntriesEstimate.Value > FileTransferProtocol.MaximumEntriesV2)
             {
                 reason = "too_many_entries";
-                message = "This selection has more items than one direct send can index. Compress it into one archive first, or send it per subfolder.";
+                message = Localization.T("This selection has more items than one direct send can index. Compress it into one archive first, or send it per subfolder.");
                 return false;
             }
 
@@ -179,7 +179,7 @@ namespace Clipman
             {
                 // Direct send says offer_expired; v1 says expired and keeps saying it (ADR §4).
                 reason = "offer_expired";
-                message = "This offer expired before it was answered.";
+                message = Localization.T("This offer expired before it was answered.");
                 return false;
             }
 
@@ -189,7 +189,7 @@ namespace Clipman
                 if (availableBytes.Value < needed)
                 {
                     reason = "no_disk_space";
-                    message = "The destination does not have enough free space for this selection.";
+                    message = Localization.T("The destination does not have enough free space for this selection.");
                     return false;
                 }
             }

@@ -290,8 +290,8 @@ namespace Clipman
             }
             catch (Exception ex)
             {
-                WriteStartupLog("Startup failed.", ex);
-                MessageBox.Show(Localization.T("Paxclip could not start.\r\n\r\n") + ex.Message + "\r\n\r\nDetails were written to Logs\\Startup.log beside clipvault.exe.",
+                WriteStartupLog(Localization.T("Startup failed."), ex);
+                MessageBox.Show(Localization.T("Paxclip could not start.\r\n\r\n") + ex.Message + Localization.T("\r\n\r\nDetails were written to Logs\\Startup.log beside clipvault.exe."),
                     Localization.T("Paxclip startup failed"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
@@ -457,7 +457,7 @@ namespace Clipman
                 {
                     text = UrlTrackingCleaner.CleanText(text);
                 }
-                var group = settings.AutoGroupByApp ? "Send To" : string.Empty;
+                var group = settings.AutoGroupByApp ? Localization.T("Send To") : string.Empty;
                 return store.AddText(text, settings.DuplicateMode, settings.MaxHistoryEntries, settings.MaxHistoryDays, group);
             }
 
@@ -550,8 +550,8 @@ namespace Clipman
             catch (DatabasePasswordRequiredException)
             {
                 var password = PasswordPromptForm.Ask(
-                    "Paxclip import password",
-                    "The selected Paxclip import file is encrypted. Enter its history password.");
+                    Localization.T("Paxclip import password"),
+                    Localization.T("The selected Paxclip import file is encrypted. Enter its history password."));
                 if (string.IsNullOrEmpty(password))
                 {
                     return false;
@@ -578,10 +578,10 @@ namespace Clipman
         private static bool ConfirmReplace(string sourcePath)
         {
             var message =
-                "Replace Paxclip history?\r\n\r\n" +
-                "This will replace the current clipboard history with:\r\n" +
+                Localization.T("Replace Paxclip history?\r\n\r\n") +
+                Localization.T("This will replace the current clipboard history with:\r\n") +
                 sourcePath + "\r\n\r\n" +
-                "A timestamped backup of the current database will be created first.";
+                Localization.T("A timestamped backup of the current database will be created first.");
             return MessageBox.Show(message, Localization.T("Paxclip Import Replace"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
         }
 
@@ -718,7 +718,7 @@ namespace Clipman
                 var shortcutType = shortcut.GetType();
                 shortcutType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { Application.ExecutablePath });
                 shortcutType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { Application.StartupPath });
-                shortcutType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Add text files to Paxclip history" });
+                shortcutType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { Localization.T("Add text files to Paxclip history") });
                 shortcutType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
             }
             else if (File.Exists(path))

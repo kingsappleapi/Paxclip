@@ -1339,10 +1339,10 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
 
     private func modeTitle(for mode: Mode) -> String {
         switch mode {
-        case .text: return "Text History"
-        case .links: return "Links History"
-        case .richText: return "Rich Text History"
-        case .files: return "File History"
+        case .text: return Localization.t("Text History")
+        case .links: return Localization.t("Links History")
+        case .richText: return Localization.t("Rich Text History")
+        case .files: return Localization.t("File History")
         }
     }
 
@@ -1352,12 +1352,12 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         toolbarStack.spacing = 8
         toolbarStack.setAccessibilityLabel(Localization.t("Paxclip toolbar"))
 
-        configureToolbarButton(groupButton, title: "Set Group...", action: #selector(groupToolbarClicked), accessibilityLabel: "Set selected entries group, Command+G")
-        configureToolbarButton(setToFilterButton, title: "Set to Filter", action: #selector(setToFilterToolbarClicked), accessibilityLabel: "Set selected entries to current group filter")
-        configureToolbarButton(groupFilterButton, title: "Filter: All", action: #selector(groupFilterToolbarClicked), accessibilityLabel: "Filter by group, Option+G")
-        configureToolbarButton(sortButton, title: "Sort: Last used", action: #selector(sortToolbarClicked), accessibilityLabel: "Sort history")
-        configureToolbarButton(directionButton, title: "Newest first", action: #selector(directionToolbarClicked), accessibilityLabel: "Toggle sort direction")
-        configureToolbarButton(preferencesButton, title: "Preferences...", action: #selector(preferencesToolbarClicked), accessibilityLabel: "Preferences, Command+,")
+        configureToolbarButton(groupButton, title: Localization.t("Set Group..."), action: #selector(groupToolbarClicked), accessibilityLabel: Localization.t("Set selected entries group, Command+G"))
+        configureToolbarButton(setToFilterButton, title: Localization.t("Set to Filter"), action: #selector(setToFilterToolbarClicked), accessibilityLabel: Localization.t("Set selected entries to current group filter"))
+        configureToolbarButton(groupFilterButton, title: Localization.t("Filter: All"), action: #selector(groupFilterToolbarClicked), accessibilityLabel: Localization.t("Filter by group, Option+G"))
+        configureToolbarButton(sortButton, title: Localization.t("Sort: Last used"), action: #selector(sortToolbarClicked), accessibilityLabel: Localization.t("Sort history"))
+        configureToolbarButton(directionButton, title: Localization.t("Newest first"), action: #selector(directionToolbarClicked), accessibilityLabel: Localization.t("Toggle sort direction"))
+        configureToolbarButton(preferencesButton, title: Localization.t("Preferences..."), action: #selector(preferencesToolbarClicked), accessibilityLabel: Localization.t("Preferences, Command+,"))
 
         toolbarStack.addArrangedSubview(groupButton)
         toolbarStack.addArrangedSubview(setToFilterButton)
@@ -1771,7 +1771,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
 			addNativeItem(Localization.t("Paste After Selected"), action: #selector(menuPasteAfterSelected), to: menu, key: "v", enabled: enabled && mode != .files)
 			menu.addItem(.separator())
 			addNativeItem(Localization.t("Entry Properties..."), action: #selector(menuEditSelected), to: menu, key: HistoryMenuKey.f2, modifiers: [], enabled: hasTextSelection)
-			addNativeItem(mode == .files ? "View File Event Details" : "View Selected Text", action: #selector(menuViewSelected), to: menu, key: HistoryMenuKey.f4, modifiers: [], enabled: hasSelection)
+			addNativeItem(mode == .files ? Localization.t("View File Event Details") : Localization.t("View Selected Text"), action: #selector(menuViewSelected), to: menu, key: HistoryMenuKey.f4, modifiers: [], enabled: hasSelection)
 			menu.addItem(.separator())
 			addNativeItem(Localization.t("Find..."), action: #selector(menuFind), to: menu, key: "f", enabled: enabled)
 			addNativeItem(Localization.t("Find Next"), action: #selector(menuFindNext), to: menu, key: HistoryMenuKey.f3, modifiers: [], enabled: enabled)
@@ -1898,7 +1898,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
 	}
 
     private func showSortMenu(from anchor: NSView) {
-        let menu = NSMenu(title: mode == .files ? "Sort File History By" : "Sort Text History By")
+        let menu = NSMenu(title: mode == .files ? Localization.t("Sort File History By") : Localization.t("Sort Text History By"))
         for option in sortOptions() {
             let item = addMenuItem(option.title, action: #selector(menuSortChanged(_:)), to: menu)
             item.representedObject = option.value
@@ -2297,8 +2297,8 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
     private func viewSelectedItem() {
         if let entry = selectedEntry() {
             showReadOnlyText(
-                title: "Clipboard Entry Text",
-                accessibilityLabel: "Selected clipboard entry text",
+                title: Localization.t("Clipboard Entry Text"),
+                accessibilityLabel: Localization.t("Selected clipboard entry text"),
                 text: entry.Text,
                 details: clipboardEntryDetails(entry),
                 richText: entry.RichText,
@@ -2372,10 +2372,10 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
             if !richText.RtfBase64.isEmpty { formats.append("RTF") }
             details.append(("Formatting", formats.joined(separator: " and ")))
             if let image = EmbeddedImageHTML.imageInfo(from: richText) {
-                details.append(("Image filename", image.filename))
-                details.append(("Image type", image.mimeType == "image/png" ? "PNG" : "JPEG"))
+                details.append((Localization.t("Image filename"), image.filename))
+                details.append((Localization.t("Image type"), image.mimeType == "image/png" ? "PNG" : "JPEG"))
                 details.append((Localization.t("Image dimensions"), Localization.format("{0} by {1} pixels", image.width, image.height)))
-                details.append(("Image size", ByteCountFormatter.string(fromByteCount: Int64(image.data.count), countStyle: .file)))
+                details.append((Localization.t("Image size"), ByteCountFormatter.string(fromByteCount: Int64(image.data.count), countStyle: .file)))
             }
         }
         addDetail(&details, "Entry ID", entry.Id)
@@ -2431,7 +2431,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         if restoreEntryEditor() { return }
         let hasEmbeddedImage = !isNew && EmbeddedImageHTML.imageInfo(from: entry.RichText) != nil
         let alert = NSAlert()
-        alert.messageText = isNew ? "Quick Clip" : (quickCopyOnly ? "Set Quick Paste Target" : "Clipboard Entry Properties")
+        alert.messageText = isNew ? Localization.t("Quick Clip") : (quickCopyOnly ? Localization.t("Set Quick Paste Target") : Localization.t("Clipboard Entry Properties"))
         alert.informativeText = isNew
             ? "Enter text to save directly to Paxclip history without changing the Mac clipboard."
             : quickCopyOnly
@@ -2501,7 +2501,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         previewTemplateButton.target = self
         previewTemplateButton.action = #selector(entryPropertiesPreviewTemplate(_:))
         previewTemplateButton.templateTextView = textView
-        let insertPresetButton = TemplateInsertButton(title: "Insert sample...", target: nil, action: nil)
+        let insertPresetButton = TemplateInsertButton(title: Localization.t("Insert sample..."), target: nil, action: nil)
         insertPresetButton.setAccessibilityLabel(Localization.t("Insert sample template"))
         insertPresetButton.setContextHelp(Localization.t("Opens a menu of sample templates. The chosen sample is inserted at the cursor in the clipboard text field."))
         insertPresetButton.target = self
@@ -2509,7 +2509,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         insertPresetButton.templateTextView = textView
         insertPresetButton.templateCheckbox = templateCheckbox
         insertPresetButton.templateItems = TemplateResolver.presets
-        let insertVariableButton = TemplateInsertButton(title: "Insert field...", target: nil, action: nil)
+        let insertVariableButton = TemplateInsertButton(title: Localization.t("Insert field..."), target: nil, action: nil)
         insertVariableButton.setAccessibilityLabel(Localization.t("Insert template field"))
         insertVariableButton.setContextHelp(Localization.t("Opens a menu of template fields. The chosen field is inserted at the cursor in the clipboard text field."))
         insertVariableButton.target = self
@@ -2592,7 +2592,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
             NSSound.beep()
             return
         }
-        showReadOnlyText(title: "Template Preview", accessibilityLabel: "Template preview", text: TemplateResolver.resolve(textView.string))
+        showReadOnlyText(title: Localization.t("Template Preview"), accessibilityLabel: Localization.t("Template preview"), text: TemplateResolver.resolve(textView.string))
     }
 
     @objc private func entryPropertiesInsertTemplateItem(_ sender: TemplateInsertButton) {
@@ -2637,7 +2637,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
     }
 
     @objc private func entryPropertiesTemplateVariables(_ sender: NSButton) {
-        showReadOnlyText(title: "Template Variables", accessibilityLabel: "Template variables", text: TemplateResolver.variableReferenceText)
+        showReadOnlyText(title: Localization.t("Template Variables"), accessibilityLabel: Localization.t("Template variables"), text: TemplateResolver.variableReferenceText)
     }
 
     private func confirmSingleModifierQuickPasteHotkey() -> Bool {
@@ -3129,7 +3129,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
 
     private func quickPasteLabel(for entry: ClipEntry) -> String {
         guard let hotkey = quickCopyHotkeys[entry.Id] else { return "" }
-        return "Quick Paste \(hotkey.description), \(QuickPasteMode.normalize(quickPasteModes[entry.Id]).displayText)"
+        return Localization.format("Quick Paste {0}, {1}", hotkey.description, QuickPasteMode.normalize(quickPasteModes[entry.Id]).displayText)
     }
 
     private func quickPasteTargets() -> [(entry: ClipEntry, hotkey: HotkeyDescriptor, mode: QuickPasteMode)] {
@@ -3149,7 +3149,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         if text.count > 60 {
             text = String(text.prefix(57)) + "..."
         }
-        return "\(hotkey.description), \(mode.displayText): \(text)"
+        return Localization.format("{0}, {1}: {2}", hotkey.description, mode.displayText, text)
     }
 
     private func focusEntry(id: String) {
@@ -3179,7 +3179,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
            let presentation = LinkPresentation.make(urlText: entry.Text, assignedName: entry.Name) {
             return presentation.rowText
         }
-        return entry.Name.isEmpty ? entry.Text : "\(entry.Name): \(entry.Text)"
+        return entry.Name.isEmpty ? entry.Text : Localization.format("{0}: {1}", entry.Name, entry.Text)
     }
 
     private func fileEventLabel(_ event: FileClipboardEvent) -> String {

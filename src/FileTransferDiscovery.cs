@@ -202,7 +202,7 @@ namespace Clipman
                 catch (Exception ex)
                 {
                     if (!(ex is SocketException || ex is IOException || ex is ArgumentException)) throw;
-                    LastError = "Paxclip could not start local network discovery: " + ex.Message;
+                    LastError = Localization.T("Paxclip could not start local network discovery: ") + ex.Message;
                     if (log != null) log("Paxclip could not start file-transfer discovery.", ex);
                     StopLocked();
                 }

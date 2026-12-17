@@ -63,7 +63,7 @@ namespace Clipman
                 entries.Add(new ClipEntry
                 {
                     Text = text,
-                    Group = "Imported from old Clipman",
+                    Group = Localization.T("Imported from old Clipman"),
                     SourceMachine = CurrentMachineName(),
                     CreatedUnixMs = created,
                     LastUsedUnixMs = created
@@ -108,7 +108,7 @@ namespace Clipman
                 entries.Add(new ClipEntry
                 {
                     Text = text,
-                    Group = "Imported from Ditto",
+                    Group = Localization.T("Imported from Ditto"),
                     SourceMachine = CurrentMachineName(),
                     CreatedUnixMs = created,
                     LastUsedUnixMs = created

@@ -187,7 +187,7 @@ namespace Clipman
         private sealed class UpdateRollbackException : IOException
         {
             internal UpdateRollbackException(string rollback, Exception error)
-                : base("Paxclip could not restore every file. Recovery files are in " + rollback + ".", error)
+                : base(Localization.T("Paxclip could not restore every file. Recovery files are in {0}.", rollback), error)
             {
             }
         }

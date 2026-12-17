@@ -1,5 +1,7 @@
 package me.onj.clipman.filetransfer
 
+import me.onj.clipman.Localization
+
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -56,22 +58,22 @@ object FileTransferPullServer {
         val peerName = FileTransferJson.getString(hello, "device_name")
         val transferId = FileTransferJson.getString(hello, "transfer_id")
         if (hello.isEmpty()) {
-            writeError(output, "hello_missing", "The other device did not identify itself.")
-            writeState(output, "", STATE_FAILED, "hello_missing", "The other device did not identify itself.")
-            return failed("hello_missing", "The other device did not identify itself.", peerDeviceId, peerName, transferId)
+            writeError(output, "hello_missing", Localization.t("The other device did not identify itself."))
+            writeState(output, "", STATE_FAILED, "hello_missing", Localization.t("The other device did not identify itself."))
+            return failed("hello_missing", Localization.t("The other device did not identify itself."), peerDeviceId, peerName, transferId)
         }
         if (FileTransferJson.getString(hello, "mode") != FileTransferProtocol.ModePull) {
-            writeError(output, "mode_not_supported", "This device only serves announced clips in pull mode.")
+            writeError(output, "mode_not_supported", Localization.t("This device only serves announced clips in pull mode."))
             writeState(
                 output,
                 transferId,
                 STATE_FAILED,
                 "mode_not_supported",
-                "This device only serves announced clips in pull mode."
+                Localization.t("This device only serves announced clips in pull mode.")
             )
             return failed(
                 "mode_not_supported",
-                "This device only serves announced clips in pull mode.",
+                Localization.t("This device only serves announced clips in pull mode."),
                 peerDeviceId,
                 peerName,
                 transferId
@@ -80,7 +82,7 @@ object FileTransferPullServer {
 
         val record = outbox?.find(transferId)
         if (record == null) {
-            val message = "This device no longer offers that clip."
+            val message = Localization.t("This device no longer offers that clip.")
             // Both an ERROR and a state notice go out: the desktop reports the former straight away,
             // and a peer that only watches states still sees why the clip is gone.
             writeError(output, "clip_unknown", message)
@@ -88,14 +90,14 @@ object FileTransferPullServer {
             return failed("clip_unknown", message, peerDeviceId, peerName, transferId)
         }
         if (record.isExpired()) {
-            val message = "That clip is past its lifetime."
+            val message = Localization.t("That clip is past its lifetime.")
             writeError(output, "clip_expired", message)
             writeState(output, transferId, STATE_EXPIRED, "clip_expired", message)
             return failed("clip_expired", message, peerDeviceId, peerName, transferId).copy(state = STATE_EXPIRED)
         }
         val meta = record.meta()
         if (meta == null) {
-            val message = "This device cannot read the announcement it stored."
+            val message = Localization.t("This device cannot read the announcement it stored.")
             writeError(output, "clip_unreadable", message)
             writeState(output, transferId, STATE_FAILED, "clip_unreadable", message)
             return failed("clip_unreadable", message, peerDeviceId, peerName, transferId)
@@ -108,7 +110,7 @@ object FileTransferPullServer {
             while (true) {
                 val frame = FileTransferFrames.read(input)
                 if (frame == null) {
-                    val message = "The other device closed the connection before the clip finished."
+                    val message = Localization.t("The other device closed the connection before the clip finished.")
                     return Result(
                         succeeded = false,
                         cancelled = false,
@@ -153,7 +155,7 @@ object FileTransferPullServer {
                         } catch (_: FileTransferJson.Invalid) {
                             return refuse(
                                 output, meta.clipId, "chunk_request_malformed",
-                                "A download request could not be read.", bytesSent, verified,
+                                Localization.t("A download request could not be read."), bytesSent, verified,
                                 peerDeviceId, peerName
                             )
                         }
@@ -186,16 +188,16 @@ object FileTransferPullServer {
                         val request = try {
                             FileTransferJson.parseObject(frame.text)
                         } catch (_: FileTransferJson.Invalid) {
-                            writeError(output, "entry_malformed", "A file completion message could not be read.")
+                            writeError(output, "entry_malformed", Localization.t("A file completion message could not be read."))
                             return failed(
                                 "entry_malformed",
-                                "A file completion message could not be read.",
+                                Localization.t("A file completion message could not be read."),
                                 peerDeviceId, peerName, meta.clipId
                             ).copy(bytesSent = bytesSent, entriesVerified = verified.size)
                         }
                         val entryIndex = FileTransferJson.getInt(request, "entry", -1)
                         if (entryIndex < 0 || entryIndex >= meta.files.size) {
-                            val message = "The other device finished a file that is not in the clip."
+                            val message = Localization.t("The other device finished a file that is not in the clip.")
                             FileTransferFrames.writeJson(
                                 output,
                                 FileTransferProtocol.FrameEntryComplete,
@@ -279,7 +281,7 @@ object FileTransferPullServer {
         } catch (error: IOException) {
             return failed(
                 "connection_failed",
-                "Serving the clip failed: ${error.message ?: error.javaClass.simpleName}",
+                Localization.format("Serving the clip failed: {0}", error.message ?: error.javaClass.simpleName),
                 peerDeviceId, peerName, meta.clipId
             ).copy(bytesSent = bytesSent, entriesVerified = verified.size)
         } catch (_: FileTransferJson.Invalid) {
@@ -292,16 +294,16 @@ object FileTransferPullServer {
     internal fun validateRequest(request: Map<String, Any?>, meta: FileTransferClipMeta): Pair<String, String>? {
         val transferId = FileTransferJson.getString(request, "transfer_id", "")
         if (transferId != meta.clipId) {
-            return "clip_mismatch" to "A download request named a different clip."
+            return "clip_mismatch" to Localization.t("A download request named a different clip.")
         }
         val entryIndex = FileTransferJson.getInt(request, "entry_index", -1)
         if (entryIndex < 0 || entryIndex >= meta.files.size) {
-            return "entry_out_of_range" to "A download request named a file that is not in the clip."
+            return "entry_out_of_range" to Localization.t("A download request named a file that is not in the clip.")
         }
         val fromChunk = FileTransferJson.getInt(request, "from_chunk", -1)
         val count = FileTransferJson.getInt(request, "count", 0)
         if (fromChunk < 0 || count <= 0 || count > FileTransferProtocol.PullRequestMaximumChunks) {
-            return "chunk_request_invalid" to "A download request asked for an unusable range."
+            return "chunk_request_invalid" to Localization.t("A download request asked for an unusable range.")
         }
         return null
     }
@@ -323,7 +325,7 @@ object FileTransferPullServer {
             return ServedRange(
                 0L,
                 "chunk_out_of_range",
-                "A download request asked for a chunk past the end of the file."
+                Localization.t("A download request asked for a chunk past the end of the file.")
             )
         }
         val sourcePath = record.sourcePathFor(entryIndex)
@@ -331,7 +333,7 @@ object FileTransferPullServer {
             return ServedRange(
                 0L,
                 "source_missing",
-                "The file this clip offered is no longer on the sending device."
+                Localization.t("The file this clip offered is no longer on the sending device.")
             )
         }
         val source = File(sourcePath)
@@ -339,14 +341,14 @@ object FileTransferPullServer {
             return ServedRange(
                 0L,
                 "source_missing",
-                "The file this clip offered is no longer on the sending device."
+                Localization.t("The file this clip offered is no longer on the sending device.")
             )
         }
         if (source.length() != file.size || isModifiedTimeAwayFrom(file.modifiedUnixMs, source.lastModified())) {
             return ServedRange(
                 0L,
                 "source_changed",
-                "The file changed after this clip was announced, so the download was stopped."
+                Localization.t("The file changed after this clip was announced, so the download was stopped.")
             )
         }
 
@@ -373,7 +375,7 @@ object FileTransferPullServer {
                 }
             }
         } catch (error: IOException) {
-            return ServedRange(0L, "connection_failed", "Serving the clip failed: ${error.message}")
+            return ServedRange(0L, "connection_failed", Localization.format("Serving the clip failed: {0}", error.message))
         }
         return ServedRange(sent, "", "")
     }
@@ -391,7 +393,7 @@ object FileTransferPullServer {
             return VerifiedSource(
                 "",
                 "source_missing",
-                "The file this clip offered is no longer on the sending device."
+                Localization.t("The file this clip offered is no longer on the sending device.")
             )
         }
         val source = File(sourcePath)
@@ -399,7 +401,7 @@ object FileTransferPullServer {
             return VerifiedSource(
                 "",
                 "source_missing",
-                "The file this clip offered is no longer on the sending device."
+                Localization.t("The file this clip offered is no longer on the sending device.")
             )
         }
         if (source.length() != file.size ||
@@ -408,7 +410,7 @@ object FileTransferPullServer {
             return VerifiedSource(
                 "",
                 "source_changed",
-                "The file changed after this clip was announced, so the download was stopped."
+                Localization.t("The file changed after this clip was announced, so the download was stopped.")
             )
         }
         val digest = FileTransferCache.digestOf(source)
@@ -416,14 +418,14 @@ object FileTransferPullServer {
             return VerifiedSource(
                 "",
                 "source_changed",
-                "The file changed while it was being read, so the download was stopped."
+                Localization.t("The file changed while it was being read, so the download was stopped.")
             )
         }
         if (file.hasHash && !digest.equals(file.sha256, ignoreCase = true)) {
             return VerifiedSource(
                 "",
                 "source_changed",
-                "The file no longer matches the digest in the clip."
+                Localization.t("The file no longer matches the digest in the clip.")
             )
         }
         return VerifiedSource(digest, "", "")

@@ -98,8 +98,8 @@ namespace Clipman
                 Checked = entry != null && entry.IsTemplate,
                 AccessibleName = "Template entry",
                 AccessibleDescription = hasEmbeddedImage
-                    ? "Image content cannot be used as a template."
-                    : "When checked, variables such as year full in double braces are resolved when this entry is copied or pasted. Stored text is not changed.",
+                    ? Localization.T("Image content cannot be used as a template.")
+                    : Localization.T("When checked, variables such as year full in double braces are resolved when this entry is copied or pasted. Stored text is not changed."),
                 Enabled = !hasEmbeddedImage
             };
             Controls.Add(templateBox);
@@ -174,7 +174,7 @@ namespace Clipman
             }
 
             var textTop = isNewEntry ? 112 : 238;
-            var textLabel = new Label { Text = hasEmbeddedImage ? "&Image content:" : "&Clipboard text:", Location = new Point(12, textTop), AutoSize = true };
+            var textLabel = new Label { Text = hasEmbeddedImage ? Localization.T("&Image content:") : Localization.T("&Clipboard text:"), Location = new Point(12, textTop), AutoSize = true };
             Controls.Add(textLabel);
             textBox = new TextBox
             {
@@ -187,10 +187,10 @@ namespace Clipman
                 WordWrap = false,
                 Text = entry == null ? string.Empty : entry.Text ?? string.Empty,
                 ReadOnly = hasEmbeddedImage,
-                AccessibleName = hasEmbeddedImage ? "Image content" : "Clipboard text",
+                AccessibleName = hasEmbeddedImage ? Localization.T("Image content") : Localization.T("Clipboard text"),
                 AccessibleDescription = hasEmbeddedImage
-                    ? "This image content cannot be edited. Use the Name field to rename how the image appears."
-                    : "Clipboard text stored for this entry. Editing this field changes what Paxclip copies for this entry."
+                    ? Localization.T("This image content cannot be edited. Use the Name field to rename how the image appears.")
+                    : Localization.T("Clipboard text stored for this entry. Editing this field changes what Paxclip copies for this entry.")
             };
             Controls.Add(textBox);
 
@@ -232,7 +232,7 @@ namespace Clipman
             };
             preview.Click += (s, e) =>
             {
-                using (var viewer = new TextViewerForm("Template Preview", TemplateResolver.Resolve(textBox.Text), "Template preview", "Resolved template preview.", true))
+                using (var viewer = new TextViewerForm(Localization.T("Template Preview"), TemplateResolver.Resolve(textBox.Text), Localization.T("Template preview"), Localization.T("Resolved template preview."), true))
                 {
                     viewer.ShowDialog(this);
                 }
@@ -250,7 +250,7 @@ namespace Clipman
             };
             variables.Click += (s, e) =>
             {
-                using (var viewer = new TextViewerForm("Template Variables", TemplateResolver.VariableReferenceText, "Template variables", "Available Paxclip template variables.", true))
+                using (var viewer = new TextViewerForm(Localization.T("Template Variables"), TemplateResolver.VariableReferenceText, Localization.T("Template variables"), Localization.T("Available Paxclip template variables."), true))
                 {
                     viewer.ShowDialog(this);
                 }

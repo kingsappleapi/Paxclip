@@ -1,5 +1,7 @@
 package me.onj.clipman.filetransfer
 
+import me.onj.clipman.Localization
+
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
@@ -154,7 +156,7 @@ object FileTransferClipAnnouncer {
             )
 
             val ack = readControl(input, output, FileTransferProtocol.FrameHelloAck)
-                ?: return Result(false, false, "peer_closed", "The other device closed the connection before answering.")
+                ?: return Result(false, false, "peer_closed", Localization.t("The other device closed the connection before answering."))
             if (!FileTransferJson.getBool(ack, "ok", false)) {
                 return Result(
                     false,
@@ -172,13 +174,13 @@ object FileTransferClipAnnouncer {
                     false,
                     false,
                     "device_mismatch",
-                    "The device that answered is not the paired device Paxclip expected."
+                    Localization.t("The device that answered is not the paired device Paxclip expected.")
                 )
             }
 
             FileTransferFrames.writeJson(output, FileTransferProtocol.FrameClipMeta, meta.toJson())
             val answer = readControl(input, output, FileTransferProtocol.FrameClipMetaAck)
-                ?: return Result(false, false, "peer_closed", "The other device did not confirm the clip.")
+                ?: return Result(false, false, "peer_closed", Localization.t("The other device did not confirm the clip."))
             if (!FileTransferJson.getBool(answer, "accepted", false)) {
                 return Result(
                     false,
@@ -194,7 +196,7 @@ object FileTransferClipAnnouncer {
                 ""
             )
         } catch (error: IllegalArgumentException) {
-            return Result(false, false, "non_local_address", error.message ?: "Only local network addresses are allowed.")
+            return Result(false, false, "non_local_address", error.message ?: Localization.t("Only local network addresses are allowed."))
         } catch (error: GeneralSecurityException) {
             return Result(false, false, "tls_failed", error.message ?: "tls_failed")
         } catch (error: IOException) {

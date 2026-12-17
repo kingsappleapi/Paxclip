@@ -101,7 +101,7 @@ namespace Clipman
                         throw;
                     }
                     reason = "cache_unavailable";
-                    message = "Paxclip could not create its receive folder: " + ex.Message;
+                    message = Localization.T("Paxclip could not create its receive folder: ") + ex.Message;
                     record.State = FileTransferStates.Failed;
                     record.ErrorReason = reason;
                     record.ErrorMessage = message;
@@ -121,7 +121,7 @@ namespace Clipman
                 if (saved == null || !string.Equals(saved.TransferId, Manifest.TransferId, StringComparison.Ordinal))
                 {
                     reason = "resume_state_missing";
-                    message = "The partial transfer could not be resumed.";
+                    message = Localization.T("The partial transfer could not be resumed.");
                     return false;
                 }
                 TaskFolder = existingFolder;
@@ -215,35 +215,35 @@ namespace Clipman
                 if (entryIndex < 0 || entryIndex >= Manifest.Entries.Count)
                 {
                     reason = "entry_out_of_range";
-                    message = "The sending device asked for a file that is not in its list.";
+                    message = Localization.T("The sending device asked for a file that is not in its list.");
                     return false;
                 }
                 var entry = Manifest.Entries[entryIndex];
                 if (entry.IsDirectory)
                 {
                     reason = "chunk_for_directory";
-                    message = "The sending device sent data for a folder.";
+                    message = Localization.T("The sending device sent data for a folder.");
                     return false;
                 }
                 var chunkCount = Manifest.ChunkCount(entry);
                 if (chunkIndex < 0 || chunkIndex >= chunkCount)
                 {
                     reason = "chunk_out_of_range";
-                    message = "The sending device sent an unusable chunk number.";
+                    message = Localization.T("The sending device sent an unusable chunk number.");
                     return false;
                 }
                 var expected = Manifest.ChunkLength(entry, chunkIndex);
                 if (data == null || data.Length != expected)
                 {
                     reason = "chunk_length_mismatch";
-                    message = "A file chunk did not match the size in the file list.";
+                    message = Localization.T("A file chunk did not match the size in the file list.");
                     return false;
                 }
                 var actual = FileTransferHashing.HashBytes(data, 0, data.Length);
                 if (digest == null || !FileTransferHashing.ConstantTimeEquals(actual, digest))
                 {
                     reason = "chunk_digest_mismatch";
-                    message = "A file chunk failed its integrity check and was rejected.";
+                    message = Localization.T("A file chunk failed its integrity check and was rejected.");
                     return false;
                 }
                 if (record.CompletedEntries.Contains(entry.EntryId))
@@ -287,7 +287,7 @@ namespace Clipman
                         throw;
                     }
                     reason = "cache_write_failed";
-                    message = "Paxclip could not write a received file: " + ex.Message;
+                    message = Localization.T("Paxclip could not write a received file: ") + ex.Message;
                     return false;
                 }
             }
@@ -306,7 +306,7 @@ namespace Clipman
                 if (entryIndex < 0 || entryIndex >= Manifest.Entries.Count)
                 {
                     reason = "entry_out_of_range";
-                    message = "The sending device finished a file that is not in its list.";
+                    message = Localization.T("The sending device finished a file that is not in its list.");
                     return false;
                 }
                 var entry = Manifest.Entries[entryIndex];
@@ -317,7 +317,7 @@ namespace Clipman
                 if (chunks.Count < expectedChunks)
                 {
                     reason = "chunks_missing";
-                    message = "A file finished before all of its chunks arrived.";
+                    message = Localization.T("A file finished before all of its chunks arrived.");
                     return false;
                 }
                 try
@@ -326,7 +326,7 @@ namespace Clipman
                     if (!File.Exists(part))
                     {
                         reason = "part_missing";
-                        message = "A received file disappeared from the cache.";
+                        message = Localization.T("A received file disappeared from the cache.");
                         return false;
                     }
                     long hashed;
@@ -334,7 +334,7 @@ namespace Clipman
                     if (hashed != entry.Size || !string.Equals(hash, entry.Sha256, StringComparison.Ordinal))
                     {
                         reason = "file_digest_mismatch";
-                        message = "A received file failed its integrity check and was not placed on the clipboard.";
+                        message = Localization.T("A received file failed its integrity check and was not placed on the clipboard.");
                         TryDelete(part);
                         record.ResetEntry(entryIndex);
                         return false;
@@ -346,21 +346,21 @@ namespace Clipman
                     if (!Manifest.TryResolveDestination(destination, entry, out finalPath, out pathReason))
                     {
                         reason = pathReason;
-                        message = "A received file name was refused.";
+                        message = Localization.T("A received file name was refused.");
                         return false;
                     }
                     var guardReason = string.Empty;
                     if (!FileTransferPathPolicy.TryGuardExistingPath(destination, finalPath, out guardReason))
                     {
                         reason = guardReason;
-                        message = "A received path would have left the cache folder.";
+                        message = Localization.T("A received path would have left the cache folder.");
                         return false;
                     }
                     Directory.CreateDirectory(Path.GetDirectoryName(finalPath));
                     if (File.Exists(finalPath) || Directory.Exists(finalPath))
                     {
                         reason = "destination_exists";
-                        message = "A received file already existed in the cache.";
+                        message = Localization.T("A received file already existed in the cache.");
                         return false;
                     }
                     // The verified file joins the content-addressed pool, so a second clip with the
@@ -386,7 +386,7 @@ namespace Clipman
                         throw;
                     }
                     reason = "commit_failed";
-                    message = "Paxclip could not finish a received file: " + ex.Message;
+                    message = Localization.T("Paxclip could not finish a received file: ") + ex.Message;
                     return false;
                 }
             }
@@ -407,7 +407,7 @@ namespace Clipman
                     if (!record.CompletedEntries.Contains(entry.EntryId))
                     {
                         reason = "entry_not_verified";
-                        message = "Not every received file passed its integrity check.";
+                        message = Localization.T("Not every received file passed its integrity check.");
                         return false;
                     }
                 }
@@ -432,7 +432,7 @@ namespace Clipman
                 if (publishPaths.Count == 0)
                 {
                     reason = "nothing_to_publish";
-                    message = "The received files could not be found in the cache.";
+                    message = Localization.T("The received files could not be found in the cache.");
                     return false;
                 }
 
@@ -517,14 +517,14 @@ namespace Clipman
                     {
                         continue;
                     }
-                    message = "A received folder name was refused.";
+                    message = Localization.T("A received folder name was refused.");
                     return false;
                 }
                 var guardReason = string.Empty;
                 if (!FileTransferPathPolicy.TryGuardExistingPath(destination, path, out guardReason))
                 {
                     reason = guardReason;
-                    message = "A received folder would have left the cache folder.";
+                    message = Localization.T("A received folder would have left the cache folder.");
                     return false;
                 }
                 Directory.CreateDirectory(path);

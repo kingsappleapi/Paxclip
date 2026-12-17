@@ -471,7 +471,7 @@ namespace Clipman
 
             if (!string.IsNullOrWhiteSpace(item.Operation)) return item.Operation;
             if (item.Formats != null && item.Formats.Count > 0) return item.Formats[0] ?? string.Empty;
-            return "Clipboard event";
+            return Localization.T("Clipboard event");
         }
 
         private void MoveToTopOfBandLocked(ClipboardEventSummary item)

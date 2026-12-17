@@ -157,7 +157,7 @@ namespace Clipman
                 catch (Exception restoreException)
                 {
                     throw new IOException(
-                        "Paxclip could not replace the settings file and could not restore its backup. The backup remains at " + backup + ".",
+                        Localization.T("Paxclip could not replace the settings file and could not restore its backup. The backup remains at {0}.", backup),
                         new AggregateException(writeException, restoreException));
                 }
                 throw new IOException("Paxclip could not replace the settings file. The previous file was restored.", writeException);

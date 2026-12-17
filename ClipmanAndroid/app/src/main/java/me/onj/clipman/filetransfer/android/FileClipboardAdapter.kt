@@ -1,5 +1,7 @@
 package me.onj.clipman.filetransfer
 
+import me.onj.clipman.Localization
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -86,7 +88,7 @@ class FileClipboardAdapter(private val context: Context) {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
         }
-        return startChooser(intent, "Share text")
+        return startChooser(intent, Localization.t("Share text"))
     }
 
     /** Opens the system share sheet with the cached files, which is the route that always works. */
@@ -105,7 +107,7 @@ class FileClipboardAdapter(private val context: Context) {
             }
         }
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        return startChooser(intent, "Share files")
+        return startChooser(intent, Localization.t("Share files"))
     }
 
     /** Opens the file in whatever app owns that type; Paxclip never launches anything by itself. */

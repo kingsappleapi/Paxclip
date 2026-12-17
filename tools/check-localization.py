@@ -14,7 +14,9 @@ the clients look up at runtime:
 * iOS: SwiftUI literals (``Text(...)``, ``Button(...)``, ...) and
   ``Localization.t`` / ``Localization.format``;
 * Android: ``Localization.t`` / ``Localization.format`` calls, plus the Android string
-  resources (``res/values/strings.xml`` against ``res/values-zh-rCN/strings.xml``).
+  resources (``res/values/strings.xml`` against ``res/values-zh-rCN/strings.xml``);
+* Linux GTK: ``L10N.t`` / ``L10N.format`` calls, widget labels/titles/placeholders and
+  dialog buttons handled by ``Localization.apply`` at runtime.
 
 It then reports the sentences the pack does not cover, translations whose
 ``{0}``-style placeholders disagree with the key, and stale generated catalogs
@@ -69,12 +71,29 @@ PLATFORM_NAMES = {
     "macos": "macos (Swift)",
     "ios": "ios (Swift)",
     "android": "android (Kotlin)",
+    "linux": "linux (GTK)",
 }
 
 RESOURCE_ROOTS = {
-    "macos": os.path.join(REPO, "ClipmanMac", "Sources", "Clipman", "Resources"),
-    "ios": os.path.join(REPO, "ClipmanIOS", "ClipmanIOS", "Resources"),
+    "macos": [os.path.join(REPO, "ClipmanMac", "Sources", "Clipman", "Resources")],
+    "ios": [
+        os.path.join(REPO, "ClipmanIOS", "ClipmanIOS", "Resources"),
+        os.path.join(REPO, "ClipmanIOS", "ClipmanShareExtension", "Resources"),
+    ],
 }
+
+LINUX_SOURCE = os.path.join(REPO, "ClipmanLinux", "clipman.py")
+LINUX_PATTERNS = [
+    r'L10N\.(?:t|format)\(\s*"((?:[^"\\]|\\.)*)"',
+    r'\blabel\s*=\s*"((?:[^"\\]|\\.)*)"',
+    r'\btitle\s*=\s*"((?:[^"\\]|\\.)*)"',
+    r'\bplaceholder_text\s*=\s*"((?:[^"\\]|\\.)*)"',
+    r'\badd_button\(\s*"((?:[^"\\]|\\.)*)"',
+    r'\bset_name\(\s*"((?:[^"\\]|\\.)*)"',
+    r'\bset_status\(\s*"((?:[^"\\]|\\.)*)"',
+    r'\bshow_error\(\s*"((?:[^"\\]|\\.)*)"',
+    r'\.set_text\(\s*"((?:[^"\\]|\\.)*)"',
+]
 
 ANDROID_RES = os.path.join(REPO, "ClipmanAndroid", "app", "src", "main", "res")
 ANDROID_CATALOG = os.path.join(
@@ -174,6 +193,20 @@ def collect_windows() -> dict[str, set[str]]:
     return found
 
 
+def collect_linux() -> dict[str, set[str]]:
+    found: dict[str, set[str]] = {}
+    if not os.path.exists(LINUX_SOURCE):
+        return found
+    text = open(LINUX_SOURCE, encoding="utf-8").read()
+    for pattern in LINUX_PATTERNS:
+        for match in re.finditer(pattern, text):
+            value = unescape(match.group(1))
+            if value is None or len(value.strip()) < 2:
+                continue
+            found.setdefault(value, set()).add("clipman.py")
+    return found
+
+
 def read_catalog(path: str) -> dict[str, str] | None:
     """Parse a generated Localizable.strings file; ``None`` when it does not exist."""
     if not os.path.exists(path):
@@ -200,7 +233,7 @@ def main() -> int:
     parser.add_argument("--language", default="zh-CN")
     parser.add_argument(
         "--only",
-        choices=["windows", "macos", "ios", "android"],
+        choices=["windows", "macos", "ios", "android", "linux"],
         default=None,
     )
     args = parser.parse_args()
@@ -218,12 +251,13 @@ def main() -> int:
         "macos": {key: {"ClipmanMac"} for key in apple.scan_macos_keys()},
         "ios": {key: {"ClipmanIOS"} for key in apple.scan_ios_keys()},
         "android": {key: {"ClipmanAndroid"} for key in android.scan_android_keys()},
+        "linux": collect_linux(),
     }
 
     platforms = (
         [args.only]
         if args.only
-        else ["windows", "macos", "ios", "android"]
+        else ["windows", "macos", "ios", "android", "linux"]
     )
     active = {platform: sources[platform] for platform in platforms}
 
@@ -248,7 +282,7 @@ def main() -> int:
     catalog_gaps: list[str] = []
     language_folder = apple.apple_language(args.language)
     for platform in platforms:
-        if platform == "windows":
+        if platform in ("windows", "linux"):
             continue
         label = PLATFORM_NAMES[platform]
         if platform == "android":
@@ -271,17 +305,18 @@ def main() -> int:
             for name in sorted(translated_names - source_names):
                 catalog_gaps.append(f"{label}: res/values-zh-rCN/strings.xml holds stale {name}")
             continue
-        catalog = read_catalog(
-            os.path.join(RESOURCE_ROOTS[platform], f"{language_folder}.lproj", "Localizable.strings")
-        )
-        if catalog is None:
-            catalog_gaps.append(f"{label}: {language_folder}.lproj/Localizable.strings is missing")
-            continue
         expected = {key for key in sources[platform] if key in pack}
-        for key in sorted(expected - set(catalog)):
-            catalog_gaps.append(f"{label}: catalog is missing {json.dumps(key, ensure_ascii=False)}")
-        for key in sorted(set(catalog) - set(pack)):
-            catalog_gaps.append(f"{label}: catalog holds stale {json.dumps(key, ensure_ascii=False)}")
+        for resource_root in RESOURCE_ROOTS[platform]:
+            catalog = read_catalog(
+                os.path.join(resource_root, f"{language_folder}.lproj", "Localizable.strings")
+            )
+            if catalog is None:
+                catalog_gaps.append(f"{label}: {language_folder}.lproj/Localizable.strings is missing")
+                continue
+            for key in sorted(expected - set(catalog)):
+                catalog_gaps.append(f"{label}: catalog is missing {json.dumps(key, ensure_ascii=False)}")
+            for key in sorted(set(catalog) - set(pack)):
+                catalog_gaps.append(f"{label}: catalog holds stale {json.dumps(key, ensure_ascii=False)}")
 
     labels = {platform: PLATFORM_NAMES[platform] for platform in platforms}
     counts = ", ".join(f"{labels[platform]}: {len(active[platform])}" for platform in platforms)

@@ -92,7 +92,7 @@ namespace Clipman
                         throw;
                     }
                     reason = "cache_unavailable";
-                    message = "Paxclip could not prepare its receive folder: " + ex.Message;
+                    message = Localization.T("Paxclip could not prepare its receive folder: ") + ex.Message;
                     return false;
                 }
             }
@@ -130,7 +130,7 @@ namespace Clipman
                 if (entryIndex < 0 || entryIndex >= meta.Files.Count)
                 {
                     reason = "entry_out_of_range";
-                    message = "The sending device sent a file that is not in the clip.";
+                    message = Localization.T("The sending device sent a file that is not in the clip.");
                     return false;
                 }
                 var file = meta.Files[entryIndex];
@@ -138,7 +138,7 @@ namespace Clipman
                 if (chunkIndex < 0 || chunkIndex >= total)
                 {
                     reason = "chunk_out_of_range";
-                    message = "The sending device sent an unusable chunk number.";
+                    message = Localization.T("The sending device sent an unusable chunk number.");
                     return false;
                 }
                 var expected = (int)Math.Min(ChunkSize, file.Size - (long)chunkIndex * ChunkSize);
@@ -146,14 +146,14 @@ namespace Clipman
                 if (data == null || data.Length != expected)
                 {
                     reason = "chunk_length_mismatch";
-                    message = "A downloaded chunk did not match the announced size.";
+                    message = Localization.T("A downloaded chunk did not match the announced size.");
                     return false;
                 }
                 var actual = FileTransferHashing.HashBytes(data, 0, data.Length);
                 if (digest == null || !FileTransferHashing.ConstantTimeEquals(actual, digest))
                 {
                     reason = "chunk_digest_mismatch";
-                    message = "A downloaded chunk failed its integrity check and was rejected.";
+                    message = Localization.T("A downloaded chunk failed its integrity check and was rejected.");
                     return false;
                 }
                 try
@@ -188,7 +188,7 @@ namespace Clipman
                         throw;
                     }
                     reason = "cache_write_failed";
-                    message = "Paxclip could not write a downloaded file: " + ex.Message;
+                    message = Localization.T("Paxclip could not write a downloaded file: ") + ex.Message;
                     return false;
                 }
             }
@@ -211,7 +211,7 @@ namespace Clipman
                     if (!File.Exists(part))
                     {
                         reason = "part_missing";
-                        message = "A downloaded file disappeared from the cache.";
+                        message = Localization.T("A downloaded file disappeared from the cache.");
                         return false;
                     }
                     long hashed;
@@ -219,21 +219,21 @@ namespace Clipman
                     if (hashed != file.Size)
                     {
                         reason = "file_digest_mismatch";
-                        message = "A downloaded file did not match its announced size.";
+                        message = Localization.T("A downloaded file did not match its announced size.");
                         DeletePart(part);
                         return false;
                     }
                     if (string.IsNullOrEmpty(senderDigest) || !string.Equals(digest, senderDigest, StringComparison.Ordinal))
                     {
                         reason = "file_digest_mismatch";
-                        message = "A downloaded file failed its integrity check and was not cached.";
+                        message = Localization.T("A downloaded file failed its integrity check and was not cached.");
                         DeletePart(part);
                         return false;
                     }
                     if (file.HasHash && !string.Equals(digest, file.Sha256, StringComparison.Ordinal))
                     {
                         reason = "file_digest_mismatch";
-                        message = "A downloaded file does not match the digest in the clip.";
+                        message = Localization.T("A downloaded file does not match the digest in the clip.");
                         DeletePart(part);
                         return false;
                     }
@@ -241,7 +241,7 @@ namespace Clipman
                     if (File.Exists(final))
                     {
                         reason = "destination_exists";
-                        message = "A downloaded file already existed in the cache.";
+                        message = Localization.T("A downloaded file already existed in the cache.");
                         return false;
                     }
                     // Identical bytes are stored once: the file becomes (or links to) the blob for its
@@ -253,7 +253,7 @@ namespace Clipman
                         if (File.Exists(part) == false)
                         {
                             reason = blobReason;
-                            message = "Paxclip could not store the downloaded file.";
+                            message = Localization.T("Paxclip could not store the downloaded file.");
                             return false;
                         }
                     }
@@ -274,7 +274,7 @@ namespace Clipman
                         throw;
                     }
                     reason = "commit_failed";
-                    message = "Paxclip could not finish a downloaded file: " + ex.Message;
+                    message = Localization.T("Paxclip could not finish a downloaded file: ") + ex.Message;
                     return false;
                 }
             }
@@ -293,7 +293,7 @@ namespace Clipman
                     if (!File.Exists(final))
                     {
                         reason = "entry_not_verified";
-                        message = "Not every downloaded file passed its integrity check.";
+                        message = Localization.T("Not every downloaded file passed its integrity check.");
                         return false;
                     }
                     paths.Add(final);

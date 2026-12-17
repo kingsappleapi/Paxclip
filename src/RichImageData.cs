@@ -85,7 +85,7 @@ namespace Clipman
         internal static string SourceImageFileName(string sourceApplication, string mime)
         {
             var source = NormalizeVirtualFileStem(sourceApplication, 64);
-            return "Clipboard image" + (source.Length == 0 ? "" : " - " + source) +
+            return Localization.T("Clipboard image") + (source.Length == 0 ? "" : " - " + source) +
                 (mime == "image/png" ? ".png" : ".jpg");
         }
 
@@ -114,23 +114,23 @@ namespace Clipman
             }
             catch
             {
-                failureMessage = "Could not read copied files from the clipboard.";
+                failureMessage = Localization.T("Could not read copied files from the clipboard.");
                 return false;
             }
             if (files == null || files.Count != 1)
             {
-                failureMessage = "Copy exactly one PNG or JPEG file before pasting into Rich Text history.";
+                failureMessage = Localization.T("Copy exactly one PNG or JPEG file before pasting into Rich Text history.");
                 return false;
             }
             var candidate = files[0];
             if (string.IsNullOrWhiteSpace(candidate) || !File.Exists(candidate) || Directory.Exists(candidate))
             {
-                failureMessage = "The copied image file is no longer available.";
+                failureMessage = Localization.T("The copied image file is no longer available.");
                 return false;
             }
             if (MimeForImageFileName(candidate).Length == 0)
             {
-                failureMessage = "Only a copied PNG or JPEG file can be pasted into Rich Text history.";
+                failureMessage = Localization.T("Only a copied PNG or JPEG file can be pasted into Rich Text history.");
                 return false;
             }
             path = candidate;
@@ -180,7 +180,7 @@ namespace Clipman
             if (stored == null || stored.Length == 0 || stored.Length > MaximumStoredImageBytes) return null;
 
             var extension = mime == "image/png" ? ".png" : ".jpg";
-            var fileName = string.IsNullOrWhiteSpace(requestedFileName) ? "Clipboard image" + extension : NormalizeFileName(requestedFileName, mime);
+            var fileName = string.IsNullOrWhiteSpace(requestedFileName) ? Localization.T("Clipboard image") + extension : NormalizeFileName(requestedFileName, mime);
             var html = BuildHtml(stored, mime, fileName, "Image: " + fileName);
             if (Encoding.UTF8.GetByteCount(html) > RichTextData.MaxHtmlBytes) return null;
             return new RichImageCapture
@@ -293,7 +293,7 @@ namespace Clipman
         public static string FallbackText(string fileName, byte[] data)
         {
             var cleanName = HttpUtility.HtmlDecode(Attribute(fileName, 120));
-            if (string.IsNullOrWhiteSpace(cleanName)) cleanName = "Clipboard image";
+            if (string.IsNullOrWhiteSpace(cleanName)) cleanName = Localization.T("Clipboard image");
             using (var sha256 = SHA256.Create())
             {
                 var digest = sha256.ComputeHash(data ?? new byte[0]);
@@ -341,9 +341,9 @@ namespace Clipman
         {
             var created = EntryCreatedTime(entry);
             var device = NormalizeVirtualFileStem(entry == null ? string.Empty : entry.SourceMachine, 80);
-            if (device.Length == 0) device = "Unknown device";
+            if (device.Length == 0) device = Localization.T("Unknown device");
             var extension = string.Equals(NormalizeMime(mimeType), "image/png", StringComparison.Ordinal) ? ".png" : ".jpg";
-            return "Paxclip image " + created.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture) + " - " + device + extension;
+            return Localization.T("Paxclip image ") + created.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture) + " - " + device + extension;
         }
 
         private static DateTime EntryCreatedTime(ClipEntry entry)
@@ -744,9 +744,9 @@ namespace Clipman
                 stem = RemoveImageExtension(normalized);
             }
             stem = stem.Trim();
-            if (stem.Length == 0 || stem == ".") stem = "Clipboard image";
+            if (stem.Length == 0 || stem == ".") stem = Localization.T("Clipboard image");
             stem = TruncateScalars(stem, 120 - ScalarCount(extension)).TrimEnd();
-            if (stem.Length == 0) stem = "Clipboard image";
+            if (stem.Length == 0) stem = Localization.T("Clipboard image");
             return stem + extension;
         }
 

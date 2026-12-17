@@ -795,7 +795,7 @@ final class ClipmanAppModel: ObservableObject {
             preserveExistingMetadata: preserveExistingMetadata
         )
         let successMessage = payload.embeddedImage != nil
-            ? "Image added to Rich Text history."
+            ? Localization.t("Image added to Rich Text history.")
             : "Clipboard text added."
         let existingMessage = payload.embeddedImage != nil
             ? "Image already exists in history."

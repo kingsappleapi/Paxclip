@@ -98,7 +98,7 @@ namespace Clipman
                     ? Clipman.FileTransferManifest.FormatBytes(activity.BytesPerSecond) + "/s"
                     : string.Empty);
                 item.SubItems.Add(activity.StateLabel);
-                item.SubItems.Add(activity.ErrorMessage);
+                item.SubItems.Add(Localization.T(activity.ErrorMessage));
                 item.Tag = "active:" + activity.TransferId;
                 list.Items.Add(item);
             }
@@ -110,13 +110,13 @@ namespace Clipman
                     : record.FinishedUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture));
                 item.SubItems.Add(record.Direction == FileTransferTaskRecord.DirectionSend ? Localization.T("Sending") : Localization.T("Receiving"));
                 item.SubItems.Add(record.PeerName);
-                item.SubItems.Add(Trim(record.Summary, 60));
+                item.SubItems.Add(Localization.T(Trim(record.Summary, 60)));
                 item.SubItems.Add(Clipman.FileTransferManifest.FormatBytes(record.TotalBytes));
                 item.SubItems.Add(record.PeakBytesPerSecond > 0
                     ? Clipman.FileTransferManifest.FormatBytes(record.PeakBytesPerSecond) + "/s"
                     : string.Empty);
                 item.SubItems.Add(record.StateLabel);
-                item.SubItems.Add(record.ErrorMessage);
+                item.SubItems.Add(Localization.T(record.ErrorMessage));
                 item.Tag = "history:" + record.Id;
                 list.Items.Add(item);
             }

@@ -20,61 +20,61 @@ namespace Clipman
             if (!string.Equals(Operation, FileTransferProtocol.OperationCopy, StringComparison.Ordinal))
             {
                 reason = "operation_not_supported";
-                message = "Only copying is supported between devices. Cut stays on this computer.";
+                message = Localization.T("Only copying is supported between devices. Cut stays on this computer.");
                 return false;
             }
             if (!string.Equals(Layout, FileTransferProtocol.LayoutFlat, StringComparison.Ordinal) &&
                 !string.Equals(Layout, FileTransferProtocol.LayoutSingleRoot, StringComparison.Ordinal))
             {
                 reason = "layout_not_supported";
-                message = "The sending device used a folder layout this version does not understand.";
+                message = Localization.T("The sending device used a folder layout this version does not understand.");
                 return false;
             }
             if (ChunkSize < FileTransferProtocol.MinimumChunkSize || ChunkSize > FileTransferProtocol.MaximumChunkSize)
             {
                 reason = "chunk_size_out_of_range";
-                message = "The sending device proposed an unsupported chunk size.";
+                message = Localization.T("The sending device proposed an unsupported chunk size.");
                 return false;
             }
             if (TotalFiles < 0 || TotalDirectories < 0 || TotalBytes < 0)
             {
                 reason = "counters_invalid";
-                message = "The file list was incomplete.";
+                message = Localization.T("The file list was incomplete.");
                 return false;
             }
             if (Entries.Count == 0)
             {
                 reason = "empty_manifest";
-                message = "There was nothing to copy.";
+                message = Localization.T("There was nothing to copy.");
                 return false;
             }
             if (Entries.Count > limits.MaximumEntries)
             {
                 reason = "too_many_entries";
-                message = "This selection has more items than Paxclip can transfer at once.";
+                message = Localization.T("This selection has more items than Paxclip can transfer at once.");
                 return false;
             }
             if (TotalFiles > limits.MaximumFiles)
             {
                 reason = "too_many_files";
-                message = "This selection has more files than Paxclip can transfer at once.";
+                message = Localization.T("This selection has more files than Paxclip can transfer at once.");
                 return false;
             }
             if (TotalBytes > limits.MaximumTransferBytes)
             {
                 reason = "transfer_too_large";
-                message = "This selection is larger than the configured transfer limit.";
+                message = Localization.T("This selection is larger than the configured transfer limit.");
                 return false;
             }
             if (!allowExpired && ExpiresUnixMs > 0 && FileTransferProtocol.NowUnixMs() > ExpiresUnixMs)
             {
                 reason = "expired";
-                message = "This transfer expired before it finished.";
+                message = Localization.T("This transfer expired before it finished.");
                 return false;
             }
             if (!FileTransferPathPolicy.TryValidateRootName(RootName, limits, out reason))
             {
-                message = "The sending device used an unusable top-level name.";
+                message = Localization.T("The sending device used an unusable top-level name.");
                 return false;
             }
 
@@ -88,18 +88,18 @@ namespace Clipman
                 if (entry == null)
                 {
                     reason = "entry_missing";
-                    message = "The file list contained an empty item.";
+                    message = Localization.T("The file list contained an empty item.");
                     return false;
                 }
                 if (!FileTransferPathPolicy.TryValidateRelativePath(entry.RelativePath, limits, out reason))
                 {
-                    message = "The sending device proposed a file name Paxclip will not create.";
+                    message = Localization.T("The sending device proposed a file name Paxclip will not create.");
                     return false;
                 }
                 if (!seenPaths.Add(entry.RelativePath))
                 {
                     reason = "duplicate_path";
-                    message = "The file list repeated the same name.";
+                    message = Localization.T("The file list repeated the same name.");
                     return false;
                 }
                 if (entry.IsDirectory)
@@ -108,7 +108,7 @@ namespace Clipman
                     if (entry.Size != 0)
                     {
                         reason = "directory_has_size";
-                        message = "The file list described a folder as a file.";
+                        message = Localization.T("The file list described a folder as a file.");
                         return false;
                     }
                 }
@@ -118,13 +118,13 @@ namespace Clipman
                     if (entry.Size < 0 || entry.Size > limits.MaximumFileBytes)
                     {
                         reason = "file_too_large";
-                        message = "A file in this selection is larger than the configured limit.";
+                        message = Localization.T("A file in this selection is larger than the configured limit.");
                         return false;
                     }
                     if (!FileTransferProtocol.IsSha256Hex(entry.Sha256))
                     {
                         reason = "entry_hash_invalid";
-                        message = "The file list did not include a usable checksum.";
+                        message = Localization.T("The file list did not include a usable checksum.");
                         return false;
                     }
                     bytes += entry.Size;
@@ -134,13 +134,13 @@ namespace Clipman
             if (files != TotalFiles || directories != TotalDirectories)
             {
                 reason = "counters_mismatch";
-                message = "The file list did not match its own item counts.";
+                message = Localization.T("The file list did not match its own item counts.");
                 return false;
             }
             if (bytes != TotalBytes)
             {
                 reason = "byte_count_mismatch";
-                message = "The file list did not match its own size.";
+                message = Localization.T("The file list did not match its own size.");
                 return false;
             }
 
@@ -154,7 +154,7 @@ namespace Clipman
                 if (!seenPaths.Contains(parent))
                 {
                     reason = "parent_directory_missing";
-                    message = "The file list skipped a required folder.";
+                    message = Localization.T("The file list skipped a required folder.");
                     return false;
                 }
             }

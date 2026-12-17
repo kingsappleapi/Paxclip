@@ -201,14 +201,14 @@ final class FileTransferSendWindowController: NSWindowController, NSTableViewDat
         guard let target = selectedTarget() else { return }
         guard target.hasAddress else {
             presentWarning(
-                title: "No Reachable Address",
+                title: Localization.t("No Reachable Address"),
                 message: "\(target.name) has no reachable address right now. Make sure it is online and press Refresh."
             )
             return
         }
         if !target.isPaired && !allowsUnpairedOffers() {
             presentWarning(
-                title: "Device Not Paired",
+                title: Localization.t("Device Not Paired"),
                 message: "\(target.name) is not paired with this Mac, and sending to unpaired devices is turned off. Pair it in File transfer settings, or turn on “Ask before receiving files from devices that are not paired”."
             )
             return

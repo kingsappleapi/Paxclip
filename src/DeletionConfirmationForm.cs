@@ -52,7 +52,7 @@ namespace Clipman
                 Left = 358,
                 Top = 108,
                 Width = 80,
-                AccessibleDescription = message + " Press Alt+D to delete, or press Enter to cancel."
+                AccessibleDescription = message + Localization.T(" Press Alt+D to delete, or press Enter to cancel.")
             };
             Controls.Add(label);
             Controls.Add(doNotAskAgain);

@@ -90,7 +90,7 @@ namespace Clipman
                 var release = LatestWindowsRelease(releases);
                 var version = release == null ? currentVersion : (release.TagName ?? currentVersion).Trim().TrimStart('v', 'V');
                 var releaseUrl = release == null || string.IsNullOrWhiteSpace(release.HtmlUrl) ? ProjectUrl + "/releases" : release.HtmlUrl;
-                var notesText = FormatReleaseNotesForDialog(release == null ? string.Empty : release.Body, "No release notes were provided for this update.");
+                var notesText = FormatReleaseNotesForDialog(release == null ? string.Empty : release.Body, Localization.T("No release notes were provided for this update."));
 
                 using (var dialog = new Form())
                 {
@@ -118,7 +118,7 @@ namespace Clipman
                     {
                         AutoSize = true,
                         Dock = DockStyle.Top,
-                        Text = "Latest release: " + version,
+                        Text = Localization.T("Latest release: ") + version,
                         Padding = new Padding(0, 0, 0, 8)
                     }, 0, 0);
 
@@ -128,8 +128,8 @@ namespace Clipman
                         Multiline = true,
                         ReadOnly = true,
                         ScrollBars = ScrollBars.Vertical,
-                        Text = "Latest release: " + version + Environment.NewLine + Environment.NewLine + notesText,
-                        AccessibleName = "Version history " + version
+                        Text = Localization.T("Latest release: ") + version + Environment.NewLine + Environment.NewLine + notesText,
+                        AccessibleName = Localization.T("Version history ") + version
                     }, 0, 1);
 
                     var buttons = new FlowLayoutPanel
@@ -199,7 +199,7 @@ namespace Clipman
                 {
                     AutoSize = true,
                     Dock = DockStyle.Top,
-                    Text = "Paxclip " + latest + " is available.",
+                    Text = "Paxclip " + latest + Localization.T(" is available."),
                     Padding = new Padding(0, 0, 0, 8)
                 };
 
@@ -344,15 +344,15 @@ namespace Clipman
                 .ToList();
 
             var builder = new System.Text.StringBuilder();
-            builder.AppendLine("Your version: " + current);
-            builder.AppendLine("New version: " + latest);
+            builder.AppendLine(Localization.T("Your version: ") + current);
+            builder.AppendLine(Localization.T("New version: ") + latest);
             builder.AppendLine();
-            builder.AppendLine("Changes between " + current + " and " + latest);
+            builder.AppendLine(Localization.T("Changes between ") + current + " and " + latest);
 
             if (newerReleases.Count == 0)
             {
                 builder.AppendLine();
-                builder.AppendLine("No release notes were provided for this update.");
+                builder.AppendLine(Localization.T("No release notes were provided for this update."));
                 return builder.ToString().TrimEnd();
             }
 
@@ -360,7 +360,7 @@ namespace Clipman
             {
                 builder.AppendLine();
                 builder.AppendLine(item.Release.TagName);
-                builder.AppendLine(FormatReleaseNotesForDialog(RemoveDuplicateReleaseHeading(item.Release.Body, item.Release.TagName), "No release notes were provided for this update."));
+                builder.AppendLine(FormatReleaseNotesForDialog(RemoveDuplicateReleaseHeading(item.Release.Body, item.Release.TagName), Localization.T("No release notes were provided for this update.")));
             }
 
             return builder.ToString().TrimEnd();

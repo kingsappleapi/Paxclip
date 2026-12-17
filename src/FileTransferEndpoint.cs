@@ -368,7 +368,7 @@ namespace Clipman
                     var refusal = FileTransferJson.NewObject();
                     refusal["ok"] = false;
                     refusal["reason"] = "pair_required";
-                    refusal["message"] = "This device is not paired with Paxclip here. Pair it in File transfer settings first.";
+                    refusal["message"] = Localization.T("This device is not paired with Paxclip here. Pair it in File transfer settings first.");
                     FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck, FileTransferJson.Write(refusal));
                     return;
                 }
@@ -453,7 +453,7 @@ namespace Clipman
             {
                 FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck,
                     RefusalJson("pair_required",
-                        "This device is not paired with Paxclip here. Pair it in File transfer settings first."));
+                        Localization.T("This device is not paired with Paxclip here. Pair it in File transfer settings first.")));
                 return;
             }
             if (hello.ListenPort > 0) trust.NoteAddress(paired.DeviceId, peerAddress, hello.ListenPort);
@@ -489,7 +489,7 @@ namespace Clipman
             if (!string.Equals(hello.Mode, FileTransferClipAnnouncer.ModeClipMeta, StringComparison.Ordinal))
             {
                 FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck,
-                    RefusalJson("mode_not_supported", "This device only accepts clip announcements over file-transfer/3."));
+                    RefusalJson("mode_not_supported", Localization.T("This device only accepts clip announcements over file-transfer/3.")));
                 return;
             }
 
@@ -541,7 +541,7 @@ namespace Clipman
             if (store == null)
             {
                 AnswerClip(ssl, false, meta.ClipId, "clipboard_unavailable",
-                    "This device cannot store the announcement right now.", false);
+                    Localization.T("This device cannot store the announcement right now."), false);
                 return;
             }
             var existing = store.Find(meta.ClipId);
@@ -611,13 +611,13 @@ namespace Clipman
             if (!string.Equals(hello.Mode, FileTransferProtocol.ModeOffer, StringComparison.Ordinal))
             {
                 FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck,
-                    RefusalJson("mode_not_supported", "This device only accepts offers over file-transfer/2."));
+                    RefusalJson("mode_not_supported", Localization.T("This device only accepts offers over file-transfer/2.")));
                 return;
             }
             if (OfferApprover == null)
             {
                 FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck,
-                    RefusalJson("receive_disabled", "This device is not accepting direct sends."));
+                    RefusalJson("receive_disabled", Localization.T("This device is not accepting direct sends.")));
                 return;
             }
 
@@ -627,7 +627,7 @@ namespace Clipman
             {
                 FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck,
                     RefusalJson("pair_required",
-                        "This device only accepts direct sends from paired devices. Allow unknown devices in File transfer settings, or pair first."));
+                        Localization.T("This device only accepts direct sends from paired devices. Allow unknown devices in File transfer settings, or pair first.")));
                 return;
             }
 
@@ -636,7 +636,7 @@ namespace Clipman
                 !string.Equals(FileTransferIdentity.DeviceIdFor(peerPin), hello.DeviceId, StringComparison.OrdinalIgnoreCase))
             {
                 FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck,
-                    RefusalJson("device_id_mismatch", "The device claimed an identity its certificate does not back."));
+                    RefusalJson("device_id_mismatch", Localization.T("The device claimed an identity its certificate does not back.")));
                 if (log != null) log("Paxclip refused a direct-send greeting whose device id did not match its certificate.", null);
                 return;
             }
@@ -716,7 +716,7 @@ namespace Clipman
                 var refusal = FileTransferJson.NewObject();
                 refusal["ok"] = false;
                 refusal["reason"] = "pairing_closed";
-                refusal["message"] = "Start pairing on this device first, then enter the code it shows.";
+                refusal["message"] = Localization.T("Start pairing on this device first, then enter the code it shows.");
                 FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck, FileTransferJson.Write(refusal));
                 return;
             }

@@ -21,7 +21,7 @@ final class FileTransferUnpairedHintPanel: NSPanel, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        title = "Receiving Files From Other Devices"
+        title = Localization.t("Receiving Files From Other Devices")
         isFloatingPanel = true
         level = .floating
         isMovableByWindowBackground = true

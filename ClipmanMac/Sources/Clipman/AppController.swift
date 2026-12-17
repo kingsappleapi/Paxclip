@@ -413,8 +413,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
     private func runDirectSend(urls: [URL], to target: FileTransferSendTarget) {
         guard settings.fileTransferEnabled else {
             showInformationalAlert(
-                title: "File Transfer Is Off",
-                message: "Turn on “Enable cross-device file clipboard” in File transfer preferences before sending files."
+                title: Localization.t("File Transfer Is Off"),
+                message: Localization.t("Turn on “Enable cross-device file clipboard” in File transfer preferences before sending files.")
             )
             return
         }
@@ -425,18 +425,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
             switch result.outcome {
             case .completed:
                 self.showInformationalAlert(
-                    title: "Files Sent",
-                    message: "Sent \(urls.count) item(s) to \(target.name)."
+                    title: Localization.t("Files Sent"),
+                    message: Localization.format("Sent {0} item(s) to {1}.", urls.count, target.name)
                 )
             case .declined:
                 self.showInformationalAlert(
-                    title: "Not Accepted",
-                    message: result.message.isEmpty ? "\(target.name) did not accept the files." : result.message
+                    title: Localization.t("Not Accepted"),
+                    message: result.message.isEmpty ? Localization.format("{0} did not accept the files.", target.name) : result.message
                 )
             case .failed:
                 self.showInformationalAlert(
-                    title: "Could Not Send",
-                    message: result.message.isEmpty ? "The transfer to \(target.name) could not be completed." : result.message
+                    title: Localization.t("Could Not Send"),
+                    message: result.message.isEmpty ? Localization.format("The transfer to {0} could not be completed.", target.name) : result.message
                 )
             }
             self.fileTransferSendWindow?.refreshTargets()
@@ -1121,28 +1121,28 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
             "Monitoring: \(settings.monitoringEnabled ? "On" : "Off")",
             "Data folder: \(dataFolder)",
             "Storage mode: Local or Shared Folder",
-            "Text history: \(settings.databasePath)",
-            "Text entries: \(textEntries.count)",
-            "Rich text history: \(settings.richTextHistoryEnabled ? "enabled" : "disabled")",
-            "Rich text payloads: \(richEntries.count) entries (HTML \(richHTMLCount), RTF \(richRTFCount), \(richBytes) bytes)",
-            "File history: \(fileHistoryURL(for: settings).path)",
-            "File events: \(fileStore.eventCount())",
-            "Secrets: \(secretStore.entries().count) configured",
-            "Runtime crash log: \(RuntimeLogger.logURL.path)",
-            "Text sort: \(settings.sortMode), \(settings.sortDescending ? "descending" : "ascending")",
-            "File sort: \(settings.fileHistorySortMode), \(settings.fileHistorySortDescending ? "descending" : "ascending")",
-            "Group filter: \(settings.groupFilter)",
-            "Remember password: \(settings.rememberDatabasePassword ? "On" : "Off")",
-            "Run at login: \(settings.runAtStartup ? "On" : "Off")",
-            "Add clipboard item on startup: \(settings.captureClipboardOnStartup ? "On" : "Off")",
-            "Save Universal Clipboard items to history: \(settings.captureUniversalClipboard ? "On" : "Off")",
-            "Auto-copy latest remote text: \(settings.autoCopyLatestRemoteText ? "On" : "Off")",
-            "Paste after Enter: \(settings.pasteAfterEnter ? "On" : "Off")",
-            "Paste automation access: \(CGPreflightPostEventAccess() ? "Allowed" : "Not allowed")",
-            "Last paste destination: \(lastPasteTargetInspection)",
-            "Dynamic history mode: \(settings.dynamicHistoryMode ? "On" : "Off")",
-            "Update checks: \(settings.updateCheckFrequency)",
-            "Ignored applications: \(settings.ignoredApplications.isEmpty ? "None" : settings.ignoredApplications.joined(separator: ", "))",
+            Localization.format("Text history: {0}", settings.databasePath),
+            Localization.format("Text entries: {0}", textEntries.count),
+            Localization.format("Rich text history: {0}", settings.richTextHistoryEnabled ? Localization.t("enabled") : Localization.t("disabled")),
+            Localization.format("Rich text payloads: {0} entries (HTML {1}, RTF {2}, {3} bytes)", richEntries.count, richHTMLCount, richRTFCount, richBytes),
+            Localization.format("File history: {0}", fileHistoryURL(for: settings).path),
+            Localization.format("File events: {0}", fileStore.eventCount()),
+            Localization.format("Secrets: {0} configured", secretStore.entries().count),
+            Localization.format("Runtime crash log: {0}", RuntimeLogger.logURL.path),
+            Localization.format("Text sort: {0}, {1}", settings.sortMode, settings.sortDescending ? Localization.t("descending") : Localization.t("ascending")),
+            Localization.format("File sort: {0}, {1}", settings.fileHistorySortMode, settings.fileHistorySortDescending ? Localization.t("descending") : Localization.t("ascending")),
+            Localization.format("Group filter: {0}", settings.groupFilter),
+            Localization.format("Remember password: {0}", settings.rememberDatabasePassword ? Localization.t("On") : Localization.t("Off")),
+            Localization.format("Run at login: {0}", settings.runAtStartup ? Localization.t("On") : Localization.t("Off")),
+            Localization.format("Add clipboard item on startup: {0}", settings.captureClipboardOnStartup ? Localization.t("On") : Localization.t("Off")),
+            Localization.format("Save Universal Clipboard items to history: {0}", settings.captureUniversalClipboard ? Localization.t("On") : Localization.t("Off")),
+            Localization.format("Auto-copy latest remote text: {0}", settings.autoCopyLatestRemoteText ? Localization.t("On") : Localization.t("Off")),
+            Localization.format("Paste after Enter: {0}", settings.pasteAfterEnter ? Localization.t("On") : Localization.t("Off")),
+            Localization.format("Paste automation access: {0}", CGPreflightPostEventAccess() ? Localization.t("Allowed") : Localization.t("Not allowed")),
+            Localization.format("Last paste destination: {0}", lastPasteTargetInspection),
+            Localization.format("Dynamic history mode: {0}", settings.dynamicHistoryMode ? Localization.t("On") : Localization.t("Off")),
+            Localization.format("Update checks: {0}", settings.updateCheckFrequency),
+            Localization.format("Ignored applications: {0}", settings.ignoredApplications.isEmpty ? Localization.t("None") : settings.ignoredApplications.joined(separator: ", ")),
             "",
             monitor.diagnosticsReport()
         ].joined(separator: "\n")
@@ -1501,7 +1501,7 @@ self.clipMergeDetector.completeMerge(
     private func handleStorageFailure(error: Error, area: String) {
         guard isRecoverableStorageError(error) else {
             let alert = NSAlert(error: error)
-            alert.messageText = area == "file history" ? "Paxclip File History Error" : "Paxclip Database Error"
+            alert.messageText = area == "file history" ? Localization.t("Paxclip File History Error") : Localization.t("Paxclip Database Error")
             alert.runModal()
             return
         }
@@ -1753,7 +1753,7 @@ self.clipMergeDetector.completeMerge(
            let fileURLs = RichTextData.localFileURLs(from: NSPasteboard.general) {
             guard settings.richTextHistoryEnabled, settings.includeImagesInRichTextHistory else {
                 reportExplicitImagePasteFailure(
-                    "Enable Rich Text history and Include images in Rich Text history before pasting an image file.",
+                    Localization.t("Enable Rich Text history and Include images in Rich Text history before pasting an image file."),
                     in: controller
                 )
                 return
@@ -1781,7 +1781,7 @@ self.clipMergeDetector.completeMerge(
                         guard let self, let controller else { return }
                         switch result {
                         case .saved:
-                            controller.reportPasteStatus("Added image to Rich Text history after the selected entry.")
+                            controller.reportPasteStatus(Localization.t("Added image to Rich Text history after the selected entry."))
                             self.sounds.play(.copy)
                         case .refused(let reason):
                             self.reportExplicitImagePasteFailure(reason, in: controller)
@@ -1835,8 +1835,8 @@ self.clipMergeDetector.completeMerge(
                 switch result {
                 case .success(let count):
                     self?.showInformationalAlert(
-                        title: "Import Complete",
-                        message: count == 1 ? "Imported one clipboard entry." : "Imported \(count) clipboard entries."
+                        title: Localization.t("Import Complete"),
+                        message: count == 1 ? Localization.t("Imported one clipboard entry.") : Localization.format("Imported {0} clipboard entries.", count)
                     )
                 case .failure(let error):
                     guard self?.isImportPasswordError(error) == true else { return }

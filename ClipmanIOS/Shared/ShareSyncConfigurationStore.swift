@@ -26,11 +26,11 @@ enum ShareSyncConfigurationError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .appGroupUnavailable:
-            "Paxclip's shared app storage is unavailable."
+            Localization.t("Paxclip's shared app storage is unavailable.")
         case .secureSettingsUnavailable:
-            "Paxclip's protected sync settings are unavailable. Open Paxclip once and try again."
+            Localization.t("Paxclip's protected sync settings are unavailable. Open Paxclip once and try again.")
         case .invalidConfiguration:
-            "Paxclip's synchronized history is not configured for sharing."
+            Localization.t("Paxclip's synchronized history is not configured for sharing.")
         }
     }
 }

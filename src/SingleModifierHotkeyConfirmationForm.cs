@@ -52,7 +52,7 @@ namespace Clipman
                 Left = 459,
                 Top = 140,
                 Width = 80,
-                AccessibleDescription = message + " Press Alt+K to keep the hotkey, or press Enter to go back."
+                AccessibleDescription = message + Localization.T(" Press Alt+K to keep the hotkey, or press Enter to go back.")
             };
             Controls.Add(label);
             Controls.Add(doNotShowAgain);

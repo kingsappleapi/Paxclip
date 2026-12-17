@@ -1,5 +1,7 @@
 package me.onj.clipman.filetransfer
 
+import me.onj.clipman.Localization
+
 /**
  * One file announced by FILE_CLIP_META (frame 26).
  */
@@ -28,7 +30,7 @@ data class FileTransferClipFile(
         fun fromMap(source: Map<String, Any?>): FileTransferClipFile {
             val name = FileTransferJson.getString(source, "relative_name")
             if (name.isEmpty() || name.length > FileTransferClipMeta.MaximumNameLength) {
-                throw FileTransferJson.Invalid("A file in the list has no usable name.")
+                throw FileTransferJson.Invalid(Localization.t("A file in the list has no usable name."))
             }
             return FileTransferClipFile(
                 entryIndex = FileTransferJson.getInt(source, "entry_index", -1),
@@ -152,41 +154,41 @@ class FileTransferClipMeta(
         if (protocol != FileTransferProtocol.ProtocolIdV3) {
             return FileTransferRefusal(
                 "wrong_protocol",
-                "This file list was not sent with the cross-device file clipboard protocol."
+                Localization.t("This file list was not sent with the cross-device file clipboard protocol.")
             )
         }
         if (!FileTransferProtocol.isClipId(clipId)) {
-            return FileTransferRefusal("clip_id_invalid", "The clip identifier is not in the expected form.")
+            return FileTransferRefusal("clip_id_invalid", Localization.t("The clip identifier is not in the expected form."))
         }
         if (!isKnownMode(transferMode)) {
             return FileTransferRefusal(
                 "mode_unknown",
-                "The sending device used a transfer mode this version does not know."
+                Localization.t("The sending device used a transfer mode this version does not know.")
             )
         }
         if (isExpired(nowUnixMs)) {
-            return FileTransferRefusal("clip_expired", "This clip is past its lifetime and was not accepted.")
+            return FileTransferRefusal("clip_expired", Localization.t("This clip is past its lifetime and was not accepted."))
         }
         if (files.isEmpty()) {
-            return FileTransferRefusal("files_empty", "The clip did not announce any files.")
+            return FileTransferRefusal("files_empty", Localization.t("The clip did not announce any files."))
         }
         if (files.size > minOf(MaximumEntries, limits.maximumEntries)) {
-            return FileTransferRefusal("too_many_files", "This clip announces more files than Paxclip accepts at once.")
+            return FileTransferRefusal("too_many_files", Localization.t("This clip announces more files than Paxclip accepts at once."))
         }
         if (totalFiles != files.size) {
-            return FileTransferRefusal("files_mismatch", "The announced file count does not match the file list.")
+            return FileTransferRefusal("files_mismatch", Localization.t("The announced file count does not match the file list."))
         }
         if (totalBytes < 0) {
-            return FileTransferRefusal("bytes_invalid", "The announced clip size is not usable.")
+            return FileTransferRefusal("bytes_invalid", Localization.t("The announced clip size is not usable."))
         }
         if (chunkSize < FileTransferProtocol.MinimumChunkSize || chunkSize > FileTransferProtocol.MaximumChunkSize) {
             return FileTransferRefusal(
                 "chunk_size_invalid",
-                "The announced chunk size is outside the range this version accepts."
+                Localization.t("The announced chunk size is outside the range this version accepts.")
             )
         }
         if (limits.maximumTransferBytes > 0 && totalBytes > limits.maximumTransferBytes) {
-            return FileTransferRefusal("clip_too_large", "This clip is larger than Paxclip can prepare at once.")
+            return FileTransferRefusal("clip_too_large", Localization.t("This clip is larger than Paxclip can prepare at once."))
         }
 
         var sum = 0L
@@ -194,64 +196,64 @@ class FileTransferClipMeta(
             if (file.entryIndex != index) {
                 return FileTransferRefusal(
                     "duplicate_entry_index",
-                    "The announced file indexes are not in ascending order."
+                    Localization.t("The announced file indexes are not in ascending order.")
                 )
             }
             validateName(file.relativeName)?.let { return it }
             val expectedExtension = FileTransferFilter.extensionOf(file.relativeName)
             if (file.extension != expectedExtension) {
-                return FileTransferRefusal("extension_mismatch", "A declared extension does not match its file name.")
+                return FileTransferRefusal("extension_mismatch", Localization.t("A declared extension does not match its file name."))
             }
             if (file.extension.length > MaximumExtensionLength) {
-                return FileTransferRefusal("extension_invalid", "A declared extension is longer than Paxclip accepts.")
+                return FileTransferRefusal("extension_invalid", Localization.t("A declared extension is longer than Paxclip accepts."))
             }
             if (file.mimeType.isNotEmpty() &&
                 (file.mimeType.length > MaximumMimeTypeLength || file.mimeType.indexOf('/') <= 0)
             ) {
-                return FileTransferRefusal("mime_invalid", "A declared file type is not usable.")
+                return FileTransferRefusal("mime_invalid", Localization.t("A declared file type is not usable."))
             }
             if (file.size < 0) {
-                return FileTransferRefusal("size_invalid", "A file in the list has an unusable size.")
+                return FileTransferRefusal("size_invalid", Localization.t("A file in the list has an unusable size."))
             }
             if (limits.maximumFileBytes > 0 && file.size > limits.maximumFileBytes) {
-                return FileTransferRefusal("file_too_large", "A file in the list is larger than Paxclip accepts at once.")
+                return FileTransferRefusal("file_too_large", Localization.t("A file in the list is larger than Paxclip accepts at once."))
             }
             if (file.hasHash && !FileTransferProtocol.isSha256Hex(file.sha256)) {
-                return FileTransferRefusal("sha_invalid", "A file digest in the list is not a SHA-256 value.")
+                return FileTransferRefusal("sha_invalid", Localization.t("A file digest in the list is not a SHA-256 value."))
             }
             if (transferMode == MODE_AUTO_CACHE && !file.hasHash) {
                 return FileTransferRefusal(
                     "sha_missing",
-                    "An auto-cache clip must carry a digest for every file."
+                    Localization.t("An auto-cache clip must carry a digest for every file.")
                 )
             }
             sum += file.size
         }
         if (sum != totalBytes) {
-            return FileTransferRefusal("bytes_mismatch", "The announced clip size does not match the file list.")
+            return FileTransferRefusal("bytes_mismatch", Localization.t("The announced clip size does not match the file list."))
         }
         return null
     }
 
     private fun validateName(name: String): FileTransferRefusal? {
         if (name.isBlank() || name.length > MaximumNameLength) {
-            return FileTransferRefusal("name_invalid", "A file name in the list is not safe to store.")
+            return FileTransferRefusal("name_invalid", Localization.t("A file name in the list is not safe to store."))
         }
         if (name.contains('/') || name.contains('\\') || name.contains(':')) {
-            return FileTransferRefusal("name_not_flat", "A file name in the list carries a path.")
+            return FileTransferRefusal("name_not_flat", Localization.t("A file name in the list carries a path."))
         }
         if (name.trim() != name) {
-            return FileTransferRefusal("name_not_trimmed", "A file name in the list has surrounding spaces.")
+            return FileTransferRefusal("name_not_trimmed", Localization.t("A file name in the list has surrounding spaces."))
         }
         if (name == "." || name == ".." || name.any { it.code < 0x20 }) {
-            return FileTransferRefusal("name_invalid", "A file name in the list is not safe to store.")
+            return FileTransferRefusal("name_invalid", Localization.t("A file name in the list is not safe to store."))
         }
         val stem = name.substringBefore('.', name).lowercase()
         if (stem in RESERVED_NAMES) {
-            return FileTransferRefusal("reserved_name", "A file name in the list is reserved by the operating system.")
+            return FileTransferRefusal("reserved_name", Localization.t("A file name in the list is reserved by the operating system."))
         }
         if (name.endsWith(".")) {
-            return FileTransferRefusal("name_invalid", "A file name in the list ends with a dot.")
+            return FileTransferRefusal("name_invalid", Localization.t("A file name in the list ends with a dot."))
         }
         return null
     }
@@ -279,7 +281,7 @@ object FileTransferMetaParsing {
         for (item in FileTransferJson.getArray(source, "files")) {
             @Suppress("UNCHECKED_CAST")
             val map = item as? Map<String, Any?>
-                ?: throw FileTransferJson.Invalid("A file entry is not an object.")
+                ?: throw FileTransferJson.Invalid(Localization.t("A file entry is not an object."))
             meta.files.add(FileTransferClipFile.fromMap(map))
         }
         val expected = FileTransferJson.getString(source, "meta_digest")

@@ -50,7 +50,7 @@ namespace Clipman
             layout.Controls.Add(header, 0, 0);
 
             var name = string.IsNullOrEmpty(request.DeviceName) ? "Paxclip device" : request.DeviceName;
-            var address = string.IsNullOrEmpty(request.Address) ? "unknown address" : request.Address;
+            var address = string.IsNullOrEmpty(request.Address) ? Localization.T("unknown address") : request.Address;
             var fingerprint = string.IsNullOrEmpty(request.Fingerprint) ? "unavailable" : request.Fingerprint;
             var body = new Label
             {

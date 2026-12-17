@@ -145,7 +145,7 @@ namespace Clipman
             if (free == long.MaxValue) return true;
             if (bytesNeeded + reserve > free)
             {
-                message = "There is not enough free disk space to receive this selection. Free some space and try again.";
+                message = Localization.T("There is not enough free disk space to receive this selection. Free some space and try again.");
                 return false;
             }
             return true;

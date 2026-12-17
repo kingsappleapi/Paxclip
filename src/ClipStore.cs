@@ -138,7 +138,7 @@ namespace Clipman
         {
             lock (sync)
             {
-                SetStorageStateLocked(true, "Storage retry failed: " + (error == null ? "Unknown error." : error.Message));
+                SetStorageStateLocked(true, Localization.T("Storage retry failed: ") + (error == null ? Localization.T("Unknown error.") : error.Message));
             }
 
             OnChanged();

@@ -24,7 +24,7 @@ final class QuickClipActivationButton: UIButton {
         isAccessibilityElement = true
         accessibilityTraits = .button
         accessibilityLabel = "Quick Clip"
-        accessibilityHint = "Creates a clipboard entry without changing the iOS clipboard."
+        accessibilityHint = Localization.t("Creates a clipboard entry without changing the iOS clipboard.")
         addTarget(self, action: #selector(performActivation), for: .touchUpInside)
     }
 

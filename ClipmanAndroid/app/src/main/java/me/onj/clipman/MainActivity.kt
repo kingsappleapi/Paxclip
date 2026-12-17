@@ -2843,8 +2843,8 @@ private fun loadedStatusText(entries: List<ClipEntry>, richTextEnabled: Boolean)
     val remaining = if (richTextEnabled) entries.filter { it.RichText == null } else entries
     val links = remaining.count { it.isLinkEntry() }
     val text = (remaining.size - links).coerceAtLeast(0)
-    val richPart = if (richTextEnabled) ", $richText rich text" else ""
-    return "Loaded ${entries.size} clipboard entries: $text text$richPart, $links links."
+    val richPart = if (richTextEnabled) Localization.format(", {0} rich text", richText) else ""
+    return Localization.format("Loaded {0} clipboard entries: {1} text{2}, {3} links.", entries.size, text, richPart, links)
 }
 
 private fun extractLinks(text: String): List<String> =

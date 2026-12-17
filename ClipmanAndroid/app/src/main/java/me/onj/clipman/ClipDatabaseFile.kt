@@ -1,5 +1,7 @@
 package me.onj.clipman
 
+import me.onj.clipman.Localization
+
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -119,7 +121,7 @@ object ClipDatabaseFile {
                 total += count
                 if (total > maxDecompressedDatabaseBytes) {
                     throw DatabaseExpansionLimitException(
-                        "The Paxclip database exceeds the 256 MiB decompressed size limit."
+                        Localization.t("The Paxclip database exceeds the 256 MiB decompressed size limit.")
                     )
                 }
             }
@@ -207,7 +209,7 @@ object ClipDatabaseFile {
     internal fun requireSerializedJsonSize(byteCount: Long) {
         if (byteCount > maxDecompressedDatabaseBytes) {
             throw DatabaseExpansionLimitException(
-                "The Paxclip database exceeds the 256 MiB decompressed size limit."
+                Localization.t("The Paxclip database exceeds the 256 MiB decompressed size limit.")
             )
         }
     }

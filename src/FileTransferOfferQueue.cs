@@ -37,14 +37,14 @@ namespace Clipman
                     if (history.Count >= FileTransferProtocol.OfferRateLimitCount)
                     {
                         reason = "too_many_offers";
-                        message = "This device offered files too many times in a row. Wait a minute and try again.";
+                        message = Localization.T("This device offered files too many times in a row. Wait a minute and try again.");
                         return false;
                     }
                 }
                 if (pending >= FileTransferProtocol.OfferPendingLimit)
                 {
                     reason = "busy";
-                    message = "Two offers are already waiting on this device. Answer them first.";
+                    message = Localization.T("Two offers are already waiting on this device. Answer them first.");
                     return false;
                 }
                 if (key.Length > 0)

@@ -610,7 +610,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         includeImagesCheckbox.isEnabled = enabled
         includeImagesCheckbox.setContextHelp(enabled
             ? includeImagesEnabledAccessibilityHelp
-            : "Enable Preserve copied formatting and show Rich Text history before including images.")
+            : Localization.t("Enable Preserve copied formatting and show Rich Text history before including images."))
         let automaticFileCaptureEnabled = enabled && includeImagesCheckbox.state == .on
         if !automaticFileCaptureEnabled {
             alsoAddCopiedImageFilesCheckbox.state = .off
@@ -618,7 +618,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         alsoAddCopiedImageFilesCheckbox.isEnabled = automaticFileCaptureEnabled
         alsoAddCopiedImageFilesCheckbox.setContextHelp(automaticFileCaptureEnabled
             ? "When checked, copying exactly one local PNG or JPEG file keeps the normal File History event and also adds the image to Rich Text history. This is off by default."
-            : "Enable Rich Text history and Include images in Rich Text history before also adding copied image files.")
+            : Localization.t("Enable Rich Text history and Include images in Rich Text history before also adding copied image files."))
     }
 
     @objc private func saveClicked() {

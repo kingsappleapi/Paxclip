@@ -11,9 +11,9 @@ final class ShareViewController: UIViewController {
 
         var noun: String {
             switch self {
-            case .url: return "link"
-            case .html, .text: return "text"
-            case .image: return "photo"
+            case .url: return Localization.t("link")
+            case .html, .text: return Localization.t("text")
+            case .image: return Localization.t("photo")
             }
         }
     }
@@ -41,24 +41,24 @@ final class ShareViewController: UIViewController {
         preferredContentSize = CGSize(width: 360, height: 220)
 
         let titleLabel = UILabel()
-        titleLabel.text = "Share to Paxclip"
+        titleLabel.text = Localization.t("Share to Paxclip")
         titleLabel.font = .preferredFont(forTextStyle: .title2)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.accessibilityTraits = .header
 
-        let noun = sharedItem()?.noun ?? "item"
-        statusLabel.text = "Preparing \(noun) for Paxclip."
+        let noun = sharedItem()?.noun ?? Localization.t("item")
+        statusLabel.text = Localization.format("Preparing {0} for Paxclip.", noun)
         statusLabel.font = .preferredFont(forTextStyle: .body)
         statusLabel.adjustsFontForContentSizeCategory = true
         statusLabel.numberOfLines = 0
 
         retryButton.configuration = .filled()
-        retryButton.configuration?.title = "Try Again"
+        retryButton.configuration?.title = Localization.t("Try Again")
         retryButton.addTarget(self, action: #selector(addSharedItem), for: .touchUpInside)
         retryButton.isHidden = true
 
         cancelButton.configuration = .plain()
-        cancelButton.configuration?.title = "Cancel"
+        cancelButton.configuration?.title = Localization.t("Cancel")
         cancelButton.addTarget(self, action: #selector(cancel), for: .touchUpInside)
 
         let buttons = UIStackView(arrangedSubviews: [cancelButton, retryButton])
@@ -90,31 +90,31 @@ final class ShareViewController: UIViewController {
     @objc private func addSharedItem() {
         guard !isAdding else { return }
         guard let item = sharedItem() else {
-            showFailure("The shared item does not contain one readable photo, link, or text item.")
+            showFailure(Localization.t("The shared item does not contain one readable photo, link, or text item."))
             return
         }
         isAdding = true
         retryButton.isHidden = true
         retryButton.isEnabled = false
         cancelButton.isEnabled = false
-        statusLabel.text = "Preparing \(item.noun) for Paxclip."
+        statusLabel.text = Localization.format("Preparing {0} for Paxclip.", item.noun)
         UIAccessibility.post(notification: .announcement, argument: statusLabel.text)
         Task { @MainActor [weak self] in
             guard let self else { return }
             do {
                 let queued = try await enqueue(item)
                 logger.notice("Queued one shared \(item.noun, privacy: .public) for Paxclip")
-                statusLabel.text = "Adding and syncing \(item.noun)."
+                statusLabel.text = Localization.format("Adding and syncing {0}.", item.noun)
                 UIAccessibility.post(notification: .announcement, argument: statusLabel.text)
                 do {
                     let result = try await synchronize(queued)
                     try await remove(queued)
                     statusLabel.text = result == .alreadyExists
-                        ? "\(item.noun.capitalized) already exists. Sync complete."
-                        : "\(item.noun.capitalized) added and synced."
+                        ? Localization.format("{0} already exists. Sync complete.", item.noun)
+                        : Localization.format("{0} added and synced.", item.noun)
                     logger.notice("Synced one shared \(item.noun, privacy: .public)")
                 } catch {
-                    statusLabel.text = "\(item.noun.capitalized) saved for Paxclip. Open Paxclip to finish syncing it."
+                    statusLabel.text = Localization.format("{0} saved for Paxclip. Open Paxclip to finish syncing it.", item.noun)
                     logger.notice("Deferred shared \(item.noun, privacy: .public) sync: \(error.localizedDescription, privacy: .public)")
                 }
                 UIAccessibility.post(notification: .announcement, argument: statusLabel.text)

@@ -17,15 +17,15 @@ enum PendingSharedImageError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .appGroupUnavailable:
-            return "Paxclip's shared photo storage is unavailable."
+            return Localization.t("Paxclip's shared photo storage is unavailable.")
         case .emptyImage:
-            return "The selected photo is empty."
+            return Localization.t("The selected photo is empty.")
         case .imageTooLarge:
-            return "The selected photo exceeds Paxclip's 16 MiB input limit."
+            return Localization.t("The selected photo exceeds Paxclip's 16 MiB input limit.")
         case .queueFull:
-            return "Paxclip already has four photos waiting to be added. Open Paxclip before sharing another."
+            return Localization.t("Paxclip already has four photos waiting to be added. Open Paxclip before sharing another.")
         case .invalidQueueItem:
-            return "A pending shared photo is incomplete."
+            return Localization.t("A pending shared photo is incomplete.")
         }
     }
 }
@@ -177,6 +177,6 @@ struct PendingSharedImageStore: Sendable {
             !CharacterSet.controlCharacters.contains($0) && $0.value != 0xfffd
         })
         let clipped = String(filtered.prefix(240)).trimmingCharacters(in: .whitespacesAndNewlines)
-        return clipped.isEmpty ? "Shared photo" : clipped
+        return clipped.isEmpty ? Localization.t("Shared photo") : clipped
     }
 }

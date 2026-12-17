@@ -14,10 +14,10 @@ namespace Clipman
     /// </summary>
     internal sealed class FileTransferPairForm : Form
     {
-        private const string EmptyHint =
-            "No Paxclip devices found yet. Make sure Paxclip is running on the other device, both devices are " +
-            "on the same network, and Windows Firewall allows Paxclip on private networks. On the other device, " +
-            "open File transfer settings and choose Pair a device so it can be found, or enter its address below.";
+        private static readonly string EmptyHint =
+            Localization.T("No Paxclip devices found yet. Make sure Paxclip is running on the other device, both devices are ") +
+            Localization.T("on the same network, and Windows Firewall allows Paxclip on private networks. On the other device, ") +
+            Localization.T("open File transfer settings and choose Pair a device so it can be found, or enter its address below.");
 
         private readonly FileTransferService service;
         private readonly ListView peers;

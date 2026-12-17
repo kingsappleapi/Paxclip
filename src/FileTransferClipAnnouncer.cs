@@ -72,7 +72,7 @@ namespace Clipman
             if (identity == null || peer == null || string.IsNullOrEmpty(peer.Address) || peer.Port <= 0)
             {
                 result.Reason = "peer_unavailable";
-                result.Message = "No paired device was reachable to announce this clip.";
+                result.Message = Localization.T("No paired device was reachable to announce this clip.");
                 return result;
             }
             result.PeerName = peer.Name;
@@ -107,7 +107,7 @@ namespace Clipman
                 if (!FileTransferJson.GetBool(ack, "ok", false))
                 {
                     result.Reason = FileTransferJson.GetString(ack, "reason", "hello_rejected");
-                    result.Message = FileTransferJson.GetString(ack, "message", "The other device refused the announcement.");
+                    result.Message = FileTransferJson.GetString(ack, "message", Localization.T("The other device refused the announcement."));
                     return result;
                 }
 
@@ -117,13 +117,13 @@ namespace Clipman
                 if (answer == null)
                 {
                     result.Reason = string.IsNullOrEmpty(answerScratch.Reason) ? "peer_closed" : answerScratch.Reason;
-                    result.Message = "The other device did not confirm the clip.";
+                    result.Message = Localization.T("The other device did not confirm the clip.");
                     return result;
                 }
                 if (!FileTransferJson.GetBool(answer, "accepted", false))
                 {
                     result.Reason = FileTransferJson.GetString(answer, "reason", "meta_rejected");
-                    result.Message = FileTransferJson.GetString(answer, "message", "The other device refused this clip.");
+                    result.Message = FileTransferJson.GetString(answer, "message", Localization.T("The other device refused this clip."));
                     return result;
                 }
                 result.AlreadyCached = FileTransferJson.GetBool(answer, "already_cached", false);
@@ -140,7 +140,7 @@ namespace Clipman
                     throw;
                 }
                 result.Reason = "connection_failed";
-                result.Message = "The clip could not be announced: " + ex.Message;
+                result.Message = Localization.T("The clip could not be announced: ") + ex.Message;
                 if (log != null) log("Paxclip could not announce a cross-device clip.", ex);
                 return result;
             }

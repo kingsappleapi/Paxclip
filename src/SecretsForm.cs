@@ -173,7 +173,7 @@ namespace Clipman
             }
             catch (Exception ex)
             {
-                ShowStoreError("Could not delete the selected secret.", ex);
+                ShowStoreError(Localization.T("Could not delete the selected secret."), ex);
                 return;
             }
             registerHotkeys();
@@ -189,7 +189,7 @@ namespace Clipman
             }
             catch (Exception ex)
             {
-                ShowStoreError("Could not save the secret.", ex);
+                ShowStoreError(Localization.T("Could not save the secret."), ex);
                 return false;
             }
         }
@@ -218,8 +218,8 @@ namespace Clipman
 
             public override string ToString()
             {
-                var hotkey = string.IsNullOrWhiteSpace(Entry.Hotkey) ? "" : "; Quick Paste: " + Entry.Hotkey;
-                return (string.IsNullOrWhiteSpace(Entry.Name) ? "Unnamed secret" : Entry.Name) + hotkey;
+                var hotkey = string.IsNullOrWhiteSpace(Entry.Hotkey) ? "" : Localization.T("; Quick Paste: ") + Entry.Hotkey;
+                return (string.IsNullOrWhiteSpace(Entry.Name) ? Localization.T("Unnamed secret") : Entry.Name) + hotkey;
             }
         }
     }

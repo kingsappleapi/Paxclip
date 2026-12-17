@@ -280,7 +280,7 @@ final class ClipboardMonitor: @unchecked Sendable {
                 appDiagnostic: appDiagnostic,
                 pasteboardDiagnostic: pasteboardDiagnostic,
                 startupCapture: startupCapture,
-                processingDescription: "Processing a copied Finder image for Rich Text history."
+                processingDescription: Localization.t("Processing a copied Finder image for Rich Text history.")
             )
             return
         }
@@ -295,7 +295,7 @@ final class ClipboardMonitor: @unchecked Sendable {
                     appDiagnostic: appDiagnostic,
                     pasteboardDiagnostic: pasteboardDiagnostic,
                     startupCapture: startupCapture,
-                    processingDescription: "Processing a standalone image for Rich Text history."
+                    processingDescription: Localization.t("Processing a standalone image for Rich Text history.")
                 )
                 return
             }

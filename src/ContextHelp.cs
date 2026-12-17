@@ -178,10 +178,10 @@ namespace Clipman
         internal static string Description(Control control)
         {
             var detail = SelectedEntryDetail(control);
-            if (detail != null) return EntryDetailInstructions[detail];
-            if (control is FocusableImagePreview) return "Read-only preview of the selected embedded image. Copy the history entry to retain its image data; editing its name does not change the image.";
+            if (detail != null) return Localization.T(EntryDetailInstructions[detail]);
+            if (control is FocusableImagePreview) return Localization.T("Read-only preview of the selected embedded image. Copy the history entry to retain its image data; editing its name does not change the image.");
             if (control.FindForm() is ExportPasswordForm && ControlName(control) == "Use no password")
-                return "Create a readable, unencrypted export after confirmation. This does not remove encryption from the live history.";
+                return Localization.T("Create a readable, unencrypted export after confirmation. This does not remove encryption from the live history.");
             for (var current = control; current != null && !(current is Form); current = current.Parent)
             {
                 if (current != control && current is TabPage) break;
@@ -189,15 +189,15 @@ namespace Clipman
                 HelpText stored;
                 if (Descriptions.TryGetValue(current, out stored)) return stored.Text;
                 string instructions;
-                if (Instructions.TryGetValue(ControlName(current), out instructions)) return instructions;
+                if (Instructions.TryGetValue(ControlName(current), out instructions)) return Localization.T(instructions);
             }
-            if (control is TextBoxBase) return "Enter or review text for this field. Tab moves to the next control; Shift+Tab returns to the previous one. Help never includes the field's contents.";
-            if (control is NumericUpDown) return "Type a number or use the arrow keys within this control's allowed range.";
-            if (control is ComboBox || control is TabControl) return "Choose an option with the arrow keys. Tab moves into the selected section or to the next control.";
-            if (control is ListView || control is TreeView || control is ListBox) return "Navigate items with the arrow keys. Selection alone does not copy or delete an entry; use the window's commands for the selected item.";
-            if (control is CheckBox || control is RadioButton) return "Space changes this option. Its name and current state remain available to your screen reader.";
-            if (control is ButtonBase) return "Activate this command with Space or Enter. If another dialog opens, review it before accepting.";
-            return "Help for this window is available in the complete manual. No clipboard contents or private field values are included here.";
+            if (control is TextBoxBase) return Localization.T("Enter or review text for this field. Tab moves to the next control; Shift+Tab returns to the previous one. Help never includes the field's contents.");
+            if (control is NumericUpDown) return Localization.T("Type a number or use the arrow keys within this control's allowed range.");
+            if (control is ComboBox || control is TabControl) return Localization.T("Choose an option with the arrow keys. Tab moves into the selected section or to the next control.");
+            if (control is ListView || control is TreeView || control is ListBox) return Localization.T("Navigate items with the arrow keys. Selection alone does not copy or delete an entry; use the window's commands for the selected item.");
+            if (control is CheckBox || control is RadioButton) return Localization.T("Space changes this option. Its name and current state remain available to your screen reader.");
+            if (control is ButtonBase) return Localization.T("Activate this command with Space or Enter. If another dialog opens, review it before accepting.");
+            return Localization.T("Help for this window is available in the complete manual. No clipboard contents or private field values are included here.");
         }
 
         public bool PreFilterMessage(ref Message message)
@@ -228,7 +228,7 @@ namespace Clipman
         {
             if (owner == null || owner is ContextHelpDialog) return;
             var focused = FocusedControl(owner);
-            using (var dialog = new ContextHelpDialog(ControlName(focused), Description(focused))) dialog.ShowDialog(owner);
+            using (var dialog = new ContextHelpDialog(Localization.T(ControlName(focused)), Description(focused))) dialog.ShowDialog(owner);
             if (!focused.IsDisposed && focused.CanFocus) focused.Focus();
         }
 
@@ -239,16 +239,16 @@ namespace Clipman
     {
         internal ContextHelpDialog(string name, string instructions)
         {
-            Text = "Help: " + name;
+            Text = Localization.T("Help: ") + name;
             StartPosition = FormStartPosition.CenterParent;
             Icon = ClipmanApplicationContext.GetApplicationIcon();
             Size = new Size(620, 360);
             MinimizeBox = false; MaximizeBox = false; ShowInTaskbar = false;
             var text = new TextBox { Multiline = true, ReadOnly = true, AcceptsTab = false, ScrollBars = ScrollBars.Vertical,
-                Dock = DockStyle.Fill, Text = instructions, AccessibleName = name + " help", TabIndex = 0 };
-            var manual = new Button { Text = "Open &Manual", AutoSize = true, TabIndex = 1 };
+                Dock = DockStyle.Fill, Text = instructions, AccessibleName = Localization.T("{0} help", name), TabIndex = 0 };
+            var manual = new Button { Text = Localization.T("Open &Manual"), AutoSize = true, TabIndex = 1 };
             manual.Click += (s, e) => ContextHelp.OpenManual(this);
-            var close = new Button { Text = "&Close", AutoSize = true, DialogResult = DialogResult.Cancel, TabIndex = 2 };
+            var close = new Button { Text = Localization.T("&Close"), AutoSize = true, DialogResult = DialogResult.Cancel, TabIndex = 2 };
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(8) };
             buttons.Controls.Add(manual); buttons.Controls.Add(close);
             Controls.Add(text); Controls.Add(buttons);

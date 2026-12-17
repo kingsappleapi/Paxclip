@@ -23,7 +23,7 @@ enum EmbeddedImageError: LocalizedError, Equatable {
         case .dimensionsTooLarge:
             return "The image exceeds Paxclip's 16 megapixel or 4096-pixel dimension limit."
         case .animatedImage:
-            return "Animated images cannot be added to Rich Text history."
+            return Localization.t("Animated images cannot be added to Rich Text history.")
         case .couldNotDecode:
             return "The image could not be read safely."
         case .couldNotOptimize:
@@ -147,7 +147,7 @@ enum EmbeddedImageCodec {
 
     static func identityText(for image: EmbeddedImage) -> String {
         let hash = SHA256.hash(data: image.data).prefix(6).map { String(format: "%02x", $0) }.joined()
-        return "\(displayText(filename: image.filename)) (\(hash))"
+        return Localization.format("{0} ({1})", displayText(filename: image.filename), hash)
     }
 
     private struct Inspection {

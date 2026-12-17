@@ -69,7 +69,7 @@ namespace Clipman
         private readonly Action<Uri> openLink;
 
         public TextViewerForm(string text)
-            : this("Paxclip Entry Text", text, "Clipboard entry text", "Read-only clipboard entry text.", false, null)
+            : this(Localization.T("Paxclip Entry Text"), text, Localization.T("Clipboard entry text"), Localization.T("Read-only clipboard entry text."), false, null)
         {
         }
 
@@ -137,7 +137,7 @@ namespace Clipman
             if (hasEmbeddedImage)
             {
                 previewImage = new Bitmap(embeddedImage.Image);
-                var imageName = string.IsNullOrWhiteSpace(embeddedImage.FileName) ? "clipboard image" : embeddedImage.FileName;
+                var imageName = string.IsNullOrWhiteSpace(embeddedImage.FileName) ? Localization.T("clipboard image") : embeddedImage.FileName;
                 var picture = new FocusableImagePreview(
                     previewImage,
                     Localization.T("Image preview, ") + imageName + ", " + embeddedImage.Width + Localization.T(" by ") + embeddedImage.Height + Localization.T(" pixels"),
@@ -381,7 +381,7 @@ namespace Clipman
 
         private void CopyPreviewText(string text)
         {
-            if (!copySelection(text)) ShowShortcutError("Could not copy the selected text.");
+            if (!copySelection(text)) ShowShortcutError(Localization.T("Could not copy the selected text."));
         }
 
         private void OpenPreviewLink(Uri uri)

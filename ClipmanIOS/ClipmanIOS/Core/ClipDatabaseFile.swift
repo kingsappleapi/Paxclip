@@ -343,7 +343,7 @@ enum ClipDatabaseFile {
             &outputLength
         )
         guard status == kCCSuccess else {
-            throw ClipDatabaseError.unsupportedFormat("AES-CBC operation failed with status \(status).")
+            throw ClipDatabaseError.unsupportedFormat(Localization.format("AES-CBC operation failed with status {0}.", status))
         }
         return Array(output.prefix(outputLength))
     }

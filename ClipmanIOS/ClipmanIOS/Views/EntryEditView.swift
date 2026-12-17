@@ -41,12 +41,12 @@ struct EntryEditView: View {
                     Toggle("Pinned", isOn: draftBinding(\.Pinned))
                     Toggle("Template", isOn: draftBinding(\.IsTemplate))
                         .disabled(hasEmbeddedImage)
-                        .accessibilityHint(hasEmbeddedImage ? "Image content cannot be used as a template." : "Uses template fields when this entry is copied or pasted.")
+                        .accessibilityHint(hasEmbeddedImage ? Localization.t("Image content cannot be used as a template.") : Localization.t("Uses template fields when this entry is copied or pasted."))
                 }
                 if hasEmbeddedImage {
                     Section("Image content") {
                         Text(draft.Text)
-                            .accessibilityLabel("Image content, \(draft.Text)")
+                            .accessibilityLabel(Localization.format("Image content, {0}", draft.Text))
                             .accessibilityHint("This image content cannot be edited. Use Name to rename how the image appears.")
                         Text("Image content cannot be edited. Use Name to rename how this image appears.")
                             .font(.footnote)
@@ -110,7 +110,7 @@ struct EntryEditView: View {
             .frame(minHeight: 180)
             .focused($focusedField, equals: .text)
             .accessibilityLabel("Clipboard text")
-            .accessibilityHint(isNew ? "Enter the text for the new clip." : "Edits the clipboard text stored in this entry.")
+            .accessibilityHint(isNew ? Localization.t("Enter the text for the new clip.") : Localization.t("Edits the clipboard text stored in this entry."))
     }
 
     private func draftBinding<Value>(_ keyPath: WritableKeyPath<ClipEntry, Value>) -> Binding<Value> {

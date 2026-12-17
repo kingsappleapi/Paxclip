@@ -28,77 +28,77 @@ namespace Clipman
 
         public static readonly TemplateItem[] Presets =
         {
-            new TemplateItem("Date, year/month/day", "{{year_full}}/{{month_num_padded}}/{{day_of_month_padded}}"),
-            new TemplateItem("Date, day short-month year", "{{day_of_month_padded}} {{month_name_short}} {{year_full}}"),
-            new TemplateItem("Date, short-month day, year", "{{month_name_short}} {{day_of_month_padded}}, {{year_full}}"),
-            new TemplateItem("Today sentence", "Today is {{day_name_full}}, {{month_name_full}} {{day_of_month}}, {{year_full}}"),
-            new TemplateItem("Operating system version", "{{os_name}} version {{os_version}}")
+            new TemplateItem(Localization.T("Date, year/month/day"), "{{year_full}}/{{month_num_padded}}/{{day_of_month_padded}}"),
+            new TemplateItem(Localization.T("Date, day short-month year"), "{{day_of_month_padded}} {{month_name_short}} {{year_full}}"),
+            new TemplateItem(Localization.T("Date, short-month day, year"), "{{month_name_short}} {{day_of_month_padded}}, {{year_full}}"),
+            new TemplateItem(Localization.T("Today sentence"), Localization.T("Today is {{day_name_full}}, {{month_name_full}} {{day_of_month}}, {{year_full}}")),
+            new TemplateItem(Localization.T("Operating system version"), Localization.T("{{os_name}} version {{os_version}}"))
         };
 
         public static readonly TemplateItem[] Variables =
         {
-            new TemplateItem("Year, four digits", "{{year_full}}"),
-            new TemplateItem("Year, two digits", "{{year_short}}"),
-            new TemplateItem("Month name", "{{month_name_full}}"),
-            new TemplateItem("Month name, short", "{{month_name_short}}"),
-            new TemplateItem("Month number", "{{month_num}}"),
-            new TemplateItem("Month number, two digits", "{{month_num_padded}}"),
-            new TemplateItem("Day of month", "{{day_of_month}}"),
-            new TemplateItem("Day of month, two digits", "{{day_of_month_padded}}"),
-            new TemplateItem("Day name", "{{day_name_full}}"),
-            new TemplateItem("Day name, short", "{{day_name_short}}"),
-            new TemplateItem("Hour, 24-hour clock", "{{hour_24}}"),
-            new TemplateItem("Hour, 24-hour clock, two digits", "{{hour_24_padded}}"),
-            new TemplateItem("Hour, 12-hour clock", "{{hour_12}}"),
-            new TemplateItem("Hour, 12-hour clock, two digits", "{{hour_12_padded}}"),
-            new TemplateItem("Minute", "{{minute}}"),
-            new TemplateItem("Minute, two digits", "{{minute_padded}}"),
-            new TemplateItem("Second", "{{second}}"),
-            new TemplateItem("Second, two digits", "{{second_padded}}"),
-            new TemplateItem("UTC offset", "{{utc_offset}}"),
-            new TemplateItem("Time zone", "{{time_zone}}"),
-            new TemplateItem("Time zone, short", "{{time_zone_short}}"),
-            new TemplateItem("Operating system name", "{{os_name}}"),
-            new TemplateItem("Operating system version", "{{os_version}}"),
-            new TemplateItem("User name", "{{username}}")
+            new TemplateItem(Localization.T("Year, four digits"), "{{year_full}}"),
+            new TemplateItem(Localization.T("Year, two digits"), "{{year_short}}"),
+            new TemplateItem(Localization.T("Month name"), "{{month_name_full}}"),
+            new TemplateItem(Localization.T("Month name, short"), "{{month_name_short}}"),
+            new TemplateItem(Localization.T("Month number"), "{{month_num}}"),
+            new TemplateItem(Localization.T("Month number, two digits"), "{{month_num_padded}}"),
+            new TemplateItem(Localization.T("Day of month"), "{{day_of_month}}"),
+            new TemplateItem(Localization.T("Day of month, two digits"), "{{day_of_month_padded}}"),
+            new TemplateItem(Localization.T("Day name"), "{{day_name_full}}"),
+            new TemplateItem(Localization.T("Day name, short"), "{{day_name_short}}"),
+            new TemplateItem(Localization.T("Hour, 24-hour clock"), "{{hour_24}}"),
+            new TemplateItem(Localization.T("Hour, 24-hour clock, two digits"), "{{hour_24_padded}}"),
+            new TemplateItem(Localization.T("Hour, 12-hour clock"), "{{hour_12}}"),
+            new TemplateItem(Localization.T("Hour, 12-hour clock, two digits"), "{{hour_12_padded}}"),
+            new TemplateItem(Localization.T("Minute"), "{{minute}}"),
+            new TemplateItem(Localization.T("Minute, two digits"), "{{minute_padded}}"),
+            new TemplateItem(Localization.T("Second"), "{{second}}"),
+            new TemplateItem(Localization.T("Second, two digits"), "{{second_padded}}"),
+            new TemplateItem(Localization.T("UTC offset"), "{{utc_offset}}"),
+            new TemplateItem(Localization.T("Time zone"), "{{time_zone}}"),
+            new TemplateItem(Localization.T("Time zone, short"), "{{time_zone_short}}"),
+            new TemplateItem(Localization.T("Operating system name"), "{{os_name}}"),
+            new TemplateItem(Localization.T("Operating system version"), "{{os_version}}"),
+            new TemplateItem(Localization.T("User name"), "{{username}}")
         };
 
         public static readonly string VariableReferenceText =
-            "Template variables are resolved only when the entry is copied or pasted.\r\n\r\n" +
-            "Presets:\r\n" +
+            Localization.T("Template variables are resolved only when the entry is copied or pasted.\r\n\r\n") +
+            Localization.T("Presets:\r\n") +
             string.Join("\r\n", Presets.Select(p => p.Name + " - " + p.Text).ToArray()) +
             "\r\n\r\n" +
-            "Date and time:\r\n" +
-            "{{year_full}} - four-digit year\r\n" +
-            "{{year_short}} - two-digit year\r\n" +
-            "{{month_name}} - full month name\r\n" +
-            "{{month_name_full}} - full month name\r\n" +
-            "{{month_name_short}} - short month name\r\n" +
-            "{{month_num}} - month number\r\n" +
-            "{{month_num_padded}} - two-digit month number\r\n" +
-            "{{day_of_month}} - day of month\r\n" +
-            "{{day_of_month_padded}} - two-digit day of month\r\n" +
-            "{{day_name_full}} - full day name\r\n" +
-            "{{day_name_short}} - short day name\r\n" +
-            "{{hour_24}} - 24-hour clock hour\r\n" +
-            "{{hour_24_padded}} - two-digit 24-hour clock hour\r\n" +
-            "{{hour_12}} - 12-hour clock hour\r\n" +
-            "{{hour_12_padded}} - two-digit 12-hour clock hour\r\n" +
-            "{{minute}} - minute\r\n" +
-            "{{minute_padded}} - two-digit minute\r\n" +
-            "{{second}} - second\r\n" +
-            "{{second_padded}} - two-digit second\r\n" +
-            "{{utc_offset}} - local UTC offset\r\n" +
-            "{{time_zone}} - local time zone name\r\n" +
-            "{{time_zone_short}} - local time zone abbreviation\r\n\r\n" +
-            "System:\r\n" +
-            "{{os_name}} - operating system name\r\n" +
-            "{{os_version}} - operating system version\r\n" +
-            "{{username}} - current user name\r\n\r\n" +
-            "Examples:\r\n" +
+            Localization.T("Date and time:\r\n") +
+            Localization.T("{{year_full}} - four-digit year\r\n") +
+            Localization.T("{{year_short}} - two-digit year\r\n") +
+            Localization.T("{{month_name}} - full month name\r\n") +
+            Localization.T("{{month_name_full}} - full month name\r\n") +
+            Localization.T("{{month_name_short}} - short month name\r\n") +
+            Localization.T("{{month_num}} - month number\r\n") +
+            Localization.T("{{month_num_padded}} - two-digit month number\r\n") +
+            Localization.T("{{day_of_month}} - day of month\r\n") +
+            Localization.T("{{day_of_month_padded}} - two-digit day of month\r\n") +
+            Localization.T("{{day_name_full}} - full day name\r\n") +
+            Localization.T("{{day_name_short}} - short day name\r\n") +
+            Localization.T("{{hour_24}} - 24-hour clock hour\r\n") +
+            Localization.T("{{hour_24_padded}} - two-digit 24-hour clock hour\r\n") +
+            Localization.T("{{hour_12}} - 12-hour clock hour\r\n") +
+            Localization.T("{{hour_12_padded}} - two-digit 12-hour clock hour\r\n") +
+            Localization.T("{{minute}} - minute\r\n") +
+            Localization.T("{{minute_padded}} - two-digit minute\r\n") +
+            Localization.T("{{second}} - second\r\n") +
+            Localization.T("{{second_padded}} - two-digit second\r\n") +
+            Localization.T("{{utc_offset}} - local UTC offset\r\n") +
+            Localization.T("{{time_zone}} - local time zone name\r\n") +
+            Localization.T("{{time_zone_short}} - local time zone abbreviation\r\n\r\n") +
+            Localization.T("System:\r\n") +
+            Localization.T("{{os_name}} - operating system name\r\n") +
+            Localization.T("{{os_version}} - operating system version\r\n") +
+            Localization.T("{{username}} - current user name\r\n\r\n") +
+            Localization.T("Examples:\r\n") +
             "{{year_full}}-{{month_num_padded}}-{{day_of_month_padded}}\r\n" +
-            "Today is {{day_name_full}}, {{month_name_full}} {{day_of_month}}, {{year_full}}\r\n" +
-            "{{os_name}} version {{os_version}}";
+            Localization.T("Today is {{day_name_full}}, {{month_name_full}} {{day_of_month}}, {{year_full}}\r\n") +
+            Localization.T("{{os_name}} version {{os_version}}");
 
         public static string Resolve(string text)
         {

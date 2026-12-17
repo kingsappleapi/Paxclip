@@ -291,7 +291,7 @@ namespace Clipman
                         throw;
                     }
                     Running = false;
-                    LastError = "File transfer could not start: " + ex.Message;
+                    LastError = Localization.T("File transfer could not start: ") + ex.Message;
                     if (log != null) log("Paxclip could not start the file-transfer listener.", ex);
                 }
                 OnChanged();
@@ -441,7 +441,7 @@ namespace Clipman
                     throw;
                 }
                 activity.State = FileTransferStates.Failed;
-                activity.ErrorMessage = "The direct send could not finish: " + ex.Message;
+                activity.ErrorMessage = Localization.T("The direct send could not finish: ") + ex.Message;
                 LastError = activity.ErrorMessage;
             }
             finally
@@ -500,7 +500,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
             var targets = TargetDevices();
             if (targets.Count == 0)
             {
-                LastError = "No paired device is available yet. Pair a device in File transfer settings.";
+                LastError = Localization.T("No paired device is available yet. Pair a device in File transfer settings.");
                 OnChanged();
                 return;
             }
@@ -597,7 +597,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
             var bytes = Encoding.UTF8.GetByteCount(text);
             if (limits.MaximumFileBytes > 0 && bytes > limits.MaximumFileBytes)
             {
-                LastError = "This text is too large to share with another device.";
+                LastError = Localization.T("This text is too large to share with another device.");
                 OnChanged();
                 return;
             }
@@ -605,7 +605,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
             var targets = TargetDevices();
             if (targets.Count == 0)
             {
-                LastError = "No paired device is available yet. Pair a device in File transfer settings.";
+                LastError = Localization.T("No paired device is available yet. Pair a device in File transfer settings.");
                 OnChanged();
                 return;
             }
@@ -767,7 +767,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
                 TotalBytes = record.TotalBytes,
                 TotalEntries = record.TotalFiles,
                 CurrentEntry = record.ClipId,
-                Summary = record.TotalFiles + " file(s) waiting for download"
+                Summary = Localization.T("{0} file(s) waiting for download", record.TotalFiles)
             };
             lock (sync) activities[record.ClipId] = activity;
             RecordReceivedHistory(activity);
@@ -793,21 +793,21 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
             if (record == null)
             {
                 result.Reason = "clip_unknown";
-                result.Message = "That clip is no longer in the list.";
+                result.Message = Localization.T("That clip is no longer in the list.");
                 return result;
             }
             var meta = record.Meta();
             if (meta == null)
             {
                 result.Reason = "clip_unreadable";
-                result.Message = "The stored description of that clip could not be read.";
+                result.Message = Localization.T("The stored description of that clip could not be read.");
                 return result;
             }
             var localIdentity = identity;
             if (localIdentity == null)
             {
                 result.Reason = "not_enabled";
-                result.Message = "Turn on cross-device file clipboard before downloading.";
+                result.Message = Localization.T("Turn on cross-device file clipboard before downloading.");
                 return result;
             }
             FileTransferPairedDevice target = null;
@@ -822,7 +822,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
             if (target == null)
             {
                 result.Reason = "peer_unavailable";
-                result.Message = "The device that offered this clip is no longer paired.";
+                result.Message = Localization.T("The device that offered this clip is no longer paired.");
                 return result;
             }
 
@@ -858,7 +858,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
             if (cacheLocal == null)
             {
                 result.Reason = "cache_unavailable";
-                result.Message = "The file cache is not available yet.";
+                result.Message = Localization.T("The file cache is not available yet.");
                 return result;
             }
             result = FileTransferPullClient.Pull(localIdentity, target, meta, cacheLocal, limits, null, report);
@@ -935,7 +935,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
             }
             if (!published)
             {
-                LastError = "The files were kept in the cache, but another program was holding the clipboard.";
+                LastError = Localization.T("The files were kept in the cache, but another program was holding the clipboard.");
                 OnChanged();
                 return false;
             }
@@ -986,7 +986,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
                 catch (Exception ex)
                 {
                     if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
-                    LastError = "Paxclip could not delete the cached files: " + ex.Message;
+                    LastError = Localization.T("Paxclip could not delete the cached files: ") + ex.Message;
                     OnChanged();
                     return false;
                 }
@@ -1048,7 +1048,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
                 catch (Exception ex)
                 {
                     Running = false;
-                    LastError = "File transfer could not start: " + ex.Message;
+                    LastError = Localization.T("File transfer could not start: ") + ex.Message;
                     if (log != null) log("Paxclip could not start the file-transfer listener for pairing.", ex);
                     OnChanged();
                     return false;
@@ -1061,7 +1061,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
             var local = endpoint;
             if (local == null)
             {
-                LastError = "Turn on cross-device file clipboard before pairing.";
+                LastError = Localization.T("Turn on cross-device file clipboard before pairing.");
                 OnChanged();
                 return string.Empty;
             }
@@ -1085,7 +1085,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
                 var missing = new FileTransferPairingResult
                 {
                     Reason = "not_enabled",
-                    Message = "Turn on cross-device file clipboard before pairing."
+                    Message = Localization.T("Turn on cross-device file clipboard before pairing.")
                 };
                 return missing;
             }
@@ -1121,7 +1121,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
                 var missing = new FileTransferPairingResult
                 {
                     Reason = "not_enabled",
-                    Message = "Turn on cross-device file clipboard before pairing."
+                    Message = Localization.T("Turn on cross-device file clipboard before pairing.")
                 };
                 return missing;
             }
@@ -1357,7 +1357,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
                     catch (Exception ex)
                     {
                         if (log != null) log("Paxclip file transfer failed unexpectedly.", ex);
-                        LastError = "A file transfer failed unexpectedly: " + ex.Message;
+                        LastError = Localization.T("A file transfer failed unexpectedly: ") + ex.Message;
                     }
                     finally
                     {
@@ -1452,7 +1452,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
 
             if (targets.Count == 0)
             {
-                LastError = "No paired device is reachable. Pair a device in File transfer settings.";
+                LastError = Localization.T("No paired device is reachable. Pair a device in File transfer settings.");
                 activity.State = FileTransferStates.Failed;
                 activity.ErrorMessage = LastError;
                 RecordHistory(activity, targets);
@@ -1497,7 +1497,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
             activity.CurrentEntry = manifest.RootName;
             if (scan.Skipped.Count > 0)
             {
-                activity.ErrorMessage = scan.Skipped.Count + " item(s) were skipped, such as links or special files.";
+                activity.ErrorMessage = Localization.T("{0} item(s) were skipped, such as links or special files.", scan.Skipped.Count);
             }
             if (job.Filtered != null && job.Filtered.Count > 0)
             {
@@ -1588,7 +1588,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
 
             activity.TotalBytes = meta.TotalBytes;
             activity.TotalEntries = meta.TotalFiles;
-            activity.Summary = meta.Files.Count + " file(s) waiting for download";
+            activity.Summary = Localization.T("{0} file(s) waiting for download", meta.Files.Count);
             activity.CurrentEntry = meta.Files.Count > 0 ? meta.Files[0].RelativeName : string.Empty;
             activity.State = FileTransferStates.WaitingDownload;
             activity.UpdatedUtc = DateTime.UtcNow;
@@ -1661,13 +1661,13 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
                     var info = new FileInfo(path);
                     if (!info.Exists)
                     {
-                        error = "A file in this selection is no longer available.";
+                        error = Localization.T("A file in this selection is no longer available.");
                         return null;
                     }
                     var name = Path.GetFileName(path);
                     if (string.IsNullOrEmpty(name))
                     {
-                        error = "A file in this selection has no usable name.";
+                        error = Localization.T("A file in this selection has no usable name.");
                         return null;
                     }
                     if (!names.Add(name))
@@ -1682,7 +1682,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
                         digest = FileTransferHashing.HashFileHex(path, out hashed);
                         if (hashed != info.Length)
                         {
-                            error = "A file changed while it was being read, so nothing was announced.";
+                            error = Localization.T("A file changed while it was being read, so nothing was announced.");
                             return null;
                         }
                     }
@@ -1703,13 +1703,13 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
                     {
                         throw;
                     }
-                    error = "A file in this selection could not be read: " + ex.Message;
+                    error = Localization.T("A file in this selection could not be read: ") + ex.Message;
                     return null;
                 }
             }
             if (files.Count == 0)
             {
-                error = "Nothing in this selection can be announced.";
+                error = Localization.T("Nothing in this selection can be announced.");
                 return null;
             }
             var meta = FileTransferClipMeta.FromSelection(clipId, deviceId, FileTransferClipMeta.ModeOnDemand,
@@ -1734,7 +1734,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
         private static string DescribeText(string text)
         {
             var characters = text == null ? 0 : text.Length;
-            return "Clipboard text (" + characters.ToString() + " characters)";
+            return Localization.T("Clipboard text ({0} characters)", characters);
         }
 
         private static bool IsAddressFailure(string reason)
@@ -1941,7 +1941,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
             if (!settings.FileTransferAutoReceive)
             {
                 activity.State = FileTransferStates.Failed;
-                activity.ErrorMessage = "Automatic receive is off, so these files were not put on the clipboard.";
+                activity.ErrorMessage = Localization.T("Automatic receive is off, so these files were not put on the clipboard.");
                 RecordHistory(activity, new List<FileTransferPairedDevice>());
                 OnChanged();
                 return;
@@ -1973,7 +1973,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
             if (publishClipboard == null || result.PublishPaths.Count == 0)
             {
                 activity.State = FileTransferStates.Failed;
-                activity.ErrorMessage = "The files arrived but the clipboard was not available.";
+                activity.ErrorMessage = Localization.T("The files arrived but the clipboard was not available.");
                 RecordHistory(activity, new List<FileTransferPairedDevice>());
                 OnChanged();
                 return;
@@ -2009,7 +2009,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
             else
             {
                 activity.State = FileTransferStates.Completed;
-                activity.ErrorMessage = "The files were received, but another program was holding the clipboard.";
+                activity.ErrorMessage = Localization.T("The files were received, but another program was holding the clipboard.");
             }
             if (store != null)
             {
@@ -2090,7 +2090,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
             else
             {
                 activity.State = FileTransferStates.Completed;
-                activity.ErrorMessage = "The text arrived, but another program was holding the clipboard.";
+                activity.ErrorMessage = Localization.T("The text arrived, but another program was holding the clipboard.");
             }
 
             activity.Summary = DescribeText(text);

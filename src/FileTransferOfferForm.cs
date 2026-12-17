@@ -59,7 +59,7 @@ namespace Clipman
             layout.Controls.Add(header, 0, 0);
 
             var name = string.IsNullOrEmpty(peer.DeviceName) ? "Paxclip device" : peer.DeviceName;
-            var address = string.IsNullOrEmpty(peer.Address) ? "unknown address" : peer.Address;
+            var address = string.IsNullOrEmpty(peer.Address) ? Localization.T("unknown address") : peer.Address;
             var pin = string.IsNullOrEmpty(peer.CertificatePin) ? "unavailable" : peer.CertificatePin;
             var shortPin = pin.Length > 8 ? pin.Substring(0, 8) : pin;
             var top = offer.TopLevel == null || offer.TopLevel.Count == 0
@@ -190,7 +190,7 @@ namespace Clipman
             using (var picker = new SaveFileDialog())
             {
                 picker.Title = Localization.T("Choose where to save {0}", offer.RootName);
-                picker.FileName = string.IsNullOrEmpty(offer.RootName) ? "Paxclip files" : offer.RootName;
+                picker.FileName = string.IsNullOrEmpty(offer.RootName) ? Localization.T("Paxclip files") : offer.RootName;
                 picker.OverwritePrompt = false; // the writer never overwrites; it picks the next free name
                 if (picker.ShowDialog(this) != DialogResult.OK) return null;
                 var folder = Path.GetDirectoryName(picker.FileName);
@@ -247,7 +247,7 @@ namespace Clipman
             var decision = new FileTransferOfferDecision();
             decision.Accepted = false;
             decision.Reason = "user_declined";
-            decision.Message = "The other person declined this transfer.";
+            decision.Message = Localization.T("The other person declined this transfer.");
             if (invoker == null || !invoker.IsHandleCreated) return decision;
 
             try
@@ -271,8 +271,8 @@ namespace Clipman
                 {
                     decision.Reason = string.IsNullOrEmpty(shown.Reason) ? "user_declined" : shown.Reason;
                     decision.Message = decision.Reason == "offer_expired"
-                        ? "Nobody answered this offer in time."
-                        : "The other person declined this transfer.";
+                        ? Localization.T("Nobody answered this offer in time.")
+                        : Localization.T("The other person declined this transfer.");
                 }
                 return decision;
             }

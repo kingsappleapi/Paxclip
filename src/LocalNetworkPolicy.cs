@@ -87,7 +87,7 @@ namespace Clipman
                 normalized.IndexOf('#') >= 0 ||
                 HasWhitespace(normalized))
             {
-                error = "Enter a local IP address or local network host name without a scheme or path.";
+                error = Localization.T("Enter a local IP address or local network host name without a scheme or path.");
                 return false;
             }
 
@@ -96,7 +96,7 @@ namespace Clipman
             {
                 if (!IsAllowedAddress(literal))
                 {
-                    error = "Only local or private network addresses are allowed.";
+                    error = Localization.T("Only local or private network addresses are allowed.");
                     return false;
                 }
                 resolved = literal;
@@ -105,7 +105,7 @@ namespace Clipman
 
             if (normalized.IndexOf(':') >= 0)
             {
-                error = "Enter the host name or IP address separately from the port number.";
+                error = Localization.T("Enter the host name or IP address separately from the port number.");
                 return false;
             }
 
@@ -117,13 +117,13 @@ namespace Clipman
             }
             catch (Exception ex)
             {
-                error = "Could not resolve that local network host name: " + ex.Message;
+                error = Localization.T("Could not resolve that local network host name: ") + ex.Message;
                 return false;
             }
 
             if (addresses == null || addresses.Length == 0)
             {
-                error = "Could not resolve that local network host name.";
+                error = Localization.T("Could not resolve that local network host name.");
                 return false;
             }
 
@@ -133,7 +133,7 @@ namespace Clipman
                 var candidate = addresses[index];
                 if (!IsAllowedAddress(candidate))
                 {
-                    error = "Only local or private network addresses are allowed.";
+                    error = Localization.T("Only local or private network addresses are allowed.");
                     return false;
                 }
                 if (preferred == null ||
@@ -146,7 +146,7 @@ namespace Clipman
 
             if (preferred == null)
             {
-                error = "Only local or private network addresses are allowed.";
+                error = Localization.T("Only local or private network addresses are allowed.");
                 return false;
             }
 

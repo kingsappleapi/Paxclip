@@ -241,7 +241,7 @@ namespace Clipman
             if (identity == null || peer == null || string.IsNullOrEmpty(peer.Address) || peer.Port <= 0)
             {
                 result.Reason = "peer_unavailable";
-                result.Message = "No paired device was available to receive the selection.";
+                result.Message = Localization.T("No paired device was available to receive the selection.");
                 result.State = FileTransferTaskState.Failed;
                 return result;
             }
@@ -325,7 +325,7 @@ namespace Clipman
                     if (string.IsNullOrEmpty(path))
                     {
                         result.Reason = "source_missing";
-                        result.Message = "A source file disappeared before it could be sent.";
+                        result.Message = Localization.T("A source file disappeared before it could be sent.");
                         result.State = FileTransferTaskState.Failed;
                         return result;
                     }
@@ -337,7 +337,7 @@ namespace Clipman
                         if (stream.Length != entry.Size)
                         {
                             result.Reason = "source_changed";
-                            result.Message = "A source file changed after it was scanned, so the transfer was stopped.";
+                            result.Message = Localization.T("A source file changed after it was scanned, so the transfer was stopped.");
                             result.State = FileTransferTaskState.Failed;
                             return result;
                         }
@@ -393,7 +393,7 @@ namespace Clipman
                     if (!FileTransferJson.GetBool(done, "ok", false))
                     {
                         result.Reason = FileTransferJson.GetString(done, "reason", "entry_rejected");
-                        result.Message = FileTransferJson.GetString(done, "message", "A sent file failed its check on the other device.");
+                        result.Message = FileTransferJson.GetString(done, "message", Localization.T("A sent file failed its check on the other device."));
                         result.State = FileTransferTaskState.Failed;
                         return result;
                     }
@@ -419,7 +419,7 @@ namespace Clipman
                     throw;
                 }
                 result.Reason = "connection_failed";
-                result.Message = "The transfer could not finish: " + ex.Message;
+                result.Message = Localization.T("The transfer could not finish: ") + ex.Message;
                 result.State = FileTransferTaskState.Failed;
                 return result;
             }

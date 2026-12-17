@@ -119,7 +119,7 @@ namespace Clipman
         internal long SuppressedEventCount { get; private set; }
         internal ClipboardFloodDecision Observe(string source, long nowMilliseconds)
         {
-            var key = string.IsNullOrWhiteSpace(source) ? "Unknown application" : source.Trim();
+            var key = string.IsNullOrWhiteSpace(source) ? Localization.T("Unknown application") : source.Trim();
             ClipboardFloodGuard guard;
             if (!guards.TryGetValue(key, out guard))
             {

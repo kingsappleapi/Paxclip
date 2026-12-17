@@ -151,7 +151,7 @@ final class ClipStore: @unchecked Sendable {
                 }
                 if existingBytes + incomingImage.data.count > maxEmbeddedImageBytes {
                     Task { @MainActor in
-                        completion?(.refused("Rich Text history already uses its 8 MiB embedded-image allowance."))
+                        completion?(.refused(Localization.t("Rich Text history already uses its 8 MiB embedded-image allowance.")))
                     }
                     return
                 }
@@ -554,7 +554,7 @@ final class ClipStore: @unchecked Sendable {
                 }
                 guard existingBytes + incomingBytes <= maxEmbeddedImageBytes else {
                     Task { @MainActor in
-                        completion?(.refused("Rich Text history already uses its 8 MiB embedded-image allowance."))
+                        completion?(.refused(Localization.t("Rich Text history already uses its 8 MiB embedded-image allowance.")))
                     }
                     return
                 }

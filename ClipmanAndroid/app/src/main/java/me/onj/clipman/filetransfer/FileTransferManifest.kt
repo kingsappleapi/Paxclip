@@ -1,5 +1,7 @@
 package me.onj.clipman.filetransfer
 
+import me.onj.clipman.Localization
+
 /**
  * Cross-platform path safety policy matching src/FileTransferPathPolicy.cs so a modified manifest
  * cannot write outside the destination cache folder or use names reserved on Windows.
@@ -19,24 +21,24 @@ object FileTransferPathPolicy {
         limits: FileTransferLimits = FileTransferLimits.DEFAULT
     ): FileTransferRefusal? {
         if (path.isBlank()) {
-            return FileTransferRefusal("blank_name", "A file name in the list is empty.")
+            return FileTransferRefusal("blank_name", Localization.t("A file name in the list is empty."))
         }
         if (path.length > limits.maximumPathLength) {
-            return FileTransferRefusal("too_long", "A relative path in the list is too long.")
+            return FileTransferRefusal("too_long", Localization.t("A relative path in the list is too long."))
         }
         if (path.indexOf('\\') >= 0) {
-            return FileTransferRefusal("wrong_separator", "A relative path used a backslash separator.")
+            return FileTransferRefusal("wrong_separator", Localization.t("A relative path used a backslash separator."))
         }
         if (path[0] == '/') {
-            return FileTransferRefusal("absolute_path", "A relative path cannot start with a slash.")
+            return FileTransferRefusal("absolute_path", Localization.t("A relative path cannot start with a slash."))
         }
         if (path.indexOf(':') >= 0) {
-            return FileTransferRefusal("alternate_data_stream", "A relative path contains a colon.")
+            return FileTransferRefusal("alternate_data_stream", Localization.t("A relative path contains a colon."))
         }
 
         val segments = path.split('/')
         if (segments.size > limits.maximumPathDepth) {
-            return FileTransferRefusal("too_deep", "A relative path is nested too deeply.")
+            return FileTransferRefusal("too_deep", Localization.t("A relative path is nested too deeply."))
         }
         for (segment in segments) {
             validateSegment(segment, limits)?.let { return it }
@@ -49,40 +51,40 @@ object FileTransferPathPolicy {
         limits: FileTransferLimits = FileTransferLimits.DEFAULT
     ): FileTransferRefusal? {
         if (name.isBlank()) {
-            return FileTransferRefusal("blank_name", "The top-level name is empty.")
+            return FileTransferRefusal("blank_name", Localization.t("The top-level name is empty."))
         }
         if (name.indexOf('/') >= 0 || name.indexOf('\\') >= 0) {
-            return FileTransferRefusal("wrong_separator", "The top-level name contains a path separator.")
+            return FileTransferRefusal("wrong_separator", Localization.t("The top-level name contains a path separator."))
         }
         return validateSegment(name, limits)
     }
 
     private fun validateSegment(segment: String, limits: FileTransferLimits): FileTransferRefusal? {
         if (segment.isEmpty()) {
-            return FileTransferRefusal("empty_segment", "A relative path contains an empty segment.")
+            return FileTransferRefusal("empty_segment", Localization.t("A relative path contains an empty segment."))
         }
         if (segment == "." || segment == "..") {
-            return FileTransferRefusal("path_traversal", "A relative path contains a traversal segment.")
+            return FileTransferRefusal("path_traversal", Localization.t("A relative path contains a traversal segment."))
         }
         if (segment.toByteArray(Charsets.UTF_8).size > limits.maximumSegmentBytes) {
-            return FileTransferRefusal("segment_too_long", "A path segment exceeds 255 UTF-8 bytes.")
+            return FileTransferRefusal("segment_too_long", Localization.t("A path segment exceeds 255 UTF-8 bytes."))
         }
         val last = segment[segment.length - 1]
         if (last == '.' || last == ' ') {
-            return FileTransferRefusal("trailing_dot_or_space", "A file name ends with a dot or space.")
+            return FileTransferRefusal("trailing_dot_or_space", Localization.t("A file name ends with a dot or space."))
         }
         for (character in segment) {
             if (character.code < 0x20 || character.code == 0x7F || ILLEGAL_CHARS.indexOf(character) >= 0) {
-                return FileTransferRefusal("illegal_character", "A file name contains an illegal character.")
+                return FileTransferRefusal("illegal_character", Localization.t("A file name contains an illegal character."))
             }
         }
         val dot = segment.indexOf('.')
         val stem = (if (dot >= 0) segment.substring(0, dot) else segment).trimEnd(' ').uppercase()
         if (stem in RESERVED_NAMES) {
-            return FileTransferRefusal("reserved_name", "A file name in the list is reserved by the operating system.")
+            return FileTransferRefusal("reserved_name", Localization.t("A file name in the list is reserved by the operating system."))
         }
         if (segment.trim('.').isEmpty()) {
-            return FileTransferRefusal("dot_name", "A file name consists only of dots.")
+            return FileTransferRefusal("dot_name", Localization.t("A file name consists only of dots."))
         }
         return null
     }
@@ -196,61 +198,61 @@ class FileTransferManifest(
         nowUnixMs: Long = FileTransferProtocol.nowUnixMs()
     ): FileTransferRefusal? {
         if (protocol != FileTransferProtocol.ProtocolIdV1) {
-            return FileTransferRefusal("unsupported_protocol", "The manifest used an unsupported protocol version.")
+            return FileTransferRefusal("unsupported_protocol", Localization.t("The manifest used an unsupported protocol version."))
         }
         if (!FileTransferProtocol.isClipId(transferId)) {
-            return FileTransferRefusal("transfer_id_invalid", "The transfer identifier is not in the expected form.")
+            return FileTransferRefusal("transfer_id_invalid", Localization.t("The transfer identifier is not in the expected form."))
         }
         if (operation != FileTransferProtocol.OperationCopy) {
             return FileTransferRefusal(
                 "operation_not_supported",
-                "Only copying is supported between devices. Cut stays on this computer."
+                Localization.t("Only copying is supported between devices. Cut stays on this computer.")
             )
         }
         if (layout != FileTransferProtocol.LayoutFlat && layout != FileTransferProtocol.LayoutSingleRoot) {
             return FileTransferRefusal(
                 "layout_not_supported",
-                "The sending device used a folder layout this version does not understand."
+                Localization.t("The sending device used a folder layout this version does not understand.")
             )
         }
         if (payload != FileTransferProtocol.PayloadFiles && payload != FileTransferProtocol.PayloadText) {
             return FileTransferRefusal(
                 "unknown_payload_kind",
-                "The sending device used a payload kind this version does not understand."
+                Localization.t("The sending device used a payload kind this version does not understand.")
             )
         }
         if (chunkSize < FileTransferProtocol.MinimumChunkSize || chunkSize > FileTransferProtocol.MaximumChunkSize) {
             return FileTransferRefusal(
                 "chunk_size_out_of_range",
-                "The sending device proposed an unsupported chunk size."
+                Localization.t("The sending device proposed an unsupported chunk size.")
             )
         }
         if (totalFiles < 0 || totalDirectories < 0 || totalBytes < 0L) {
-            return FileTransferRefusal("counters_invalid", "The file list was incomplete.")
+            return FileTransferRefusal("counters_invalid", Localization.t("The file list was incomplete."))
         }
         if (entries.isEmpty()) {
-            return FileTransferRefusal("empty_manifest", "There was nothing to copy.")
+            return FileTransferRefusal("empty_manifest", Localization.t("There was nothing to copy."))
         }
         if (entries.size > limits.maximumEntries) {
             return FileTransferRefusal(
                 "too_many_entries",
-                "This selection has more items than Paxclip can transfer at once."
+                Localization.t("This selection has more items than Paxclip can transfer at once.")
             )
         }
         if (totalFiles > limits.maximumFiles) {
             return FileTransferRefusal(
                 "too_many_files",
-                "This selection has more files than Paxclip can transfer at once."
+                Localization.t("This selection has more files than Paxclip can transfer at once.")
             )
         }
         if (limits.maximumTransferBytes > 0L && totalBytes > limits.maximumTransferBytes) {
             return FileTransferRefusal(
                 "transfer_too_large",
-                "This selection is larger than the configured transfer limit."
+                Localization.t("This selection is larger than the configured transfer limit.")
             )
         }
         if (expiresUnixMs > 0L && nowUnixMs > expiresUnixMs) {
-            return FileTransferRefusal("expired", "This transfer expired before it finished.")
+            return FileTransferRefusal("expired", Localization.t("This transfer expired before it finished."))
         }
         FileTransferPathPolicy.validateRootName(rootName, limits)?.let { return it }
 
@@ -261,28 +263,28 @@ class FileTransferManifest(
         for (entry in entries) {
             FileTransferPathPolicy.validateRelativePath(entry.relativePath, limits)?.let { return it }
             if (!seenPaths.add(entry.relativePath.lowercase())) {
-                return FileTransferRefusal("duplicate_path", "The file list repeated the same name.")
+                return FileTransferRefusal("duplicate_path", Localization.t("The file list repeated the same name."))
             }
             if (entry.isDirectory) {
                 directories++
                 if (entry.size != 0L) {
-                    return FileTransferRefusal("directory_has_size", "The file list described a folder as a file.")
+                    return FileTransferRefusal("directory_has_size", Localization.t("The file list described a folder as a file."))
                 }
             } else {
                 files++
                 if (entry.size < 0L) {
-                    return FileTransferRefusal("counters_invalid", "The file list contained a negative file size.")
+                    return FileTransferRefusal("counters_invalid", Localization.t("The file list contained a negative file size."))
                 }
                 if (limits.maximumFileBytes > 0L && entry.size > limits.maximumFileBytes) {
                     return FileTransferRefusal(
                         "file_too_large",
-                        "A file in this selection is larger than the configured limit."
+                        Localization.t("A file in this selection is larger than the configured limit.")
                     )
                 }
                 if (!FileTransferProtocol.isSha256Hex(entry.sha256)) {
                     return FileTransferRefusal(
                         "entry_hash_invalid",
-                        "The file list did not include a usable checksum."
+                        Localization.t("The file list did not include a usable checksum.")
                     )
                 }
                 bytes += entry.size
@@ -290,17 +292,17 @@ class FileTransferManifest(
         }
 
         if (files != totalFiles || directories != totalDirectories) {
-            return FileTransferRefusal("counters_mismatch", "The file list did not match its own item counts.")
+            return FileTransferRefusal("counters_mismatch", Localization.t("The file list did not match its own item counts."))
         }
         if (bytes != totalBytes) {
-            return FileTransferRefusal("byte_count_mismatch", "The file list did not match its own size.")
+            return FileTransferRefusal("byte_count_mismatch", Localization.t("The file list did not match its own size."))
         }
         for (entry in entries) {
             val slash = entry.relativePath.lastIndexOf('/')
             if (slash < 0) continue
             val parent = entry.relativePath.substring(0, slash)
             if (parent.lowercase() !in seenPaths) {
-                return FileTransferRefusal("parent_directory_missing", "The file list skipped a required folder.")
+                return FileTransferRefusal("parent_directory_missing", Localization.t("The file list skipped a required folder."))
             }
         }
         return null

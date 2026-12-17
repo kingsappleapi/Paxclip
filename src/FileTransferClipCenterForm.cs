@@ -67,17 +67,17 @@ namespace Clipman
                 AccessibleName = "Selected clip detail"
             };
 
-            download = NewButton("&Download", "Download the announced files into the Paxclip cache. Nothing is pasted until you ask for it.");
+            download = NewButton("&Download", Localization.T("Download the announced files into the Paxclip cache. Nothing is pasted until you ask for it."));
             download.Click += delegate { DownloadSelected(); };
-            copy = NewButton("&Copy to clipboard", "Put the cached files on the Windows clipboard so you can paste them in Explorer.");
+            copy = NewButton("&Copy to clipboard", Localization.T("Put the cached files on the Windows clipboard so you can paste them in Explorer."));
             copy.Click += delegate { CopySelected(); };
-            open = NewButton("&Open file", "Open the cached file in its usual application. Paxclip never runs received files on its own.");
+            open = NewButton("&Open file", Localization.T("Open the cached file in its usual application. Paxclip never runs received files on its own."));
             open.Click += delegate { OpenSelected(false); };
-            reveal = NewButton("Show in &folder", "Open the cache folder with this file selected.");
+            reveal = NewButton("Show in &folder", Localization.T("Open the cache folder with this file selected."));
             reveal.Click += delegate { OpenSelected(true); };
-            saveCopy = NewButton("Save a &copy...", "Copy the cached files to a folder you choose. The cached copy stays in the list.");
+            saveCopy = NewButton("Save a &copy...", Localization.T("Copy the cached files to a folder you choose. The cached copy stays in the list."));
             saveCopy.Click += delegate { SaveSelectedCopy(); };
-            remove = NewButton("&Remove from cache", "Delete the cached files. Open or copy them first if you still need them.");
+            remove = NewButton("&Remove from cache", Localization.T("Delete the cached files. Open or copy them first if you still need them."));
             remove.Click += delegate { RemoveSelected(); };
             var close = new Button { Text = "&Close", AutoSize = true, DialogResult = DialogResult.Cancel };
             close.AccessibleDescription = "Close the cross-device file list. Cached files stay where they are.";
@@ -202,7 +202,7 @@ namespace Clipman
                 return;
             }
             var text = FileTransferClipStates.Describe(state, record.TotalFiles, record.TotalBytes);
-            if (!string.IsNullOrEmpty(record.ErrorMessage)) text += " " + record.ErrorMessage;
+            if (!string.IsNullOrEmpty(record.ErrorMessage)) text += " " + Localization.T(record.ErrorMessage);
             if (FileTransferClipStates.IsOnClipboard(record))
             {
                 text += " " + Localization.T("These files are on your clipboard now.");
@@ -241,7 +241,7 @@ namespace Clipman
                     ? string.Empty
                     : result.Succeeded
                         ? Localization.T("The files are downloaded and ready to copy or open.")
-                        : result.Message;
+                        : Localization.T(result.Message);
                 OnWorkerFinished(message);
             });
             thread.IsBackground = true;

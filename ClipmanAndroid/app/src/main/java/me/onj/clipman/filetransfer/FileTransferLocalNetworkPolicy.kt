@@ -1,5 +1,7 @@
 package me.onj.clipman.filetransfer
 
+import me.onj.clipman.Localization
+
 import java.net.InetAddress
 
 /**
@@ -50,21 +52,21 @@ object FileTransferLocalNetworkPolicy {
 
     fun resolveAllowedAddress(host: String?): InetAddress {
         if (host.isNullOrBlank()) {
-            throw IllegalArgumentException("Only local network addresses are allowed.")
+            throw IllegalArgumentException(Localization.t("Only local network addresses are allowed."))
         }
         var clean = host.trim()
         if (clean.startsWith('[') && clean.endsWith(']') && clean.length >= 2) {
             clean = clean.substring(1, clean.length - 1).trim()
         }
         if (clean.isEmpty()) {
-            throw IllegalArgumentException("Only local network addresses are allowed.")
+            throw IllegalArgumentException(Localization.t("Only local network addresses are allowed."))
         }
 
         val literal = tryParseLiteralAddress(clean)
         if (literal != null) {
             if (!isAllowedAddress(literal)) {
                 throw IllegalArgumentException(
-                    "Address ${host.trim()} is outside the local network and is not allowed."
+                    Localization.format("Address {0} is outside the local network and is not allowed.", host.trim())
                 )
             }
             return literal
@@ -74,13 +76,13 @@ object FileTransferLocalNetworkPolicy {
             InetAddress.getAllByName(clean)
         } catch (ex: Exception) {
             throw IllegalArgumentException(
-                "Host $clean could not be resolved on the local network.",
+                Localization.format("Host {0} could not be resolved on the local network.", clean),
                 ex
             )
         }
         if (resolved.isEmpty() || resolved.any { !isAllowedAddress(it) }) {
             throw IllegalArgumentException(
-                "Host $clean resolves outside the local network and is not allowed."
+                Localization.format("Host {0} resolves outside the local network and is not allowed.", clean)
             )
         }
         return resolved[0]

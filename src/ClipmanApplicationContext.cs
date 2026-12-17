@@ -629,8 +629,8 @@ namespace Clipman
         private bool ConfirmSecretsPassword(string currentPassword)
         {
             var entered = PasswordPromptForm.Ask(
-                "Unlock Paxclip Secrets",
-                "Enter the current history password to open Secrets.");
+                Localization.T("Unlock Paxclip Secrets"),
+                Localization.T("Enter the current history password to open Secrets."));
             if (entered.Length == 0) return false;
             if (string.Equals(entered, currentPassword, StringComparison.Ordinal)) return true;
             MessageBox.Show(Localization.T("The history password did not match. Secrets were not opened."),
@@ -1351,8 +1351,8 @@ namespace Clipman
             if (!string.IsNullOrEmpty(password))
             {
                 var entered = PasswordPromptForm.Ask(
-                    "Clear Paxclip history",
-                    "Enter the history password to clear all saved text clipboard entries.");
+                    Localization.T("Clear Paxclip history"),
+                    Localization.T("Enter the history password to clear all saved text clipboard entries."));
                 if (!string.Equals(entered, password, StringComparison.Ordinal))
                 {
                     MessageBox.Show(Localization.T("The history password did not match. Clipboard history was not cleared."), Localization.T("Paxclip"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -1479,7 +1479,7 @@ namespace Clipman
             switch (value)
             {
                 case 0: return string.Empty;
-                default: return "Unknown operation " + value;
+                default: return Localization.T("Unknown operation ") + value;
             }
         }
 
@@ -1921,7 +1921,7 @@ namespace Clipman
                 .ToList();
             return activeSources.Count == 0
                 ? "ready"
-                : "suppressing rapid updates from " + string.Join(", ", activeSources);
+                : Localization.T("suppressing rapid updates from ") + string.Join(", ", activeSources);
         }
 
         private static string FormatDiagnosticTime(long unixMs)
@@ -1949,61 +1949,61 @@ namespace Clipman
                 ? "None"
                 : string.Join(", ", settings.IgnoredProcesses);
             return
-                "Paxclip diagnostics\r\n\r\n" +
+                Localization.T("Paxclip diagnostics\r\n\r\n") +
                 "Active: " + settings.Active + "\r\n" +
-                "Sounds enabled: " + settings.SoundsEnabled + "\r\n" +
-                "Database path: " + settings.DatabasePath + "\r\n" +
-                "Database path type: " + (settings.UseDefaultDatabasePath ? "Default beside Paxclip" : "Explicit") + "\r\n" +
-                "Database storage status: " + (string.IsNullOrWhiteSpace(store.LastStorageError) ? "OK" : "Unavailable: " + store.LastStorageError) + "\r\n" +
+                Localization.T("Sounds enabled: ") + settings.SoundsEnabled + "\r\n" +
+                Localization.T("Database path: ") + settings.DatabasePath + "\r\n" +
+                Localization.T("Database path type: ") + (settings.UseDefaultDatabasePath ? Localization.T("Default beside Paxclip") : "Explicit") + "\r\n" +
+                Localization.T("Database storage status: ") + (string.IsNullOrWhiteSpace(store.LastStorageError) ? "OK" : Localization.T("Unavailable: ") + store.LastStorageError) + "\r\n" +
                 "Entries: " + entries.Count + "\r\n" +
-                "Rich text history: " + (settings.RichTextHistoryEnabled ? "enabled" : "disabled") + "\r\n" +
-                "Rich text images: " + (settings.IncludeImagesInRichText ? "enabled" : "disabled") + "\r\n" +
-                "Automatically add copied image files to Rich Text: " + (settings.AutoAddImageFilesToRichText ? "enabled" : "disabled") + "\r\n" +
-                "Rich text payloads: " + richEntries.Count + " entries (HTML " + richHtmlEntries + ", RTF " + richRtfEntries + ", " + richBytes + " bytes)\r\n" +
-                "File history path: " + fileEventStore.DatabasePath + "\r\n" +
-                "File history storage status: " + (string.IsNullOrWhiteSpace(fileEventStore.LastStorageError) ? "OK" : "Unavailable: " + fileEventStore.LastStorageError) + "\r\n" +
-                "File history events: " + fileEventStore.GetEvents().Count + "\r\n" +
-                "File history diagnostics limit: " + settings.DiagnosticsFileHistoryLimit + "\r\n" +
-                "Auto remove unavailable file history events: " + settings.AutoRemoveUnavailableFileHistoryEvents + "\r\n" +
-                "Show history hotkey: " + settings.ShowHistoryHotkey + " (" + (showHotkeyRegistered ? "registered" : "not registered") + ")\r\n" +
-                "Toggle hotkey: " + settings.ToggleActiveHotkey + " (" + (toggleHotkeyRegistered ? "registered" : "not registered") + ")\r\n" +
-                "Save current clipboard hotkey: " + (string.IsNullOrWhiteSpace(settings.SaveCurrentClipboardHotkey) ? "Not assigned" : settings.SaveCurrentClipboardHotkey + " (" + (saveCurrentClipboardHotkeyRegistered ? "registered" : "not registered") + ")") + "\r\n" +
-                "Quick Clip hotkey: " + (string.IsNullOrWhiteSpace(settings.QuickClipHotkey) ? "Not assigned" : settings.QuickClipHotkey + " (" + (quickClipHotkeyRegistered ? "registered" : "not registered") + ")") + "\r\n" +
-                "Toggle alternate UK key: " + (toggleAlternateHotkeyRegistered ? "registered" : "not registered or not needed") + "\r\n" +
-                "Quick Paste bindings: " + ((settings.QuickCopyHotkeys == null ? 0 : settings.QuickCopyHotkeys.Count) + " configured, " + quickCopyHotkeysRegistered + " registered") + "\r\n" +
-                "Secrets: " + (GetSecretEntriesSafe().Count + " configured, " + secretHotkeysRegistered + " hotkeys registered") + "\r\n" +
-                "Auto-copy received and command text: " + (settings.AutoCopyLatestRemoteText ? "on" : "off") + "\r\n" +
-                "Paste after Enter: " + (settings.PasteAfterEnter ? "on" : "off") + "\r\n" +
-                "Dynamic history mode: " + (settings.DynamicHistoryMode ? "on" : "off") + "\r\n" +
-                "Build stamp: " + BuildInfo.BuildStampUtcMs + "\r\n" +
-                "Executable hash: " + SharedUpdateStateStore.CurrentExeHash() + "\r\n" +
-                "Shared executable update coordination: " + (sharedUpdateCoordinationEnabled ? "enabled for install-local Settings" : "disabled for separately stored settings") + "\r\n" +
-                "Shared update state path: " + (sharedUpdateCoordinationEnabled ? SharedUpdateStateStore.StatePath(sharedExecutableSettingsDirectory) : "Not used") + "\r\n" +
-                "Shared update state build stamp: " + (sharedState == null ? 0 : sharedState.BuildStampUtcMs) + "\r\n" +
-                "Remove duplicates: " + settings.RemoveDuplicates + "\r\n" +
-                "Duplicate mode: " + settings.DuplicateMode + "\r\n" +
-                "Auto group by app: " + settings.AutoGroupByApp + "\r\n" +
-                "Auto remove URL tracking: " + settings.AutoRemoveUrlTracking + "\r\n" +
-                "Sensitive data mode: " + SensitiveDataExclusion.NormalizeMode(settings.SensitiveDataMode) + "\r\n" +
-                "Sensitive data presets: " + SensitiveDataPresetSummary() + "\r\n" +
-                "Last clipboard privacy signal: " + lastClipboardPrivacySignal + "\r\n" +
-                "Clipboard flood protection: " + ClipboardFloodProtectionStatus(diagnosticNowMilliseconds) + "\r\n" +
-                "Clipboard flood protection activations: " + clipboardFloodGuards.SuppressionCount + "\r\n" +
-                "Clipboard flood events suppressed: " + clipboardFloodGuards.SuppressedEventCount + "\r\n" +
-                "Run at startup: " + settings.RunAtStartup + "\r\n" +
-                "Add clipboard item on startup: " + settings.CaptureClipboardOnStartup + "\r\n" +
-                "Startup registration present: " + StartupRegistration.IsEnabled() + "\r\n" +
-                "Update check frequency: " + settings.UpdateCheckFrequency + "\r\n" +
-                "Install updates silently: " + settings.InstallUpdatesSilently + "\r\n" +
-                "Database encryption enabled: " + settings.DatabaseEncryptionEnabled + "\r\n" +
-                "Runtime crash log: " + Program.RuntimeLogPath() + "\r\n" +
-                "User sound override folder: " + Path.Combine(settingsStore.SettingsDirectory, "sounds") + "\r\n" +
-                "Group filter: " + settings.GroupFilter + "\r\n" +
-                "Foreground process: " + FriendlyProcessName(ForegroundProcessName()) + "\r\n" +
-                "Clipboard owner process: " + FriendlyProcessName(ClipboardOwnerProcessName()) + "\r\n" +
-                "Maximum entries: " + (settings.MaxHistoryEntries <= 0 ? "No limit" : settings.MaxHistoryEntries.ToString()) + "\r\n" +
-                "Maximum age: " + (settings.MaxHistoryDays <= 0 ? "No limit" : settings.MaxHistoryDays + " days") + "\r\n" +
-                "Ignored applications: " + ignored + "\r\n\r\n" +
+                Localization.T("Rich text history: ") + (settings.RichTextHistoryEnabled ? "enabled" : "disabled") + "\r\n" +
+                Localization.T("Rich text images: ") + (settings.IncludeImagesInRichText ? "enabled" : "disabled") + "\r\n" +
+                Localization.T("Automatically add copied image files to Rich Text: ") + (settings.AutoAddImageFilesToRichText ? "enabled" : "disabled") + "\r\n" +
+                Localization.T("Rich text payloads: ") + richEntries.Count + " entries (HTML " + richHtmlEntries + ", RTF " + richRtfEntries + ", " + richBytes + " bytes)\r\n" +
+                Localization.T("File history path: ") + fileEventStore.DatabasePath + "\r\n" +
+                Localization.T("File history storage status: ") + (string.IsNullOrWhiteSpace(fileEventStore.LastStorageError) ? "OK" : Localization.T("Unavailable: ") + fileEventStore.LastStorageError) + "\r\n" +
+                Localization.T("File history events: ") + fileEventStore.GetEvents().Count + "\r\n" +
+                Localization.T("File history diagnostics limit: ") + settings.DiagnosticsFileHistoryLimit + "\r\n" +
+                Localization.T("Auto remove unavailable file history events: ") + settings.AutoRemoveUnavailableFileHistoryEvents + "\r\n" +
+                Localization.T("Show history hotkey: ") + settings.ShowHistoryHotkey + " (" + (showHotkeyRegistered ? "registered" : Localization.T("not registered")) + ")\r\n" +
+                Localization.T("Toggle hotkey: ") + settings.ToggleActiveHotkey + " (" + (toggleHotkeyRegistered ? "registered" : Localization.T("not registered")) + ")\r\n" +
+                Localization.T("Save current clipboard hotkey: ") + (string.IsNullOrWhiteSpace(settings.SaveCurrentClipboardHotkey) ? Localization.T("Not assigned") : settings.SaveCurrentClipboardHotkey + " (" + (saveCurrentClipboardHotkeyRegistered ? "registered" : Localization.T("not registered")) + ")") + "\r\n" +
+                Localization.T("Quick Clip hotkey: ") + (string.IsNullOrWhiteSpace(settings.QuickClipHotkey) ? Localization.T("Not assigned") : settings.QuickClipHotkey + " (" + (quickClipHotkeyRegistered ? "registered" : Localization.T("not registered")) + ")") + "\r\n" +
+                Localization.T("Toggle alternate UK key: ") + (toggleAlternateHotkeyRegistered ? "registered" : Localization.T("not registered or not needed")) + "\r\n" +
+                Localization.T("Quick Paste bindings: ") + ((settings.QuickCopyHotkeys == null ? 0 : settings.QuickCopyHotkeys.Count) + " configured, " + quickCopyHotkeysRegistered + " registered") + "\r\n" +
+                "Secrets: " + (GetSecretEntriesSafe().Count + " configured, " + secretHotkeysRegistered + Localization.T(" hotkeys registered")) + "\r\n" +
+                Localization.T("Auto-copy received and command text: ") + (settings.AutoCopyLatestRemoteText ? "on" : "off") + "\r\n" +
+                Localization.T("Paste after Enter: ") + (settings.PasteAfterEnter ? "on" : "off") + "\r\n" +
+                Localization.T("Dynamic history mode: ") + (settings.DynamicHistoryMode ? "on" : "off") + "\r\n" +
+                Localization.T("Build stamp: ") + BuildInfo.BuildStampUtcMs + "\r\n" +
+                Localization.T("Executable hash: ") + SharedUpdateStateStore.CurrentExeHash() + "\r\n" +
+                Localization.T("Shared executable update coordination: ") + (sharedUpdateCoordinationEnabled ? Localization.T("enabled for install-local Settings") : Localization.T("disabled for separately stored settings")) + "\r\n" +
+                Localization.T("Shared update state path: ") + (sharedUpdateCoordinationEnabled ? SharedUpdateStateStore.StatePath(sharedExecutableSettingsDirectory) : Localization.T("Not used")) + "\r\n" +
+                Localization.T("Shared update state build stamp: ") + (sharedState == null ? 0 : sharedState.BuildStampUtcMs) + "\r\n" +
+                Localization.T("Remove duplicates: ") + settings.RemoveDuplicates + "\r\n" +
+                Localization.T("Duplicate mode: ") + settings.DuplicateMode + "\r\n" +
+                Localization.T("Auto group by app: ") + settings.AutoGroupByApp + "\r\n" +
+                Localization.T("Auto remove URL tracking: ") + settings.AutoRemoveUrlTracking + "\r\n" +
+                Localization.T("Sensitive data mode: ") + SensitiveDataExclusion.NormalizeMode(settings.SensitiveDataMode) + "\r\n" +
+                Localization.T("Sensitive data presets: ") + SensitiveDataPresetSummary() + "\r\n" +
+                Localization.T("Last clipboard privacy signal: ") + lastClipboardPrivacySignal + "\r\n" +
+                Localization.T("Clipboard flood protection: ") + ClipboardFloodProtectionStatus(diagnosticNowMilliseconds) + "\r\n" +
+                Localization.T("Clipboard flood protection activations: ") + clipboardFloodGuards.SuppressionCount + "\r\n" +
+                Localization.T("Clipboard flood events suppressed: ") + clipboardFloodGuards.SuppressedEventCount + "\r\n" +
+                Localization.T("Run at startup: ") + settings.RunAtStartup + "\r\n" +
+                Localization.T("Add clipboard item on startup: ") + settings.CaptureClipboardOnStartup + "\r\n" +
+                Localization.T("Startup registration present: ") + StartupRegistration.IsEnabled() + "\r\n" +
+                Localization.T("Update check frequency: ") + settings.UpdateCheckFrequency + "\r\n" +
+                Localization.T("Install updates silently: ") + settings.InstallUpdatesSilently + "\r\n" +
+                Localization.T("Database encryption enabled: ") + settings.DatabaseEncryptionEnabled + "\r\n" +
+                Localization.T("Runtime crash log: ") + Program.RuntimeLogPath() + "\r\n" +
+                Localization.T("User sound override folder: ") + Path.Combine(settingsStore.SettingsDirectory, "sounds") + "\r\n" +
+                Localization.T("Group filter: ") + settings.GroupFilter + "\r\n" +
+                Localization.T("Foreground process: ") + FriendlyProcessName(ForegroundProcessName()) + "\r\n" +
+                Localization.T("Clipboard owner process: ") + FriendlyProcessName(ClipboardOwnerProcessName()) + "\r\n" +
+                Localization.T("Maximum entries: ") + (settings.MaxHistoryEntries <= 0 ? Localization.T("No limit") : settings.MaxHistoryEntries.ToString()) + "\r\n" +
+                Localization.T("Maximum age: ") + (settings.MaxHistoryDays <= 0 ? Localization.T("No limit") : settings.MaxHistoryDays + " days") + "\r\n" +
+                Localization.T("Ignored applications: ") + ignored + "\r\n\r\n" +
                 BuildRecentClipboardEventsText();
         }
 
@@ -2031,12 +2031,12 @@ namespace Clipman
 
             if (total == 0)
             {
-                return "File and non-text clipboard events: none recorded.";
+                return Localization.T("File and non-text clipboard events: none recorded.");
             }
 
             if (limit == 0)
             {
-                return "File and non-text clipboard events: " + total + " recorded. Details omitted by diagnostics preference.";
+                return Localization.T("File and non-text clipboard events: ") + total + Localization.T(" recorded. Details omitted by diagnostics preference.");
             }
 
             var lines = new List<string> { Localization.T("File and non-text clipboard events: showing ") + Math.Min(limit, total) + Localization.T(" of ") + total + "." };
@@ -2054,7 +2054,7 @@ namespace Clipman
                 }
                 if (item.ContainsText)
                 {
-                    title += " | Also contains text";
+                    title += Localization.T(" | Also contains text");
                 }
                 lines.Add(title);
 
@@ -2066,7 +2066,7 @@ namespace Clipman
                     }
                     if (item.FileCount > 20)
                     {
-                        lines.Add("  ... " + (item.FileCount - 20) + " more file(s)");
+                        lines.Add("  ... " + (item.FileCount - 20) + Localization.T(" more file(s)"));
                     }
                 }
                 else if (item.Formats != null && item.Formats.Count > 0)
@@ -2076,7 +2076,7 @@ namespace Clipman
             }
             if (total > limit)
             {
-                lines.Add("... " + (total - limit) + " more event(s) omitted by diagnostics preference.");
+                lines.Add("... " + (total - limit) + Localization.T(" more event(s) omitted by diagnostics preference."));
             }
 
             return string.Join("\r\n", lines);
@@ -2489,8 +2489,8 @@ namespace Clipman
         {
             Program.WriteRuntimeLog(
                 e.Unavailable
-                    ? "Text-history storage became unavailable: " + e.Error
-                    : "Text-history storage recovered.",
+                    ? Localization.T("Text-history storage became unavailable: ") + e.Error
+                    : Localization.T("Text-history storage recovered."),
                 null);
             try
             {
@@ -3004,7 +3004,7 @@ namespace Clipman
             }
 
             string entered;
-            var prompt = "This machine needs the password for the encrypted Paxclip history database.";
+            var prompt = Localization.T("This machine needs the password for the encrypted Paxclip history database.");
             while (true)
             {
                 entered = requestPassword(prompt);
@@ -3024,7 +3024,7 @@ namespace Clipman
                 catch (Exception ex)
                 {
                     if (!(ex is DatabasePasswordRequiredException) && !(ex is System.Security.Cryptography.CryptographicException)) throw;
-                    prompt = "Could not unlock history. Check the password and try again, or Cancel. Your data has not been changed.";
+                    prompt = Localization.T("Could not unlock history. Check the password and try again, or Cancel. Your data has not been changed.");
                 }
             }
             databasePassword = entered;
@@ -3083,7 +3083,7 @@ namespace Clipman
             {
                 using (var dialog = new FolderBrowserDialog())
                 {
-                    dialog.Description = "Choose the Paxclip data folder. Paxclip will use clipvault-history.clipdb inside this folder.";
+                    dialog.Description = Localization.T("Choose the Paxclip data folder. Paxclip will use clipvault-history.clipdb inside this folder.");
                     dialog.ShowNewFolderButton = true;
                     var oldDir = Path.GetDirectoryName(settings.DatabasePath);
                     if (!string.IsNullOrWhiteSpace(oldDir) && Directory.Exists(oldDir))

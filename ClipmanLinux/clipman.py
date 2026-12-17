@@ -164,7 +164,7 @@ def entry_summary(entry, limit=240):
     name = str(entry.get("name", "")).strip()
     if name and text:
         return f"{name}: {text}"
-    return name or text or str(entry.get("display", "Empty entry"))
+    return name or text or str(entry.get("display", L10N.t("Empty entry")))
 
 
 def decode_multiple_entry_separator(mode, custom):
@@ -757,7 +757,7 @@ def populate_safe_rich_buffer(buffer, rich_text, fallback):
 
 def file_event_summary(event):
     files = event.get("files") or []
-    fallback = pathlib.Path(files[0]).name if files else "File event"
+    fallback = pathlib.Path(files[0]).name if files else L10N.t("File event")
     parts = [str(event.get("display") or fallback)]
     if event.get("operation"):
         parts.append("Operation: " + str(event["operation"]))
@@ -1281,10 +1281,51 @@ class Localization:
     def active(self):
         return bool(self.table) and self.language != "en"
 
+    # Backend/Go errors embed runtime values, so they cannot be looked up by the
+    # exact English sentence.  These patterns translate the user-facing ones.
+    PATTERN_TRANSLATIONS = (
+        (re.compile(r"^history could not be opened; check the history password: (.+)$"), "无法打开历史记录；请检查历史记录密码：{0}"),
+        (re.compile(r"^file history could not be opened; check the history password: (.+)$"), "无法打开文件历史；请检查历史记录密码：{0}"),
+        (re.compile(r"^history could not be updated with the new password: (.+)$"), "无法使用新密码更新历史记录：{0}"),
+        (re.compile(r"^secrets could not be updated with the new password: (.+)$"), "无法使用新密码更新机密：{0}"),
+        (re.compile(r"^history could not be read: (.+)$"), "无法读取历史记录：{0}"),
+        (re.compile(r"^could not read the import file: (.+)$"), "无法读取导入文件：{0}"),
+        (re.compile(r"^the import file could not be opened; check its password: (.+)$"), "无法打开导入文件；请检查其密码：{0}"),
+        (re.compile(r"^could not encode the export: (.+)$"), "无法编码导出文件：{0}"),
+        (re.compile(r"^could not create the export folder: (.+)$"), "无法创建导出文件夹：{0}"),
+        (re.compile(r"^could not create the export: (.+)$"), "无法创建导出文件：{0}"),
+        (re.compile(r"^could not protect the export: (.+)$"), "无法保护导出文件：{0}"),
+        (re.compile(r"^could not write the export: (.+)$"), "无法写入导出文件：{0}"),
+        (re.compile(r"^could not finish the export: (.+)$"), "无法完成导出：{0}"),
+        (re.compile(r"^Address (.+) is not a valid local network host\.$"), "地址 {0} 不是有效的局域网主机。"),
+        (re.compile(r"^Address (.+) is outside the local network and is not allowed\.$"), "地址 {0} 位于局域网之外，不允许使用。"),
+        (re.compile(r"^Host (.+) could not be resolved on the local network\.$"), "无法在局域网中解析主机 {0}。"),
+        (re.compile(r"^Host (.+) resolves outside the local network and is not allowed\.$"), "主机 {0} 解析到局域网之外，不允许使用。"),
+        (re.compile(r"^source_missing: (.+)$"), "源文件缺失：{0}"),
+        (re.compile(r"^source_unreadable: (.+)$"), "源文件无法读取：{0}"),
+    )
+
     def t(self, text):
         if not text:
             return text
-        return self.table.get(text, text)
+        translated = self.table.get(text)
+        if translated is not None:
+            return translated
+        if self.active():
+            for pattern, template in self.PATTERN_TRANSLATIONS:
+                match = pattern.match(text)
+                if match:
+                    result = template
+                    for index, group in enumerate(match.groups()):
+                        result = result.replace("{" + str(index) + "}", group)
+                    return result
+        return text
+
+    def format(self, text, *args):
+        result = self.t(text)
+        for index, arg in enumerate(args):
+            result = result.replace("{" + str(index) + "}", str(arg))
+        return result
 
     def apply(self, root):
         """Translate labels, titles and placeholders in a freshly built widget tree."""
@@ -1515,7 +1556,7 @@ class Backend:
             )
         except OSError as error:
             self.process = None
-            GLib.idle_add(self.on_failure, f"Could not start Paxclip's history service: {error}")
+            GLib.idle_add(self.on_failure, L10N.format("Could not start Paxclip's history service: {0}", error))
             return
         threading.Thread(target=self._read_stdout, daemon=True).start()
         threading.Thread(target=self._read_stderr, daemon=True).start()
@@ -1610,7 +1651,7 @@ class GlobalHotkeys:
                 text=True, encoding="utf-8", bufsize=1,
             )
         except OSError as error:
-            self.application.hotkey_service_failed(f"Global hotkeys could not start: {error}")
+            self.application.hotkey_service_failed(L10N.format("Global hotkeys could not start: {0}", error))
             return
         process = self.process
         threading.Thread(target=self._read_stdout, args=(process, generation), daemon=True).start()
@@ -1655,7 +1696,7 @@ class GlobalHotkeys:
         if not self.toggle_registered: missing.append("Toggle Monitoring")
         if self.save_configured and not self.save_registered: missing.append("Save Current Clipboard")
         if self.quick_clip_configured and not self.quick_clip_registered: missing.append("Quick Clip")
-        return "Not registered: " + ", ".join(missing) + "."
+        return L10N.format("Not registered: {0}.", ", ".join(L10N.t(item) for item in missing))
 
     def stop(self):
         self.generation += 1
@@ -2460,7 +2501,7 @@ class ClipmanApplication(Gtk.Application):
         filename = "Clipboard image.png" if state["mime"] == "image/png" else "Clipboard image.jpg"
         source = _safe_clipboard_filename_component(state.get("source", ""), limit=64)
         if source:
-            filename = "Clipboard image - " + source + pathlib.Path(filename).suffix
+            filename = L10N.format("Clipboard image - {0}", source) + pathlib.Path(filename).suffix
         threading.Thread(target=self._prepare_image_worker, args=(data, state, filename), daemon=True).start()
         return GLib.SOURCE_REMOVE
 
@@ -2487,7 +2528,7 @@ class ClipmanApplication(Gtk.Application):
     def _image_capture_failed(self, message):
         self.clipboard_read_busy = False
         self.sounds.play("skip")
-        self.set_status("Image was not added: " + str(message), True)
+        self.set_status(L10N.format("Image was not added: {0}", message), True)
 
     def _read_rich_clipboard(self, clipboard, text, callback):
         if not self.preferences.values["rich_text_history_enabled"]:
@@ -2815,7 +2856,7 @@ class ClipmanApplication(Gtk.Application):
     def _automatic_file_image_prepared(self, message, source):
         if not message.get("ok"):
             self.sounds.play("copy")
-            self.set_status("Clipboard file added to File History; image was not added to Rich Text: " + str(message.get("error", "unknown error")), True)
+            self.set_status(L10N.format("Clipboard file added to File History; image was not added to Rich Text: {0}", message.get("error", L10N.t("unknown error"))), True)
             return GLib.SOURCE_REMOVE
         result = message.get("result", {})
         self._put_text(
@@ -2828,7 +2869,7 @@ class ClipmanApplication(Gtk.Application):
 
     def _automatic_file_image_failed(self, message):
         self.sounds.play("copy")
-        self.set_status("Clipboard file added to File History; image was not added to Rich Text: " + str(message), True)
+        self.set_status(L10N.format("Clipboard file added to File History; image was not added to Rich Text: {0}", message), True)
 
     def _automatic_file_image_added(self):
         self.sounds.play("copy")
@@ -2908,7 +2949,7 @@ class ClipmanApplication(Gtk.Application):
     def _copy_remote_text(self, text, device, rich_text=None, entry=None):
         self._set_clipboard(text, rich_text, entry)
         self.sounds.play("remote")
-        self.set_status("Clipboard updated by " + device + ".", True)
+        self.set_status(L10N.format("Clipboard updated by {0}.", device), True)
 
     def _set_groups(self, groups):
         selected = self.selected_history_filter()
@@ -3130,7 +3171,7 @@ class ClipmanApplication(Gtk.Application):
             if quick_binding:
                 valid, keyval, modifiers = Gtk.accelerator_parse(quick_binding.get("hotkey", ""))
                 hotkey_label = Gtk.accelerator_get_label(keyval, modifiers) if valid else quick_binding.get("hotkey", "")
-                mode_label = {"restore": "paste and restore clipboard", "keep": "paste and keep target", "copy": "copy only"}.get(quick_binding.get("mode"), "")
+                mode_label = {"restore": L10N.t("paste and restore clipboard"), "keep": L10N.t("paste and keep target"), "copy": L10N.t("copy only")}.get(quick_binding.get("mode"), "")
                 state.append("Quick Paste " + hotkey_label + ", " + mode_label)
             primary_text = (f"{pinned_position}. " if entry.get("pinned") else "") + title
             primary = Gtk.Label(label=primary_text, xalign=0)
@@ -3312,7 +3353,7 @@ class ClipmanApplication(Gtk.Application):
         )
         if order is None:
             self.sounds.play("skip")
-            self.set_status("The current history tab cannot move any farther " + ("left." if direction < 0 else "right."), True)
+            self.set_status(L10N.format("The current history tab cannot move any farther {0}.", L10N.t("left." if direction < 0 else "right.")), True)
             return
         tab_had_focus = self.window.get_focus() in self.section_buttons.values()
         self.preferences.values["history_tab_order"] = order
@@ -3323,7 +3364,7 @@ class ClipmanApplication(Gtk.Application):
         else:
             self.focus_history()
         names = {"text": "Text", "links": "Links", "rich": "Rich Text", "files": "File"}
-        self.set_status("Moved " + names[self.section] + " history tab " + ("left." if direction < 0 else "right."), True)
+        self.set_status(L10N.format("Moved {0} history tab {1}.", L10N.t(names[self.section]), L10N.t("left." if direction < 0 else "right.")), True)
 
     def _section_tab_toggled(self, button, section):
         if self.updating_section_tabs or not button.get_active() or section == self.section:
@@ -3430,7 +3471,7 @@ class ClipmanApplication(Gtk.Application):
                 else:
                     self.copy_selected(close=True)
                 return
-        self.sounds.play("skip"); self.set_status(f"Pinned item {number} is not available in this section.", True)
+        self.sounds.play("skip"); self.set_status(L10N.format("Pinned item {0} is not available in this section.", number), True)
 
     def move_entry(self, direction):
         sort_mode = self.preferences.values["file_sort_mode"] if self.section == "files" else self.preferences.values["sort_mode"]
@@ -3729,7 +3770,7 @@ class ClipmanApplication(Gtk.Application):
 
     def _paste_after_image_file_failed(self, message):
         self.sounds.play("skip")
-        self.set_status("Image file was not added: " + str(message), True)
+        self.set_status(L10N.format("Image file was not added: {0}", message), True)
 
     def _paste_after_read(self, clipboard, result, after_id):
         try:
@@ -3771,7 +3812,7 @@ class ClipmanApplication(Gtk.Application):
         self.sounds.play("copy"); self.set_status(status, True)
 
     def import_history(self, replace=False):
-        chooser = self._clipdb_file_dialog("Import and Replace Clipboard History" if replace else "Import Clipboard History")
+        chooser = self._clipdb_file_dialog(L10N.t("Import and Replace Clipboard History" if replace else "Import Clipboard History"))
         chooser.open(self.window, None, lambda dialog, result: self._import_file_chosen(dialog, result, replace))
 
     def _import_file_chosen(self, dialog, result, replace):
@@ -3785,9 +3826,9 @@ class ClipmanApplication(Gtk.Application):
         dialog = Gtk.Dialog(title="Import Clipboard History", transient_for=self.window, modal=True)
         dialog.add_button("Cancel", Gtk.ResponseType.CANCEL); dialog.add_button("Import", Gtk.ResponseType.OK)
         area = dialog.get_content_area(); area.set_spacing(8); area.set_margin_top(12); area.set_margin_bottom(12); area.set_margin_start(12); area.set_margin_end(12)
-        message = "Enter the password used by this clipboard history file. Leave it blank if the file has no password."
+        message = L10N.t("Enter the password used by this clipboard history file. Leave it blank if the file has no password.")
         if replace:
-            message += " Import and Replace removes the current text history before importing this file."
+            message += " " + L10N.t("Import and Replace removes the current text history before importing this file.")
         area.append(Gtk.Label(label=message, wrap=True, xalign=0))
         password = Gtk.PasswordEntry(show_peek_icon=True); context_help.set_properties(password, [Gtk.AccessibleProperty.LABEL], ["Import file password"]); area.append(password)
         def response(_dialog, code):
@@ -3797,7 +3838,7 @@ class ClipmanApplication(Gtk.Application):
         dialog.connect("response", response); self._present(dialog); password.grab_focus()
 
     def export_history(self, *_args):
-        chooser = self._clipdb_file_dialog("Export Clipboard History")
+        chooser = self._clipdb_file_dialog(L10N.t("Export Clipboard History"))
         chooser.set_initial_name("clipman-export.clipdb")
         chooser.save(self.window, None, self._export_file_chosen)
 
@@ -3814,7 +3855,7 @@ class ClipmanApplication(Gtk.Application):
         area = dialog.get_content_area(); area.set_spacing(8); area.set_margin_top(12); area.set_margin_bottom(12); area.set_margin_start(12); area.set_margin_end(12)
         area.append(Gtk.Label(label="Confirm the current history password, then choose how to protect the exported file.", wrap=True, xalign=0))
         current = Gtk.PasswordEntry(show_peek_icon=True); context_help.set_properties(current, [Gtk.AccessibleProperty.LABEL], ["Current history password"]); area.append(current)
-        modes = ["Use current history password", "Use a new password", "Use no password"]
+        modes = [L10N.t(mode) for mode in ("Use current history password", "Use a new password", "Use no password")]
         mode = Gtk.DropDown(model=Gtk.StringList.new(modes)); context_help.set_properties(mode, [Gtk.AccessibleProperty.LABEL], ["Export password choice"]); area.append(mode)
         new_password = Gtk.PasswordEntry(show_peek_icon=True); context_help.set_properties(new_password, [Gtk.AccessibleProperty.LABEL], ["New export password"]); area.append(new_password)
         confirm = Gtk.PasswordEntry(show_peek_icon=True); context_help.set_properties(confirm, [Gtk.AccessibleProperty.LABEL], ["Confirm new export password"]); area.append(confirm)
@@ -3836,11 +3877,11 @@ class ClipmanApplication(Gtk.Application):
     def _export_response(self, message, path):
         if not message.get("ok"):
             self.show_error(message.get("error")); return
-        self.set_status("Exported clipboard history to " + path, True)
+        self.set_status(L10N.format("Exported clipboard history to {0}", path), True)
 
     def _clipdb_file_dialog(self, title):
-        chooser = Gtk.FileDialog(title=title)
-        file_filter = Gtk.FileFilter(); file_filter.set_name("Paxclip clipboard history (*.clipdb)"); file_filter.add_pattern("*.clipdb")
+        chooser = Gtk.FileDialog(title=L10N.t(title))
+        file_filter = Gtk.FileFilter(); file_filter.set_name(L10N.t("Paxclip clipboard history (*.clipdb)")); file_filter.add_pattern("*.clipdb")
         filters = Gio.ListStore.new(Gtk.FileFilter); filters.append(file_filter)
         chooser.set_filters(filters); chooser.set_default_filter(file_filter)
         return chooser
@@ -3919,7 +3960,7 @@ class ClipmanApplication(Gtk.Application):
         initial_groups = {entry.get("group", "") for entry in entries}
         field = Gtk.Entry(text=initial_groups.pop() if len(initial_groups) == 1 else ""); context_help.set_properties(field, [Gtk.AccessibleProperty.LABEL], ["Group"]); area.append(field)
         if len(self.groups) > 4:
-            area.append(Gtk.Label(label="Existing groups: " + ", ".join(self.groups[4:]), wrap=True, xalign=0))
+            area.append(Gtk.Label(label=L10N.format("Existing groups: {0}", ", ".join(self.groups[4:])), wrap=True, xalign=0))
         def response(_dialog, code):
             if code == Gtk.ResponseType.OK:
                 updates = [{"id": entry["id"], "text": entry["text"], "name": entry.get("name", ""), "group": field.get_text(), "pinned": entry.get("pinned", False), "is_template": entry.get("is_template", False)} for entry in entries]
@@ -3946,7 +3987,7 @@ class ClipmanApplication(Gtk.Application):
                 self.window.set_visible(False)
             except Exception as error:
                 self.sounds.play("skip")
-                self.set_status("The selected image could not be opened. " + str(error), True)
+                self.set_status(L10N.format("The selected image could not be opened. {0}", error), True)
             return
         uri = openable_web_link(entry.get("text", "") if entry else "")
         if not uri:
@@ -3959,7 +4000,7 @@ class ClipmanApplication(Gtk.Application):
             self.window.set_visible(False)
         except Exception as error:
             self.sounds.play("skip")
-            self.set_status("The selected link could not be opened. " + str(error), True)
+            self.set_status(L10N.format("The selected link could not be opened. {0}", error), True)
 
     def view_selected(self, *_args):
         entry = self.selected_entry()
@@ -3998,7 +4039,7 @@ class ClipmanApplication(Gtk.Application):
             quick_paste.set_active(True)
         quick_hotkey = HotkeyEntry(existing_binding.get("hotkey", ""), "Quick Paste hotkey")
         quick_hotkey.set_sensitive(entry is not None and quick_paste.get_active())
-        quick_modes = ["Paste and restore previous clipboard", "Paste and keep target on clipboard", "Copy to clipboard only"]
+        quick_modes = [L10N.t(mode) for mode in ("Paste and restore previous clipboard", "Paste and keep target on clipboard", "Copy to clipboard only")]
         quick_mode_keys = ["restore", "keep", "copy"]
         quick_mode = Gtk.DropDown(model=Gtk.StringList.new(quick_modes))
         quick_mode.set_selected(quick_mode_keys.index(existing_binding.get("mode", "restore")) if existing_binding.get("mode", "restore") in quick_mode_keys else 0)
@@ -4220,7 +4261,7 @@ class ClipmanApplication(Gtk.Application):
     def clear_file_history(self, *_args):
         if self.section != "files":
             self.sounds.play("skip"); return
-        dialog = Gtk.AlertDialog(message="Clear normal file history?", detail="Pinned file events are kept. No files are deleted from disk.", buttons=["Cancel", "Clear"], cancel_button=0, default_button=0)
+        dialog = Gtk.AlertDialog(message=L10N.t("Clear normal file history?"), detail=L10N.t("Pinned file events are kept. No files are deleted from disk."), buttons=[L10N.t("Cancel"), L10N.t("Clear")], cancel_button=0, default_button=0)
         dialog.choose(self.window, None, self._clear_file_history_choice)
 
     def _clear_file_history_choice(self, dialog, result):
@@ -4251,7 +4292,7 @@ class ClipmanApplication(Gtk.Application):
         if not message.get("ok"): self.show_error(message.get("error")); return
         self._history_response(message)
         self._set_clipboard(self._multiple_entry_separator().join(transformed)); self.sounds.play("copy")
-        self.set_status(status + " Copied transformed text to the clipboard.", True)
+        self.set_status(L10N.format("{0} Copied transformed text to the clipboard.", L10N.t(status)), True)
 
     def delete_selected(self, *_args):
         entries = self.selected_entries()
@@ -4267,12 +4308,13 @@ class ClipmanApplication(Gtk.Application):
         self.backend.call(action, {"ids": [entry["id"] for entry in entries]}, self._history_response)
 
     def _confirm_entry_removal(self, entries, callback, verb):
-        noun = "file-history event" if self.section == "files" else "clipboard entry"
-        message = f"{verb} this {noun}?" if len(entries) == 1 else f"{verb} these {len(entries)} {noun}s?"
-        detail = entries[0]["display"] if len(entries) == 1 else "This cannot be undone."
+        noun = L10N.t("file-history event" if self.section == "files" else "clipboard entry")
+        verb_text = L10N.t(verb)
+        message = L10N.format("{0} this {1}?", verb_text, noun) if len(entries) == 1 else L10N.format("{0} these {1} {2}?", verb_text, len(entries), noun)
+        detail = entries[0]["display"] if len(entries) == 1 else L10N.t("This cannot be undone.")
         dialog = Gtk.Dialog(title=message, transient_for=self.window, modal=True)
         dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
-        dialog.add_button(verb, Gtk.ResponseType.OK)
+        dialog.add_button(verb_text, Gtk.ResponseType.OK)
         dialog.set_default_response(Gtk.ResponseType.CANCEL)
         area = dialog.get_content_area()
         area.set_spacing(10); area.set_margin_top(12); area.set_margin_bottom(12); area.set_margin_start(12); area.set_margin_end(12)
@@ -4398,9 +4440,9 @@ class ClipmanApplication(Gtk.Application):
     def _delete_secret(self, secret, parent, state, rebuild):
         if not secret: return
         dialog = Gtk.AlertDialog(
-            message=f"Delete {secret.get('name', 'this secret')}?",
-            detail="The stored value and its Quick Paste hotkey will be removed. This cannot be undone.",
-            buttons=["Cancel", "Delete"], cancel_button=0, default_button=0,
+            message=L10N.format("Delete {0}?", secret.get('name', L10N.t("this secret"))),
+            detail=L10N.t("The stored value and its Quick Paste hotkey will be removed. This cannot be undone."),
+            buttons=[L10N.t("Cancel"), L10N.t("Delete")], cancel_button=0, default_button=0,
         )
         dialog.choose(parent, None, lambda prompt, result: self._delete_secret_choice(prompt, result, secret, state, rebuild))
 
@@ -4494,7 +4536,7 @@ class ClipmanApplication(Gtk.Application):
             current_mode = "local"
 
         mode_label = Gtk.Label(label="History storage type", xalign=0)
-        storage_mode = Gtk.DropDown(model=Gtk.StringList.new(["Local", "Shared Folder"]))
+        storage_mode = Gtk.DropDown(model=Gtk.StringList.new([L10N.t("Local"), L10N.t("Shared Folder")]))
         storage_mode.set_selected(mode_keys.index(current_mode))
         context_help.set_properties(storage_mode, [Gtk.AccessibleProperty.LABEL], ["History storage type"])
         mode_label.set_mnemonic_widget(storage_mode)
@@ -4512,7 +4554,7 @@ class ClipmanApplication(Gtk.Application):
         area.append(folder_label); area.append(folder_row)
 
         def choose_folder(*_args):
-            chooser = Gtk.FileDialog(title="Choose Shared Folder")
+            chooser = Gtk.FileDialog(title=L10N.t("Choose Shared Folder"))
             chooser.select_folder(dialog, None, folder_chosen)
 
         def folder_chosen(chooser_dialog, result):
@@ -4832,7 +4874,7 @@ class ClipmanApplication(Gtk.Application):
         if ok:
             self.sounds.play("copy")
             self._remember_received_section("text" if event.get("payload") == "text" else "files")
-            self.set_status(f"Received from {event.get('device_name') or 'another device'}.", True)
+            self.set_status(L10N.format("Received from {0}.", event.get("device_name") or L10N.t("another device")), True)
         else:
             self.sounds.play("skip")
             self.set_status("Received items were saved but could not be put on the clipboard.", True)
@@ -4951,17 +4993,17 @@ class ClipmanApplication(Gtk.Application):
             row.file_transfer_device = device
             line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
             line.set_margin_top(6); line.set_margin_bottom(6); line.set_margin_start(6); line.set_margin_end(6)
-            title = Gtk.Label(label=device.get("name") or "Paxclip device", xalign=0)
+            title = Gtk.Label(label=device.get("name") or L10N.t("Paxclip device"), xalign=0)
             title.set_hexpand(True)
             line.append(title)
             if device.get("paired"):
-                state = "Online" if device.get("online") else "Offline"
+                state = L10N.t("Online") if device.get("online") else L10N.t("Offline")
                 if device.get("preferred"):
-                    state += " · sending target"
+                    state += L10N.t(" · sending target")
             elif device.get("online"):
-                state = "Not paired · visible"
+                state = L10N.t("Not paired · visible")
             else:
-                state = "Not paired"
+                state = L10N.t("Not paired")
             line.append(Gtk.Label(label=state, xalign=1))
             address = device.get("address") or ""
             if address:
@@ -4972,16 +5014,16 @@ class ClipmanApplication(Gtk.Application):
         name = status.get("device_name") or self._file_transfer_settings()["device_name"]
         details = []
         if status.get("enabled"):
-            details.append(f"this device is {name}")
+            details.append(L10N.format("this device is {0}", name))
             if status.get("port"):
-                details.append(f"listening on port {status['port']}")
+                details.append(L10N.format("listening on port {0}", status["port"]))
         else:
-            details.append("file transfer is off")
+            details.append(L10N.t("file transfer is off"))
         if status.get("cache_bytes"):
-            details.append(f"received files use {self._format_transfer_bytes(status['cache_bytes'])}")
+            details.append(L10N.format("received files use {0}", self._format_transfer_bytes(status["cache_bytes"])))
         heading = getattr(self, "file_transfer_device_heading", None)
         if heading is not None:
-            heading.set_text("; ".join(details) + ".")
+            heading.set_text(L10N.t("; ").join(details) + ".")
 
     def _selected_file_transfer_device(self):
         listing = getattr(self, "file_transfer_device_list", None)
@@ -5009,7 +5051,7 @@ class ClipmanApplication(Gtk.Application):
         if not device or not device.get("paired"):
             self.set_status("Select a paired device first.", True)
             return
-        dialog = Gtk.AlertDialog(message="Forget this device?", detail=f"{device.get('name')} will need to pair again.", buttons=["Cancel", "Forget"])
+        dialog = Gtk.AlertDialog(message=L10N.t("Forget this device?"), detail=L10N.format("{0} will need to pair again.", device.get('name')), buttons=[L10N.t("Cancel"), L10N.t("Forget")])
         dialog.choose(self.window, None, lambda alert, result: self._forget_device_chosen(alert, result, device.get("device_id", "")))
 
     def _forget_device_chosen(self, dialog, result, device_id):
@@ -5032,13 +5074,13 @@ class ClipmanApplication(Gtk.Application):
     def _pairing_finished(self, message):
         result = message.get("result") or {}
         if message.get("ok") and result.get("ok"):
-            name = result.get("device_name") or "the other device"
-            self.set_status(f"Paired with {name}.", True)
+            name = result.get("device_name") or L10N.t("the other device")
+            self.set_status(L10N.format("Paired with {0}.", name), True)
             self.sounds.play("on")
             self._refresh_file_transfer_devices()
         else:
-            detail = result.get("message") or message.get("error") or "Pairing did not complete."
-            dialog = Gtk.AlertDialog(message="Pairing did not complete", detail=detail, buttons=["OK"])
+            detail = result.get("message") or message.get("error") or L10N.t("Pairing did not complete.")
+            dialog = Gtk.AlertDialog(message=L10N.t("Pairing did not complete"), detail=L10N.t(detail), buttons=[L10N.t("OK")])
             dialog.show(self.window)
 
     def show_pairing_code(self, *_args):
@@ -5079,7 +5121,7 @@ class ClipmanApplication(Gtk.Application):
         code_label.set_selectable(True)
         box.append(code_label)
         port = (self.file_transfer_status or {}).get("port")
-        address_hint = f"This device: {self._local_ipv4() or 'unknown address'}" + (f":{port}" if port else "")
+        address_hint = L10N.format("This device: {0}", self._local_ipv4() or L10N.t("unknown address")) + (f":{port}" if port else "")
         box.append(Gtk.Label(label=address_hint, xalign=0, selectable=True))
         countdown = Gtk.Label(label="", xalign=0)
         box.append(countdown)
@@ -5092,7 +5134,7 @@ class ClipmanApplication(Gtk.Application):
             if remaining <= 0:
                 countdown.set_text("The code has expired.")
                 return GLib.SOURCE_REMOVE
-            countdown.set_text(f"Expires in {remaining} seconds.")
+            countdown.set_text(L10N.format("Expires in {0} seconds.", remaining))
             return GLib.SOURCE_CONTINUE
         tick()
         self.file_transfer_pairing_source = GLib.timeout_add_seconds(1, tick)
@@ -5170,18 +5212,18 @@ class ClipmanApplication(Gtk.Application):
         result = message.get("result") or {}
         if message.get("ok") and result.get("ok"):
             dialog.destroy()
-            self.set_status(f"Paired with {result.get('device_name') or 'the other device'}.", True)
+            self.set_status(L10N.format("Paired with {0}.", result.get("device_name") or L10N.t("the other device")), True)
             self.sounds.play("on")
             self._refresh_file_transfer_devices()
             return
         button.set_sensitive(True)
-        status.set_text(result.get("message") or message.get("error") or "Pairing did not complete.")
+        status.set_text(L10N.t(result.get("message") or message.get("error") or "Pairing did not complete."))
 
     def _prompt_pair_request(self, request_id, request):
         dialog = Gtk.AlertDialog(
-            message="Pair with this device?",
-            detail=f"{request.get('device_name') or 'A device'} ({request.get('address') or 'unknown address'}) wants to exchange clipboard items. Only approve if you started this on both devices.",
-            buttons=["Decline", "Pair"],
+            message=L10N.t("Pair with this device?"),
+            detail=L10N.format("{0} ({1}) wants to exchange clipboard items. Only approve if you started this on both devices.", request.get('device_name') or L10N.t("A device"), request.get('address') or L10N.t("unknown address")),
+            buttons=[L10N.t("Decline"), L10N.t("Pair")],
         )
         dialog.choose(self.window, None, lambda alert, result: self._pair_request_chosen(alert, result, request_id))
 
@@ -5264,8 +5306,8 @@ class ClipmanApplication(Gtk.Application):
             row.file_transfer_activity = activity
             line = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             line.set_margin_top(6); line.set_margin_bottom(6); line.set_margin_start(6); line.set_margin_end(6)
-            direction = "Sending to" if activity.get("direction") == "send" else "Receiving from"
-            title = f"{direction} {activity.get('peer_name') or 'device'}: {activity.get('summary') or activity.get('payload', '')}"
+            direction = L10N.t("Sending to" if activity.get("direction") == "send" else "Receiving from")
+            title = L10N.format("{0} {1}: {2}", direction, activity.get("peer_name") or L10N.t("device"), activity.get("summary") or activity.get("payload", ""))
             line.append(Gtk.Label(label=title, xalign=0))
             state = activity.get("state") or ""
             details = [state]
@@ -5282,8 +5324,10 @@ class ClipmanApplication(Gtk.Application):
         if heading is not None:
             status = self.file_transfer_status or {}
             heading.set_text(
-                f"File transfer is {'on' if status.get('enabled') else 'off'}; "
-                f"received files use {self._format_transfer_bytes(status.get('cache_bytes', 0))}."
+                L10N.format(
+                    "File transfer is on; received files use {0}." if status.get("enabled") else "File transfer is off; received files use {0}.",
+                    self._format_transfer_bytes(status.get("cache_bytes", 0)),
+                )
             )
         if not getattr(self, "file_transfer_activity_timer", 0):
             self.file_transfer_activity_timer = GLib.timeout_add_seconds(1, self._activity_tick)
@@ -5308,7 +5352,7 @@ class ClipmanApplication(Gtk.Application):
         self.backend.call("filetransfer_clear_history", {}, lambda message: self._refresh_transfer_activity())
 
     def clear_received_files(self):
-        dialog = Gtk.AlertDialog(message="Delete received files?", detail="Files already on the clipboard or saved elsewhere are not affected.", buttons=["Cancel", "Delete"])
+        dialog = Gtk.AlertDialog(message=L10N.t("Delete received files?"), detail=L10N.t("Files already on the clipboard or saved elsewhere are not affected."), buttons=[L10N.t("Cancel"), L10N.t("Delete")])
         dialog.choose(self.window, None, self._clear_received_files_chosen)
 
     def _clear_received_files_chosen(self, dialog, result):
@@ -5337,7 +5381,7 @@ class ClipmanApplication(Gtk.Application):
             self.set_status("No received files yet.", True)
 
     def choose_files_to_send(self):
-        chooser = Gtk.FileDialog(title="Send Files")
+        chooser = Gtk.FileDialog(title=L10N.t("Send Files"))
         chooser.open_multiple(self.window, None, self._files_chosen_to_send)
 
     def _files_chosen_to_send(self, chooser, result):
@@ -5582,8 +5626,11 @@ class ClipmanApplication(Gtk.Application):
             status = self.file_transfer_status or {}
             if status:
                 ft_usage.set_text(
-                    f"Port {status.get('port') or 'not listening'}; received files use "
-                    f"{self._format_transfer_bytes(status.get('cache_bytes', 0))}."
+                    L10N.format(
+                        "Port {0}; received files use {1}.",
+                        status.get("port") or L10N.t("not listening"),
+                        self._format_transfer_bytes(status.get("cache_bytes", 0)),
+                    )
                 )
             else:
                 ft_usage.set_text("Received files are kept here until the cache limit or retention period is reached.")
@@ -5752,7 +5799,7 @@ class ClipmanApplication(Gtk.Application):
         except UpdateError as exception:
             error = str(exception)
         except Exception as exception:
-            error = f"The update check failed: {exception}"
+            error = L10N.format("The update check failed: {0}", exception)
         GLib.idle_add(self._update_check_finished, candidate, error, manual)
 
     def _update_check_finished(self, candidate, error, manual):
@@ -5764,8 +5811,8 @@ class ClipmanApplication(Gtk.Application):
         if not candidate:
             if manual:
                 dialog = Gtk.AlertDialog(
-                    message="Paxclip is up to date",
-                    detail=f"Installed Linux version: {VERSION}", buttons=["OK"],
+                    message=L10N.t("Paxclip is up to date"),
+                    detail=L10N.format("Installed Linux version: {0}", VERSION), buttons=[L10N.t("OK")],
                 )
                 dialog.show(self.window)
             return False
@@ -5773,9 +5820,9 @@ class ClipmanApplication(Gtk.Application):
             self._download_update(candidate)
             return False
         dialog = Gtk.AlertDialog(
-            message=f"Paxclip {candidate.version} is available",
-            detail=f"Download and install {candidate.asset_name}, then relaunch Paxclip?",
-            buttons=["Install", "Version History", "Later"], cancel_button=2, default_button=0,
+            message=L10N.format("Paxclip {0} is available", candidate.version),
+            detail=L10N.format("Download and install {0}, then relaunch Paxclip?", candidate.asset_name),
+            buttons=[L10N.t("Install"), L10N.t("Version History"), L10N.t("Later")], cancel_button=2, default_button=0,
         )
         dialog.choose(self.window, None, lambda value, result: self._update_choice(value, result, candidate))
         return False
@@ -5794,7 +5841,7 @@ class ClipmanApplication(Gtk.Application):
         if self.update_busy:
             return
         self.update_busy = True
-        self.set_status(f"Downloading Paxclip {candidate.version}...", True)
+        self.set_status(L10N.format("Downloading Paxclip {0}...", candidate.version), True)
         threading.Thread(target=self._download_update_worker, args=(candidate,), daemon=True).start()
 
     def _download_update_worker(self, candidate):
@@ -5805,7 +5852,7 @@ class ClipmanApplication(Gtk.Application):
         except UpdateError as exception:
             error = str(exception)
         except Exception as exception:
-            error = f"The update could not be prepared: {exception}"
+            error = L10N.format("The update could not be prepared: {0}", exception)
         GLib.idle_add(self._update_staged, candidate, package, temporary, error)
 
     def _update_staged(self, candidate, package, temporary, error):
@@ -5817,7 +5864,7 @@ class ClipmanApplication(Gtk.Application):
             self._launch_update_installer(candidate, package, temporary)
         except Exception as exception:
             shutil.rmtree(temporary, ignore_errors=True)
-            self.show_error(f"The update installer could not start: {exception}")
+            self.show_error(L10N.format("The update installer could not start: {0}", exception))
         return False
 
     def _launch_update_installer(self, candidate, package, temporary):
@@ -5857,12 +5904,18 @@ class ClipmanApplication(Gtk.Application):
         except (OSError, ValueError):
             return
         if result.get("ok"):
-            self.set_status(f"Paxclip updated to {result.get('version', VERSION)}.", True)
+            self.set_status(L10N.format("Paxclip updated to {0}.", result.get("version", VERSION)), True)
         else:
-            self.show_error("Paxclip could not install the update. " + str(result.get("error") or "No error details were provided."))
+            self.show_error(L10N.format("Paxclip could not install the update. {0}", result.get("error") or L10N.t("No error details were provided.")))
 
     def show_about(self, *_args):
-        about = Gtk.AboutDialog(transient_for=self.window, modal=True, program_name="Paxclip for Linux", version=VERSION, comments="Accessible clipboard history for Linux with local storage and local network transfer.", website="https://github.com/kingscodesforyou/Paxclip", license_type=Gtk.License.MIT_X11, authors=["ZhuRiver", "Andre Louis (original Clipman)"])
+        about = Gtk.AboutDialog(
+            transient_for=self.window, modal=True,
+            program_name=L10N.t("Paxclip for Linux"), version=VERSION,
+            comments=L10N.t("Accessible clipboard history for Linux with local storage and local network transfer."),
+            website="https://github.com/kingscodesforyou/Paxclip", license_type=Gtk.License.MIT_X11,
+            authors=["ZhuRiver", L10N.t("Andre Louis (original Clipman)")],
+        )
         self._present(about)
 
     def _set_startup(self, enabled):
@@ -5889,7 +5942,7 @@ class ClipmanApplication(Gtk.Application):
             if mode not in ("manual", "newest", "oldest", "text", "group", "device"):
                 self.sounds.play("skip"); return
             self.preferences.values["sort_mode"] = mode
-        self.preferences.save(); self.rebuild_list(); self.set_status("Sort: " + mode.replace("_", " ").title() + ".", True)
+        self.preferences.save(); self.rebuild_list(); self.set_status(L10N.format("Sort: {0}.", L10N.t(mode.replace("_", " ").title())), True)
 
     def open_settings_folder(self, *_args):
         folder = pathlib.Path.home() / ".clipvault"
@@ -5906,21 +5959,25 @@ class ClipmanApplication(Gtk.Application):
             len(base64.b64decode(value.get("rtf_base64", "")))
             for value in rich_entries
         )
+        storage_label = (
+            L10N.format("Shared Folder ({0})", self.shared_folder)
+            if self.storage_mode == "shared_folder" else L10N.t("Local")
+        )
         text = "\n".join([
-            f"Paxclip for Linux: {VERSION}",
-            f"Build: {VERSION}.0",
-            f"Build stamp: {BUILD_STAMP}",
-            f"Display backend: {os.environ.get('XDG_SESSION_TYPE', 'Unknown')}",
-            f"Monitoring: {'On' if self.preferences.values['monitor_clipboard'] else 'Off'}",
-            f"Storage mode: {'Shared Folder (' + self.shared_folder + ')' if self.storage_mode == 'shared_folder' else 'Local'}",
-            f"History database: {self.history_path or (data_home() / 'paxclip' / 'clipvault-history.clipdb')}",
-            f"Text entries: {sum(1 for entry in self.entries if entry.get('section') == 'text' and not entry.get('rich_text'))}",
-            f"Link entries: {sum(1 for entry in self.entries if entry.get('section') == 'links' and not entry.get('rich_text'))}",
-            f"Rich-text entries: {len(rich_entries)} ({rich_html} HTML, {rich_rtf} RTF, {rich_bytes} stored bytes)",
-            f"File-history events: {len(self.file_events)}",
-            f"Global hotkeys: {self.hotkeys.summary()}",
-            f"GUI preferences: {self.preferences.path}",
-            f"Paxclip settings folder: {pathlib.Path.home() / '.clipvault'}",
+            L10N.format("Paxclip for Linux: {0}", VERSION),
+            L10N.format("Build: {0}", f"{VERSION}.0"),
+            L10N.format("Build stamp: {0}", BUILD_STAMP),
+            L10N.format("Display backend: {0}", os.environ.get("XDG_SESSION_TYPE") or L10N.t("Unknown")),
+            L10N.format("Monitoring: {0}", L10N.t("On") if self.preferences.values["monitor_clipboard"] else L10N.t("Off")),
+            L10N.format("Storage mode: {0}", storage_label),
+            L10N.format("History database: {0}", self.history_path or (data_home() / "paxclip" / "clipvault-history.clipdb")),
+            L10N.format("Text entries: {0}", sum(1 for entry in self.entries if entry.get("section") == "text" and not entry.get("rich_text"))),
+            L10N.format("Link entries: {0}", sum(1 for entry in self.entries if entry.get("section") == "links" and not entry.get("rich_text"))),
+            L10N.format("Rich-text entries: {0} ({1} HTML, {2} RTF, {3} stored bytes)", len(rich_entries), rich_html, rich_rtf, rich_bytes),
+            L10N.format("File-history events: {0}", len(self.file_events)),
+            L10N.format("Global hotkeys: {0}", self.hotkeys.summary()),
+            L10N.format("GUI preferences: {0}", self.preferences.path),
+            L10N.format("Paxclip settings folder: {0}", pathlib.Path.home() / ".clipvault"),
         ])
         dialog = Gtk.Dialog(title="Paxclip Diagnostics", transient_for=self.window, modal=True)
         dialog.add_button("Close", Gtk.ResponseType.CLOSE)
@@ -5994,10 +6051,10 @@ class ClipmanApplication(Gtk.Application):
             "files": ("file history event", "file history events"),
         }
         singular, plural = descriptions.get(self.section, descriptions["text"])
-        description = singular if total_count == 1 else plural
-        count_text = (f"{visible_count} {description}." if visible_count == total_count
-                      else f"Showing {visible_count} of {total_count} {description}.")
-        state = "Ready. Shared folder storage." if self.storage_mode == "shared_folder" else "Ready. Local storage."
+        description = L10N.t(singular if total_count == 1 else plural)
+        count_text = (L10N.format("{0} {1}.", visible_count, description) if visible_count == total_count
+                      else L10N.format("Showing {0} of {1} {2}.", visible_count, total_count, description))
+        state = L10N.t("Ready. Shared folder storage.") if self.storage_mode == "shared_folder" else L10N.t("Ready. Local storage.")
         return f"{count_text} {state}"
 
     def set_steady_status(self, force=False, announce=False):
@@ -6030,7 +6087,7 @@ class ClipmanApplication(Gtk.Application):
 
     @staticmethod
     def format_date(milliseconds):
-        if not milliseconds: return "Unknown"
+        if not milliseconds: return L10N.t("Unknown")
         return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(milliseconds / 1000))
 
 

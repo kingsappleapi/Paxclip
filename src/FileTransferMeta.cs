@@ -228,61 +228,61 @@ namespace Clipman
             if (!string.Equals(Protocol, FileTransferProtocol.ProtocolIdV3, StringComparison.Ordinal))
             {
                 reason = "wrong_protocol";
-                message = "This file list was not sent with the cross-device file clipboard protocol.";
+                message = Localization.T("This file list was not sent with the cross-device file clipboard protocol.");
                 return false;
             }
             if (!IsClipId(ClipId))
             {
                 reason = "clip_id_invalid";
-                message = "The clip identifier is not in the expected form.";
+                message = Localization.T("The clip identifier is not in the expected form.");
                 return false;
             }
             if (!IsKnownMode(TransferMode))
             {
                 reason = "mode_unknown";
-                message = "The sending device used a transfer mode this version does not know.";
+                message = Localization.T("The sending device used a transfer mode this version does not know.");
                 return false;
             }
             if (ExpiresUnixMs > 0 && nowUnixMs >= ExpiresUnixMs)
             {
                 reason = "clip_expired";
-                message = "This clip is past its lifetime and was not accepted.";
+                message = Localization.T("This clip is past its lifetime and was not accepted.");
                 return false;
             }
             if (Files.Count == 0)
             {
                 reason = "files_empty";
-                message = "The clip did not announce any files.";
+                message = Localization.T("The clip did not announce any files.");
                 return false;
             }
             if (Files.Count > Math.Min(MaximumEntries, limits.MaximumEntries))
             {
                 reason = "too_many_files";
-                message = "This clip announces more files than Paxclip accepts at once.";
+                message = Localization.T("This clip announces more files than Paxclip accepts at once.");
                 return false;
             }
             if (TotalFiles != Files.Count)
             {
                 reason = "files_mismatch";
-                message = "The announced file count does not match the file list.";
+                message = Localization.T("The announced file count does not match the file list.");
                 return false;
             }
             if (TotalBytes < 0)
             {
                 reason = "bytes_invalid";
-                message = "The announced clip size is not usable.";
+                message = Localization.T("The announced clip size is not usable.");
                 return false;
             }
             if (ChunkSize < FileTransferProtocol.MinimumChunkSize || ChunkSize > FileTransferProtocol.MaximumChunkSize)
             {
                 reason = "chunk_size_invalid";
-                message = "The announced chunk size is outside the range this version accepts.";
+                message = Localization.T("The announced chunk size is outside the range this version accepts.");
                 return false;
             }
             if (limits.MaximumTransferBytes > 0 && TotalBytes > limits.MaximumTransferBytes)
             {
                 reason = "clip_too_large";
-                message = "This clip is larger than Paxclip can prepare at once.";
+                message = Localization.T("This clip is larger than Paxclip can prepare at once.");
                 return false;
             }
 
@@ -293,57 +293,57 @@ namespace Clipman
                 if (file.EntryIndex != index)
                 {
                     reason = "duplicate_entry_index";
-                    message = "The announced file indexes are not in ascending order.";
+                    message = Localization.T("The announced file indexes are not in ascending order.");
                     return false;
                 }
                 if (!TryValidateName(file.RelativeName, limits, out reason))
                 {
-                    message = "A file name in the list is not safe to store.";
+                    message = Localization.T("A file name in the list is not safe to store.");
                     return false;
                 }
                 var expectedExtension = FileTransferFilter.ExtensionOf(file.RelativeName);
                 if (!string.Equals(file.Extension ?? string.Empty, expectedExtension, StringComparison.Ordinal))
                 {
                     reason = "extension_mismatch";
-                    message = "A declared extension does not match its file name.";
+                    message = Localization.T("A declared extension does not match its file name.");
                     return false;
                 }
                 if (file.Extension != null && file.Extension.Length > MaximumExtensionLength)
                 {
                     reason = "extension_invalid";
-                    message = "A declared extension is longer than Paxclip accepts.";
+                    message = Localization.T("A declared extension is longer than Paxclip accepts.");
                     return false;
                 }
                 if (!string.IsNullOrEmpty(file.MimeType) &&
                     (file.MimeType.Length > MaximumMimeTypeLength || file.MimeType.IndexOf('/') <= 0))
                 {
                     reason = "mime_invalid";
-                    message = "A declared file type is not usable.";
+                    message = Localization.T("A declared file type is not usable.");
                     return false;
                 }
                 if (file.Size < 0)
                 {
                     reason = "size_invalid";
-                    message = "A file in the list has an unusable size.";
+                    message = Localization.T("A file in the list has an unusable size.");
                     return false;
                 }
                 if (limits.MaximumFileBytes > 0 && file.Size > limits.MaximumFileBytes)
                 {
                     reason = "file_too_large";
-                    message = "A file in the list is larger than Paxclip accepts at once.";
+                    message = Localization.T("A file in the list is larger than Paxclip accepts at once.");
                     return false;
                 }
                 if (file.HasHash && !FileTransferProtocol.IsSha256Hex(file.Sha256))
                 {
                     reason = "sha_invalid";
-                    message = "A file digest in the list is not a SHA-256 value.";
+                    message = Localization.T("A file digest in the list is not a SHA-256 value.");
                     return false;
                 }
                 // Auto cache promises a verified push, so every file must carry its digest.
                 if (string.Equals(TransferMode, ModeAutoCache, StringComparison.Ordinal) && !file.HasHash)
                 {
                     reason = "sha_missing";
-                    message = "An auto-cache clip must carry a digest for every file.";
+                    message = Localization.T("An auto-cache clip must carry a digest for every file.");
                     return false;
                 }
                 sum += file.Size;
@@ -351,7 +351,7 @@ namespace Clipman
             if (sum != TotalBytes)
             {
                 reason = "bytes_mismatch";
-                message = "The announced clip size does not match the file list.";
+                message = Localization.T("The announced clip size does not match the file list.");
                 return false;
             }
             return true;

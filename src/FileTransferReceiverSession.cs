@@ -25,7 +25,7 @@ namespace Clipman
             if (hello == null)
             {
                 result.Reason = "hello_missing";
-                result.Message = "The other device did not identify itself.";
+                result.Message = Localization.T("The other device did not identify itself.");
                 return result;
             }
 
@@ -45,9 +45,9 @@ namespace Clipman
                 if (manifest == null)
                 {
                     FileTransferSession.WriteError(stream, "manifest_invalid",
-                        "The file list could not be read: " + manifestError);
+                        Localization.T("The file list could not be read: ") + manifestError);
                     result.Reason = "manifest_invalid";
-                    result.Message = "The file list could not be read: " + manifestError;
+                    result.Message = Localization.T("The file list could not be read: ") + manifestError;
                     return result;
                 }
                 result.Manifest = manifest;
@@ -57,7 +57,7 @@ namespace Clipman
                     !string.Equals(manifest.SourceDeviceId, hello.DeviceId, StringComparison.OrdinalIgnoreCase))
                 {
                     FileTransferSession.WriteError(stream, "device_mismatch",
-                        "The file list was signed by a different device than the one connected.");
+                        Localization.T("The file list was signed by a different device than the one connected."));
                     result.Reason = "device_mismatch";
                     result.Message = "The file list did not come from the device that connected.";
                     return result;
@@ -313,10 +313,10 @@ namespace Clipman
                 {
                     throw;
                 }
-                if (receiver != null) receiver.Fail("connection_failed", "The connection was lost: " + ex.Message);
+                if (receiver != null) receiver.Fail("connection_failed", Localization.T("The connection was lost: ") + ex.Message);
                 FileTransferSession.WriteError(stream, "connection_failed", "The connection was lost.");
                 result.Reason = "connection_failed";
-                result.Message = "The connection was lost: " + ex.Message;
+                result.Message = Localization.T("The connection was lost: ") + ex.Message;
                 result.State = FileTransferTaskState.Failed;
                 return result;
             }

@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		6347308A200E17D39E5B852F /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 3DF609C2872500D9D45C080B /* Localizable.strings */; };
+		699523FB1FA946B62EF36AF2 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E526DDA86DE401581988904 /* Localization.swift */; };
 		0185B2A16A035663AFE45D68 /* PendingSharedImageStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75CCB3D15B8FB599156B1E20 /* PendingSharedImageStore.swift */; };
 		05EA2EAD81ABF61AD07F9704 /* PendingSharedImageStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE80C6C473747E57E01F38BD /* PendingSharedImageStoreTests.swift */; };
 		06F7ECFE0C7AC99C48782BD3 /* ClipmanIOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5920DDD96B393F506A33F30 /* ClipmanIOSApp.swift */; };
@@ -128,6 +130,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B18C40F2F1F8C15520E03415 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = zh-Hans; path = "Resources/zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		00F18B48633E261F19EA0703 /* ClipmanQuickActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipmanQuickActions.swift; sourceTree = "<group>"; };
 		02004FB0D767D5C8C6F4A4FB /* Paxclip.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Paxclip.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		03032F860A00CBC6F3EB3214 /* SoundServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundServiceTests.swift; sourceTree = "<group>"; };
@@ -231,6 +234,14 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		3DF609C2872500D9D45C080B /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				B18C40F2F1F8C15520E03415 /* zh-Hans */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
 		293636768EFE3E58E33246E0 /* ClipmanIOS */ = {
 			isa = PBXGroup;
 			children = (
@@ -379,6 +390,7 @@
 				C897A28F494E2398E450EF72 /* ClipmanShareExtension.entitlements */,
 				CFF8D8C5ED8D543DEDFE7385 /* Info.plist */,
 				05CA47DBCD9B9B962169510E /* ShareViewController.swift */,
+				3DF609C2872500D9D45C080B /* Localizable.strings */,
 			);
 			path = ClipmanShareExtension;
 			sourceTree = "<group>";
@@ -454,6 +466,7 @@
 			buildConfigurationList = 32D09AA7C4B02AC7A4535488 /* Build configuration list for PBXNativeTarget "ClipmanShareExtension" */;
 			buildPhases = (
 				E9F8AA6C11A7F7BAB5BFD1EC /* Sources */,
+				1EE7304455431CFA1758F98E /* Resources */,
 				59F3FF6F89DA872FBBCFC321 /* Frameworks */,
 			);
 			buildRules = (
@@ -532,6 +545,14 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		1EE7304455431CFA1758F98E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6347308A200E17D39E5B852F /* Localizable.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		811B78F1597ED58720FD1B51 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -614,6 +635,7 @@
 				3853E72967534A420918CBF6 /* ShareViewController.swift in Sources */,
 				AF056E98C4C0D8BA6D0217B7 /* SharedFolderStorageClient.swift in Sources */,
 				905F1829F21F84C4AD670C49 /* SyncConflictResolver.swift in Sources */,
+				699523FB1FA946B62EF36AF2 /* Localization.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -515,7 +515,7 @@ public final class FileTransferService: @unchecked Sendable {
             activity.direction = FileTransferTaskRecord.directionSend
             activity.peerName = target.name
             activity.state = FileTransferTaskState.offered.wireValue
-            activity.summary = urls.count == 1 ? urls[0].lastPathComponent : "\(urls.count) items"
+            activity.summary = urls.count == 1 ? urls[0].lastPathComponent : Localization.format("{0} items", urls.count)
         }
 
         do {
@@ -1725,7 +1725,7 @@ public final class FileTransferService: @unchecked Sendable {
             try? FileManager.default.removeItem(atPath: path)
             updateActivityLocked(session.manifest?.transferID ?? "") { activity in
                 activity.state = FileTransferTaskState.clipboardReady.wireValue
-                activity.summary = "Clipboard text (\(text.count) characters)"
+                activity.summary = Localization.format("Clipboard text ({0} characters)", text.count)
                 activity.currentEntry = activity.summary
                 activity.errorMessage = ""
             }

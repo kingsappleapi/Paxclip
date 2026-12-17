@@ -44,6 +44,7 @@ IOS_SOURCES = [
 ]
 MAC_RESOURCE_DIR = MAC_SOURCES / "Resources"
 IOS_RESOURCE_DIR = REPO / "ClipmanIOS" / "ClipmanIOS" / "Resources"
+SHARE_RESOURCE_DIR = REPO / "ClipmanIOS" / "ClipmanShareExtension" / "Resources"
 
 # Locale file names (Windows/Linux packs) mapped to Apple bundle language codes.
 # ``locales/zh-CN.json`` must ship as ``zh-Hans.lproj`` so iOS/macOS resolve it.
@@ -307,9 +308,10 @@ def catalog() -> int:
         print(f"{language}:")
         write_language_dir(MAC_RESOURCE_DIR, language, {k: v for k, v in pack.items() if k in mac_keys})
         write_language_dir(IOS_RESOURCE_DIR, language, {k: v for k, v in pack.items() if k in ios_keys})
+        write_language_dir(SHARE_RESOURCE_DIR, language, {k: v for k, v in pack.items() if k in ios_keys})
     # Drop language folders left over from an older locale->language mapping.
     keep = {apple_language(language) for language in languages}
-    for resource_root in (MAC_RESOURCE_DIR, IOS_RESOURCE_DIR):
+    for resource_root in (MAC_RESOURCE_DIR, IOS_RESOURCE_DIR, SHARE_RESOURCE_DIR):
         for stale in resource_root.glob("*.lproj"):
             if stale.name[: -len(".lproj")] not in keep:
                 shutil.rmtree(stale)

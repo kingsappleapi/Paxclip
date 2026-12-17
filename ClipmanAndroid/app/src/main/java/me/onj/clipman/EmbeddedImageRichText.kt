@@ -40,7 +40,7 @@ object EmbeddedImageRichText {
     fun wrap(filename: String, altText: String, mimeType: String, bytes: ByteArray): String {
         require(mimeType == "image/jpeg" || mimeType == "image/png") { "Only PNG and JPEG images are supported." }
         require(bytes.isNotEmpty() && bytes.size <= maxStoredImageBytes) { "The stored image exceeds Paxclip's image limit." }
-        val info = EncodedImageInspector.inspect(bytes) ?: error("The stored image is not a valid PNG or JPEG image.")
+        val info = EncodedImageInspector.inspect(bytes) ?: error(Localization.t("The stored image is not a valid PNG or JPEG image."))
         require(info.mimeType == mimeType && !info.animated) { "The stored image format is not supported." }
         require(info.width <= maxStoredDimension && info.height <= maxStoredDimension) { "The stored image dimensions exceed Paxclip's limit." }
         val cleanFilename = normalizeFilename(filename, mimeType)
