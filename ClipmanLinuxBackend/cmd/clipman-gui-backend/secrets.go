@@ -37,6 +37,29 @@ func (s *session) loadSecrets() (model.Database, []byte, error) {
 	return database, blob, err
 }
 
+func (s *session) rekeySecrets(previousPassword string) error {
+	if previousPassword == s.password {
+		return nil
+	}
+	path := s.secretPath()
+	blob, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	database, err := clipdb.Decode(blob, s.password, s.codecLimits())
+	if err == nil {
+		return nil
+	}
+	database, err = clipdb.Decode(blob, previousPassword, s.codecLimits())
+	if err != nil {
+		return err
+	}
+	return s.saveSecrets(database, blob)
+}
+
 func (s *session) saveSecrets(database model.Database, existing []byte) error {
 	database.UpdatedUnixMs = time.Now().UnixMilli()
 	blob, err := clipdb.EncodeWithLimits(database, s.password, existing, s.codecLimits())

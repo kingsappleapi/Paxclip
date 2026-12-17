@@ -135,7 +135,7 @@ namespace Clipman.Tests
             try
             {
                 Localization.Initialize(Localization.SimplifiedChinese, root);
-                using (var form = new PreferencesForm(new AppSettings(), delegate { }, delegate { }, delegate { return false; }))
+                using (var form = new PreferencesForm(new AppSettings(), delegate { }, delegate { }))
                 {
                     TabPage general = null;
                     foreach (TabPage page in AllTabPages(form))
@@ -167,7 +167,7 @@ namespace Clipman.Tests
                 Localization.Initialize(Localization.SimplifiedChinese, root);
                 var settings = new AppSettings();
                 settings.Language = Localization.AutoLanguage;
-                using (var form = new PreferencesForm(settings, delegate { }, delegate { }, delegate { return false; }))
+                using (var form = new PreferencesForm(settings, delegate { }, delegate { }))
                 {
                     ComboBox language = null;
                     foreach (var box in AllComboBoxes(form))

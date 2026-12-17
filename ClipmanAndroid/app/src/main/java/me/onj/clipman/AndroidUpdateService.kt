@@ -23,7 +23,7 @@ internal data class AndroidUpdateCandidate(
 )
 
 internal object AndroidUpdateService {
-    private const val RELEASES_API = "https://api.github.com/repos/OnjLouis/Clipman/releases?per_page=30"
+    internal const val RELEASES_API = "https://api.github.com/repos/kingscodesforyou/Paxclip/releases?per_page=30"
     private const val MAX_APK_BYTES = 250L * 1024L * 1024L
     private val json = Json { ignoreUnknownKeys = true }
 

@@ -46,8 +46,6 @@ class FileTransferPushReceiverTest {
                 deviceId = desktop.deviceId,
                 name = desktop.name,
                 certificatePin = desktop.certificatePin,
-                publicKeyB64 = desktop.relayPublicKeyB64,
-                receiveAllowed = true,
                 pairedUnixMs = FileTransferProtocol.nowUnixMs(),
                 address = "127.0.0.1",
                 port = 47777

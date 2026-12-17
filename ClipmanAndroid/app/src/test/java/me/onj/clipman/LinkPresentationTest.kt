@@ -17,11 +17,11 @@ class LinkPresentationTest {
 
     @Test
     fun issueNumberAndDatedArticleLabelsMatchCrossPlatformContract() {
-        val issue = "https://github.com/OnjLouis/Clipman/issues/50"
+        val issue = "https://github.com/kingscodesforyou/Paxclip/issues/50"
         val article = "https://example.com/2024/03/how-to-fix-the-thing"
 
         assertEquals("Issues 50", LinkPresentation.offlineLabel(issue))
-        assertEquals("Issues 50; github.com/OnjLouis/Clipman/issues/50", LinkPresentation.rowText(ClipEntry(Text = issue)))
+        assertEquals("Issues 50; github.com/kingscodesforyou/Paxclip/issues/50", LinkPresentation.rowText(ClipEntry(Text = issue)))
         assertEquals("How to fix the thing", LinkPresentation.offlineLabel(article))
         assertEquals(
             "How to fix the thing; example.com/2024/03/how-to-fix-the-thing",
@@ -108,7 +108,7 @@ class LinkPresentationTest {
     @Test
     fun overlongUrlsAreRejectedBeforeOfflinePresentation() {
         val prefix = "https://example.org/"
-        val exact = prefix + "a".repeat(WebsiteTitlePolicy.maxUrlCharacters - prefix.length)
+        val exact = prefix + "a".repeat(LinkPresentation.maxUrlCharacters - prefix.length)
         val overlong = exact + "a"
 
         assertTrue(LinkPresentation.isStandaloneLink(exact))

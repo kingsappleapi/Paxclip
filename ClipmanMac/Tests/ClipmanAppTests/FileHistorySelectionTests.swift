@@ -63,7 +63,6 @@ final class FileHistorySelectionTests: XCTestCase {
     func historyWindowDidRequestSaveCurrentClipboard(_ controller: HistoryWindowController) {}
     func historyWindowDidRequestImport(_ controller: HistoryWindowController) {}
     func historyWindowDidRequestExport(_ controller: HistoryWindowController) {}
-    func historyWindow(_ controller: HistoryWindowController, didRequestWebsiteTitleFor entry: ClipEntry) {}
     func historyWindow(_ controller: HistoryWindowController, didCleanURLTracking entries: [ClipEntry]) {}
     func historyWindow(_ controller: HistoryWindowController, didCleanLinksForSharing entries: [ClipEntry]) {}
     func historyWindow(_ controller: HistoryWindowController, didNormalizeLineEndings entries: [ClipEntry], style: LineEndingStyle) {}

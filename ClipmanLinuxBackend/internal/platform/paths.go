@@ -32,6 +32,44 @@ func ConfigPath(explicit string) (string, error) {
 	return filepath.Join(dir, "config.toml"), nil
 }
 
+// DefaultHistoryPath returns the default local history database path
+// (~/.local/share/paxclip/clipvault-history.clipdb on Unix).
+func DefaultHistoryPath() (string, error) {
+	dir, err := defaultDataDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "clipvault-history.clipdb"), nil
+}
+
+// SaveSharedFile writes data atomically to a user-selected local or LAN SMB/NAS
+// folder without failing when POSIX Chmod/owner checks are unsupported on mountpoints.
+func SaveSharedFile(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	temp, err := os.CreateTemp(dir, ".clipvault-*.tmp")
+	if err != nil {
+		return err
+	}
+	tempName := temp.Name()
+	defer os.Remove(tempName)
+	_ = temp.Chmod(0600)
+	if _, err := temp.Write(data); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Sync(); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	return replaceFile(tempName, path)
+}
+
 func SavePrivate(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0700); err != nil {

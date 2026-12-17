@@ -49,11 +49,6 @@ namespace Clipman
         private readonly ClipboardFloodGuardRegistry clipboardFloodGuards = new ClipboardFloodGuardRegistry();
         private readonly ClipboardNotificationState clipboardNotifications = new ClipboardNotificationState();
         private readonly ClipMergeDetector clipMergeDetector = new ClipMergeDetector();
-        private readonly WebsiteTitleDiagnostics websiteTitleDiagnostics = new WebsiteTitleDiagnostics();
-        private readonly object automaticWebsiteTitleLock = new object();
-        private readonly Queue<AutomaticWebsiteTitleRequest> automaticWebsiteTitleQueue = new Queue<AutomaticWebsiteTitleRequest>();
-        private readonly HashSet<string> automaticWebsiteTitleEntryIds = new HashSet<string>(StringComparer.Ordinal);
-        private bool automaticWebsiteTitleWorkerRunning;
         private FileSystemWatcher sharedStateWatcher;
         private FileSystemWatcher executableWatcher;
         private System.Threading.Timer sharedStateTimer;
@@ -86,13 +81,6 @@ namespace Clipman
         private bool receivedHistoryTabPending;
         private int storageRetryInProgress;
 
-        private sealed class AutomaticWebsiteTitleRequest
-        {
-            public string EntryId { get; set; }
-            public string OriginalText { get; set; }
-            public Uri Uri { get; set; }
-        }
-
         public ClipmanApplicationContext()
         {
             RichImageFileDropData.Cleanup();
@@ -102,13 +90,12 @@ namespace Clipman
             Localization.Initialize(settings.Language, appDirectory);
             ResolveDatabaseLocation();
             ResolveDatabasePassword();
-            SeedServerCacheFromConfiguredDatabase();
+            var migratedFromServerStorage = MigrateLegacyServerCacheIfNeeded();
             SharedUpdateStateStore.PublishCurrentBuild(SharedExecutableSettingsDirectory(), Application.ExecutablePath);
             sounds = new SoundService(appDirectory, settingsStore.SettingsDirectory);
             store = new ClipStore(EffectiveTextHistoryDatabasePath(), CurrentDatabasePassword, CurrentDeviceName());
             store.Changed += StoreChanged;
             store.StorageStateChanged += StoreStorageStateChanged;
-            ConfigureTextHistoryServerStorage();
             ResetRemoteAutoCopyBaseline();
             fileEventStore = new FileClipboardEventStore(settingsStore.DefaultFileHistoryDatabasePath(), CurrentDatabasePassword);
             fileEventStore.Changed += FileEventStoreChanged;
@@ -149,6 +136,12 @@ namespace Clipman
                 ContextMenuStrip = BuildTrayMenu()
             };
             notifyIcon.DoubleClick += (s, e) => ToggleHistoryWindow();
+            if (migratedFromServerStorage)
+            {
+                notifyIcon.ShowBalloonTip(5000, Localization.T("Paxclip"),
+                    Localization.T("Paxclip Server is no longer supported. Switched to local storage and preserved your history."),
+                    ToolTipIcon.Info);
+            }
             if (settings.CaptureClipboardOnStartup)
             {
                 TryCaptureClipboardOnStartup();
@@ -189,29 +182,6 @@ namespace Clipman
             StartSharedUpdateWatchers();
             ScheduleSharedUpdateCheck(5000);
             ScheduleUpdateChecks();
-            WarnAboutPasswordlessServerConfiguration();
-        }
-
-        private void WarnAboutPasswordlessServerConfiguration()
-        {
-            if (!IsServerStorageEnabled() ||
-                string.IsNullOrWhiteSpace(settings.ServerUrl) ||
-                string.IsNullOrWhiteSpace(settings.ServerToken) ||
-                !string.IsNullOrEmpty(CurrentDatabasePassword()) ||
-                invoker == null ||
-                !invoker.IsHandleCreated)
-            {
-                return;
-            }
-
-            invoker.BeginInvoke(new Action(() =>
-            {
-                MessageBox.Show(Localization.T("Paxclip Server now requires a history password. Server synchronization has not started, and your local cached history has not been changed.\r\n\r\nOpen Storage and Password preferences and enter a unique password shared only with your own Paxclip clients."),
-                    Localization.T("Paxclip Server history password"),
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
-                ShowPreferencesFromTray();
-            }));
         }
 
         public void ShowHistory()
@@ -320,7 +290,7 @@ namespace Clipman
                 }
             }
 
-            preferencesForm = new PreferencesForm(settings, ApplyPreferences, CopySensitiveTextToClipboard, OpenSyncRulesEditor, fileTransfer);
+            preferencesForm = new PreferencesForm(settings, ApplyPreferences, CopySensitiveTextToClipboard, fileTransfer);
             preferencesForm.FormClosed += (s, e) => preferencesForm = null;
             if (historyForm != null && !historyForm.IsDisposed && historyForm.Visible)
             {
@@ -331,28 +301,6 @@ namespace Clipman
                 preferencesForm.ShowDialog();
             }
             preferencesForm = null;
-        }
-
-        /// <summary>
-        /// Opens the modal sync rules editor from Preferences. Returns whether it applied a change,
-        /// so Preferences can announce success the same way other preference changes do.
-        /// </summary>
-        private bool OpenSyncRulesEditor()
-        {
-            using (var form = new SyncRulesForm(store, CurrentDeviceName()))
-            {
-                if (preferencesForm != null && !preferencesForm.IsDisposed)
-                {
-                    form.ShowDialog(preferencesForm);
-                }
-                else
-                {
-                    form.ShowDialog();
-                }
-
-                if (form.Applied) UpdateTray();
-                return form.Applied;
-            }
         }
 
         private void FocusPreferencesForm()
@@ -446,14 +394,7 @@ namespace Clipman
             var languageChanged =
                 !string.Equals(settings.Language ?? string.Empty, updated.Language ?? string.Empty, StringComparison.OrdinalIgnoreCase);
             var databaseChanged =
-                !string.Equals(settings.DatabasePath, updated.DatabasePath, StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(settings.StorageMode, updated.StorageMode, StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(settings.ServerUrl, updated.ServerUrl, StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(settings.ServerToken, updated.ServerToken, StringComparison.Ordinal) ||
-                !string.Equals(settings.ServerCaCertPem, updated.ServerCaCertPem, StringComparison.Ordinal) ||
-                !string.Equals(settings.ServerCaHost, updated.ServerCaHost, StringComparison.OrdinalIgnoreCase);
-            var wasServerStorageEnabled = IsServerStorageEnabled();
-            var serverCacheBeforeStorageChange = wasServerStorageEnabled ? ServerCacheDatabasePath() : string.Empty;
+                !string.Equals(settings.DatabasePath, updated.DatabasePath, StringComparison.OrdinalIgnoreCase);
             var activeChanged = settings.Active != updated.Active;
             var sendToChanged = settings.SendToEnabled != updated.SendToEnabled;
             var encryptionChanged =
@@ -495,11 +436,6 @@ namespace Clipman
             settings.Active = updated.Active;
             settings.DatabasePath = updated.DatabasePath;
             settings.UseDefaultDatabasePath = updated.UseDefaultDatabasePath;
-            settings.StorageMode = updated.StorageMode;
-            settings.ServerUrl = updated.ServerUrl;
-            settings.ServerToken = updated.ServerToken;
-            settings.ServerCaCertPem = updated.ServerCaCertPem;
-            settings.ServerCaHost = updated.ServerCaHost;
             settings.MaxHistoryEntries = updated.MaxHistoryEntries;
             settings.MaxHistoryDays = updated.MaxHistoryDays;
             settings.IgnoredProcesses = updated.IgnoredProcesses;
@@ -513,8 +449,6 @@ namespace Clipman
             settings.DeviceName = updated.DeviceName;
             settings.ConfirmDeletions = updated.ConfirmDeletions;
             settings.ConfirmSingleModifierHotkeys = updated.ConfirmSingleModifierHotkeys;
-            settings.ConfirmWebsiteTitleRequests = updated.ConfirmWebsiteTitleRequests;
-            settings.AutoNameCopiedWebsiteLinks = updated.AutoNameCopiedWebsiteLinks;
             settings.DuplicateMode = updated.DuplicateMode;
             settings.AutoGroupByApp = updated.AutoGroupByApp;
             settings.AutoRemoveUrlTracking = updated.AutoRemoveUrlTracking;
@@ -556,8 +490,6 @@ namespace Clipman
                 ? new List<string>() : new List<string>(updated.FileTransferBlockedExtensions);
             settings.FileTransferExcludedDirectories = updated.FileTransferExcludedDirectories == null
                 ? new List<string>() : new List<string>(updated.FileTransferExcludedDirectories);
-            settings.FileTransferRelayEnabled = updated.FileTransferRelayEnabled;
-            settings.FileTransferRelayTtlHours = updated.FileTransferRelayTtlHours;
             if (fileTransfer != null)
             {
                 try
@@ -610,15 +542,9 @@ namespace Clipman
             }
             if (databaseChanged)
             {
-                if (wasServerStorageEnabled && !IsServerStorageEnabled())
-                {
-                    MergeServerCacheIntoConfiguredDatabase(serverCacheBeforeStorageChange);
-                }
                 ResolveDatabasePassword();
                 ResolveDatabaseLocation();
-                SeedServerCacheFromConfiguredDatabase();
                 store.SetDatabasePath(EffectiveTextHistoryDatabasePath(), CurrentDatabasePassword);
-                ConfigureTextHistoryServerStorage();
                 ResetRemoteAutoCopyBaseline();
                 ReopenSecretStore();
             }
@@ -629,7 +555,6 @@ namespace Clipman
                     ResolveDatabasePassword();
                 }
                 store.ChangeDatabasePassword();
-                ConfigureTextHistoryServerStorage();
                 if (!settingsDirectoryChanged)
                 {
                     fileEventStore.ChangeDatabasePassword();
@@ -721,75 +646,6 @@ namespace Clipman
             SetClipboardIgnoringNotification(() => SetEntryClipboard(entry));
             store.MarkUsed(entry.Id);
             sounds.Copy(settings.SoundsEnabled);
-        }
-
-        private void QueueAutomaticWebsiteTitle(ClipEntry entry, bool deliberate)
-        {
-            if (deliberate || !settings.AutoNameCopiedWebsiteLinks || entry == null ||
-                !string.IsNullOrWhiteSpace(entry.Name) || string.IsNullOrWhiteSpace(entry.Id)) return;
-            Uri uri;
-            string reason;
-            if (!LinkPresentation.TryGetUri(entry, out uri) || !LinkTitleFetcher.CanOffer(uri, out reason)) return;
-
-            var startWorker = false;
-            lock (automaticWebsiteTitleLock)
-            {
-                if (automaticWebsiteTitleEntryIds.Contains(entry.Id) || automaticWebsiteTitleQueue.Count >= 8) return;
-                automaticWebsiteTitleEntryIds.Add(entry.Id);
-                automaticWebsiteTitleQueue.Enqueue(new AutomaticWebsiteTitleRequest
-                {
-                    EntryId = entry.Id,
-                    OriginalText = entry.Text ?? string.Empty,
-                    Uri = uri
-                });
-                if (!automaticWebsiteTitleWorkerRunning)
-                {
-                    automaticWebsiteTitleWorkerRunning = true;
-                    startWorker = true;
-                }
-            }
-            if (startWorker) ThreadPool.QueueUserWorkItem(_ => ProcessAutomaticWebsiteTitles());
-        }
-
-        private void ProcessAutomaticWebsiteTitles()
-        {
-            while (true)
-            {
-                AutomaticWebsiteTitleRequest request;
-                lock (automaticWebsiteTitleLock)
-                {
-                    if (automaticWebsiteTitleQueue.Count == 0)
-                    {
-                        automaticWebsiteTitleWorkerRunning = false;
-                        return;
-                    }
-                    request = automaticWebsiteTitleQueue.Dequeue();
-                }
-
-                if (!settings.AutoNameCopiedWebsiteLinks)
-                {
-                    lock (automaticWebsiteTitleLock) automaticWebsiteTitleEntryIds.Remove(request.EntryId);
-                    continue;
-                }
-
-                var result = LinkTitleFetcher.Fetch(request.Uri);
-                BeginInvokeIfReady(() => CompleteAutomaticWebsiteTitle(request, result));
-            }
-        }
-
-        private void CompleteAutomaticWebsiteTitle(AutomaticWebsiteTitleRequest request, LinkTitleFetchResult result)
-        {
-            lock (automaticWebsiteTitleLock) automaticWebsiteTitleEntryIds.Remove(request.EntryId);
-            if (!settings.AutoNameCopiedWebsiteLinks) return;
-            if (!result.Success)
-            {
-                websiteTitleDiagnostics.RecordFailure(result.Error);
-                return;
-            }
-            if (!store.TrySetNameIfUnchanged(request.EntryId, request.OriginalText, result.Title))
-            {
-                websiteTitleDiagnostics.RecordStaleResult();
-            }
         }
 
         public void CopyEntriesToClipboard(List<ClipEntry> entries)
@@ -1143,7 +999,6 @@ namespace Clipman
             RememberReceivedHistoryTab(richText != null ? HistoryTabs.RichText : LinkClassifier.IsLinkOnlyText(text) ? HistoryTabs.Links : HistoryTabs.Text);
 
             sounds.Copy(settings.SoundsEnabled);
-            QueueAutomaticWebsiteTitle(storedEntry, deliberate);
         }
 
         internal static string DuplicateModeForCapture(bool startupCapture, string configuredMode)
@@ -1719,7 +1574,7 @@ namespace Clipman
                 var result = StorageRetryOperation.Execute(store.Reload, fileEventStore.Reload);
                 if (result.TextHistoryError != null)
                 {
-                    store.RecordServerRetryFailure(result.TextHistoryError);
+                    store.RecordStorageRetryFailure(result.TextHistoryError);
                 }
                 if (!result.Succeeded) Program.WriteRuntimeLog("The explicit storage retry failed.", result.Error);
 
@@ -1733,7 +1588,7 @@ namespace Clipman
                             UpdateTray();
                             if (!result.Succeeded)
                             {
-                                MessageBox.Show(Localization.T("Paxclip could not reconnect to storage. It will keep using the local cache and retry automatically.\r\n\r\n") + result.Error.Message,
+                                MessageBox.Show(Localization.T("Paxclip could not reconnect to storage.\r\n\r\n") + result.Error.Message,
                                     Localization.T("Paxclip storage unavailable"),
                                     MessageBoxButtons.OK,
                                     MessageBoxIcon.Warning);
@@ -2085,7 +1940,6 @@ namespace Clipman
             var sharedState = sharedUpdateCoordinationEnabled
                 ? SharedUpdateStateStore.Load(sharedExecutableSettingsDirectory)
                 : new SharedUpdateState();
-            var serverStatus = store.GetServerSyncStatus();
             var entries = store.GetEntries();
             var richEntries = entries.Where(e => RichTextData.Normalize(e.RichText) != null).ToList();
             var richHtmlEntries = richEntries.Count(e => !string.IsNullOrEmpty(e.RichText.HtmlFragment));
@@ -2098,16 +1952,6 @@ namespace Clipman
                 "Paxclip diagnostics\r\n\r\n" +
                 "Active: " + settings.Active + "\r\n" +
                 "Sounds enabled: " + settings.SoundsEnabled + "\r\n" +
-                "Storage mode: " + settings.StorageMode + "\r\n" +
-                "Server host: " + (string.IsNullOrWhiteSpace(settings.ServerUrl) ? "not set" : ServerSettingsSanitizer.CleanTransportUrl(settings.ServerUrl)) + "\r\n" +
-                "Server sync enabled: " + serverStatus.Enabled + "\r\n" +
-                "Server sync configured: " + serverStatus.Configured + "\r\n" +
-                "Server sync revision: " + (string.IsNullOrWhiteSpace(serverStatus.Revision) ? "None" : serverStatus.Revision) + "\r\n" +
-                "Server sync last poll: " + FormatDiagnosticTime(serverStatus.LastPollUnixMs) + "\r\n" +
-                "Server sync last success: " + FormatDiagnosticTime(serverStatus.LastSuccessUnixMs) + "\r\n" +
-                "Server sync last upload: " + FormatDiagnosticTime(serverStatus.LastUploadUnixMs) + "\r\n" +
-                "Server sync next retry: " + FormatDiagnosticTime(serverStatus.NextPollUnixMs) + "\r\n" +
-                "Server sync consecutive failures: " + serverStatus.ConsecutiveFailures + "\r\n" +
                 "Database path: " + settings.DatabasePath + "\r\n" +
                 "Database path type: " + (settings.UseDefaultDatabasePath ? "Default beside Paxclip" : "Explicit") + "\r\n" +
                 "Database storage status: " + (string.IsNullOrWhiteSpace(store.LastStorageError) ? "OK" : "Unavailable: " + store.LastStorageError) + "\r\n" +
@@ -2153,7 +1997,6 @@ namespace Clipman
                 "Install updates silently: " + settings.InstallUpdatesSilently + "\r\n" +
                 "Database encryption enabled: " + settings.DatabaseEncryptionEnabled + "\r\n" +
                 "Runtime crash log: " + Program.RuntimeLogPath() + "\r\n" +
-                websiteTitleDiagnostics.Summary() + "\r\n" +
                 "User sound override folder: " + Path.Combine(settingsStore.SettingsDirectory, "sounds") + "\r\n" +
                 "Group filter: " + settings.GroupFilter + "\r\n" +
                 "Foreground process: " + FriendlyProcessName(ForegroundProcessName()) + "\r\n" +
@@ -2811,41 +2654,9 @@ namespace Clipman
         {
             var monitoring = settings.Active ? string.Empty : Localization.T("Monitoring off. ");
             var fileStorageError = fileEventStore == null ? string.Empty : fileEventStore.LastStorageError;
-            // The channel notice is good news about one entry; it must never stand in for a storage
-            // or connectivity problem, so it is only offered where the status would say "Ready".
-            var channelNotice = store == null ? string.Empty : store.ChannelAnnouncement();
-            var sync = store == null ? null : store.GetServerSyncStatus();
-            if (IsServerStorageEnabled())
-            {
-                if (sync == null || !sync.Enabled || !sync.Configured)
-                {
-                    return monitoring + Localization.T("Server is not configured; using local cache.");
-                }
-                if (!string.IsNullOrWhiteSpace(sync.LastError))
-                {
-                    return monitoring + Localization.T("Server unavailable; using local cache.");
-                }
-                if (sync.LastSuccessUnixMs <= 0)
-                {
-                    return monitoring + Localization.T("Connecting to Paxclip Server.");
-                }
-                if (!string.IsNullOrWhiteSpace(fileStorageError))
-                {
-                    return monitoring + Localization.T("File history storage unavailable.");
-                }
-                if (!string.IsNullOrEmpty(channelNotice))
-                {
-                    return monitoring + channelNotice;
-                }
-                return settings.Active ? Localization.T("Ready. Server sync connected.") : Localization.T("Monitoring off. Server sync connected.");
-            }
             if ((store != null && !string.IsNullOrWhiteSpace(store.LastStorageError)) || !string.IsNullOrWhiteSpace(fileStorageError))
             {
                 return monitoring + Localization.T("Storage unavailable.");
-            }
-            if (!string.IsNullOrEmpty(channelNotice))
-            {
-                return monitoring + channelNotice;
             }
             return settings.Active ? Localization.T("Ready. Using local or shared-folder history.") : Localization.T("Monitoring off. Using local or shared-folder history.");
         }
@@ -3127,14 +2938,23 @@ namespace Clipman
 
         private void ResolveDatabasePassword(string activeDatabasePath, Func<string, string> requestPassword)
         {
-            // Server mode opens its cache, or seeds it from the configured file if absent.
             var historyPath = File.Exists(activeDatabasePath) ? activeDatabasePath : settings.DatabasePath;
-            var encryptedPaths = new[]
+            var candidatePaths = new List<string>
             {
                 historyPath,
                 settingsStore.DefaultFileHistoryDatabasePath(),
                 settingsStore.DefaultSecretsDatabasePath()
-            }.Where(path => !string.IsNullOrWhiteSpace(path) && ClipDatabaseFile.IsEncryptedFile(path))
+            };
+            if (settings.MigratedFromServerStorage)
+            {
+                var legacyCache = settingsStore.LegacyServerCacheDatabasePath();
+                if (!string.IsNullOrWhiteSpace(legacyCache) && File.Exists(legacyCache))
+                {
+                    candidatePaths.Add(legacyCache);
+                }
+            }
+            var encryptedPaths = candidatePaths
+                .Where(path => !string.IsNullOrWhiteSpace(path) && ClipDatabaseFile.IsEncryptedFile(path))
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var encryptedHistoryExists = encryptedPaths.Count > 0;
             if (!encryptedHistoryExists && !settings.DatabaseEncryptionEnabled && string.IsNullOrWhiteSpace(settings.ProtectedDatabasePassword))
@@ -3222,17 +3042,6 @@ namespace Clipman
 
         private void ResolveDatabaseLocation()
         {
-            if (IsServerStorageEnabled())
-            {
-                if (settings.UseDefaultDatabasePath || string.IsNullOrWhiteSpace(settings.DatabasePath))
-                {
-                    settings.UseDefaultDatabasePath = true;
-                    settings.DatabasePath = settingsStore.DefaultDatabasePath();
-                    settingsStore.Save(settings);
-                }
-                return;
-            }
-
             if (settings.UseDefaultDatabasePath || string.IsNullOrWhiteSpace(settings.DatabasePath))
             {
                 settings.UseDefaultDatabasePath = true;
@@ -3335,7 +3144,7 @@ namespace Clipman
                 {
                     historyChangedEvent.WaitOne();
                     historyChangedEvent.Reset();
-                    store.ReloadExternalChangeAndSync();
+                    store.ReloadExternalChange();
                 }
                 catch (ObjectDisposedException)
                 {
@@ -3362,7 +3171,6 @@ namespace Clipman
                     {
                         invoker.BeginInvoke(new Action(() => MaybeCopyCommandEntry(entryId)));
                     }
-                    store.SyncExternalChange();
                 }
                 catch (ObjectDisposedException)
                 {
@@ -3375,53 +3183,47 @@ namespace Clipman
             }
         }
 
-        private string ServerCacheDatabasePath()
+        private bool MigrateLegacyServerCacheIfNeeded()
         {
-            return settingsStore.EffectiveTextHistoryDatabasePath(new AppSettings { StorageMode = "Server" });
+            if (!settings.MigratedFromServerStorage) return false;
+            var legacyCachePath = settingsStore.LegacyServerCacheDatabasePath();
+            MergeLegacyServerCache(legacyCachePath, EffectiveTextHistoryDatabasePath(), CurrentDatabasePassword());
+            settings.MigratedFromServerStorage = false;
+            return true;
         }
 
-        private void MergeServerCacheIntoConfiguredDatabase(string serverCachePath)
+        internal static bool MergeLegacyServerCache(string serverCachePath, string targetPath, string password)
         {
-            if (string.IsNullOrWhiteSpace(serverCachePath) || !File.Exists(serverCachePath)) return;
-            if (string.IsNullOrWhiteSpace(settings.DatabasePath)) return;
+            if (string.IsNullOrWhiteSpace(serverCachePath) || !File.Exists(serverCachePath)) return false;
+            if (string.IsNullOrWhiteSpace(targetPath)) return false;
             try
             {
-                var targetPath = settings.DatabasePath;
-                if (string.Equals(Path.GetFullPath(serverCachePath), Path.GetFullPath(targetPath), StringComparison.OrdinalIgnoreCase)) return;
+                if (string.Equals(Path.GetFullPath(serverCachePath), Path.GetFullPath(targetPath), StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
 
                 var targetDatabase = File.Exists(targetPath)
-                    ? ClipDatabaseFile.Load(targetPath, CurrentDatabasePassword())
+                    ? ClipDatabaseFile.Load(targetPath, password ?? string.Empty)
                     : new ClipDatabase();
-                var cacheDatabase = ClipDatabaseFile.Load(serverCachePath, CurrentDatabasePassword());
+                var cacheDatabase = ClipDatabaseFile.Load(serverCachePath, password ?? string.Empty);
                 SyncConflictResolver.MergeInto(targetDatabase, cacheDatabase);
 
                 var dir = Path.GetDirectoryName(targetPath);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                ClipDatabaseFile.SaveAtomic(targetPath, targetDatabase, CurrentDatabasePassword());
+                ClipDatabaseFile.SaveAtomic(targetPath, targetDatabase, password ?? string.Empty);
+
+                var backupPath = serverCachePath + ".migrated-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss") + ".bak";
+                if (!File.Exists(backupPath))
+                {
+                    File.Move(serverCachePath, backupPath);
+                }
+                return true;
             }
             catch (Exception ex)
             {
-                Debug.WriteLine("Could not merge the server cache into the selected local database: " + ex.Message);
-            }
-        }
-
-        private void SeedServerCacheFromConfiguredDatabase()
-        {
-            if (!IsServerStorageEnabled()) return;
-            var cachePath = EffectiveTextHistoryDatabasePath();
-            if (File.Exists(cachePath)) return;
-            if (string.IsNullOrWhiteSpace(settings.DatabasePath)) return;
-            if (!File.Exists(settings.DatabasePath)) return;
-            if (string.Equals(Path.GetFullPath(cachePath), Path.GetFullPath(settings.DatabasePath), StringComparison.OrdinalIgnoreCase)) return;
-
-            try
-            {
-                var dir = Path.GetDirectoryName(cachePath);
-                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                File.Copy(settings.DatabasePath, cachePath, false);
-            }
-            catch
-            {
+                Debug.WriteLine("Could not merge the legacy server cache into the local database: " + ex.Message);
+                return false;
             }
         }
 
@@ -3457,22 +3259,6 @@ namespace Clipman
                 Debug.WriteLine("Could not reopen secrets store: " + ex);
                 secretStore = null;
             }
-        }
-
-        private bool IsServerStorageEnabled()
-        {
-            return string.Equals(settings.StorageMode, "Server", StringComparison.OrdinalIgnoreCase);
-        }
-
-        private void ConfigureTextHistoryServerStorage()
-        {
-            if (store == null) return;
-            store.ConfigureServerStorage(
-                IsServerStorageEnabled(),
-                settings.ServerUrl,
-                settings.ServerToken,
-                settings.ServerCaCertPem,
-                settings.ServerCaHost);
         }
 
         private IWin32Window UpdateWindowOwner()

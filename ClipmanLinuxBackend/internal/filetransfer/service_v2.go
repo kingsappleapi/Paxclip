@@ -115,7 +115,7 @@ func (s *Service) deviceFor(deviceID string) (PairedDevice, error) {
 			break
 		}
 	}
-	if chosen.Address == "" || chosen.Port <= 0 {
+	if !IsLocalNetworkAddress(chosen.Address) || chosen.Port <= 0 {
 		return PairedDevice{}, errors.New("device_unreachable")
 	}
 	return *chosen, nil

@@ -116,25 +116,6 @@ namespace Clipman
         }
     }
 
-    public sealed class ServerSyncStatus
-    {
-        public bool Enabled { get; set; }
-        public bool Configured { get; set; }
-        public string Revision { get; set; }
-        public long LastPollUnixMs { get; set; }
-        public long LastSuccessUnixMs { get; set; }
-        public long LastUploadUnixMs { get; set; }
-        public long NextPollUnixMs { get; set; }
-        public int ConsecutiveFailures { get; set; }
-        public string LastError { get; set; }
-
-        public ServerSyncStatus()
-        {
-            Revision = string.Empty;
-            LastError = string.Empty;
-        }
-    }
-
     public sealed class ShortcutButton : Button
     {
         public string ShortcutText { get; set; }
@@ -213,13 +194,8 @@ namespace Clipman
         public bool Active { get; set; }
         public string DatabasePath { get; set; }
         public bool UseDefaultDatabasePath { get; set; }
-        public string StorageMode { get; set; }
-        public string ServerUrl { get; set; }
-        public string ServerCaCertPem { get; set; }
-        public string ServerCaHost { get; set; }
         [ScriptIgnore]
-        public string ServerToken { get; set; }
-        public string ProtectedServerToken { get; set; }
+        public bool MigratedFromServerStorage { get; set; }
         public int LastSelectedIndex { get; set; }
         public int LastSelectedTab { get; set; }
         public string LastSelectedHistoryTab { get; set; }
@@ -239,8 +215,6 @@ namespace Clipman
         public string DeviceFilter { get; set; }
         public bool ConfirmDeletions { get; set; }
         public bool ConfirmSingleModifierHotkeys { get; set; }
-        public bool ConfirmWebsiteTitleRequests { get; set; }
-        public bool AutoNameCopiedWebsiteLinks { get; set; }
         public string DuplicateMode { get; set; }
         public bool AutoGroupByApp { get; set; }
         public bool AutoRemoveUrlTracking { get; set; }
@@ -297,15 +271,6 @@ namespace Clipman
         /// <summary>Extensions that never leave this device automatically, such as .key or .pem.</summary>
         public List<string> FileTransferBlockedExtensions { get; set; }
         public List<string> FileTransferExcludedDirectories { get; set; }
-        /// <summary>
-        /// Opt-in relay through Paxclip Server for devices that are not on the same network. Off by
-        /// default, and only opaque encrypted chunks ever leave this machine (ADR-0002).
-        /// </summary>
-        public bool FileTransferRelayEnabled { get; set; }
-        /// <summary>How long the server keeps an unclaimed relayed clip, in hours (1-168).</summary>
-        public int FileTransferRelayTtlHours { get; set; }
-        /// <summary>Where the next relay poll resumes; monotonic per server.</summary>
-        public int FileTransferRelayCursor { get; set; }
         public string Language { get; set; }
 
         public AppSettings()
@@ -335,12 +300,6 @@ namespace Clipman
             Active = true;
             DatabasePath = string.Empty;
             UseDefaultDatabasePath = true;
-            StorageMode = "File";
-            ServerUrl = string.Empty;
-            ServerCaCertPem = string.Empty;
-            ServerCaHost = string.Empty;
-            ServerToken = string.Empty;
-            ProtectedServerToken = string.Empty;
             LastSelectedIndex = -1;
             LastSelectedTab = 0;
             LastSelectedHistoryTab = HistoryTabs.Text;
@@ -360,8 +319,6 @@ namespace Clipman
             DeviceFilter = "All";
             ConfirmDeletions = true;
             ConfirmSingleModifierHotkeys = true;
-            ConfirmWebsiteTitleRequests = true;
-            AutoNameCopiedWebsiteLinks = false;
             DuplicateMode = "MoveToTop";
             AutoGroupByApp = true;
             AutoRemoveUrlTracking = false;
@@ -393,9 +350,6 @@ namespace Clipman
             FileTransferSkipSystemFiles = true;
             FileTransferBlockedExtensions = FileTransferDefaults.DefaultBlockedExtensionList();
             FileTransferExcludedDirectories = new List<string>();
-            FileTransferRelayEnabled = false;
-            FileTransferRelayTtlHours = 24;
-            FileTransferRelayCursor = 0;
             FileTransferCacheMaxBytes = FileTransferDefaults.CacheMaxBytes;
             FileTransferRetentionHours = FileTransferDefaults.RetentionHours;
             Language = "auto";

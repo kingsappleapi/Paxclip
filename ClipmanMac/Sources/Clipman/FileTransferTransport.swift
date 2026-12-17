@@ -7,12 +7,15 @@ public enum FileTransferTransportError: Error, LocalizedError {
     case peerRejected
     case connectionClosed
     case notReady
+    case nonLocalNetworkAddress(String)
 
     public var errorDescription: String? {
         switch self {
         case .peerRejected: return "The other device's certificate did not match its pinned identity."
         case .connectionClosed: return "The connection closed before the transfer finished."
         case .notReady: return "The connection is not ready."
+        case .nonLocalNetworkAddress(let host):
+            return "Connections to \"\(host)\" are blocked because Paxclip only allows local-network addresses."
         }
     }
 }
@@ -205,6 +208,13 @@ public final class FileTransferListener: @unchecked Sendable {
         self.queue = queue
         listener.newConnectionHandler = { [weak self] connection in
             guard let self else { return }
+            if case .hostPort(let host, _) = connection.endpoint {
+                let remoteHost = String(describing: host)
+                guard FileTransferLocalNetworkPolicy.isAllowedLiteral(remoteHost) else {
+                    connection.cancel()
+                    return
+                }
+            }
             self.onConnection?(FileTransferConnection(connection: connection, queue: self.queue))
         }
     }
@@ -234,11 +244,12 @@ public enum FileTransferConnector {
         policy: FileTransferTLSPolicy,
         queue: DispatchQueue = DispatchQueue(label: "app.paxclip.ft.client")
     ) throws -> FileTransferConnection {
+        let resolved = try FileTransferLocalNetworkPolicy.resolveLocalHost(host, port: port)
         let parameters = try fileTransferTLSParameters(policy, queue: queue)
         guard let endpointPort = NWEndpoint.Port(rawValue: port) else {
             throw FileTransferTransportError.notReady
         }
-        let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: endpointPort)
+        let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(resolved.numericIP), port: endpointPort)
         return FileTransferConnection(connection: NWConnection(to: endpoint, using: parameters), queue: queue)
     }
 }

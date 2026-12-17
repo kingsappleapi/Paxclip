@@ -35,6 +35,9 @@ const (
 var ErrPasswordRequired = errors.New("history password required")
 var ErrPasswordOrData = errors.New("history password is incorrect or the database is damaged")
 
+// IsEncrypted reports whether blob begins with the CLIPDB2 encrypted header.
+func IsEncrypted(blob []byte) bool { return bytes.HasPrefix(blob, encryptedMagic) }
+
 type Limits struct {
 	MaxBlobBytes int64
 	MaxJSONBytes int64

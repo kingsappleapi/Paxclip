@@ -5,13 +5,25 @@ import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import java.security.MessageDigest
 
+internal interface HistoryStorageClient {
+    val isConfigured: Boolean
+    val storageName: String
+    val createOnlyWhenMissing: Boolean
+
+    fun download(): ServerDatabaseDownload
+    fun metadata(): String
+    fun upload(data: ByteArray, expectedRevision: String, createOnly: Boolean = false): ServerDatabaseDownload
+}
+
+data class ServerDatabaseDownload(
+    val revision: String,
+    val data: ByteArray
+)
+
+class ServerDatabaseNotFoundException(message: String) : Exception(message)
+
 internal class SharedFolderStorageException(message: String, cause: Throwable? = null) :
     Exception(message, cause)
-
-internal enum class SharedFolderContentKind {
-    History,
-    Rules
-}
 
 internal data class SharedFolderDocument(
     val id: String,
@@ -87,54 +99,29 @@ private class AndroidSharedFolderDocumentBackend(
 }
 
 /**
- * Presents a Storage Access Framework folder through the same revisioned
- * contract used by Paxclip Server. Provider-specific networking and accounts
- * remain the responsibility of Android and the selected document provider.
+ * Presents a Storage Access Framework folder through a revisioned `.clipdb`
+ * contract (local or LAN SMB/NAS mounted shared folder).
  */
 internal class SharedFolderStorageClient private constructor(
     private val backend: SharedFolderDocumentBackend,
     private val password: String,
-    private val fileName: String,
-    private val contentKind: SharedFolderContentKind
+    private val fileName: String
 ) : HistoryStorageClient {
     constructor(context: Context, treeUri: String, password: String) : this(
         AndroidSharedFolderDocumentBackend(context, Uri.parse(treeUri)),
         password,
-        LocalHistoryStore.coreFileName,
-        SharedFolderContentKind.History
+        LocalHistoryStore.coreFileName
     )
 
     internal constructor(
         backend: SharedFolderDocumentBackend,
         password: String
-    ) : this(backend, password, LocalHistoryStore.coreFileName, SharedFolderContentKind.History)
+    ) : this(backend, password, LocalHistoryStore.coreFileName)
 
     override val isConfigured = backend.identity.isNotBlank() && password.isNotBlank()
     override val storageName: String
         get() = Localization.t("shared folder")
-    override val syncCacheIdentity: String
-        get() = sha256Hex("shared-folder|${backend.identity}|$fileName|${sha256Hex(password)}")
     override val createOnlyWhenMissing = true
-
-    override fun forChannel(channelKey: String): HistoryStorageClient? {
-        if (!isConfigured || channelKey.isBlank()) return null
-        return SharedFolderStorageClient(
-            backend,
-            password,
-            LocalHistoryStore.channelFileName(channelKey),
-            SharedFolderContentKind.History
-        )
-    }
-
-    override fun forSyncRules(): HistoryStorageClient? {
-        if (!isConfigured) return null
-        return SharedFolderStorageClient(
-            backend,
-            password,
-            syncRulesFileName,
-            SharedFolderContentKind.Rules
-        )
-    }
 
     override fun metadata(): String = synchronized(ioLock) {
         val candidates = readCandidates()
@@ -181,33 +168,16 @@ internal class SharedFolderStorageClient private constructor(
             .map { document -> Candidate(document, backend.read(document)) }
     }
 
-    private fun merge(payloads: List<ByteArray>): ByteArray = when (contentKind) {
-        SharedFolderContentKind.History -> {
-            var merged = ClipDatabase()
-            payloads.forEach { data ->
-                merged = SyncConflictResolver.merge(merged, ClipDatabaseFile.load(data, password))
-            }
-            ClipDatabaseFile.save(
-                merged,
-                password,
-                preferredSalt = payloads.firstNotNullOfOrNull(ClipDatabaseFile::encryptedSalt)
-            )
+    private fun merge(payloads: List<ByteArray>): ByteArray {
+        var merged = ClipDatabase()
+        payloads.forEach { data ->
+            merged = SyncConflictResolver.merge(merged, ClipDatabaseFile.load(data, password))
         }
-        SharedFolderContentKind.Rules -> {
-            var merged: SyncRulesDocument? = null
-            payloads.forEach { data ->
-                val document = SyncRuleEngine.parse(ClipDatabaseFile.loadRawText(data, password))
-                    ?: throw SharedFolderStorageException(Localization.t("The shared sync-rules file could not be decoded."))
-                merged = SyncRuleEngine.mergeDocuments(merged, document)
-            }
-            val document = merged
-                ?: throw SharedFolderStorageException(Localization.t("The shared sync-rules file could not be decoded."))
-            ClipDatabaseFile.saveRawText(
-                SyncRuleEngine.serialize(document),
-                password,
-                preferredSalt = payloads.firstNotNullOfOrNull(ClipDatabaseFile::encryptedSalt)
-            )
-        }
+        return ClipDatabaseFile.save(
+            merged,
+            password,
+            preferredSalt = payloads.firstNotNullOfOrNull(ClipDatabaseFile::encryptedSalt)
+        )
     }
 
     private fun requireConfigured() {
@@ -225,15 +195,16 @@ internal class SharedFolderStorageClient private constructor(
     )
 
     companion object {
-        private const val syncRulesFileName = "clipman-sync-rules.clipdb"
         private val ioLock = Any()
+
+        fun locationName(context: Context, treeUri: Uri): String =
+            DocumentFile.fromTreeUri(context, treeUri)?.name?.takeIf { it.isNotBlank() }
+                ?: Localization.t("Selected folder")
 
         private fun revision(candidates: List<Candidate>): String {
             val hashes = candidates.map { sha256Hex(it.data) }.sorted()
-            return sha256Hex(hashes.joinToString("|"))
+            return sha256Hex(hashes.joinToString("|").toByteArray(Charsets.UTF_8))
         }
-
-        private fun sha256Hex(value: String): String = sha256Hex(value.toByteArray(Charsets.UTF_8))
 
         private fun sha256Hex(value: ByteArray): String =
             MessageDigest.getInstance("SHA-256")

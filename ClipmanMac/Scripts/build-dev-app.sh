@@ -77,8 +77,6 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <string>Paxclip needs access to restore files you select from network shares and use your chosen history folder.</string>
   <key>NSAppTransportSecurity</key>
   <dict>
-    <key>NSAllowsArbitraryLoads</key>
-    <true/>
     <key>NSAllowsLocalNetworking</key>
     <true/>
   </dict>

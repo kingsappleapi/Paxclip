@@ -12,19 +12,15 @@
 | `07-glossary.md` | 直传术语表：模式、报价、窗口化清单、滚动摘要、落点与"无人工上限"的准确说法 |
 | `08-contract-freeze.md` | `file-transfer/2` 契约冻结：冻结项、reason 表、验收向量、分支与共享面归属 |
 | `11-cross-device-file-clipboard-audit-and-design.md` | **Cross-device File Clipboard 项目审查与最小改动设计报告**（五端现状、冲突分析、架构/协议/Relay 草案与 M1 实施计划） |
-| `12-file-transfer-3-contract-freeze.md` | **`file-transfer/3` 契约冻结（M1.0）**：帧 26–27、`pull` 会话、过滤顺序、信封密码组合、向量与自检结论 |
-| `13-relay-contract.md` | **Paxclip Server 中转契约（M1.3）**：`/api/v2/relay/*` 端点、配额与 TTL、事件与签收、信封/分块密码组合、跨网配对与残余风险 |
+| `12-file-transfer-3-contract-freeze.md` | **`file-transfer/3` 契约冻结（M1.0）**：帧 26–27、`pull` 会话、过滤顺序、向量与自检结论 |
 | `14-android-device-matrix.md` | **Android 真机兼容矩阵（M1.2 待实测）**：测试链路、按厂商的表格模板与判定口径 |
-| `15-handoff-prompt.md` | **交接提示词（可直接投喂其他 AI Agent）**：已完成范围、冻结契约速查、验证命令、下一步 M1.2-b 详细规格、红线与验收标准 |
+| `15-handoff-prompt.md` | **交接提示词（可直接投喂其他 AI Agent）**：已完成范围（含 M1.2-b/M1.2-c/M1.2-e）、冻结契约速查、验证命令、剩余路线图、红线与验收标准 |
 
 > 仓库级权威术语表见 [GLOSSARY.md](../../GLOSSARY.md)，核心架构决策记录见 [docs/adr/](../adr/)。
 
 共享测试向量：`tools/file-transfer-vectors/`。v1 两份（`manifest-basic.json`、`path-cases.json`）已由 C# 与 Go 同时通过；
 v2 两份（`offer-cases.json`、`stream-manifest-cases.json`）由 `gen-v2-vectors.ps1` 生成，**不要手改**。
-v3 三份（`v3-meta-cases.json`、`filter-cases.json`、`relay-envelope-cases.json`）与分块向量
-（`relay-chunk-cases.json`）由 `gen-v3-vectors.ps1` 生成，**不要手改**；C# 见 `tests/FileTransferV3VectorTests.cs` 与 `tests/FileTransferRelayTests.cs`，Go 见 `internal/filetransfer/v3_vectors_test.go`，Kotlin 见 `ClipmanAndroid/.../FileTransferContractTest.kt`。
-v3 三份（`v3-meta-cases.json`、`filter-cases.json`、`relay-envelope-cases.json`）由 `gen-v3-vectors.ps1` 生成，
-已有 C# 与 Go 两端向量测试（见 `12-file-transfer-3-contract-freeze.md` §8），同样**不要手改**。
+v3 三份向量（`v3-meta-cases.json`、`filter-cases.json`、`pair-proof-cases.json`）由 `gen-v3-vectors.ps1` 生成，**不要手改**；C# 见 `tests/FileTransferV3VectorTests.cs` 与 `tests/FileTransferPairProofTests.cs`，Go 见 `internal/filetransfer/v3_vectors_test.go`，Kotlin 见 `ClipmanAndroid/.../FileTransferContractTest.kt`（见 `12-file-transfer-3-contract-freeze.md` §8）。
 
 其它工具：
 

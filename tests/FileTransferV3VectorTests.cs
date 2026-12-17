@@ -16,9 +16,6 @@ namespace Clipman.Tests
     {
         public static void RunAll(Action<string, Action> run)
         {
-            run("HKDF-SHA256 matches the published RFC 5869 cases", HkdfMatchesRfc5869);
-            run("the relay envelope vectors agree with the frozen profile", EnvelopeVectorsAgree);
-            run("the relay envelope refuses a tampered tag or iv", EnvelopeRefusesTampering);
             run("the pairing proof vectors agree across clients", VerifyPairProofVectors);
             run("the v3 metadata vectors agree with the other clients", MetaVectorsAgree);
             run("the sensitive filter vectors agree with the frozen order", FilterVectorsAgree);
@@ -54,137 +51,6 @@ namespace Clipman.Tests
                 bytes[index] = Convert.ToByte(hex.Substring(index * 2, 2), 16);
             }
             return bytes;
-        }
-
-        // ---- HKDF -----------------------------------------------------------------------
-
-        private static void HkdfMatchesRfc5869()
-        {
-            // RFC 5869 A.1: salt 000102...0c, IKM 0b*22, info f0f1...f9, L=42.
-            var ikm = Enumerable.Repeat((byte)0x0b, 22).ToArray();
-            var salt = new byte[13];
-            for (var index = 0; index < salt.Length; index++) salt[index] = (byte)index;
-            var info = new byte[10];
-            for (var index = 0; index < info.Length; index++) info[index] = (byte)(0xf0 + index);
-            var okm = FileTransferCrypto.HkdfSha256(ikm, salt, info, 42);
-            FileTransferTests.Assert(FileTransferCrypto.ToHex(okm) ==
-                "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865",
-                "HKDF-SHA256 must follow RFC 5869 test case 1.");
-            // RFC 5869 A.3: empty salt and info.
-            var empty = FileTransferCrypto.HkdfSha256(ikm, string.Empty, string.Empty, 42);
-            FileTransferTests.Assert(FileTransferCrypto.ToHex(empty) ==
-                "8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d9d201395faa4b61a96c8",
-                "HKDF-SHA256 with an empty salt must follow RFC 5869 test case 3.");
-        }
-
-        // ---- relay envelope -------------------------------------------------------------
-
-        private static void EnvelopeVectorsAgree()
-        {
-            var doc = ReadVector("relay-envelope-cases.json");
-            if (doc == null) return;
-            var cases = FileTransferJson.GetArray(doc, "cases");
-            FileTransferTests.Assert(cases.Count >= 1, "The envelope vector must contain a case.");
-            var keys = doc["keys"] as IDictionary<string, object>;
-            FileTransferTests.Assert(keys != null, "The envelope vector must publish its key material.");
-
-            for (var index = 0; index < cases.Count; index++)
-            {
-                var item = cases[index] as IDictionary<string, object>;
-                FileTransferTests.Assert(item != null, "An envelope case must be an object.");
-                var recipient = KeyFrom(keys, FileTransferJson.GetString(item, "recipient", "recipient"));
-                var ephemeral = KeyFrom(keys, FileTransferJson.GetString(item, "ephemeral", "ephemeral"));
-                var cek = HexBytes(FileTransferJson.GetString(item, "cek_hex", string.Empty));
-                var iv = HexBytes(FileTransferJson.GetString(item, "iv_hex", string.Empty));
-                var plaintext = Encoding.UTF8.GetBytes(FileTransferJson.GetString(item, "plaintext_utf8", string.Empty));
-
-                var secret = FileTransferCrypto.Agree(ephemeral, recipient);
-                FileTransferTests.Assert(FileTransferCrypto.ToHex(secret) ==
-                    FileTransferJson.GetString(item, "shared_secret_hex", string.Empty),
-                    "ECDH must produce the pinned SHA-256 of the raw agreement value.");
-
-                var otherSide = FileTransferCrypto.Agree(recipient, ephemeral);
-                FileTransferTests.Assert(FileTransferHashing.ConstantTimeEquals(secret, otherSide),
-                    "Both sides of the agreement must compute the same secret.");
-
-                var wrapped = FileTransferCrypto.WrapCek(secret, cek);
-                FileTransferTests.Assert(FileTransferCrypto.ToHex(wrapped) ==
-                    FileTransferJson.GetString(item, "wrapped_cek_hex", string.Empty),
-                    "The wrapped content key must match the vector.");
-                var unwrapped = FileTransferCrypto.UnwrapCek(secret, wrapped);
-                FileTransferTests.Assert(FileTransferHashing.ConstantTimeEquals(cek, unwrapped),
-                    "The wrapped content key must unwrap to the same CEK.");
-
-                byte[] cipher;
-                byte[] tag;
-                FileTransferCrypto.MetaEncrypt(cek, iv, plaintext, out cipher, out tag);
-                FileTransferTests.Assert(FileTransferCrypto.ToHex(cipher) ==
-                    FileTransferJson.GetString(item, "ciphertext_hex", string.Empty),
-                    "The sealed metadata must match the vector.");
-                FileTransferTests.Assert(FileTransferCrypto.ToHex(tag) ==
-                    FileTransferJson.GetString(item, "tag_hex", string.Empty),
-                    "The metadata tag must match the vector.");
-
-                byte[] opened;
-                FileTransferTests.Assert(FileTransferCrypto.TryMetaDecrypt(cek, iv, cipher, tag, out opened),
-                    "The sealed metadata must open with the same content key.");
-                FileTransferTests.Assert(Encoding.UTF8.GetString(opened) ==
-                    FileTransferJson.GetString(item, "plaintext_utf8", string.Empty),
-                    "The opened metadata must equal the plaintext that was sealed.");
-
-                var point = FileTransferEcKey.FromPublicPoint(FileTransferCrypto.FromBase64UrlOrNull(
-                    FileTransferJson.GetString(item, "ephemeral_public", string.Empty)));
-                FileTransferTests.Assert(point != null &&
-                    FileTransferCrypto.ToHex(point.X) == FileTransferCrypto.ToHex(ephemeral.X),
-                    "The announced ephemeral public point must carry the ephemeral key.");
-
-                // A third device that was never a recipient must not unwrap the key.
-                var outsider = KeyFrom(keys, "third");
-                var outsiderSecret = FileTransferCrypto.Agree(outsider, ephemeral);
-                FileTransferTests.Assert(!FileTransferHashing.ConstantTimeEquals(outsiderSecret, secret),
-                    "A device outside the recipient list must not derive the same secret.");
-            }
-        }
-
-        private static FileTransferEcKey KeyFrom(IDictionary<string, object> keys, string name)
-        {
-            var entry = keys[name] as IDictionary<string, object>;
-            FileTransferTests.Assert(entry != null, "The vector must publish the \"" + name + "\" key.");
-            return FileTransferEcKey.FromHex(FileTransferJson.GetString(entry, "x", string.Empty),
-                FileTransferJson.GetString(entry, "y", string.Empty),
-                FileTransferJson.GetString(entry, "d", string.Empty));
-        }
-
-        private static void EnvelopeRefusesTampering()
-        {
-            var doc = ReadVector("relay-envelope-cases.json");
-            if (doc == null) return;
-            var cases = FileTransferJson.GetArray(doc, "cases");
-            var item = cases[0] as IDictionary<string, object>;
-            var cek = HexBytes(FileTransferJson.GetString(item, "cek_hex", string.Empty));
-            var iv = HexBytes(FileTransferJson.GetString(item, "iv_hex", string.Empty));
-            var cipher = HexBytes(FileTransferJson.GetString(item, "ciphertext_hex", string.Empty));
-            var tag = HexBytes(FileTransferJson.GetString(item, "tag_hex", string.Empty));
-
-            var flippedTag = (byte[])tag.Clone();
-            flippedTag[0] ^= 0x01;
-            byte[] ignored;
-            FileTransferTests.Assert(!FileTransferCrypto.TryMetaDecrypt(cek, iv, cipher, flippedTag, out ignored),
-                "A modified tag must be refused, not decrypted.");
-
-            var flippedIv = (byte[])iv.Clone();
-            flippedIv[15] ^= 0x80;
-            FileTransferTests.Assert(!FileTransferCrypto.TryMetaDecrypt(cek, flippedIv, cipher, tag, out ignored),
-                "A modified IV must be refused by the same tag check.");
-
-            var flippedCipher = (byte[])cipher.Clone();
-            flippedCipher[3] ^= 0x01;
-            FileTransferTests.Assert(!FileTransferCrypto.TryMetaDecrypt(cek, iv, flippedCipher, tag, out ignored),
-                "Modified ciphertext must be refused.");
-
-            var wrongKey = new byte[32];
-            FileTransferTests.Assert(!FileTransferCrypto.TryMetaDecrypt(wrongKey, iv, cipher, tag, out ignored),
-                "Another content key must not open this metadata.");
         }
 
         // ---- pairing proof -------------------------------------------------------------
@@ -226,9 +92,9 @@ namespace Clipman.Tests
                     clientPub.PublicKey, HashAlgorithmName.SHA256, null, domainBytes);
             }
 
-            FileTransferTests.Assert(FileTransferCrypto.ToHex(clientDerived) == expectedPairingKeyHex,
+            FileTransferTests.Assert(FileTransferProtocol.Hex(clientDerived) == expectedPairingKeyHex,
                 "Client DeriveKeyFromHash must match pairing_key_hex.");
-            FileTransferTests.Assert(FileTransferCrypto.ToHex(serverDerived) == expectedPairingKeyHex,
+            FileTransferTests.Assert(FileTransferProtocol.Hex(serverDerived) == expectedPairingKeyHex,
                 "Server DeriveKeyFromHash must match pairing_key_hex.");
 
             var rawZ = HexBytes(FileTransferJson.GetString(doc, "raw_z_hex", string.Empty));

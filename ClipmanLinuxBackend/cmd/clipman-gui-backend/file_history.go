@@ -46,7 +46,7 @@ func (s *session) loadFileHistory(previousPassword ...string) error {
 		return err
 	}
 	database, err := clipdb.DecodeFileHistory(blob, s.password, s.codecLimits())
-	if err != nil && len(previousPassword) > 0 && previousPassword[0] != "" && previousPassword[0] != s.password {
+	if err != nil && len(previousPassword) > 0 && previousPassword[0] != s.password {
 		database, err = clipdb.DecodeFileHistory(blob, previousPassword[0], s.codecLimits())
 		if err == nil {
 			rekeyed, encodeErr := clipdb.EncodeFileHistoryWithLimits(database, s.password, blob, s.codecLimits())
@@ -84,10 +84,16 @@ func (s *session) saveFileHistory() error {
 }
 
 func (s *session) codecLimits() clipdb.Limits {
-	if s.engine == nil {
+	if s.cfg.Limits.MaxBlobBytes <= 0 && s.cfg.Limits.MaxJSONBytes <= 0 && s.cfg.Limits.MaxEntries <= 0 && s.cfg.Limits.MaxTextBytes <= 0 {
 		return clipdb.DefaultLimits()
 	}
-	return s.engine.Limits
+	return clipdb.Limits{
+		MaxBlobBytes: s.cfg.Limits.MaxBlobBytes,
+		MaxJSONBytes: s.cfg.Limits.MaxJSONBytes,
+		MaxEntries:   s.cfg.Limits.MaxEntries,
+		MaxTextBytes: s.cfg.Limits.MaxTextBytes,
+		MaxJSONDepth: clipdb.DefaultMaxJSONDepth,
+	}
 }
 
 func (s *session) addFileEvent(raw json.RawMessage) (any, error) {

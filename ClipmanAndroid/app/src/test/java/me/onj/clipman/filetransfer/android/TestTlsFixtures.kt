@@ -31,15 +31,12 @@ object TestTlsFixtures {
         val keyStore: KeyStore,
         val certificate: X509Certificate,
         val certificatePin: String,
-        val deviceId: String,
-        val relayKey: FileTransferEcKey
+        val deviceId: String
     ) {
-        val relayPublicKeyB64: String = relayKey.publicKeyBase64()
         val localIdentity: FileTransferLocalIdentity = FileTransferLocalIdentity(
             deviceId = deviceId,
             deviceName = name,
-            certificatePin = certificatePin,
-            relayPublicKeyB64 = relayPublicKeyB64
+            certificatePin = certificatePin
         )
     }
 
@@ -167,8 +164,7 @@ object TestTlsFixtures {
             keyStore = keyStore,
             certificate = certificate,
             certificatePin = pin,
-            deviceId = deviceId,
-            relayKey = FileTransferEcKey.create()
+            deviceId = deviceId
         )
     }
 

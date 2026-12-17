@@ -99,23 +99,6 @@ class SharedFolderStorageClientTest {
         )
     }
 
-    @Test
-    fun existingBackupFolderBecomesInitialSharedFolderOnlyWhenNeeded() {
-        assertEquals(
-            SharedFolderSelection("content://backup", "Cloud drive"),
-            initialSharedFolderSelection("", "", "content://backup", "Cloud drive")
-        )
-        assertEquals(
-            SharedFolderSelection("content://shared", "Shared clips"),
-            initialSharedFolderSelection(
-                "content://shared",
-                "Shared clips",
-                "content://backup",
-                "Cloud drive"
-            )
-        )
-    }
-
     private fun encoded(id: String, text: String): ByteArray = ClipDatabaseFile.save(
         ClipDatabase(Entries = listOf(ClipEntry(Id = id, Text = text))),
         password

@@ -40,14 +40,13 @@ class ClipEntryActionOrderTest {
     fun allAvailableActionsMatchTheCrossPlatformOrder() {
         assertEquals(
             listOf(
-                "Use Website Title as Name",
                 "Open Link",
                 "View Entry",
                 "Edit Entry",
                 "Pin Entry",
                 "Delete Entry"
             ),
-            clipEntryActionSpecs(canOpen = true, canUseWebsiteTitle = true, pinned = false).map { it.label }
+            clipEntryActionSpecs(canOpen = true, pinned = false).map { it.label }
         )
     }
 
@@ -57,7 +56,6 @@ class ClipEntryActionOrderTest {
             listOf("Copy Name and Link", "Open Link", "View Entry", "Edit Entry", "Pin Entry", "Delete Entry"),
             clipEntryActionSpecs(
                 canOpen = true,
-                canUseWebsiteTitle = false,
                 pinned = false,
                 hasNamedLink = true,
                 copyLinkNamesByDefault = false
@@ -71,7 +69,6 @@ class ClipEntryActionOrderTest {
             listOf("Copy Link", "Open Link", "View Entry", "Edit Entry", "Pin Entry", "Delete Entry"),
             clipEntryActionSpecs(
                 canOpen = true,
-                canUseWebsiteTitle = false,
                 pinned = false,
                 hasNamedLink = true,
                 copyLinkNamesByDefault = true
@@ -83,7 +80,7 @@ class ClipEntryActionOrderTest {
     fun optionalActionsDisappearWithoutChangingTheRemainingOrder() {
         assertEquals(
             listOf("View Entry", "Edit Entry", "Unpin Entry", "Delete Entry"),
-            clipEntryActionSpecs(canOpen = false, canUseWebsiteTitle = false, pinned = true).map { it.label }
+            clipEntryActionSpecs(canOpen = false, pinned = true).map { it.label }
         )
     }
 
@@ -93,7 +90,6 @@ class ClipEntryActionOrderTest {
             listOf("View Entry", "Edit Entry", "Pin Entry", "Delete Entry", "Save to Photos", "Share"),
             clipEntryActionSpecs(
                 canOpen = false,
-                canUseWebsiteTitle = false,
                 pinned = false,
                 hasEmbeddedImage = true
             ).map { it.label }
@@ -106,7 +102,6 @@ class ClipEntryActionOrderTest {
             listOf("View Entry", "Edit Entry", "Pin Entry", "Delete Entry"),
             clipEntryActionSpecs(
                 canOpen = false,
-                canUseWebsiteTitle = false,
                 pinned = false,
                 hasEmbeddedImage = false
             ).map { it.label }

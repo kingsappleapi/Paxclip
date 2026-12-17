@@ -95,6 +95,14 @@ object FileTransferPushSender {
         )
     }
 
+    /** One file in a push: the name the receiver sees, its size, digest and a way to read it. */
+    class SendEntry(
+        val name: String,
+        val size: Long,
+        val sha256Hex: String,
+        val openStream: () -> InputStream
+    )
+
     fun sendFile(
         socketFactory: SSLSocketFactory,
         host: String,
@@ -107,50 +115,92 @@ object FileTransferPushSender {
         sha256Hex: String,
         chunkSize: Int = FileTransferProtocol.DefaultChunkSize,
         openStream: () -> InputStream
+    ): Result = sendFiles(
+        socketFactory = socketFactory,
+        host = host,
+        port = port,
+        expectedDeviceId = expectedDeviceId,
+        identity = identity,
+        listenPort = listenPort,
+        files = listOf(SendEntry(fileName, fileSize, sha256Hex, openStream)),
+        chunkSize = chunkSize
+    )
+
+    /**
+     * Pushes a whole selection as one `file-transfer/1` manifest, so a multi-file pick arrives as a
+     * single clipboard entry on the receiving device instead of one entry per file.
+     */
+    fun sendFiles(
+        socketFactory: SSLSocketFactory,
+        host: String,
+        port: Int,
+        expectedDeviceId: String,
+        identity: FileTransferLocalIdentity,
+        listenPort: Int,
+        files: List<SendEntry>,
+        chunkSize: Int = FileTransferProtocol.DefaultChunkSize
     ): Result {
-        if (fileSize < 0L) {
-            return Result(false, "counters_invalid", Localization.t("The file size cannot be negative."))
-        }
-        val normalizedSha = sha256Hex.trim().lowercase()
-        if (!FileTransferProtocol.isSha256Hex(normalizedSha)) {
-            return Result(false, "entry_hash_invalid", Localization.t("A 64-character SHA-256 digest is required."))
+        if (files.isEmpty()) {
+            return Result(false, "files_empty", Localization.t("There is nothing to send."))
         }
         if (chunkSize < FileTransferProtocol.MinimumChunkSize || chunkSize > FileTransferProtocol.MaximumChunkSize) {
             return Result(false, "chunk_size_out_of_range", Localization.t("The chunk size is outside the supported range."))
         }
-        val safeName = sanitizeFileName(fileName)
-        FileTransferPathPolicy.validateRelativePath(safeName)?.let {
-            return Result(false, it.reason, it.message)
+        val safeNames = ArrayList<String>(files.size)
+        val digests = ArrayList<String>(files.size)
+        for (entry in files) {
+            if (entry.size < 0L) {
+                return Result(false, "counters_invalid", Localization.t("The file size cannot be negative."))
+            }
+            val normalizedSha = entry.sha256Hex.trim().lowercase()
+            if (!FileTransferProtocol.isSha256Hex(normalizedSha)) {
+                return Result(false, "entry_hash_invalid", Localization.t("A 64-character SHA-256 digest is required."))
+            }
+            digests.add(normalizedSha)
+            val safeName = sanitizeFileName(entry.name)
+            FileTransferPathPolicy.validateRelativePath(safeName)?.let {
+                return Result(false, it.reason, it.message)
+            }
+            FileTransferPathPolicy.validateRootName(safeName)?.let {
+                return Result(false, it.reason, it.message)
+            }
+            safeNames.add(safeName)
         }
-        FileTransferPathPolicy.validateRootName(safeName)?.let {
-            return Result(false, it.reason, it.message)
+        if (safeNames.map { it.lowercase() }.toSet().size != safeNames.size) {
+            return Result(
+                false,
+                "duplicate_name",
+                Localization.t("Two selected files have the same name, so they cannot both stay in one clip.")
+            )
         }
 
         val now = FileTransferProtocol.nowUnixMs()
         val transferId = random32Hex()
+        val rootName = safeNames.first()
         val manifest = FileTransferManifest(
             protocol = FileTransferProtocol.ProtocolIdV1,
             transferId = transferId,
             sourceDeviceId = identity.deviceId,
             sourceDeviceName = identity.deviceName,
             operation = FileTransferProtocol.OperationCopy,
-            rootName = safeName,
+            rootName = rootName,
             layout = FileTransferProtocol.LayoutFlat,
             payload = FileTransferProtocol.PayloadFiles,
-            totalFiles = 1,
+            totalFiles = files.size,
             totalDirectories = 0,
-            totalBytes = fileSize,
+            totalBytes = files.sumOf { it.size },
             chunkSize = chunkSize,
             createdUnixMs = now,
             expiresUnixMs = now + 24L * 3600L * 1000L
-        ).apply {
-            entries.add(
+        )
+        files.forEachIndexed { index, entry ->
+            manifest.entries.add(
                 FileTransferManifestEntry(
-                    entryId = entryIdFor(safeName),
-                    relativePath = safeName,
+                    entryId = entryIdFor(safeNames[index]),
+                    relativePath = safeNames[index],
                     type = FileTransferProtocol.EntryFile,
-                    size = fileSize,
-                    sha256 = normalizedSha,
+                    size = entry.size,
+                    sha256 = digests[index],
                     modifiedTime = now / 1000L
                 )
             )
@@ -163,7 +213,7 @@ object FileTransferPushSender {
             identity = identity,
             listenPort = listenPort,
             manifest = manifest,
-            openStream = openStream
+            openStream = { index -> files[index].openStream() }
         )
     }
 
@@ -175,7 +225,7 @@ object FileTransferPushSender {
         identity: FileTransferLocalIdentity,
         listenPort: Int,
         manifest: FileTransferManifest,
-        openStream: () -> InputStream
+        openStream: (Int) -> InputStream
     ): Result {
         if (host.isBlank() || port <= 0) {
             return Result(false, "peer_unavailable", Localization.t("No reachable address was available for the receiving device."))
@@ -184,8 +234,9 @@ object FileTransferPushSender {
         var rawSocket: Socket? = null
         var sslSocket: SSLSocket? = null
         try {
+            val targetAddress = FileTransferLocalNetworkPolicy.resolveAllowedAddress(host)
             rawSocket = Socket()
-            rawSocket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MILLIS)
+            rawSocket.connect(InetSocketAddress(targetAddress, port), CONNECT_TIMEOUT_MILLIS)
             rawSocket.soTimeout = FileTransferProtocol.DefaultTimeoutMillis
 
             val ssl = socketFactory.createSocket(rawSocket, host, port, true) as SSLSocket
@@ -246,57 +297,67 @@ object FileTransferPushSender {
                 )
             }
 
-            val receivedChunks = parseReceivedEntryZero(manifestResult)
-            val entry = manifest.entries[0]
-            val chunkCount = manifest.chunkCount(entry)
+            val receivedChunks = parseReceivedChunks(manifestResult)
             val buffer = ByteArray(manifest.chunkSize)
             val digest = MessageDigest.getInstance("SHA-256")
 
-            openStream().use { stream ->
-                for (chunkIndex in 0 until chunkCount) {
-                    val length = manifest.chunkLength(entry, chunkIndex)
-                    if (length > 0) {
-                        readExactly(stream, buffer, length)
-                    }
-                    if (chunkIndex in receivedChunks) continue
+            for (entryIndex in manifest.entries.indices) {
+                val entry = manifest.entries[entryIndex]
+                val alreadyThere = receivedChunks[entryIndex] ?: emptySet<Int>()
+                val chunkCount = manifest.chunkCount(entry)
 
-                    digest.reset()
-                    if (length > 0) {
-                        digest.update(buffer, 0, length)
-                    }
-                    val sha256 = digest.digest()
+                openStream(entryIndex).use { stream ->
+                    for (chunkIndex in 0 until chunkCount) {
+                        val length = manifest.chunkLength(entry, chunkIndex)
+                        if (length > 0) {
+                            readExactly(stream, buffer, length)
+                        }
+                        if (chunkIndex in alreadyThere) continue
 
-                    FileTransferFrames.writeChunk(output, 0, chunkIndex, sha256, buffer, length)
+                        digest.reset()
+                        if (length > 0) {
+                            digest.update(buffer, 0, length)
+                        }
+                        val sha256 = digest.digest()
 
-                    val (chunkReply, chunkError) = readControl(input, output, FileTransferProtocol.FrameChunkResult)
-                    if (chunkReply == null) return chunkError!!
-                    if (!FileTransferJson.getBool(chunkReply, "ok", false)) {
-                        return Result(
-                            false,
-                            FileTransferJson.getString(chunkReply, "reason", "chunk_rejected"),
-                            FileTransferJson.getString(chunkReply, "message", Localization.t("The other device rejected a file chunk."))
-                        )
+                        FileTransferFrames.writeChunk(output, entryIndex, chunkIndex, sha256, buffer, length)
+
+                        val (chunkReply, chunkError) = readControl(input, output, FileTransferProtocol.FrameChunkResult)
+                        if (chunkReply == null) return chunkError!!
+                        if (!FileTransferJson.getBool(chunkReply, "ok", false)) {
+                            return Result(
+                                false,
+                                FileTransferJson.getString(chunkReply, "reason", "chunk_rejected"),
+                                FileTransferJson.getString(chunkReply, "message", Localization.t("The other device rejected a file chunk."))
+                            )
+                        }
                     }
+                }
+
+                FileTransferFrames.writeJson(
+                    output,
+                    FileTransferProtocol.FrameEntryComplete,
+                    FileTransferJson.write(linkedMapOf<String, Any?>("entry" to entryIndex, "ok" to true))
+                )
+
+                val (entryDone, entryError) = readControl(input, output, FileTransferProtocol.FrameEntryComplete)
+                if (entryDone == null) return entryError!!
+                if (!FileTransferJson.getBool(entryDone, "ok", false)) {
+                    return Result(
+                        false,
+                        FileTransferJson.getString(entryDone, "reason", "entry_rejected"),
+                        FileTransferJson.getString(entryDone, "message", Localization.t("The sent file failed its check on the other device."))
+                    )
                 }
             }
 
-            FileTransferFrames.writeJson(
-                output,
-                FileTransferProtocol.FrameEntryComplete,
-                FileTransferJson.write(linkedMapOf<String, Any?>("entry" to 0, "ok" to true))
-            )
-
-            val (entryDone, entryError) = readControl(input, output, FileTransferProtocol.FrameEntryComplete)
-            if (entryDone == null) return entryError!!
-            if (!FileTransferJson.getBool(entryDone, "ok", false)) {
-                return Result(
-                    false,
-                    FileTransferJson.getString(entryDone, "reason", "entry_rejected"),
-                    FileTransferJson.getString(entryDone, "message", Localization.t("The sent file failed its check on the other device."))
-                )
-            }
-
             return waitForFinalState(input, output)
+        } catch (ex: IllegalArgumentException) {
+            return Result(
+                false,
+                "non_local_address",
+                ex.message ?: Localization.t("Only local network addresses are allowed.")
+            )
         } catch (ex: SSLException) {
             return Result(
                 false,
@@ -432,18 +493,20 @@ object FileTransferPushSender {
         }
     }
 
-    private fun parseReceivedEntryZero(manifestResult: Map<String, Any?>): Set<Int> {
-        val result = HashSet<Int>()
+    private fun parseReceivedChunks(manifestResult: Map<String, Any?>): Map<Int, Set<Int>> {
+        val result = HashMap<Int, MutableSet<Int>>()
         for (item in FileTransferJson.getArray(manifestResult, "received")) {
             @Suppress("UNCHECKED_CAST")
             val obj = item as? Map<String, Any?> ?: continue
-            if (FileTransferJson.getInt(obj, "entry", -1) != 0) continue
+            val entryIndex = FileTransferJson.getInt(obj, "entry", -1)
+            if (entryIndex < 0) continue
+            val set = result.getOrPut(entryIndex) { HashSet() }
             for (rawChunk in FileTransferJson.getArray(obj, "chunks")) {
                 val idx = when (rawChunk) {
                     is Number -> rawChunk.toInt()
                     else -> continue
                 }
-                if (idx >= 0) result.add(idx)
+                if (idx >= 0) set.add(idx)
             }
         }
         return result

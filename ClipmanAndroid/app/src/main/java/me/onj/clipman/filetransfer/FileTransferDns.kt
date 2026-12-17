@@ -309,7 +309,7 @@ object FileTransferDns {
         if (clean == "0.0.0.0" || clean == "::" || clean == "::1") return false
         if (clean.startsWith("127.") || clean.startsWith("169.254.")) return false
         if (clean.lowercase().startsWith("fe80:")) return false
-        return true
+        return FileTransferLocalNetworkPolicy.isAllowedLiteral(clean)
     }
 
     private inline fun writeRecordHeader(

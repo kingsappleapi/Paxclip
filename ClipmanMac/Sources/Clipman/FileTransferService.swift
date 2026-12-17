@@ -1900,6 +1900,7 @@ public enum FileTransferNetworkAddresses {
             )
             guard result == 0 else { continue }
             let ip = String(cString: hostname)
+            guard FileTransferLocalNetworkPolicy.isAllowedNonLoopbackIPv4(ip) else { continue }
             if fallback == nil { fallback = ip }
             if String(cString: interface.ifa_name) == "en0" { return ip }
         }

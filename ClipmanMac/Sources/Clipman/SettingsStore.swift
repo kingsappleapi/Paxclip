@@ -6,6 +6,7 @@ final class SettingsStore {
     let applicationSupportURL: URL
     let pointerURL: URL
     private(set) var loadedSettingsHadRememberDatabasePassword = true
+    private(set) var loadedSettingsWereLegacyServerMode = false
     private let machine: String
 
     init() {
@@ -46,6 +47,7 @@ final class SettingsStore {
         }
 
         loadedSettingsHadRememberDatabasePassword = loaded.map { settingsFileContainsProperty($0.url, "rememberDatabasePassword") } ?? true
+        loadedSettingsWereLegacyServerMode = loaded.map { settingsFileHasLegacyServerMode($0.url) } ?? false
         var settings = loaded?.settings ?? ClipmanSettings.defaults(applicationSupport: applicationSupportURL)
         if let loaded,
            !settingsFileContainsProperty(loaded.url, "lastSelectedHistoryTab") {
@@ -150,38 +152,6 @@ final class SettingsStore {
             settings.storageMode = normalizedStorageMode
             changed = true
         }
-        let normalizedServerURL = ServerSettingsSanitizer.cleanURL(settings.serverUrl)
-        if normalizedServerURL != settings.serverUrl {
-            settings.serverUrl = normalizedServerURL
-            changed = true
-        }
-        let normalizedServerToken = ServerSettingsSanitizer.cleanToken(settings.serverToken)
-        if normalizedServerToken != settings.serverToken {
-            settings.serverToken = normalizedServerToken
-            changed = true
-        }
-        if settings.serverCaCertPem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            if !settings.serverCaCertPem.isEmpty || !settings.serverCaHost.isEmpty {
-                settings.serverCaCertPem = ""
-                settings.serverCaHost = ""
-                changed = true
-            }
-        } else if let authority = try? ServerSettingsSanitizer.parseCertificateAuthority(settings.serverCaCertPem, address: settings.serverUrl) {
-            if !settings.serverCaHost.isEmpty,
-               settings.serverCaHost.caseInsensitiveCompare(authority.host) != .orderedSame {
-                settings.serverCaCertPem = ""
-                settings.serverCaHost = ""
-                changed = true
-            } else if settings.serverCaCertPem != authority.pem || settings.serverCaHost != authority.host {
-                settings.serverCaCertPem = authority.pem
-                settings.serverCaHost = authority.host
-                changed = true
-            }
-        } else {
-            settings.serverCaCertPem = ""
-            settings.serverCaHost = ""
-            changed = true
-        }
         let normalizedSort = normalizeTextSortMode(settings.sortMode)
         if normalizedSort != settings.sortMode {
             settings.sortMode = normalizedSort
@@ -267,6 +237,18 @@ final class SettingsStore {
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return false }
         return object.keys.contains { $0.caseInsensitiveCompare(property) == .orderedSame }
+    }
+
+    private func settingsFileHasLegacyServerMode(_ url: URL) -> Bool {
+        guard let data = try? Data(contentsOf: url),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return false }
+        for (key, value) in object where key.caseInsensitiveCompare("StorageMode") == .orderedSame {
+            if let text = value as? String {
+                return text.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare("Server") == .orderedSame
+            }
+        }
+        return false
     }
 
     private func settingsURL(in folder: URL) -> URL {
@@ -472,7 +454,7 @@ private enum SettingsStoreError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .dataFolderUnavailable(let path):
-            return "Paxclip cannot reach the configured data folder:\n\n\(path)\n\nReconnect the drive, cloud service, or network share, then start Paxclip again. Paxclip did not switch to the default data folder."
+            return "Paxclip cannot reach the configured data folder:\n\n\(path)\n\nReconnect the drive or network share, then start Paxclip again. Paxclip did not switch to the default data folder."
         case .unreadablePointer(let path):
             return "Paxclip could not read its data-folder pointer:\n\n\(path)\n\nPaxclip did not switch to the default data folder."
         case .unreadableSettings(let path, let underlying):

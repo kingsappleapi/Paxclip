@@ -32,7 +32,6 @@ try {
     $sources += Join-Path $PSScriptRoot 'FileTransferDnsTests.cs'
     $sources += Join-Path $PSScriptRoot 'FileTransferV3VectorTests.cs'
     $sources += Join-Path $PSScriptRoot 'FileTransferBlobTests.cs'
-    $sources += Join-Path $PSScriptRoot 'FileTransferRelayTests.cs'
     $sources += Join-Path $PSScriptRoot 'FileTransferPullTests.cs'
     $sources += Join-Path $PSScriptRoot 'LocalizationTests.cs'
     $arguments = @(

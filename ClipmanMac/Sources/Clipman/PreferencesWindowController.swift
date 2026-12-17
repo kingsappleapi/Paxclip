@@ -6,9 +6,6 @@ import ClipmanCore
 @MainActor
 protocol PreferencesWindowControllerDelegate: AnyObject {
     func preferencesWindow(_ controller: PreferencesWindowController, didUpdate settings: ClipmanSettings, passwordToSave: String?) -> Bool
-    /// Opens the sync rules editor (sync-rules-spec.md sections 3 and 4). The
-    /// app controller owns the clip store the editor reads and writes.
-    func preferencesWindowShowSyncRules(_ controller: PreferencesWindowController)
     /// Live file-transfer status for the preferences page (listener port, paired devices).
     func preferencesWindowFileTransferStatus(_ controller: PreferencesWindowController) -> String
     /// Opens the pairing dialog from the preferences page.
@@ -83,10 +80,6 @@ private final class PreferencesTabTextView: NSTextView {
     }
 }
 
-/// The standing guidance of sync-rules-spec.md section 7, shown wherever sync
-/// rules can be turned on.
-let syncRulesGuidanceText = Localization.t("Enable sync rules only after every device runs a Paxclip version that supports them. Older devices will continue to sync the main history only.")
-
 private let imageMetadataPrivacyText = Localization.t("Retained image metadata may contain camera or location information and follows your history encryption and sync choices.")
 private let includeImagesEnabledAccessibilityHelp = Localization.format("When checked, standalone PNG and JPEG clipboard images can be optimized and stored in Rich Text history. {0} Each image is limited to 512 KiB and all embedded images together are limited to 8 MiB. This is off by default.", imageMetadataPrivacyText)
 
@@ -98,11 +91,6 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
     private var databasePasswordAvailable: Bool
     private let databasePathField = NSTextField()
     private let machineNameField = NSTextField()
-    private let storageModePopup = NSPopUpButton()
-    private let serverUrlField = NSTextField()
-    private let serverTokenField = NSSecureTextField()
-    private let serverAuthorityStatus = NSTextField(wrappingLabelWithString: "")
-    private let serverAuthorityFingerprint = NSTextField()
     private let monitoringCheckbox = NSButton(checkboxWithTitle: Localization.t("Monitoring enabled"), target: nil, action: nil)
     private let captureUniversalClipboardCheckbox = NSButton(checkboxWithTitle: Localization.t("Save Universal Clipboard items to history"), target: nil, action: nil)
     private let soundsCheckbox = NSButton(checkboxWithTitle: Localization.t("Play sounds"), target: nil, action: nil)
@@ -125,8 +113,6 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
     private let includeImagesPrivacyLabel = NSTextField(wrappingLabelWithString: imageMetadataPrivacyText)
     private let confirmDeletionsCheckbox = NSButton(checkboxWithTitle: Localization.t("Confirm before deleting entries"), target: nil, action: nil)
     private let confirmSingleModifierHotkeysCheckbox = NSButton(checkboxWithTitle: Localization.t("Warn before saving single-modifier global hotkeys"), target: nil, action: nil)
-    private let confirmWebsiteTitleRequestsCheckbox = NSButton(checkboxWithTitle: Localization.t("Ask before contacting a website for its title"), target: nil, action: nil)
-    private let autoNameCopiedWebsiteLinksCheckbox = NSButton(checkboxWithTitle: Localization.t("Automatically name copied website links from page headings"), target: nil, action: nil)
     private let installUpdatesSilentlyCheckbox = NSButton(checkboxWithTitle: Localization.t("Install updates silently"), target: nil, action: nil)
     private let updateFrequencyPopup = NSPopUpButton()
     private let sensitiveDataModePopup = NSPopUpButton()
@@ -211,46 +197,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         machineNameField.setContextHelp(Localization.t("Name recorded on new clipboard entries created by this Mac. Existing entries keep their original device name."))
         addRow(Localization.t("Device name"), machineNameField)
         addRow(Localization.t("Settings folder"), databasePathField, button(title: Localization.t("Choose..."), action: #selector(chooseSettingsFolder)))
-        databasePathField.setContextHelp(Localization.t("Choose the Paxclip data/settings folder. Paxclip will use clipvault-history.clipdb inside that folder."))
-        storageModePopup.addItems(withTitles: ["Local or shared folder", "Paxclip Server"].map { NSLocalizedString($0, comment: "") })
-        storageModePopup.setAccessibilityLabel(Localization.t("History storage type"))
-        addRow(Localization.t("History storage type"), storageModePopup)
-        serverUrlField.setAccessibilityLabel(Localization.t("Paxclip Server host"))
-        addRow(Localization.t("Server host"), serverUrlField)
-        serverTokenField.setAccessibilityLabel(Localization.t("Paxclip Server token"))
-        serverTokenField.setContextHelp(Localization.t("Server authentication token. The token is hidden on screen and saved in this Mac user's Keychain."))
-        let importServerButton = button(title: Localization.t("Import Server File..."), action: #selector(importServerConnection))
-        importServerButton.setContextHelp(Localization.t("Import a Paxclip Server connection file, review its address, then save preferences."))
-        let exportServerButton = button(title: Localization.t("Export Server File..."), action: #selector(exportServerConnection))
-        exportServerButton.setContextHelp(Localization.t("Export the current Paxclip Server address and private token to a connection file."))
-        let importAuthorityButton = button(title: Localization.t("Import Authority..."), action: #selector(importServerAuthority))
-        importAuthorityButton.setContextHelp(Localization.t("Import a public private-authority certificate for the current HTTPS server host."))
-        let removeAuthorityButton = button(title: Localization.t("Remove Authority"), action: #selector(removeServerAuthority))
-        removeAuthorityButton.setContextHelp(Localization.t("Remove the app-specific private certificate authority without changing the server address or token."))
-        let serverFileButtons = NSStackView(views: [importServerButton, exportServerButton, importAuthorityButton, removeAuthorityButton])
-        serverFileButtons.orientation = .horizontal
-        serverFileButtons.spacing = 8
-        addRow(Localization.t("Server token"), serverTokenField, serverFileButtons)
-        serverAuthorityStatus.setAccessibilityLabel(Localization.t("Private certificate authority status"))
-        grid.addRow(with: [NSGridCell.emptyContentView, serverAuthorityStatus])
-        serverAuthorityFingerprint.isEditable = false
-        serverAuthorityFingerprint.isSelectable = true
-        serverAuthorityFingerprint.isBezeled = true
-        serverAuthorityFingerprint.drawsBackground = true
-        serverAuthorityFingerprint.setAccessibilityLabel(Localization.t("Private certificate authority SHA-256 fingerprint"))
-        addRow(Localization.t("Authority fingerprint"), serverAuthorityFingerprint)
-
-        let syncRulesLabel = NSTextField(labelWithString: Localization.t("Sync rules"))
-        syncRulesLabel.alignment = .right
-        let syncRulesButton = button(title: Localization.t("Sync Rules..."), action: #selector(showSyncRules))
-        syncRulesButton.setAccessibilityLabel(Localization.t("Sync rules"))
-        syncRulesButton.setContextHelp(Localization.t("Open the sync rules editor, where clipboard entries are routed into named sync channels and each device chooses which channels it downloads."))
-        grid.addRow(with: [syncRulesLabel, syncRulesButton])
-        let syncRulesNote = NSTextField(wrappingLabelWithString: syncRulesGuidanceText)
-        syncRulesNote.textColor = .secondaryLabelColor
-        syncRulesNote.maximumNumberOfLines = 3
-        syncRulesNote.setAccessibilityLabel(Localization.t("Sync rules guidance"))
-        grid.addRow(with: [NSGridCell.emptyContentView, syncRulesNote])
+        databasePathField.setContextHelp(Localization.t("Choose the Paxclip data/settings folder, or a local or LAN shared folder containing clipvault-history.clipdb."))
 
         addRow(Localization.t("Show history hotkey"), showHotkeyField)
         addRow(Localization.t("Toggle monitoring hotkey"), toggleHotkeyField)
@@ -370,18 +317,6 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         confirmDeletionsCheckbox.setAccessibilityLabel(Localization.t("Confirm before deleting entries"))
         grid.addRow(with: [NSGridCell.emptyContentView, confirmDeletionsCheckbox])
 
-        confirmWebsiteTitleRequestsCheckbox.target = nil
-        confirmWebsiteTitleRequestsCheckbox.action = nil
-        confirmWebsiteTitleRequestsCheckbox.setAccessibilityLabel(Localization.t("Ask before contacting a website for its title"))
-        confirmWebsiteTitleRequestsCheckbox.setContextHelp(Localization.t("When checked, the Use Website Title as Name command asks before contacting the selected public website. You can also turn this prompt off from its confirmation dialog."))
-        grid.addRow(with: [NSGridCell.emptyContentView, confirmWebsiteTitleRequestsCheckbox])
-
-        autoNameCopiedWebsiteLinksCheckbox.target = nil
-        autoNameCopiedWebsiteLinksCheckbox.action = nil
-        autoNameCopiedWebsiteLinksCheckbox.setAccessibilityLabel(Localization.t("Automatically name copied website links from page headings"))
-        autoNameCopiedWebsiteLinksCheckbox.setContextHelp(Localization.t("When checked, newly copied unnamed public website links can be contacted once in the background to read their page title. Existing, imported, synchronized, private-looking and unsafe links are never scanned. This is off by default."))
-        grid.addRow(with: [NSGridCell.emptyContentView, autoNameCopiedWebsiteLinksCheckbox])
-
         updateFrequencyPopup.addItems(withTitles: ["Never", "At startup", "Hourly", "Daily"].map { NSLocalizedString($0, comment: "") })
         updateFrequencyPopup.setAccessibilityLabel(Localization.t("Check for updates"))
         addRow(Localization.t("Check for updates"), updateFrequencyPopup)
@@ -468,7 +403,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         fileTransferStatusLabel.setAccessibilityLabel(Localization.t("File transfer status"))
         grid.addRow(with: [NSGridCell.emptyContentView, fileTransferStatusLabel])
 
-        let fileTransferNote = NSTextField(wrappingLabelWithString: Localization.t("Files travel directly between paired devices on this network. They are checked with SHA-256 before they reach the clipboard, and nothing is uploaded to Paxclip Server. Cut stays on the computer where you pressed it."))
+        let fileTransferNote = NSTextField(wrappingLabelWithString: Localization.t("Files travel directly between paired devices on this local network. They are checked with SHA-256 before they reach the clipboard. Cut stays on the computer where you pressed it."))
         fileTransferNote.textColor = .secondaryLabelColor
         fileTransferNote.maximumNumberOfLines = 3
         grid.addRow(with: [NSGridCell.emptyContentView, fileTransferNote])
@@ -511,10 +446,6 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
     private func loadFields() {
         machineNameField.stringValue = settings.deviceName
         databasePathField.stringValue = settingsFolderPath(fromDatabasePath: settings.databasePath)
-        storageModePopup.selectItem(withTitle: displayStorageMode(settings.storageMode))
-        serverUrlField.stringValue = settings.serverUrl
-        serverTokenField.stringValue = settings.serverToken
-        updateServerAuthorityStatus()
         monitoringCheckbox.state = settings.monitoringEnabled ? .on : .off
         captureUniversalClipboardCheckbox.state = settings.captureUniversalClipboard ? .on : .off
         soundsCheckbox.state = settings.soundsEnabled ? .on : .off
@@ -539,8 +470,6 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         updateImageHistoryAvailability()
         confirmDeletionsCheckbox.state = settings.confirmDeletions ? .on : .off
         confirmSingleModifierHotkeysCheckbox.state = settings.confirmSingleModifierHotkeys ? .on : .off
-        confirmWebsiteTitleRequestsCheckbox.state = settings.confirmWebsiteTitleRequests ? .on : .off
-        autoNameCopiedWebsiteLinksCheckbox.state = settings.autoNameCopiedWebsiteLinks ? .on : .off
         installUpdatesSilentlyCheckbox.state = settings.installUpdatesSilently ? .on : .off
         updateFrequencyPopup.selectItem(withTitle: displayUpdateFrequency(settings.updateCheckFrequency))
         sensitiveDataModePopup.selectItem(withTitle: displaySensitiveDataMode(settings.sensitiveDataMode))
@@ -635,10 +564,6 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
             : "There were no finished transfers to clear."
     }
 
-    @objc private func showSyncRules() {
-        preferencesDelegate?.preferencesWindowShowSyncRules(self)
-    }
-
     @objc private func chooseSettingsFolder() {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
@@ -648,151 +573,6 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         if panel.runModal() == .OK, let url = panel.url {
             databasePathField.stringValue = url.path
         }
-    }
-
-    @objc private func importServerConnection() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = [UTType(filenameExtension: "clpconf") ?? .json]
-        panel.prompt = Localization.t("Import")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-
-        do {
-            let fileSize = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-            guard fileSize <= 65_536 else { throw ConnectionConfigError.fileTooLarge }
-            let details = try ServerSettingsSanitizer.parseConnectionConfig(Data(contentsOf: url))
-            let alert = NSAlert()
-            alert.messageText = Localization.t("Import Paxclip Server connection?")
-            alert.informativeText = Localization.format("Server: {0}{1}\n\nThe token will remain hidden in preferences. Paxclip Server requires a unique history password. Choose Save and Close to apply this connection.", details.address, authoritySummary(details.authority))
-            alert.addButton(withTitle: Localization.t("Import"))
-            alert.addButton(withTitle: Localization.t("Cancel"))
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
-            storageModePopup.selectItem(withTitle: Localization.t("Paxclip Server"))
-            serverUrlField.stringValue = details.address
-            serverTokenField.stringValue = details.token
-            if let authority = details.authority {
-                settings.serverCaCertPem = authority.pem
-                settings.serverCaHost = authority.host
-            } else if (try? ServerSettingsSanitizer.parseCertificateAuthority(settings.serverCaCertPem, address: details.address)) == nil {
-                settings.serverCaCertPem = ""
-                settings.serverCaHost = ""
-            }
-            updateServerAuthorityStatus()
-            statusLabel.stringValue = Localization.t("Server connection imported. Enter a history password if needed, then choose Save and Close to apply it.")
-            serverUrlField.window?.makeFirstResponder(databasePasswordAvailable ? serverUrlField : passwordField)
-        } catch {
-            let alert = NSAlert()
-            alert.messageText = Localization.t("Could not import server connection")
-            alert.informativeText = error.localizedDescription
-            alert.runModal()
-        }
-    }
-
-    @objc private func exportServerConnection() {
-        do {
-            let data = try ServerSettingsSanitizer.connectionConfigData(
-                address: serverUrlField.stringValue,
-                token: serverTokenField.stringValue,
-                caCertPEM: settings.serverCaCertPem,
-                caHost: settings.serverCaHost
-            )
-            let alert = NSAlert()
-            alert.messageText = Localization.t("Export Paxclip Server connection?")
-            alert.informativeText = Localization.t("This file contains the private Paxclip Server token. Anyone with the file can connect to that server. Save it only somewhere you trust, then delete it or move it to a password manager after configuring your devices.")
-            alert.alertStyle = .warning
-            alert.addButton(withTitle: Localization.t("Export"))
-            alert.addButton(withTitle: Localization.t("Cancel"))
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
-
-            let panel = NSSavePanel()
-            panel.allowedContentTypes = [UTType(filenameExtension: "clpconf") ?? .json]
-            panel.nameFieldStringValue = "clipvault-server-connection.clpconf"
-            panel.canCreateDirectories = true
-            panel.prompt = Localization.t("Export")
-            guard panel.runModal() == .OK, let url = panel.url else { return }
-            try data.write(to: url, options: .atomic)
-            statusLabel.stringValue = Localization.t("The Paxclip Server connection file was exported.")
-        } catch {
-            let alert = NSAlert()
-            alert.messageText = Localization.t("Could not export server connection")
-            alert.informativeText = error.localizedDescription
-            alert.runModal()
-        }
-    }
-
-    @objc private func importServerAuthority() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = [.data]
-        panel.prompt = Localization.t("Import")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            let fileSize = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-            guard fileSize <= 32 * 1024 else { throw ConnectionConfigError.authorityTooLarge }
-            let pem = try String(contentsOf: url, encoding: .utf8)
-            guard let authority = try ServerSettingsSanitizer.parseCertificateAuthority(pem, address: serverUrlField.stringValue) else {
-                throw ConnectionConfigError.invalidAuthority
-            }
-            let alert = NSAlert()
-            alert.messageText = Localization.t("Import private authority for this server?")
-            alert.informativeText = Localization.format("Host: {0}\nSubject: {1}\nExpires: {2}\nSHA-256 fingerprint: {3}\n\nPaxclip will trust this authority only for the displayed server host.", authority.host, authority.subject, authority.expires.formatted(date: .long, time: .omitted), authority.fingerprint)
-            alert.alertStyle = .warning
-            alert.addButton(withTitle: Localization.t("Import"))
-            alert.addButton(withTitle: Localization.t("Cancel"))
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
-            settings.serverCaCertPem = authority.pem
-            settings.serverCaHost = authority.host
-            updateServerAuthorityStatus()
-        } catch {
-            let alert = NSAlert()
-            alert.messageText = Localization.t("Could not import private authority")
-            alert.informativeText = error.localizedDescription
-            alert.runModal()
-        }
-    }
-
-    @objc private func removeServerAuthority() {
-        guard !settings.serverCaCertPem.isEmpty else { return }
-        let alert = NSAlert()
-        alert.messageText = Localization.t("Remove private certificate authority?")
-        alert.informativeText = Localization.t("A private-CA server will stop synchronizing unless its authority is trusted by macOS or a new CA-bearing connection file is imported.")
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: Localization.t("Remove"))
-        alert.addButton(withTitle: Localization.t("Cancel"))
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        settings.serverCaCertPem = ""
-        settings.serverCaHost = ""
-        updateServerAuthorityStatus()
-    }
-
-    private func updateServerAuthorityStatus() {
-        guard !settings.serverCaCertPem.isEmpty else {
-            serverAuthorityStatus.stringValue = Localization.t("Private certificate authority: Not configured")
-            serverAuthorityFingerprint.stringValue = ""
-            return
-        }
-        do {
-            guard let authority = try ServerSettingsSanitizer.parseCertificateAuthority(settings.serverCaCertPem, address: serverUrlField.stringValue) else {
-                throw ConnectionConfigError.invalidAuthority
-            }
-            let state = authority.expires <= Date().addingTimeInterval(30 * 24 * 60 * 60)
-                ? Localization.t("Expires soon")
-                : Localization.format("Configured for {0}", authority.host)
-            serverAuthorityStatus.stringValue = Localization.format("Private certificate authority: {0}; subject: {1}; expires: {2}", state, authority.subject, authority.expires.formatted(date: .long, time: .omitted))
-            serverAuthorityFingerprint.stringValue = authority.fingerprint
-        } catch {
-            serverAuthorityStatus.stringValue = Localization.format("Private certificate authority: {0}", error.localizedDescription)
-            serverAuthorityFingerprint.stringValue = ""
-        }
-    }
-
-    private func authoritySummary(_ authority: ServerCertificateAuthority?) -> String {
-        guard let authority else { return "" }
-        return Localization.format("\n\nThis file configures a private certificate authority only for {0}.\nSubject: {1}\nAuthority expires: {2}\nSHA-256 fingerprint: {3}", authority.host, authority.subject, authority.expires.formatted(date: .long, time: .omitted), authority.fingerprint)
     }
 
     @objc private func richTextHistoryChanged() {
@@ -894,33 +674,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         guard confirmSingleModifierHotkeys(show: show, toggle: toggle, saveCurrentClipboard: saveCurrentClipboardHotkey, quickClip: quickClipHotkey) else {
             return
         }
-        let selectedStorageMode = storedStorageMode(storageModePopup.titleOfSelectedItem ?? "")
         let enteredPassword = passwordField.stringValue
-        guard selectedStorageMode != "Server" || !enteredPassword.isEmpty || databasePasswordAvailable else {
-            statusLabel.stringValue = Localization.t("Paxclip Server requires a unique history password before the connection can be saved.")
-            passwordField.window?.makeFirstResponder(passwordField)
-            return
-        }
-        let normalizedServerURL = ServerSettingsSanitizer.cleanURL(serverUrlField.stringValue)
-        if !settings.serverCaCertPem.isEmpty {
-            do {
-                guard let authority = try ServerSettingsSanitizer.parseCertificateAuthority(settings.serverCaCertPem, address: normalizedServerURL),
-                      settings.serverCaHost.isEmpty || authority.host.caseInsensitiveCompare(settings.serverCaHost) == .orderedSame
-                else { throw ConnectionConfigError.authorityHostMismatch }
-                settings.serverCaCertPem = authority.pem
-                settings.serverCaHost = authority.host
-            } catch {
-                let alert = NSAlert()
-                alert.messageText = Localization.t("Remove private authority and save changed server?")
-                alert.informativeText = Localization.t("The server host or connection scheme no longer matches the configured private authority. Remove that authority and save the new server address?")
-                alert.alertStyle = .warning
-                alert.addButton(withTitle: Localization.t("Remove and Save"))
-                alert.addButton(withTitle: Localization.t("Cancel"))
-                guard alert.runModal() == .alertFirstButtonReturn else { return }
-                settings.serverCaCertPem = ""
-                settings.serverCaHost = ""
-            }
-        }
         settings.databasePath = normalizedDatabasePath(databasePathField.stringValue)
         let requestedMachineName = machineNameField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !requestedMachineName.isEmpty else {
@@ -929,11 +683,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
             return
         }
         settings.deviceName = requestedMachineName
-        settings.storageMode = selectedStorageMode
-        settings.serverUrl = normalizedServerURL
-        settings.serverToken = ServerSettingsSanitizer.cleanToken(serverTokenField.stringValue)
-        serverUrlField.stringValue = settings.serverUrl
-        serverTokenField.stringValue = settings.serverToken
+        settings.storageMode = "File"
         settings.monitoringEnabled = monitoringCheckbox.state == .on
         settings.captureUniversalClipboard = captureUniversalClipboardCheckbox.state == .on
         settings.soundsEnabled = soundsCheckbox.state == .on
@@ -959,8 +709,6 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         )
         settings.confirmDeletions = confirmDeletionsCheckbox.state == .on
         settings.confirmSingleModifierHotkeys = confirmSingleModifierHotkeysCheckbox.state == .on
-        settings.confirmWebsiteTitleRequests = confirmWebsiteTitleRequestsCheckbox.state == .on
-        settings.autoNameCopiedWebsiteLinks = autoNameCopiedWebsiteLinksCheckbox.state == .on
         settings.lastSelectedHistoryTab = HistoryTabID.normalize(settings.lastSelectedHistoryTab, linksEnabled: settings.linksHistoryEnabled, richTextEnabled: settings.richTextHistoryEnabled)
         settings.installUpdatesSilently = installUpdatesSilentlyCheckbox.state == .on
         settings.updateCheckFrequency = storedUpdateFrequency(updateFrequencyPopup.titleOfSelectedItem ?? "Never")
@@ -1074,16 +822,6 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
     private func matchesChoice(_ value: String, _ english: String) -> Bool {
         value.trimmingCharacters(in: .whitespacesAndNewlines)
             .caseInsensitiveCompare(Localization.t(english)) == .orderedSame
-    }
-
-    private func displayStorageMode(_ value: String) -> String {
-        value.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare("Server") == .orderedSame
-            ? Localization.t("Paxclip Server")
-            : Localization.t("Local or shared folder")
-    }
-
-    private func storedStorageMode(_ value: String) -> String {
-        matchesChoice(value, "Paxclip Server") || matchesChoice(value, "Server") ? "Server" : "File"
     }
 
     private func displayUpdateFrequency(_ value: String) -> String {

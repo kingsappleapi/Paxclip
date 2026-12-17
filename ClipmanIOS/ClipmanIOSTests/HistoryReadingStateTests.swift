@@ -153,11 +153,11 @@ private actor ReadingStateRepository: MobileHistoryRepositoryProtocol {
     let database: ClipDatabase
     init(database: ClipDatabase) { self.database = database }
     func loadLocal(password: String) async throws -> ClipDatabase? { database }
-    func saveLocal(_ database: ClipDatabase, password: String, backupSettings: ClipmanSettings?) async throws -> String? { nil }
+    func saveLocal(_ database: ClipDatabase, password: String) async throws {}
     func synchronize(settings: ClipmanSettings, current: ClipDatabase, localAlreadySaved: Bool) async throws -> MobileSyncResult {
-        MobileSyncResult(database: current, revision: "", uploaded: false, backupError: nil)
+        MobileSyncResult(database: current, revision: "", uploaded: false)
     }
     func persistMutation(settings: ClipmanSettings, current: ClipDatabase, expectedRevision: String) async throws -> MobileSyncResult {
-        MobileSyncResult(database: current, revision: "", uploaded: false, backupError: nil)
+        MobileSyncResult(database: current, revision: "", uploaded: false)
     }
 }

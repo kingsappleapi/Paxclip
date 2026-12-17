@@ -16,7 +16,6 @@ private let f1KeyEquivalent = String(UnicodeScalar(NSF1FunctionKey)!)
 final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, ClipStoreDelegate, FileHistoryStoreDelegate, ClipboardMonitorDelegate, HistoryWindowControllerDelegate, PreferencesWindowControllerDelegate, SecretsWindowControllerDelegate {
     private let settingsStore = SettingsStore()
     private let keychain = KeychainPasswordStore()
-    private let serverTokenKeychain = KeychainPasswordStore(service: "Paxclip.server.token")
     private let monitor = ClipboardMonitor()
     private var clipMergeDetector = ClipMergeDetector()
     private let hotkeys = HotkeyManager()
@@ -31,7 +30,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
     private var historyWindow: HistoryWindowController!
     private var preferencesWindow: PreferencesWindowController?
     private var secretsWindow: SecretsWindowController?
-    private var syncRulesWindow: SyncRulesWindowController?
 	private let fileTransferDeviceName = FileTransferDeviceNameBox()
 	private var fileTransfer: FileTransferService?
 	private var fileTransferPairingWindow: FileTransferPairingWindowController?
@@ -54,15 +52,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
     private var cancelledPasswordPaths = Set<String>()
     private var remoteClipboardBaseline: (id: String, stamp: Int64)?
     private var updateTimer: Timer?
-    private var serverRecoveryTimer: Timer?
     private var storageUnavailableReasons: [String: String] = [:]
-    private var serverSyncWarning = ""
     private var monitoringPausedForStorage = false
     private var databaseErrorAlertShown = false
     private var databasePasswordRecoveryInProgress = false
-    private var websiteTitleFetches = Set<String>()
-    private var automaticWebsiteTitleQueue: [(id: String, text: String, host: String)] = []
-    private var automaticWebsiteTitleFetchRunning = false
     private var initialTextHistoryResultLogged = false
     private var initialFileHistoryResultLogged = false
 
@@ -71,7 +64,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
     }
 
     private var statusWarningReason: String {
-        ([storageUnavailableReason, serverSyncWarning].filter { !$0.isEmpty }).joined(separator: "; ")
+        storageUnavailableReason
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -101,18 +94,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
             "Settings loaded.",
             details: "storageMode=\(settings.storageMode) monitoring=\(settings.monitoringEnabled) runAtLogin=\(settings.runAtStartup) rememberPassword=\(settings.rememberDatabasePassword)"
         )
-        migrateServerTokenToKeychainIfNeeded()
-        settings.serverToken = currentServerToken(for: settings)
         sounds.useDataFolder(settingsStore.dataFolder(for: settings))
         migrateLegacyKeychainPasswordIfNeeded()
         let initialPassword = initialDatabasePassword()
         RuntimeLogger.debug("Initial password lookup completed.", details: "passwordAvailable=\(!initialPassword.isEmpty)")
-        seedServerCacheFromConfiguredDatabase()
+        migrateLegacyServerCacheIfNeeded(for: settings, password: initialPassword)
         RuntimeLogger.debug("Creating history stores.")
         store = ClipStore(databaseURL: textHistoryURL(for: settings), machineName: settings.deviceName)
         store.delegate = self
         store.setDatabaseURL(textHistoryURL(for: settings), password: initialPassword)
-        configureTextHistoryServerStorage()
         fileStore = FileHistoryStore(databaseURL: fileHistoryURL(for: settings), machineName: settings.deviceName, password: initialPassword)
         fileStore.delegate = self
         fileStore.load()
@@ -193,14 +183,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         NotificationCenter.default.addObserver(self, selector: #selector(editingFocusChanged(_:)), name: NSControl.textDidEndEditingNotification, object: nil)
         RuntimeLogger.debug("Main menu created.")
         scheduleUpdateChecks()
-        scheduleServerRecoveryChecks()
-        RuntimeLogger.debug("Update and server-recovery schedules configured.")
+        RuntimeLogger.debug("Update schedule configured.")
         if settings.pasteAfterEnter, !CGPreflightPostEventAccess() {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.75) {
                 _ = CGRequestPostEventAccess()
             }
         }
-        warnAboutPasswordlessServerConfiguration(initialPassword: initialPassword)
         maybeShowUnpairedHint()
         RuntimeLogger.debug("Application launch callback completed.")
 		RuntimeLogger.debug("Quiet launch scheduled.", details: "active=\(NSApp.isActive) policy=\(NSApp.activationPolicy().rawValue)")
@@ -466,22 +454,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         return menu
     }
 
-    private func warnAboutPasswordlessServerConfiguration(initialPassword: String) {
-        guard isServerStorageEnabled(settings),
-              !settings.serverUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              !settings.serverToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              initialPassword.isEmpty else { return }
-
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.showInformationalAlert(
-                title: "Paxclip Server History Password",
-                message: "Paxclip Server now requires a history password. Server synchronization has not started, and your local cached history has not been changed. Open Storage and Password preferences and enter a unique password shared only with your own Paxclip clients."
-            )
-            self.showPreferences(nil)
-        }
-    }
-
     private func enforceSingleRunningInstance() -> Bool {
         RuntimeLogger.debug("Checking for another running Paxclip instance.")
         let currentPID = ProcessInfo.processInfo.processIdentifier
@@ -534,7 +506,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         fileTransfer = nil
         hotkeys.unregisterAll()
         updateTimer?.invalidate()
-        serverRecoveryTimer?.invalidate()
         RuntimeLogger.debug("Application termination cleanup completed.")
     }
 
@@ -556,7 +527,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 			historyWindow?.window,
 			preferencesWindow?.window,
 			secretsWindow?.window,
-			syncRulesWindow?.window,
 		fileTransferPairingWindow?.window,
 		fileTransferDevicesWindow?.window,
 		fileTransferHistoryWindow?.window,
@@ -697,8 +667,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 		helpMenu.addItem(mainMenuItem(Localization.t("Paxclip Manual"), action: #selector(openManual(_:))))
 		helpMenu.addItem(mainMenuItem(Localization.t("Version History..."), action: #selector(openVersionHistory(_:))))
 		helpMenu.addItem(mainMenuItem(Localization.t("Project Page"), action: #selector(openProjectPage(_:)), key: f1KeyEquivalent, modifiers: [.control]))
-		helpMenu.addItem(mainMenuItem(Localization.t("Contact"), action: #selector(openContactPage(_:))))
-		helpMenu.addItem(mainMenuItem(Localization.t("Donate"), action: #selector(openDonatePage(_:))))
 		helpMenu.addItem(.separator())
 		helpMenu.addItem(mainMenuItem(Localization.t("Diagnostics..."), action: #selector(showDiagnostics(_:)), key: f1KeyEquivalent, modifiers: [.option]))
 		helpMenu.addItem(mainMenuItem(Localization.t("Open Settings Folder"), action: #selector(openSettingsFolder(_:))))
@@ -785,12 +753,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
             menu.addItem(item)
             menu.addItem(NSMenuItem(title: Localization.t("Retry Storage"), action: #selector(retryStorage(_:)), keyEquivalent: ""))
             menu.addItem(.separator())
-        } else if !serverSyncWarning.isEmpty {
-            let item = NSMenuItem(title: Localization.t("Server sync unavailable"), action: nil, keyEquivalent: "")
-            item.isEnabled = false
-            menu.addItem(item)
-            menu.addItem(NSMenuItem(title: Localization.t("Retry Server Sync"), action: #selector(retryStorage(_:)), keyEquivalent: ""))
-            menu.addItem(.separator())
         }
 		menu.addItem(NSMenuItem(title: Localization.format("Show or Hide History ({0})", settings.showHistoryHotkey.description), action: #selector(toggleHistoryFromStatusMenu(_:)), keyEquivalent: ""))
         let monitorTitle = storageUnavailableReason.isEmpty
@@ -812,8 +774,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         menu.addItem(NSMenuItem(title: Localization.t("Check for Updates..."), action: #selector(checkForUpdates(_:)), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: Localization.t("Version History..."), action: #selector(openVersionHistory(_:)), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: Localization.t("Project Page"), action: #selector(openProjectPage(_:)), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: Localization.t("Contact"), action: #selector(openContactPage(_:)), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: Localization.t("Donate"), action: #selector(openDonatePage(_:)), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: Localization.t("Diagnostics..."), action: #selector(showDiagnostics(_:)), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: Localization.t("Open Settings Folder"), action: #selector(openSettingsFolder(_:)), keyEquivalent: ""))
         menu.addItem(.separator())
@@ -1134,19 +1094,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
     }
 
     @objc private func openProjectPage(_ sender: Any?) {
-        if let url = URL(string: "https://github.com/OnjLouis/Clipman") {
-            NSWorkspace.shared.open(url)
-        }
-    }
-
-    @objc private func openContactPage(_ sender: Any?) {
-        if let url = URL(string: "https://onj.me/contact") {
-            NSWorkspace.shared.open(url)
-        }
-    }
-
-    @objc private func openDonatePage(_ sender: Any?) {
-        if let url = URL(string: "https://onj.me/donate") {
+        if let url = URL(string: "https://github.com/kingscodesforyou/Paxclip") {
             NSWorkspace.shared.open(url)
         }
     }
@@ -1156,7 +1104,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
         let buildStamp = Bundle.main.object(forInfoDictionaryKey: "ClipmanBuildStampUtcMs") as? String ?? "unknown"
         let dataFolder = URL(fileURLWithPath: settings.databasePath).deletingLastPathComponent().path
-        let serverStatus = store.serverSyncStatus()
         let textEntries = store.entries()
         let richEntries = textEntries.compactMap { RichTextData.normalize($0.RichText) }
         let richHTMLCount = richEntries.filter { !$0.HtmlFragment.isEmpty }.count
@@ -1173,18 +1120,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
             "Device: \(settings.deviceName)",
             "Monitoring: \(settings.monitoringEnabled ? "On" : "Off")",
             "Data folder: \(dataFolder)",
-            "Storage mode: \(settings.storageMode)",
-            "Server host: \(settings.serverUrl.isEmpty ? "not set" : settings.serverUrl)",
-            "Server sync enabled: \(serverStatus.enabled)",
-            "Server sync configured: \(serverStatus.configured)",
-            "Server sync revision: \(serverStatus.revision.isEmpty ? "None" : serverStatus.revision)",
-            "Server sync last poll: \(formatDiagnosticTime(serverStatus.lastPollUnixMs))",
-            "Server sync last success: \(formatDiagnosticTime(serverStatus.lastSuccessUnixMs))",
-            "Server sync last upload: \(formatDiagnosticTime(serverStatus.lastUploadUnixMs))",
-            "Server sync next retry: \(formatDiagnosticTime(serverStatus.nextPollUnixMs))",
-            "Server sync consecutive failures: \(serverStatus.consecutiveFailures)",
+            "Storage mode: Local or Shared Folder",
             "Text history: \(settings.databasePath)",
-            "Local text cache: \(textHistoryURL(for: settings).path)",
             "Text entries: \(textEntries.count)",
             "Rich text history: \(settings.richTextHistoryEnabled ? "enabled" : "disabled")",
             "Rich text payloads: \(richEntries.count) entries (HTML \(richHTMLCount), RTF \(richRTFCount), \(richBytes) bytes)",
@@ -1343,9 +1280,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
                 self.rememberReceivedHistoryTab(capturedRichText != nil ? HistoryTabID.richText : LinkClassifier.isLinkOnlyText(text) ? HistoryTabID.links : HistoryTabID.text)
                 self.sounds.play(.copy)
                 self.queueFileTransferText(text)
-                if !deliberate {
-                    self.queueAutomaticWebsiteTitle(entryID: self.store.entryID(forText: text), text: text)
-                }
             case .refused(let reason):
                 self.reportImageRefusal(reason, deliberate: deliberate)
             case .failed:
@@ -1479,26 +1413,6 @@ self.clipMergeDetector.completeMerge(
         copyLatestRemoteTextIfNeeded()
     }
 
-    func clipStoreServerSyncDidRecover() {
-        clearServerSyncWarningIfNeeded()
-    }
-
-    func clipStoreDidWriteThrough(channelNames: [String]) {
-        guard !channelNames.isEmpty else { return }
-        for name in channelNames {
-            let message = "Added to \(name) for your other devices."
-            RuntimeLogger.write("Paxclip wrote an entry through to an unsubscribed sync channel.", details: message)
-            NSAccessibility.post(
-                element: NSApplication.shared,
-                notification: .announcementRequested,
-                userInfo: [
-                    .announcement: message,
-                    .priority: NSAccessibilityPriorityLevel.high.rawValue
-                ]
-            )
-        }
-    }
-
     func fileHistoryStoreDidChange() {
         if !initialFileHistoryResultLogged {
             initialFileHistoryResultLogged = true
@@ -1566,10 +1480,6 @@ self.clipMergeDetector.completeMerge(
             recoverHistoryPassword(after: error, area: "text history")
             return
         }
-        if isServerSyncError(error) {
-            handleServerSyncFailure(error)
-            return
-        }
         if isRecoverableStorageError(error) {
             handleStorageFailure(error: error, area: "text history")
             return
@@ -1582,10 +1492,8 @@ self.clipMergeDetector.completeMerge(
     }
 
     @objc private func retryStorage(_ sender: Any?) {
-        seedServerCacheFromConfiguredDatabase()
         let password = currentDatabasePassword(for: settings.databasePath)
         store.setDatabaseURL(textHistoryURL(for: settings), password: password)
-        configureTextHistoryServerStorage()
         store.load()
         fileStore.load()
     }
@@ -1616,15 +1524,6 @@ self.clipMergeDetector.completeMerge(
         }
     }
 
-    private func handleServerSyncFailure(_ error: Error) {
-        let message = "Server sync is unavailable: \(error.localizedDescription)"
-        serverSyncWarning = message
-        updateStatusItem()
-        rebuildMenu()
-        historyWindow.refreshSteadyStatus()
-        // Background connectivity failures are status information, not skipped clipboard actions.
-    }
-
     @objc private func showQuickClip(_ sender: Any?) {
         if historyWindow.hasEntryEditor {
             if historyWindow.isEntryEditorFocused { historyWindow.hide() }
@@ -1645,14 +1544,6 @@ self.clipMergeDetector.completeMerge(
         return true
     }
 
-    private func clearServerSyncWarningIfNeeded() {
-        guard !serverSyncWarning.isEmpty else { return }
-        serverSyncWarning = ""
-        updateStatusItem()
-        rebuildMenu()
-        historyWindow.refreshSteadyStatus()
-    }
-
     private func recoverHistoryPassword(after _: Error, area: String) {
         guard !databasePasswordRecoveryInProgress else { return }
         databasePasswordRecoveryInProgress = true
@@ -1671,7 +1562,6 @@ self.clipMergeDetector.completeMerge(
         databaseErrorAlertShown = false
         clearStorageFailureIfNeeded(area: area)
         store.setDatabaseURL(textHistoryURL(for: settings), password: password)
-        configureTextHistoryServerStorage()
         store.load()
         fileStore.load()
     }
@@ -1699,19 +1589,6 @@ self.clipMergeDetector.completeMerge(
         if !storageUnavailableReason.isEmpty {
             return monitoring + "Storage unavailable."
         }
-        if isServerStorageEnabled(settings) {
-            let status = store.serverSyncStatus()
-            if !serverSyncWarning.isEmpty || status.consecutiveFailures > 0 {
-                return monitoring + "Server unavailable; using local cache."
-            }
-            if !status.configured {
-                return monitoring + "Server is not configured; using local cache."
-            }
-            if status.lastSuccessUnixMs <= 0 {
-                return monitoring + "Connecting to Paxclip Server."
-            }
-            return settings.monitoringEnabled ? "Ready. Server sync connected." : "Monitoring off. Server sync connected."
-        }
         return settings.monitoringEnabled ? "Ready. Using local or shared-folder history." : "Monitoring off. Using local or shared-folder history."
     }
 
@@ -1724,22 +1601,8 @@ self.clipMergeDetector.completeMerge(
                 return true
             }
         }
-        if error is ServerStorageError {
-            return true
-        }
         let nsError = error as NSError
         return nsError.domain == NSCocoaErrorDomain || nsError.domain == NSPOSIXErrorDomain
-    }
-
-    private func isServerSyncError(_ error: Error) -> Bool {
-        if error is ServerSyncFailureError {
-            return true
-        }
-        if error is ServerStorageError {
-            return true
-        }
-        let nsError = error as NSError
-        return nsError.domain == NSURLErrorDomain
     }
 
     private func isDatabasePasswordError(_ error: Error) -> Bool {
@@ -2144,171 +2007,6 @@ self.clipMergeDetector.completeMerge(
         transformSelectedEntries(entries, transform: URLTrackingCleaner.cleanText(_:))
     }
 
-    func historyWindow(_ controller: HistoryWindowController, didRequestWebsiteTitleFor entry: ClipEntry) {
-        guard let current = store.entry(id: entry.Id),
-              current.Text == entry.Text,
-              current.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              LinkClassifier.isLinkOnlyText(current.Text)
-        else {
-            NSSound.beep()
-            return
-        }
-        let validatedURL: URL
-        do {
-            validatedURL = try LinkFetchSafety.validatedURL(current.Text, resolveHost: false, allowCapabilityURL: true)
-        } catch {
-            applyWebsiteTitleFallback(
-                controller: controller,
-                entryID: current.Id,
-                expectedText: current.Text,
-                failureReason: error.localizedDescription
-            )
-            return
-        }
-        guard !websiteTitleFetches.contains(current.Id) else {
-            sounds.play(.skip)
-            showInformationalAlert(title: Localization.t("Website Title"), message: "Paxclip is already requesting a title for this link.")
-            return
-        }
-
-        let host = validatedURL.host ?? "this website"
-        if settings.confirmWebsiteTitleRequests {
-            let alert = NSAlert()
-            alert.messageText = Localization.t("Contact Website for Its Title?")
-            alert.informativeText = Localization.format("Paxclip will contact {0} once to read the page title. The website can see that it was contacted. Paxclip sends the selected link request, but no cookies, credentials or other clipboard content.", host)
-            alert.alertStyle = .warning
-            alert.addButton(withTitle: Localization.t("Cancel"))
-            alert.addButton(withTitle: Localization.t("Use Website Title"))
-            let suppress = NSButton(checkboxWithTitle: Localization.t("Do not show this again"), target: nil, action: nil)
-            suppress.setAccessibilityLabel(Localization.t("Do not show this again"))
-            suppress.setContextHelp(Localization.t("Turn this confirmation off. You can turn it back on in Preferences."))
-            alert.accessoryView = suppress
-            guard alert.runModal() == .alertSecondButtonReturn else { return }
-            if suppress.state == .on {
-                settings.confirmWebsiteTitleRequests = false
-                try? settingsStore.save(settings)
-            }
-        }
-
-        websiteTitleFetches.insert(current.Id)
-        WebsiteTitleFetcher.fetch(urlText: current.Text, allowCapabilityURL: true) { [weak self] result in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.websiteTitleFetches.remove(current.Id)
-                switch result {
-                case .failure(let error):
-                    self.applyWebsiteTitleFallback(
-                        controller: controller,
-                        entryID: current.Id,
-                        expectedText: current.Text,
-                        failureReason: error.localizedDescription
-                    )
-                case .success(let title):
-                    guard let latest = self.store.entry(id: current.Id),
-                          latest.Text == current.Text,
-                          latest.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    else {
-                        self.sounds.play(.skip)
-                        self.showInformationalAlert(title: Localization.t("Website Title Not Applied"), message: "The entry changed while Paxclip was reading the website title, so its Name was left unchanged.")
-                        return
-                    }
-                    self.store.setNameIfEmpty(id: latest.Id, expectedText: latest.Text, name: title) { [weak self] saved in
-                        guard let self else { return }
-                        if saved {
-                            self.sounds.play(.copy)
-                        } else {
-                            self.sounds.play(.skip)
-                            self.showInformationalAlert(title: Localization.t("Website Title Not Applied"), message: "The entry changed before the title could be saved, so its Name was left unchanged.")
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func applyWebsiteTitleFallback(
-        controller: HistoryWindowController,
-        entryID: String,
-        expectedText: String,
-        failureReason: String
-    ) {
-        guard let fallbackName = LinkPresentation.make(urlText: expectedText)?.label,
-              !fallbackName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            sounds.play(.skip)
-            controller.reportPasteStatus(failureReason)
-            return
-        }
-        store.setNameIfEmpty(id: entryID, expectedText: expectedText, name: fallbackName) { [weak self, weak controller] saved in
-            guard let self, let controller else { return }
-            if saved {
-                self.sounds.play(.copy)
-                controller.reportPasteStatus("Website title unavailable; used \(fallbackName) as the link name.")
-            } else {
-                self.sounds.play(.skip)
-                controller.reportPasteStatus("The link changed before its address label could be saved as the name.")
-            }
-        }
-    }
-
-    private func queueAutomaticWebsiteTitle(entryID: String, text: String) {
-        guard settings.autoNameCopiedWebsiteLinks,
-              !entryID.isEmpty,
-              let entry = store.entry(id: entryID),
-              entry.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              entry.Text == text,
-              LinkClassifier.isLinkOnlyText(text),
-              !websiteTitleFetches.contains(entryID),
-              automaticWebsiteTitleQueue.count < 8,
-              let validated = try? LinkFetchSafety.validatedURL(text, resolveHost: false)
-        else { return }
-        websiteTitleFetches.insert(entryID)
-        automaticWebsiteTitleQueue.append((entryID, text, validated.host ?? "this website"))
-        processNextAutomaticWebsiteTitle()
-    }
-
-    private func processNextAutomaticWebsiteTitle() {
-        guard !automaticWebsiteTitleFetchRunning, !automaticWebsiteTitleQueue.isEmpty else { return }
-        let request = automaticWebsiteTitleQueue.removeFirst()
-        guard settings.autoNameCopiedWebsiteLinks else {
-            websiteTitleFetches.remove(request.id)
-            processNextAutomaticWebsiteTitle()
-            return
-        }
-        automaticWebsiteTitleFetchRunning = true
-        WebsiteTitleFetcher.fetch(urlText: request.text) { [weak self] result in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                switch result {
-                case .failure(let error):
-                    RuntimeLogger.write("Automatic website title lookup failed.", error: error, details: "Host: \(request.host)")
-                    self.finishAutomaticWebsiteTitle(request.id)
-                case .success(let title):
-                    guard self.settings.autoNameCopiedWebsiteLinks,
-                          let latest = self.store.entry(id: request.id),
-                          latest.Text == request.text,
-                          latest.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    else {
-                        self.finishAutomaticWebsiteTitle(request.id)
-                        return
-                    }
-                    self.store.setNameIfEmpty(id: request.id, expectedText: request.text, name: title) { [weak self] saved in
-                        guard let self else { return }
-                        if !saved {
-                            RuntimeLogger.write("Automatic website title was not applied because the entry changed.")
-                        }
-                        self.finishAutomaticWebsiteTitle(request.id)
-                    }
-                }
-            }
-        }
-    }
-
-    private func finishAutomaticWebsiteTitle(_ entryID: String) {
-        websiteTitleFetches.remove(entryID)
-        automaticWebsiteTitleFetchRunning = false
-        processNextAutomaticWebsiteTitle()
-    }
-
     func historyWindow(_ controller: HistoryWindowController, didCleanLinksForSharing entries: [ClipEntry]) {
         transformSelectedEntries(entries, transform: URLTrackingCleaner.cleanForSharing(_:))
     }
@@ -2541,16 +2239,6 @@ self.clipMergeDetector.completeMerge(
         registerHotkeys()
     }
 
-    func preferencesWindowShowSyncRules(_ controller: PreferencesWindowController) {
-        if syncRulesWindow == nil {
-            syncRulesWindow = SyncRulesWindowController(store: store)
-        }
-		presentManagedWindow(syncRulesWindow?.window) {
-			syncRulesWindow?.showWindow(nil)
-			NSApp.activate(ignoringOtherApps: true)
-		}
-    }
-
     func preferencesWindowFileTransferStatus(_ controller: PreferencesWindowController) -> String {
         fileTransferStatusText()
     }
@@ -2615,7 +2303,6 @@ self.clipMergeDetector.completeMerge(
             return false
         }
         self.settings = settings
-        saveServerTokenForSettings(settings, previousSettings: previousSettings)
         if let passwordToSave, !passwordToSave.isEmpty {
             applyDatabasePassword(passwordToSave, for: settings.databasePath)
         } else if settings.rememberDatabasePassword,
@@ -2646,17 +2333,14 @@ self.clipMergeDetector.completeMerge(
         configureHistoryQuickCopyState()
         resetRemoteClipboardBaseline()
         scheduleUpdateChecks()
-        scheduleServerRecoveryChecks()
         if settings.pasteAfterEnter, !CGPreflightPostEventAccess() {
             DispatchQueue.main.async {
                 _ = CGRequestPostEventAccess()
             }
         }
-        seedServerCacheFromConfiguredDatabase()
         let password = currentDatabasePassword(for: settings.databasePath)
         store.setMachineName(settings.deviceName)
         store.setDatabaseURL(textHistoryURL(for: settings), password: password)
-        configureTextHistoryServerStorage()
         fileStore = FileHistoryStore(databaseURL: fileHistoryURL(for: settings), machineName: settings.deviceName, password: password)
         fileStore.delegate = self
         fileStore.load()
@@ -2850,27 +2534,6 @@ self.clipMergeDetector.completeMerge(
         }
     }
 
-    private func scheduleServerRecoveryChecks() {
-        serverRecoveryTimer?.invalidate()
-        serverRecoveryTimer = nil
-        guard isServerStorageEnabled(settings) else { return }
-        serverRecoveryTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.recoverServerSyncIfNeeded() }
-        }
-    }
-
-    private func recoverServerSyncIfNeeded() {
-        guard isServerStorageEnabled(settings) else { return }
-        let status = store.serverSyncStatus()
-        let now = TimeUtil.nowUnixMs()
-        let stalePoll = status.configured
-            && status.lastPollUnixMs > 0
-            && now - status.lastPollUnixMs > 120_000
-        guard !serverSyncWarning.isEmpty || stalePoll else { return }
-
-        store.retryServerSync()
-    }
-
     private func runUpdateCheckIfDue(intervalSeconds: Int64) {
         let now = TimeUtil.nowUnixMs()
         guard settings.lastUpdateCheckUnixMs == 0 || now - settings.lastUpdateCheckUnixMs >= intervalSeconds * 1000 else { return }
@@ -2927,91 +2590,45 @@ self.clipMergeDetector.completeMerge(
     }
 
     private func textHistoryURL(for settings: ClipmanSettings) -> URL {
-        guard isServerStorageEnabled(settings) else {
-            return URL(fileURLWithPath: settings.databasePath)
-        }
+        URL(fileURLWithPath: settings.databasePath)
+    }
+
+    private func migrateLegacyServerCacheIfNeeded(for settings: ClipmanSettings, password: String) {
         let safeMachine = settings.machineName
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
             .filter { !$0.isEmpty }
             .joined(separator: "-")
-        return settingsStore.applicationSupportURL
+        let cacheURL = settingsStore.applicationSupportURL
             .appendingPathComponent("ServerCache", isDirectory: true)
             .appendingPathComponent(safeMachine.isEmpty ? "Mac" : safeMachine, isDirectory: true)
             .appendingPathComponent("clipvault-history.clipdb")
-    }
-
-    private func seedServerCacheFromConfiguredDatabase() {
-        guard isServerStorageEnabled(settings) else { return }
-        let cacheURL = textHistoryURL(for: settings)
-        guard !FileManager.default.fileExists(atPath: cacheURL.path) else { return }
         let configuredURL = URL(fileURLWithPath: settings.databasePath)
-        guard FileManager.default.fileExists(atPath: configuredURL.path) else { return }
-        do {
-            try FileManager.default.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try FileManager.default.copyItem(at: configuredURL, to: cacheURL)
-        } catch {
-            storageUnavailableReasons["text"] = error.localizedDescription
-            rebuildMenu()
-        }
-    }
+        guard FileManager.default.fileExists(atPath: cacheURL.path) else { return }
 
-    private func isServerStorageEnabled(_ settings: ClipmanSettings) -> Bool {
-        settings.storageMode.caseInsensitiveCompare("Server") == .orderedSame
-    }
-
-    private func configureTextHistoryServerStorage() {
-        store.configureServerStorage(
-            enabled: isServerStorageEnabled(settings),
-            serverURL: settings.serverUrl,
-            serverToken: settings.serverToken,
-            serverCaCertPEM: settings.serverCaCertPem,
-            serverCaHost: settings.serverCaHost
-        )
-    }
-
-    private func serverTokenAccount(for settings: ClipmanSettings) -> String {
-        "server-token:" + settings.databasePath
-    }
-
-    private func currentServerToken(for settings: ClipmanSettings) -> String {
-        let plain = ServerSettingsSanitizer.cleanToken(settings.serverToken)
-        if !plain.isEmpty {
-            return plain
-        }
-        return ServerSettingsSanitizer.cleanToken(serverTokenKeychain.password(for: serverTokenAccount(for: settings)))
-    }
-
-    private func saveServerTokenForSettings(_ settings: ClipmanSettings, previousSettings: ClipmanSettings? = nil) {
-        let account = serverTokenAccount(for: settings)
-        let token = ServerSettingsSanitizer.cleanToken(settings.serverToken)
-        if token.isEmpty {
-            try? serverTokenKeychain.delete(for: account)
-        } else {
-            try? serverTokenKeychain.save(password: token, for: account)
-        }
-        if let previousSettings {
-            let previousAccount = serverTokenAccount(for: previousSettings)
-            if previousAccount != account {
-                try? serverTokenKeychain.delete(for: previousAccount)
+        if !FileManager.default.fileExists(atPath: configuredURL.path) {
+            do {
+                try FileManager.default.createDirectory(at: configuredURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try FileManager.default.copyItem(at: cacheURL, to: configuredURL)
+                RuntimeLogger.debug("Migrated legacy ServerCache database to local history path.")
+            } catch {
+                storageUnavailableReasons["text"] = error.localizedDescription
+                rebuildMenu()
             }
-        }
-    }
-
-    private func migrateServerTokenToKeychainIfNeeded() {
-        let token = ServerSettingsSanitizer.cleanToken(settings.serverToken)
-        if token.isEmpty {
-            settings.serverToken = currentServerToken(for: settings)
             return
         }
-        saveServerTokenForSettings(settings)
-        try? settingsStore.save(settings)
+
+        guard settingsStore.loadedSettingsWereLegacyServerMode else { return }
+        if var localDB = try? ClipDatabaseFile.load(configuredURL, password: password),
+           let cachedDB = try? ClipDatabaseFile.load(cacheURL, password: password) {
+            SyncConflictResolver.merge(into: &localDB, source: cachedDB)
+            SyncConflictResolver.normalize(&localDB)
+            try? ClipDatabaseFile.saveAtomic(configuredURL, database: localDB, password: password)
+            RuntimeLogger.debug("Merged legacy ServerCache history into local history database.")
+        }
     }
 
     private func databasePasswordIdentityPath(for path: String) -> String {
-        if isServerStorageEnabled(settings) {
-            return settings.databasePath
-        }
-        return path
+        path
     }
 
     private func migrateLegacyKeychainPasswordIfNeeded() {

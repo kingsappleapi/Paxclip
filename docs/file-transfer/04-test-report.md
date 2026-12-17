@@ -671,6 +671,59 @@ APK 检查摘要：
 - `14-android-device-matrix.md` 行 1–3 中微信聊天气泡长按粘贴与微信内点击发送联系人未由自动化操作代点（需人在微信内实际确认）。
 - 手机端多文件浏览器勾选 `Send file`（依赖真机系统文件选择器交互选择文件）与行 9 蜂窝网络 Relay 中转（需 M1.3 服务器）未在本轮实测；**本轮范围外（未实现）** 仍为手机端 `pull` 服务端、手机侧 Relay、Android 多语言包、Cut 语义、文件夹跨端同步。
 
+## M1.2-c 测试记录（2026-12-16）
+
+M1.2-c 让手机成为**发送端**：多选文件 → 按大小策略决定「立即推送」还是「公告后按需下载」，并且手机自己承担 `pull` 服务端的角色，让桌面把字节拉走。M1.2-b 时这一侧只有一段固定的拒绝文案（`This phone does not serve outbound pull requests.`），现已替换为真实的会话实现。
+
+### 新增模块（Android）
+
+| 文件 | 层 | 职责 |
+| --- | --- | --- |
+| `filetransfer/FileTransferOutboxStore.kt` | 内核 | 公告台账：`clip_id` → meta、逐条源文件路径、状态（`WAITING_DOWNLOAD` / `TRANSFERRING` / `SERVED` / `FAILED` / `EXPIRED` / `CLEANED`）、到期与回收 |
+| `filetransfer/FileTransferClipAnnouncer.kt` | 内核 | 由暂存文件构建 `FILE_CLIP_META`（只读名称/大小/修改时间，小文件才计算摘要），并发起 `HELLO(clip_meta)` → `HELLO_ACK` → 帧 26 → 帧 27 |
+| `filetransfer/FileTransferPullServer.kt` | 内核 | `pull` 服务端：按请求段读源文件、每块 SHA-256、`ENTRY_COMPLETE` 复核整文件摘要、原因码与桌面逐字一致 |
+| `android/FileTransferStaging.kt` | 平台 | SAF 多选 → 拷入 `files/file-transfer/outbox/<clip_id>/`（名称净化、重名/密钥类扩展名拒绝、大小上限） |
+| `android/FileTransferOutbox.kt` | 平台 | 进程内唯一台账实例，供发送器、监听器与界面共享 |
+| `android/FileTransferSender.kt` | 平台 | 一次发送的编排：暂存 → 策略判定 → 推送或公告 → 失败时清理暂存 |
+
+修改：`FileTransferListener`（新增 `outboxStore`/`onClipServed`，`pull` 分支落地、`pull` 不再被「接收开关」挡下）、`FileTransferForegroundService`（接台账、按结果回写状态、启动时回收）、`FileTransferPushSender`（新增 `sendFiles`，一次清单装多文件；`sendFile` 改为单文件封装）、`FileTransferInboxScreen`（多选文件选择器、`Offered by this phone` 区、撤回）、`verify-filetransfer-kernel.ps1`（新增 3 个内核源文件与 2 个测试类）。
+
+### 契约与取舍
+
+- **暂存而非直读 `content://`**：`pull` 可能在公告后数分钟才发生，SAF 授权可能已失效，因此先复制到应用私有目录，并让公告的 `size`/`modified_unix_ms` 与暂存副本一致。
+- **大小策略沿用桌面**：`FileTransferFilter.modeForSelection` 判定 `auto_cache` → 走 v1 推送（字节立刻过去）；`on_demand` → 公告 + 桌面按需拉取。默认阈值仍是 20 MB / 7 天。
+- **`pull` 的门槛是配对，不是接收开关**：拉取是手机自己在供应已经公告出去的文件，与「是否接收对方的文件」无关（与 Windows `FileTransferEndpoint.HandleV3` 一致）。`receiveAllowed=false` 仍可下载，已用回环测试固定。
+- **早期拒绝同时发 `ERROR` 与 `TASK_STATE_UPDATE`**：`clip_unknown` / `clip_expired` / `clip_unreadable` / `mode_not_supported` 先写 `ERROR`，让只读 `ERROR` 的对端立刻拿到原因；桌面原先在这种情形只会看到 `sender_disconnected`。这是新增的诊断信息，不改任何既有帧格式。
+- **多文件一次清单**：`sendFiles` 让「选 3 个小文件」到桌面是一个条目，而不是 3 条。
+
+### 执行命令与结果（自动化已验证）
+
+| 范围 | 命令 / 目标 | 结果 |
+| --- | --- | --- |
+| Android 协议内核 | `ClipmanAndroid/verify-filetransfer-kernel.ps1` | **46 项通过**，0 失败（新增 `FileTransferOutboxStoreTest` 9 项、`FileTransferPullServerTest` 11 项） |
+| Android 完整单元测试 | `:app:testDebugUnitTest` | **244 项通过**，0 失败，0 错误，0 跳过（本轮新增 27 项：outbox 9 + pull server 11 + 回环 mTLS 5 + 多文件推送 2） |
+| 跨进程互通（C# ↔ Kotlin） | `tests/Run-CrossPlatformInteropTests.ps1` | **10 项全部通过**（新增：手机公告 → Windows `FileTransferPullClient` 拉取校验，手机多文件推送） |
+| Windows 回归 | `tests/Run-WindowsRegressionTests.ps1` | **219 项通过**，0 失败（未改 Windows 源码，未退化） |
+| Paxclip Server | `unittest test_clipman_server test_clipman_relay test_clipman_web` | **85 项运行，OK（skipped=5）**（未触及中转代码） |
+| 界面多语言 | `python -X utf8 tools/check-localization.py --strict` | 0 缺失、0 占位符不符、0 目录缺口（Android 目录 678 条） |
+| Android Release APK | `:app:assembleRelease` → `dist/android/Paxclip-Android-3.1.7.apk` | 构建成功（8,433,296 字节）；`aapt2` 报 `versionCode='35' versionName='3.1.7'`，`apksigner` 报 `Verifies` / v2 签名 |
+
+### 本轮新增自动化覆盖
+
+| 测试类 | 项数 | 要点 |
+| --- | --- | --- |
+| `FileTransferOutboxStoreTest` | 9 | 公告只带名称/大小/摘要（小文件有摘要、大文件无摘要）；重名、缺文件、错 `clip_id` 拒绝；台账重启后仍可取源路径；到期后置 `EXPIRED` 并回收暂存；孤儿目录清理不误删在用目录；撤回与 `SERVED` 记录 |
+| `FileTransferPullServerTest` | 11 | 三段分块按序供应并拼回原文；0 字节文件按 1 个空块；`clip_unknown`/`clip_expired`/`clip_mismatch`/`entry_out_of_range`/`chunk_out_of_range`/`chunk_request_invalid`/`source_missing`/`source_changed`（长度变化与同长度内容变化两条路径）、`unexpected_frame`、`mode_not_supported`；对端取消 → `CANCELLED`；对端断连 → `peer_closed` 且台账仍为 `WAITING_DOWNLOAD` |
+| `FileTransferServeAndAnnounceTest`（回环 mTLS） | 7 | 桌面用真实 `FileTransferPuller` 从手机拉取并逐字节比对；未配对设备 `pair_required` 且不落盘；`receiveAllowed=false` 仍可下载；撤回后 `clip_unknown`；公告落到对端收件箱为 `WAITING_DOWNLOAD`（不缓存字节）、重复公告 `already_cached`、随后可拉取；未配对桌面拒绝公告；应答身份不符 `device_mismatch` |
+| `FileTransferPushSenderTest`（新增 2 项） | 4 | `sendFiles` 两文件（含 0 字节）作为**一个** clip 落到收件箱；重名在发送前就被拒绝 |
+| `Run-CrossPlatformInteropTests.ps1`（新增 2 项） | 10 | ① 手机公告 260 KB + 文本 → Windows 归档 `CACHED`，两文件 SHA-256 逐个比对，手机台账转 `SERVED` 并记录下载方名称；② 手机一次推送两文件（含 0 字节）→ Windows 单次 `WAIT_RECEIVED` 收齐 |
+
+### 明确未验证（不得当作已通过）
+
+- **真机未复测**：本轮没有连接真机，手机 ↔ 桌面的 Wi-Fi 实测（含文档选择器交互、多选、>20 MB 文件的公告 + 桌面拉取、`Offered by this phone` 区的显示与撤回）**尚未在真机上跑过**。自动化证明的是两端实现按契约互通（C# Schannel ↔ JDK JCA，`127.0.0.1` 真实 mTLS），不是 Wi-Fi 链路、Doze/省电策略与厂商 ROM 行为。
+- 手机侧 `pull` 仍只校验「对方已配对」，严格授权名单（例如按设备限制可拉取的 `clip_id`）留待 M1.3 之后的收口项。
+- 手机仍是「接收开关打开时」才持有监听端点，因此关闭接收后桌面无法再拉取已公告的文件；界面已把这类记录显示为仍在等待并在到期后回收，但没有独立的「供应开关」。
+
 内容由AI生成
 
 ---

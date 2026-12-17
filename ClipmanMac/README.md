@@ -58,7 +58,7 @@ When database compatibility changes, also perform a manual cross-platform smoke:
 
 ## Window and Menu Bar
 
-Paxclip keeps its menu extra while running. Opening History, Preferences, Secrets, or Sync Rules shows Paxclip in the Dock and Command-Tab with native menus. After the last window closes, Paxclip returns to menu-extra-only mode without quitting clipboard monitoring.
+Paxclip keeps its menu extra while running. Opening History, Preferences, or Secrets shows Paxclip in the Dock and Command-Tab with native menus. After the last window closes, Paxclip returns to menu-extra-only mode without quitting clipboard monitoring.
 
 The native menu bar provides Paxclip, File, Edit, Actions, Groups, Quick Paste, View, Window, and Help menus. Check for Updates is in the Paxclip menu. History commands follow the current tab and selection. Commands that require a history selection are disabled when another Paxclip window has focus. In File History, Actions also provides Clear Unpinned File History and Remove Unavailable File Events. Clearing asks for confirmation and never deletes files from disk.
 
@@ -174,4 +174,4 @@ For a startup problem that prevents the menu extra from appearing, quit or force
 CLIPMAN_DEBUG_LOG=1 /Applications/Paxclip.app/Contents/MacOS/Paxclip 2>&1 | tee ~/Desktop/clipman-debug.log
 ```
 
-The opt-in console trace records startup phases, result states, timings, and error types. It does not record passwords, server tokens, clipboard contents, or history data. Normal launches remain silent.
+The opt-in console trace records startup phases, result states, timings, and error types. It does not record passwords, private pairing keys, clipboard contents, or history data. Normal launches remain silent.

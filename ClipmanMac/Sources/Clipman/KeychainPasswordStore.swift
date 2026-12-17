@@ -6,8 +6,7 @@ final class KeychainPasswordStore {
     /// older install are still readable, and reading one re-saves it under the
     /// current service so the fallback only has to happen once.
     private static let legacyServiceNames = [
-        "Paxclip.clipdb.password": "Clipman.clipdb.password",
-        "Paxclip.server.token": "Clipman.server.token"
+        "Paxclip.clipdb.password": "Clipman.clipdb.password"
     ]
 
     private let service: String

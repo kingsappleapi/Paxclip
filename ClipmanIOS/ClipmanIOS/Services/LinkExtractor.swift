@@ -42,11 +42,6 @@ enum LinkExtractor {
         pureHTTPURL(in: entry.Text) != nil
     }
 
-    static func isExactWebsiteTitleTarget(_ entry: ClipEntry, matching selectedURL: URL) -> Bool {
-        guard let onlyURL = exactHTTPURL(in: entry) else { return false }
-        return onlyURL.absoluteString == selectedURL.absoluteString
-    }
-
     static func exactHTTPURL(in entry: ClipEntry) -> URL? {
         guard let url = exactURL(in: entry),
               let scheme = url.scheme?.lowercased(),

@@ -524,6 +524,7 @@ namespace Clipman
 
         private void HandlePacket(byte[] data, int length, IPEndPoint from)
         {
+            if (from == null || !LocalNetworkPolicy.IsAllowedAddress(from.Address)) return;
             FileTransferDnsMessage message;
             try
             {
@@ -598,7 +599,9 @@ namespace Clipman
                     }
                     if (record.Type == FileTransferDnsRecord.TypeA && record.Address.Length > 0)
                     {
-                        addressRecords[record.Name] = record.Address;
+                        IPAddress parsedRecordAddress;
+                        if (!LocalNetworkPolicy.TryParseAllowedAddress(record.Address, out parsedRecordAddress)) continue;
+                        addressRecords[record.Name] = parsedRecordAddress.ToString();
                         foreach (var kvp in serviceRecords)
                         {
                             if (string.Equals(kvp.Value.Key, record.Name, StringComparison.OrdinalIgnoreCase))
@@ -735,16 +738,20 @@ namespace Clipman
             {
                 peer.Port = service.Value;
                 string address;
-                if (addressRecords.TryGetValue(service.Key, out address))
+                IPAddress allowedServiceAddress;
+                if (addressRecords.TryGetValue(service.Key, out address) &&
+                    LocalNetworkPolicy.TryParseAllowedAddress(address, out allowedServiceAddress))
                 {
-                    peer.Address = address;
+                    peer.Address = allowedServiceAddress.ToString();
                 }
             }
-            if (peer.Address.Length == 0 && from != null && !IPAddress.IsLoopback(from))
+            if (peer.Address.Length == 0 && from != null && !IPAddress.IsLoopback(from) &&
+                LocalNetworkPolicy.IsAllowedAddress(from))
             {
                 peer.Address = from.ToString();
             }
-            if (peer.Address.Length == 0 || peer.Port <= 0) return;
+            IPAddress finalAddress;
+            if (!LocalNetworkPolicy.TryParseAllowedAddress(peer.Address, out finalAddress) || peer.Port <= 0) return;
             peer.SeenUtc = DateTime.UtcNow;
             foreach (var staleKey in peers
                 .Where(pair => string.Equals(pair.Value.DeviceId, id, StringComparison.OrdinalIgnoreCase) &&

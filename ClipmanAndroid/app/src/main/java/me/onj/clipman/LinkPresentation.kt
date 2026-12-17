@@ -7,7 +7,10 @@ import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 object LinkPresentation {
+    internal const val maxUrlCharacters = 8192
     private const val maxDestinationCharacters = 96
+
+    internal fun isWithinUrlLength(value: String): Boolean = value.length <= maxUrlCharacters
 
     private val genericSegments = setOf(
         "a", "article", "articles", "default", "en", "gb", "go", "home", "html", "index",
@@ -73,7 +76,7 @@ object LinkPresentation {
     }
 
     fun standaloneUrlText(value: String): String? {
-        if (!WebsiteTitlePolicy.isWithinUrlLength(value)) return null
+        if (!isWithinUrlLength(value)) return null
         val trimmed = value.trim()
         if (trimmed.isBlank() || trimmed.contains('\n') || trimmed.contains('\r')) return null
         val candidate = Regex("""(?i)\s+link$""").find(trimmed)?.let { match ->
@@ -83,20 +86,8 @@ object LinkPresentation {
         return candidate.takeIf { parseDisplayUri(it)?.host?.isNotBlank() == true }
     }
 
-    fun isFetchableHttpUrl(value: String): Boolean {
-        return runCatching { WebsiteTitlePolicy.validate(value) }.isSuccess
-    }
-
-    fun disclosureHost(value: String): String? {
-        val host = parseAbsoluteUri(value)?.host?.trim('[', ']')?.trimEnd('.') ?: return null
-        return runCatching {
-            if (host.contains(':')) host.lowercase(Locale.ROOT) else
-                IDN.toASCII(host, IDN.USE_STD3_ASCII_RULES).lowercase(Locale.ROOT)
-        }.getOrNull()
-    }
-
     private fun parseDisplayUri(value: String): URI? {
-        if (!WebsiteTitlePolicy.isWithinUrlLength(value)) return null
+        if (!isWithinUrlLength(value)) return null
         val trimmed = value.trim()
         if (trimmed.isBlank() || trimmed.any(Char::isWhitespace)) return null
         val normalized = when {
@@ -108,7 +99,7 @@ object LinkPresentation {
     }
 
     private fun parseAbsoluteUri(value: String): URI? {
-        if (!WebsiteTitlePolicy.isWithinUrlLength(value)) return null
+        if (!isWithinUrlLength(value)) return null
         return runCatching {
             URI(value.trim()).takeIf { uri ->
                 uri.isAbsolute && uri.host != null && uri.scheme.lowercase(Locale.ROOT) in setOf("http", "https", "clipman")

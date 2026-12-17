@@ -119,7 +119,7 @@ class LinkLabelTests(unittest.TestCase):
             {"section": "text", "rich_text": None},
         ]
         app.file_events = []
-        app.offline = False
+        app.storage_mode = "local"
         app.preferences = mock.Mock(values={
             "links_history_enabled": True,
             "rich_text_history_enabled": False,
@@ -127,16 +127,16 @@ class LinkLabelTests(unittest.TestCase):
         app.visible_entries = lambda: app.entries[:1]
         self.assertEqual(
             app._steady_status_text(),
-            "Showing 1 of 2 link entries. Ready. Server sync connected.",
+            "Showing 1 of 2 link entries. Ready. Local storage.",
         )
 
         app.section = "files"
         app.file_events = [{"id": "one"}]
         app.visible_entries = lambda: app.file_events
-        app.offline = True
+        app.storage_mode = "shared_folder"
         self.assertEqual(
             app._steady_status_text(),
-            "1 file history event. Offline. Using read-only cache.",
+            "1 file history event. Ready. Shared folder storage.",
         )
 
     def test_name_wins_and_destination_omits_scheme(self):
@@ -166,15 +166,15 @@ class LinkLabelTests(unittest.TestCase):
 
     def test_download_link_provides_persistent_fallback_name(self):
         label, destination = clipman.link_display_parts(
-            "https://3.onj.me/bbcip/Inside%20No.%209.7z"
+            "https://files.example.com/archive/Inside%20No.%209.7z"
         )
         self.assertEqual(label, "Inside No. 9.7z")
-        self.assertEqual(destination, "3.onj.me/bbcip/Inside No. 9.7z")
+        self.assertEqual(destination, "files.example.com/archive/Inside No. 9.7z")
 
     def test_numbered_resource_and_root_labels_are_concise(self):
         self.assertEqual(
-            clipman.link_row_text("https://github.com/OnjLouis/Clipman/issues/50"),
-            "Issues 50; github.com/OnjLouis/Clipman/issues/50",
+            clipman.link_row_text("https://github.com/kingscodesforyou/Paxclip/issues/50"),
+            "Issues 50; github.com/kingscodesforyou/Paxclip/issues/50",
         )
         self.assertEqual(
             clipman.link_row_text("https://example.com/2024/03/how-to-fix-the-thing"),
@@ -192,38 +192,23 @@ class LinkLabelTests(unittest.TestCase):
         )
         self.assertEqual(label, "Download")
 
-    def test_website_title_disclosure_names_the_sent_request(self):
-        self.assertEqual(
-            clipman.website_title_disclosure("example.com"),
-            "Paxclip will contact example.com once to read the page title. "
-            "The website can see that it was contacted. Paxclip sends the selected link request, "
-            "but no cookies, credentials or other clipboard content.",
-        )
-
     def test_exact_urls_use_link_presentation_in_every_text_section(self):
         for section, rich_text in (("text", None), ("links", None), ("rich", {"html_fragment": "<b>Link</b>"})):
             entry = {
                 "section": section,
-                "text": "https://github.com/OnjLouis/Clipman/issues/50",
+                "text": "https://github.com/kingscodesforyou/Paxclip/issues/50",
                 "name": "",
-                "display": "https://github.com/OnjLouis/Clipman/issues/50",
+                "display": "https://github.com/kingscodesforyou/Paxclip/issues/50",
                 "rich_text": rich_text,
             }
             self.assertEqual(
                 clipman.entry_display_text(entry),
-                "Issues 50; github.com/OnjLouis/Clipman/issues/50",
+                "Issues 50; github.com/kingscodesforyou/Paxclip/issues/50",
             )
             searchable = clipman.entry_search_text(entry)
             self.assertIn("Issues 50", searchable)
-            self.assertIn("https://github.com/OnjLouis/Clipman/issues/50", searchable)
+            self.assertIn("https://github.com/kingscodesforyou/Paxclip/issues/50", searchable)
             self.assertTrue(clipman.entry_display_text(entry).startswith("Issues 50"))
-
-    def test_website_title_eligibility_is_entry_based_not_section_based(self):
-        for section, rich_text in (("text", None), ("links", None), ("rich", {"html_fragment": "<b>Link</b>"})):
-            entry = {"section": section, "text": "https://example.com/article", "name": "", "rich_text": rich_text}
-            self.assertTrue(clipman.can_use_website_title(entry))
-        self.assertFalse(clipman.can_use_website_title({"section": "text", "text": "Read https://example.com", "name": ""}))
-        self.assertFalse(clipman.can_use_website_title({"section": "links", "text": "https://example.com", "name": "Existing"}))
 
     def test_trailing_screen_reader_link_role_is_still_one_link(self):
         stored = "https://youtu.be/Mu1gjX5fMA4  link"
@@ -564,12 +549,6 @@ class PreferenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": folder}):
             preferences = clipman.Preferences()
             self.assertEqual(preferences.values["quick_clip_hotkey"], "")
-
-    def test_website_title_contact_defaults_are_conservative(self):
-        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": folder}):
-            preferences = clipman.Preferences()
-            self.assertTrue(preferences.values["confirm_website_title_requests"])
-            self.assertFalse(preferences.values["auto_name_copied_website_links"])
 
     def test_image_capture_is_cleared_when_rich_text_is_disabled(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": folder}):

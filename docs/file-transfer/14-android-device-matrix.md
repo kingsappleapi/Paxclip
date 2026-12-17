@@ -3,6 +3,9 @@
 > **本文件记录真机实测事实。** 禁止预填「通过」，也禁止用「复制文件路径文本」冒充文件粘贴。需要人工进入微信聊天气泡长按粘贴或点击联系人发送的环节，均按实际观察标为「部分已测（待微信内人工确认）」。
 >
 > **环境记录（2026-12-16 实测）**：已通过无线 ADB 连接真实设备 **Xiaomi `M2101K9C`**（Android 13 / SDK 33，MIUI 14 `V140` `TKQ1.220829.002 test-keys`，`wlan0: 192.168.8.107`，微信 `8.0.69` `versionCode=3040`），安装并运行签名的发布版 `dist/android/Paxclip-Android-3.1.6.apk`（`app.clipvault`，`versionName=3.1.6` / `versionCode=34`），在真实局域网下与 Windows C# Schannel 测试桩（`tests/cross-platform/WindowsInteropHarness.cs`）完成双向发现、双向免码配对、文本收发、小文件推送/打开/分享/SAF 另存、21 MB 大文件 `on_demand` 拉取与未配对拒绝验证（`logcat -d -s PaxclipFileTransfer:V AndroidRuntime:E` 无任何未捕获异常）。
+>
+> **M1.2-c 追加（2026-12-16，未上真机）**：手机作为发送端与 `pull` 服务端的功能已实现并产出 `dist/android/Paxclip-Android-3.1.7.apk`（`versionName=3.1.7` / `versionCode=35`），
+> 但**尚未在真机上跑链路 10**（文档选择器多选、> 20 MB 公告 + 桌面拉取、供应区状态）。上表第 10 行不得预填结论。
 
 ## 1. 前置条件
 
@@ -27,6 +30,9 @@
    “Not paired with this phone.” 且不可下载（发现不得替代配对）。
 9. **中转（可选，需 M1.3 服务器）**：手机关闭 Wi-Fi 用蜂窝网络 → Windows 端「通过 Paxclip Server 发送」
    → 手机收件箱出现条目 → 下载 → 记录耗时与结果。
+10. **手机 → 电脑发送（M1.2-c，2026-12-16 新增）**：手机收件箱配对卡片点 `Send file` → 系统文档选择器**多选**两个小文件
+    （≤ 20 MB）→ 记录桌面是否立刻收到一个条目；再选一个 > 20 MB 文件 → 记录是否变为「公告」路径
+    （桌面显示等待下载，点下载后拉取）→ 记录 `Offered by this phone` 区的状态变化与 `Stop offering` 效果。
 
 ## 3. 矩阵（每次实测填一行）
 
@@ -41,6 +47,7 @@
 | 7 | `M2101K9C` | MIUI 14 `V140` | Android 13 (SDK 33) | `8.0.69` | 7 发现与入口 | 列表出现已配对桌面 | **通过（停机后依赖 TTL）** | `MainActivity` 点 `Open cross-device files` 进入收件箱；开启接收后 `FileTransferForegroundService` (`foregroundId=4201`) 启动；单卡发现 `WIN-A-165257`（`count=1`）并完成双向配对；停止 `WIN-A-165257` 并立即点 `Search again` 时，因 Windows 停机未发 mDNS goodbye 且 Android `NsdManager` 仍缓存条目（UDP TTL 为 45s），该卡片在即时重扫时短暂保留至 TTL 过期 |
 | 8 | `M2101K9C` | MIUI 14 `V140` | Android 13 (SDK 33) | `8.0.69` | 8 换证书后 pin 不符 | 显示“Not paired”，不可下载 | **通过** | 新身份 `WIN-RK-165257` 被发现后仅显示 `Not paired with this phone.` 与 `Pair`，无任何下载/发送操作，且发往手机的 `clip_meta` / `transfer` 均被 `pair_required` 拒绝 |
 | 9 |  |  |  |  | 9 蜂窝网络中转 | 可下载 | 待实测（需 M1.3 服务器） |  |
+| 10 |  |  |  |  | 10 手机 → 电脑多选发送 | 小文件即时到达 / 大文件公告后拉取 | 待实测（M1.2-c；本轮只做了回环与 C#↔Kotlin 跨进程自动化） | 自动化已验证：`FileTransferServeAndAnnounceTest`（回环 mTLS 7 项，含桌面真实 `FileTransferPuller` 拉取）与 `Run-CrossPlatformInteropTests.ps1` 第 9–10 步（真实 Windows `FileTransferPullClient` 从手机拉取、多文件单清单推送），但真机文档选择器与 Wi-Fi 链路未跑 |
 
 ## 4. 判定口径（避免把限制写成缺陷）
 

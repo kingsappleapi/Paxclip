@@ -48,7 +48,7 @@ namespace Clipman.Tests
             {
                 var index = new FileTransferBlobIndex(root);
                 var payload = Payload(3);
-                var digest = FileTransferCrypto.ToHex(FileTransferHashing.HashBytes(payload, 0, payload.Length));
+                var digest = FileTransferProtocol.Hex(FileTransferHashing.HashBytes(payload, 0, payload.Length));
                 var first = WriteVerified(Path.Combine(root, "incoming", "clip-a"), "report.pdf", payload);
                 var second = WriteVerified(Path.Combine(root, "incoming", "clip-b"), "report.pdf", payload);
 
@@ -84,7 +84,7 @@ namespace Clipman.Tests
             {
                 var index = new FileTransferBlobIndex(root);
                 var payload = Payload(7);
-                var digest = FileTransferCrypto.ToHex(FileTransferHashing.HashBytes(payload, 0, payload.Length));
+                var digest = FileTransferProtocol.Hex(FileTransferHashing.HashBytes(payload, 0, payload.Length));
                 var firstFolder = Path.Combine(root, "incoming", "clip-a");
                 var secondFolder = Path.Combine(root, "incoming", "clip-b");
                 var first = WriteVerified(firstFolder, "same.bin", payload);
@@ -117,7 +117,7 @@ namespace Clipman.Tests
             {
                 var index = new FileTransferBlobIndex(root);
                 var payload = Payload(11);
-                var digest = FileTransferCrypto.ToHex(FileTransferHashing.HashBytes(payload, 0, payload.Length));
+                var digest = FileTransferProtocol.Hex(FileTransferHashing.HashBytes(payload, 0, payload.Length));
                 var path = WriteVerified(Path.Combine(root, "incoming", "clip-c"), "only.bin", payload);
                 string adopted;
                 string reason;
@@ -143,7 +143,7 @@ namespace Clipman.Tests
             try
             {
                 var payload = Payload(17);
-                var digest = FileTransferCrypto.ToHex(FileTransferHashing.HashBytes(payload, 0, payload.Length));
+                var digest = FileTransferProtocol.Hex(FileTransferHashing.HashBytes(payload, 0, payload.Length));
                 var path = WriteVerified(Path.Combine(root, "incoming", "clip-d"), "kept.bin", payload);
                 var index = new FileTransferBlobIndex(root);
                 string adopted;

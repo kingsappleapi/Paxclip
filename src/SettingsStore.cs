@@ -39,10 +39,11 @@ namespace Clipman
             var hadRememberDatabasePassword = SettingsFileContainsProperty(SettingsPath, "RememberDatabasePassword");
             var hadLastSelectedHistoryTab = SettingsFileContainsProperty(SettingsPath, "LastSelectedHistoryTab");
             var hadFileTransferConfigVersion = SettingsFileContainsProperty(SettingsPath, "FileTransferConfigVersion");
+            var legacyStorageMode = ReadStringProperty(SettingsPath, "StorageMode");
             var settings = loaded.Settings;
-            if (string.IsNullOrWhiteSpace(settings.ProtectedServerToken))
+            if (string.Equals((legacyStorageMode ?? string.Empty).Trim(), "Server", StringComparison.OrdinalIgnoreCase))
             {
-                settings.ServerToken = ReadStringProperty(SettingsPath, "ServerToken");
+                settings.MigratedFromServerStorage = true;
             }
             if (!hadLastSelectedHistoryTab)
             {
@@ -130,23 +131,6 @@ namespace Clipman
                 settings.DatabasePath = DefaultDatabasePath();
                 settings.UseDefaultDatabasePath = true;
             }
-            settings.StorageMode = NormalizeStorageMode(settings.StorageMode);
-            settings.ServerUrl = ServerSettingsSanitizer.CleanUrl(settings.ServerUrl);
-            NormalizeServerCertificateAuthority(settings);
-            var plainServerToken = ServerSettingsSanitizer.CleanToken(settings.ServerToken);
-            if (plainServerToken.Length == 0 && !string.IsNullOrWhiteSpace(settings.ProtectedServerToken))
-            {
-                try
-                {
-                    plainServerToken = ServerSettingsSanitizer.CleanToken(ServerTokenProtector.Unprotect(settings.ProtectedServerToken));
-                }
-                catch
-                {
-                    settings.ProtectedServerToken = string.Empty;
-                }
-            }
-            settings.ServerToken = plainServerToken;
-            settings.ProtectedServerToken = plainServerToken.Length == 0 ? string.Empty : ServerTokenProtector.Protect(plainServerToken);
             if (string.IsNullOrWhiteSpace(settings.ShowHistoryHotkey))
             {
                 settings.ShowHistoryHotkey = "Ctrl+Alt+\\";
@@ -311,11 +295,6 @@ namespace Clipman
                 settings.FileTransferRetentionHours = 8760;
             }
             settings.FileTransferAutoCacheMode = FileTransferModes.Normalize(settings.FileTransferAutoCacheMode);
-            if (settings.FileTransferRelayTtlHours <= 0) settings.FileTransferRelayTtlHours = 24;
-            if (settings.FileTransferRelayTtlHours > FileTransferRelayEnvelope.TtlHoursMaximum)
-            {
-                settings.FileTransferRelayTtlHours = FileTransferRelayEnvelope.TtlHoursMaximum;
-            }
             if (settings.FileTransferAutoCacheMaxBytes < 64L * 1024L)
             {
                 settings.FileTransferAutoCacheMaxBytes = FileTransferDefaults.AutoCacheMaxBytes;
@@ -373,49 +352,6 @@ namespace Clipman
             {
             }
             return string.Empty;
-        }
-
-        private static string NormalizeStorageMode(string mode)
-        {
-            return string.Equals((mode ?? string.Empty).Trim(), "Server", StringComparison.OrdinalIgnoreCase)
-                ? "Server"
-                : "File";
-        }
-
-        private void NormalizeServerCertificateAuthority(AppSettings settings)
-        {
-            if (string.IsNullOrWhiteSpace(settings.ServerCaCertPem))
-            {
-                settings.ServerCaCertPem = string.Empty;
-                settings.ServerCaHost = string.Empty;
-                return;
-            }
-
-            ServerCertificateAuthority authority;
-            string error;
-            if (!ServerSettingsSanitizer.TryParseCertificateAuthority(
-                settings.ServerCaCertPem,
-                settings.ServerUrl,
-                out authority,
-                out error))
-            {
-                throw new InvalidDataException("Paxclip could not use the configured private certificate authority: " + error);
-            }
-            if (!string.IsNullOrWhiteSpace(settings.ServerCaHost) &&
-                !string.Equals(settings.ServerCaHost.Trim(), authority.Host, StringComparison.OrdinalIgnoreCase))
-            {
-                settings.ServerCaCertPem = string.Empty;
-                settings.ServerCaHost = string.Empty;
-                if (warningLogger != null)
-                {
-                    warningLogger(
-                        "Paxclip removed the private certificate authority because the configured server host changed.",
-                        null);
-                }
-                return;
-            }
-            settings.ServerCaCertPem = authority.Pem;
-            settings.ServerCaHost = authority.Host;
         }
 
         private LoadedSettings LoadBestSettings(string pointerFolder, bool hasSavedMachineFolder)
@@ -805,13 +741,13 @@ namespace Clipman
 
         public string EffectiveTextHistoryDatabasePath(AppSettings settings)
         {
-            if (settings == null || !string.Equals(settings.StorageMode, "Server", StringComparison.OrdinalIgnoreCase))
-            {
-                return settings == null || string.IsNullOrWhiteSpace(settings.DatabasePath)
-                    ? DefaultDatabasePath()
-                    : settings.DatabasePath;
-            }
+            return settings == null || string.IsNullOrWhiteSpace(settings.DatabasePath)
+                ? DefaultDatabasePath()
+                : settings.DatabasePath;
+        }
 
+        public string LegacyServerCacheDatabasePath()
+        {
             var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             if (string.IsNullOrWhiteSpace(root))
             {

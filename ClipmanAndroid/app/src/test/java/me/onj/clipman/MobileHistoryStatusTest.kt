@@ -7,8 +7,8 @@ class MobileHistoryStatusTest {
     @Test
     fun combinesCurrentSectionCountWithConnectionState() {
         assertEquals(
-            "259 text entries. Ready. Server sync connected.",
-            historyStatusText(259, "Text", "Ready. Server sync connected.")
+            "259 text entries. Ready. Shared-folder sync connected.",
+            historyStatusText(259, "Text", "Ready. Shared-folder sync connected.")
         )
         assertEquals(
             "1 link entry. Ready. Using local history.",

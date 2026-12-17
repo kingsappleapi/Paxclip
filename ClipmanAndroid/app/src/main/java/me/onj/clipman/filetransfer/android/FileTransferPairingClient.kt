@@ -39,9 +39,10 @@ object FileTransferPairingClient {
         var rawSocket: Socket? = null
         var sslSocket: SSLSocket? = null
         try {
+            val targetAddress = FileTransferLocalNetworkPolicy.resolveAllowedAddress(host)
             runCatching { onStatus(Localization.format("Connecting to {0}:{1}…", host, port)) }
             rawSocket = Socket()
-            rawSocket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MILLIS)
+            rawSocket.connect(InetSocketAddress(targetAddress, port), CONNECT_TIMEOUT_MILLIS)
             rawSocket.soTimeout = FileTransferProtocol.DefaultTimeoutMillis
 
             val ssl = socketFactory.createSocket(rawSocket, host, port, true) as SSLSocket
@@ -80,8 +81,7 @@ object FileTransferPairingClient {
                 "device_id" to identity.deviceId,
                 "device_name" to identity.deviceName,
                 "transfer_id" to "",
-                "eph" to localEph.publicKeyBase64(),
-                "relay_pub" to identity.relayPublicKeyB64
+                "eph" to localEph.publicKeyBase64()
             )
             if (listenPort > 0) {
                 helloMap["listen_port"] = listenPort
@@ -144,10 +144,6 @@ object FileTransferPairingClient {
             val serverName = FileTransferJson.getString(ack, "device_name", Localization.t("Paxclip device"))
                 .trim()
                 .ifEmpty { Localization.t("Paxclip device") }
-            val serverRelayPub = FileTransferEcKey
-                .fromPublicBase64(FileTransferJson.getString(ack, "relay_pub"))
-                ?.publicKeyBase64()
-                .orEmpty()
 
             if (FileTransferJson.getBool(ack, "already_paired", false)) {
                 val saved = trustStore.upsert(
@@ -155,8 +151,6 @@ object FileTransferPairingClient {
                         deviceId = derivedId,
                         name = serverName,
                         certificatePin = serverPin,
-                        publicKeyB64 = serverRelayPub,
-                        receiveAllowed = true,
                         pairedUnixMs = FileTransferProtocol.nowUnixMs(),
                         address = host,
                         port = port
@@ -287,14 +281,18 @@ object FileTransferPairingClient {
                     deviceId = derivedId,
                     name = serverName,
                     certificatePin = serverPin,
-                    publicKeyB64 = serverRelayPub,
-                    receiveAllowed = true,
                     pairedUnixMs = FileTransferProtocol.nowUnixMs(),
                     address = host,
                     port = port
                 )
             )
             return FileTransferPairingOutcome(succeeded = true, device = saved)
+        } catch (ex: IllegalArgumentException) {
+            return FileTransferPairingOutcome(
+                succeeded = false,
+                reason = "non_local_address",
+                message = ex.message ?: Localization.t("Only local network addresses are allowed.")
+            )
         } catch (ex: SSLException) {
             return FileTransferPairingOutcome(
                 succeeded = false,

@@ -60,14 +60,7 @@ final class ClipmanAppModel: ObservableObject {
     private(set) var quickClipDraft: ClipEntry?
     private(set) var entryEditDraft: ClipEntry?
     @Published var isRefreshing = false
-    @Published private(set) var pendingServerConnection: ServerConnectionDetails?
-    @Published private(set) var serverConnectionImportError = ""
-    @Published private(set) var serverConnectionImportSequence = 0
-    @Published private(set) var isImportingServerConnection = false
     @Published private(set) var linkItems: [LinkExtractor.LinkItem] = []
-    /// The sync rules in effect (`sync-rules-spec.md` section 4). Empty until the
-    /// first successful server transfer, and empty for local storage.
-    @Published private(set) var syncRules = MobileSyncRulesSnapshot()
 
     private let soundService = SoundService()
     private let historyRepository: any MobileHistoryRepositoryProtocol
@@ -373,7 +366,7 @@ final class ClipmanAppModel: ObservableObject {
                     return
                 }
                 let hasQuickAction = ClipmanQuickActionCenter.shared.pendingAction != nil
-                var shouldRefreshServer = settings.storageMode.isSynchronized && !hasQuickAction
+                let shouldRefreshSharedFolder = settings.storageMode.isSynchronized && !hasQuickAction
                 var preserveClipboardDuringInitialRefresh = false
                 var launchClipboardPayload: MobileClipboardPayload?
                 if hasQuickAction {
@@ -384,12 +377,6 @@ final class ClipmanAppModel: ObservableObject {
                     showingQuickClip = true
                 } else if restoreViewedEntry() {
                     showingEntryView = true
-                } else if isImportingServerConnection {
-                    // The import completion opens Settings once the file has finished loading.
-                    shouldRefreshServer = false
-                } else if pendingServerConnection != nil || !serverConnectionImportError.isEmpty {
-                    showingSettings = true
-                    shouldRefreshServer = false
                 } else if settings.addClipboardOnLaunch {
                     preserveClipboardDuringInitialRefresh = MobileRichTextClipboard.containsSupportedContent(
                         includeImages: settings.richTextEnabled && settings.includeImagesInRichText
@@ -401,7 +388,7 @@ final class ClipmanAppModel: ObservableObject {
                     }
                 }
                 startPolling()
-                if shouldRefreshServer {
+                if shouldRefreshSharedFolder {
                     _ = await refresh(
                         showStatus: false,
                         localCacheIsCurrent: true,
@@ -437,18 +424,16 @@ final class ClipmanAppModel: ObservableObject {
                     setSteadyStatus("Ready. Using local history.")
                 }
             } else if settings.storageMode == .local {
-                _ = try await historyRepository.saveLocal(
+                try await historyRepository.saveLocal(
                     database,
-                    password: password,
-                    backupSettings: settings
+                    password: password
                 )
                 guard generation == storageGeneration else { return false }
                 setSteadyStatus("Ready. Using local history.")
             } else {
-                _ = try await historyRepository.saveLocal(
+                try await historyRepository.saveLocal(
                     database,
-                    password: password,
-                    backupSettings: nil
+                    password: password
                 )
                 guard generation == storageGeneration else { return false }
                 status = Localization.format("Connecting to {0}.", settings.storageMode.syncName)
@@ -460,48 +445,6 @@ final class ClipmanAppModel: ObservableObject {
             soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
             return false
         }
-    }
-
-    func openServerConnectionFile(_ url: URL) {
-        isImportingServerConnection = true
-        Task { [weak self] in
-            guard let self else { return }
-            let result = await Task.detached(priority: .userInitiated) {
-                let scoped = url.startAccessingSecurityScopedResource()
-                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                do {
-                    let fileSize = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-                    guard fileSize <= 65_536 else { throw ConnectionConfigError.fileTooLarge }
-                    return Result<ServerConnectionDetails, ConnectionConfigError>.success(
-                        try ServerSettingsSanitizer.parseConnectionConfig(Data(contentsOf: url))
-                    )
-                } catch let error as ConnectionConfigError {
-                    return .failure(error)
-                } catch {
-                    return .failure(.invalidFile)
-                }
-            }.value
-            switch result {
-            case .success(let details):
-                pendingServerConnection = details
-                serverConnectionImportError = ""
-            case .failure(let error):
-                pendingServerConnection = nil
-                serverConnectionImportError = error.localizedDescription
-            }
-            isImportingServerConnection = false
-            serverConnectionImportSequence += 1
-            if isUnlocked {
-                showingSettings = true
-            }
-        }
-    }
-
-    func consumeServerConnectionImport() -> (ServerConnectionDetails?, String) {
-        let result = (pendingServerConnection, serverConnectionImportError)
-        pendingServerConnection = nil
-        serverConnectionImportError = ""
-        return result
     }
 
     func sceneBecameActive() {
@@ -624,17 +567,13 @@ final class ClipmanAppModel: ObservableObject {
         Task { [weak self] in
             guard let self else { return }
             do {
-                let backupError = try await historyRepository.saveLocal(
+                try await historyRepository.saveLocal(
                     database,
-                    password: newSettings.historyPassword,
-                    backupSettings: newSettings
+                    password: newSettings.historyPassword
                 )
                 guard generation == storageGeneration else { return }
                 startPolling()
                 _ = await refresh(showStatus: true)
-                if let backupError {
-                    status = Localization.format("Settings saved, but the history backup could not be updated: {0}", backupError)
-                }
             } catch {
                 status = Localization.format("Could not save local history: {0}", error.localizedDescription)
                 return
@@ -684,7 +623,6 @@ final class ClipmanAppModel: ObservableObject {
                 if showStatus { isRefreshing = false }
             }
             do {
-                var localBackupError: String?
                 if let local = try await historyRepository.loadLocal(password: settingsSnapshot.historyPassword) {
                     guard generation == storageGeneration,
                           mutationGeneration == databaseMutationGeneration else { return false }
@@ -692,10 +630,9 @@ final class ClipmanAppModel: ObservableObject {
                         database = local
                     }
                 } else {
-                    localBackupError = try await historyRepository.saveLocal(
+                    try await historyRepository.saveLocal(
                         database,
-                        password: settingsSnapshot.historyPassword,
-                        backupSettings: settingsSnapshot
+                        password: settingsSnapshot.historyPassword
                     )
                     guard generation == storageGeneration,
                           mutationGeneration == databaseMutationGeneration else { return false }
@@ -703,11 +640,7 @@ final class ClipmanAppModel: ObservableObject {
                 revision = ""
                 hasPendingLocalChanges = false
                 pollingFailureCount = 0
-                if let localBackupError {
-                    setSteadyStatus("Local history loaded, but the history backup could not be updated: \(localBackupError)")
-                } else {
-                    setSteadyStatus("Ready. Using local history.")
-                }
+                setSteadyStatus("Ready. Using local history.")
                 return true
             } catch {
                 guard generation == storageGeneration,
@@ -716,27 +649,15 @@ final class ClipmanAppModel: ObservableObject {
                 return false
             }
         }
-        let client: any HistoryStorageClient = settingsSnapshot.storageMode == .sharedFolder
-            ? SharedFolderStorageClient(
-                bookmark: settingsSnapshot.sharedFolderBookmark,
-                password: settingsSnapshot.historyPassword
-            )
-            : ServerStorageClient(settings: settingsSnapshot)
+        let client = SharedFolderStorageClient(
+            bookmark: settingsSnapshot.sharedFolderBookmark,
+            password: settingsSnapshot.historyPassword
+        )
         guard client.isConfigured else {
-            if settingsSnapshot.storageMode == .sharedFolder {
-                let message = settingsSnapshot.historyPassword.isEmpty
-                    ? "Shared folder sync requires a history password. Your local cached history is unchanged."
-                    : "Open Settings to choose a shared folder."
-                setSteadyStatus(message)
-            } else {
-                if !settingsSnapshot.serverURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                   !settingsSnapshot.serverToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                   settingsSnapshot.historyPassword.isEmpty {
-                    setSteadyStatus("Paxclip Server requires a unique history password. Your local cached history is unchanged.")
-                } else {
-                    setSteadyStatus("Open Settings to configure Paxclip Server.")
-                }
-            }
+            let message = settingsSnapshot.historyPassword.isEmpty
+                ? "Shared folder sync requires a history password. Your local cached history is unchanged."
+                : "Open Settings to choose a shared folder."
+            setSteadyStatus(message)
             showingSettings = true
             return false
         }
@@ -756,10 +677,7 @@ final class ClipmanAppModel: ObservableObject {
                 }
                 status = Localization.format("Cached history loaded; refreshing {0}.", settingsSnapshot.storageMode.syncName)
             }
-            // With sync rules in effect the core bucket's revision is only part of
-            // the picture: a channel can change while core stands still, so the
-            // poll always goes through the channel-aware read.
-            if !showStatus && !revision.isEmpty && !hasPendingLocalChanges && !syncRules.isEnabled {
+            if !showStatus && !revision.isEmpty && !hasPendingLocalChanges {
                 let metadata = try await client.metadata()
                 if metadata.revision == revision {
                     pollingFailureCount = 0
@@ -794,17 +712,6 @@ final class ClipmanAppModel: ObservableObject {
                     soundService.play("remote", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
                 }
             }
-            if showStatus {
-                let message = sync.backupError.map {
-                    "\(loadedStatusText()) History backup could not be updated: \($0)"
-                } ?? loadedStatusText()
-                if sync.backupError != nil {
-                    setSteadyStatus(message)
-                }
-            } else if let backupError = sync.backupError {
-                setSteadyStatus("History saved, but the history backup could not be updated: \(backupError)")
-            }
-            applySyncOutcome(sync)
             return true
         } catch {
             guard generation == storageGeneration,
@@ -828,58 +735,6 @@ final class ClipmanAppModel: ObservableObject {
             }
             setSteadyStatus(error.localizedDescription)
             return false
-        }
-    }
-
-    /// Applies the sync-rules state a transfer reported and announces the
-    /// write-through outcome of `sync-rules-spec.md` section 6. Entries written
-    /// straight through never appear in the local view, so this announcement is
-    /// the only feedback the user gets.
-    private func applySyncOutcome(_ sync: MobileSyncResult) {
-        if let rules = sync.rules, rules != syncRules {
-            syncRules = rules
-        }
-        if !sync.writeThroughChannelNames.isEmpty {
-            let message = Localization.format("Added to {0} for your other devices.", sync.writeThroughChannelNames.joined(separator: ", "))
-            setTransientStatus(message)
-            announceStatus(message)
-        } else if !sync.pendingChannelNames.isEmpty {
-            let message = Localization.format("{0} could not be reached. Paxclip will retry after the next sync.", sync.pendingChannelNames.joined(separator: ", "))
-            setTransientStatus(message)
-            announceStatus(message)
-        }
-    }
-
-    /// Re-reads the sync-rules document for the settings screen, without
-    /// disturbing history sync.
-    func refreshSyncRules() async {
-        guard settings.storageMode.isSynchronized else {
-            syncRules = MobileSyncRulesSnapshot()
-            return
-        }
-        let snapshot = await historyRepository.syncRulesSnapshot(settings: settings)
-        guard snapshot != syncRules else { return }
-        syncRules = snapshot
-    }
-
-    /// Rewrites only this device's subscription in the rules document. `channels`
-    /// is nil for "every channel". Returns a message when the change could not be
-    /// saved, and nil on success.
-    func saveSyncSubscription(_ channels: [String]?) async -> String? {
-        let settingsSnapshot = settings
-        do {
-            let snapshot = try await historyRepository.updateDeviceSubscription(
-                settings: settingsSnapshot,
-                channels: channels
-            )
-            syncRules = snapshot
-            setTransientStatus(Localization.t("Sync channels updated for this device."))
-            announceStatus("Sync channels updated for this device.")
-            await refresh(showStatus: false)
-            return nil
-        } catch {
-            soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
-            return error.localizedDescription
         }
     }
 
@@ -955,8 +810,8 @@ final class ClipmanAppModel: ObservableObject {
             queueUpload(
                 successMessage: announceResult ? successMessage : nil,
                 progressMessage: payload.embeddedImage != nil
-                    ? "Adding image; server sync in progress."
-                    : "Adding clipboard text; server sync in progress."
+                    ? "Adding image; shared folder sync in progress."
+                    : "Adding clipboard text; shared folder sync in progress."
             )
         }
         return true
@@ -1035,37 +890,6 @@ final class ClipmanAppModel: ObservableObject {
                 setTransientStatus(Localization.format("Shared photo could not be read: {0}", error.localizedDescription))
                 soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
             }
-        }
-    }
-
-    func useWebsiteTitleAsName(entryID: String, url: URL) async {
-        guard let beforeFetch = database.Entries.first(where: { $0.Id == entryID }),
-              beforeFetch.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            setTransientStatus(Localization.t("This entry already has a name."))
-            soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
-            return
-        }
-        guard LinkExtractor.isExactWebsiteTitleTarget(beforeFetch, matching: url) else {
-            setTransientStatus(Localization.t("Website titles are available only when the entire entry is one website link."))
-            soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
-            return
-        }
-        setTransientStatus(Localization.t("Retrieving the website title."))
-        do {
-            let title = try await WebsiteTitleFetcher.fetchTitle(for: url)
-            guard var current = database.Entries.first(where: { $0.Id == entryID }),
-                  current.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  LinkExtractor.isExactWebsiteTitleTarget(current, matching: url) else {
-                setTransientStatus(Localization.t("The entry changed before the website title was applied."))
-                soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
-                return
-            }
-            current.Name = title
-            database = SyncConflictResolver.updateEntry(database: database, entry: current, machineName: machineName)
-            queueUpload(successMessage: "Website title saved as the entry name.")
-        } catch {
-            setTransientStatus(error.localizedDescription)
-            soundService.play("skip", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
         }
     }
 
@@ -1169,10 +993,7 @@ final class ClipmanAppModel: ObservableObject {
         let mutationGeneration = databaseMutationGeneration
         mutationSyncInProgress = true
         if settings.storageMode.isSynchronized {
-            let progress = settings.storageMode == .server
-                ? "Deleting entry; server sync in progress."
-                : "Deleting entry; shared folder sync in progress."
-            setSteadyStatus(progress)
+            setSteadyStatus("Deleting entry; shared folder sync in progress.")
         } else {
             setSteadyStatus("Deleting entry.")
         }
@@ -1222,7 +1043,7 @@ final class ClipmanAppModel: ObservableObject {
         soundService.play("copy", soundsEnabled: settings.soundsEnabled, hapticsEnabled: settings.hapticsEnabled)
         queueUpload(
             successMessage: "Quick Clip saved.",
-            progressMessage: "Quick Clip saved; server sync in progress."
+            progressMessage: "Quick Clip saved; shared folder sync in progress."
         )
     }
 
@@ -1310,16 +1131,13 @@ final class ClipmanAppModel: ObservableObject {
         .first?.label ?? requested
     }
 
-    private func queueUpload(successMessage: String?, progressMessage: String = "Saving change; server sync in progress.") {
+    private func queueUpload(successMessage: String?, progressMessage: String = "Saving change; shared folder sync in progress.") {
         uploadTask?.cancel()
         databaseMutationGeneration += 1
         let mutationGeneration = databaseMutationGeneration
         mutationSyncInProgress = true
         if successMessage != nil {
-            let synchronizedProgress = settings.storageMode == .server
-                ? progressMessage
-                : "Saving change; shared folder sync in progress."
-            setSteadyStatus(settings.storageMode.isSynchronized ? synchronizedProgress : "Saving change.")
+            setSteadyStatus(settings.storageMode.isSynchronized ? progressMessage : "Saving change.")
         }
         let snapshot = database
         let generation = storageGeneration
@@ -1354,10 +1172,9 @@ final class ClipmanAppModel: ObservableObject {
     ) async {
         do {
             if settingsSnapshot.storageMode == .local {
-                let localBackupError = try await historyRepository.saveLocal(
+                try await historyRepository.saveLocal(
                     snapshot,
-                    password: settingsSnapshot.historyPassword,
-                    backupSettings: settingsSnapshot
+                    password: settingsSnapshot.historyPassword
                 )
                 try Task.checkCancellation()
                 guard generation == storageGeneration,
@@ -1367,9 +1184,6 @@ final class ClipmanAppModel: ObservableObject {
                     setTransientStatus(successMessage)
                 }
                 setSteadyStatus("Ready. Using local history.", revealImmediately: false)
-                if let localBackupError {
-                    setSteadyStatus("Saved locally, but the history backup could not be updated: \(localBackupError)")
-                }
                 return
             }
             let sync = try await historyRepository.persistMutation(
@@ -1389,10 +1203,6 @@ final class ClipmanAppModel: ObservableObject {
             if !SyncConflictResolver.hasSameContent(sync.database, database) {
                 database = sync.database
             }
-            if let backupError = sync.backupError {
-                setSteadyStatus("History backup could not be updated: \(backupError)")
-            }
-            applySyncOutcome(sync)
         } catch is CancellationError {
             return
         } catch {
@@ -1418,10 +1228,9 @@ final class ClipmanAppModel: ObservableObject {
         var savedLocally = false
         do {
             if settingsSnapshot.storageMode == .local {
-                let localBackupError = try await historyRepository.saveLocal(
+                try await historyRepository.saveLocal(
                     deletion.optimisticDatabase,
-                    password: settingsSnapshot.historyPassword,
-                    backupSettings: settingsSnapshot
+                    password: settingsSnapshot.historyPassword
                 )
                 savedLocally = true
                 try Task.checkCancellation()
@@ -1430,9 +1239,6 @@ final class ClipmanAppModel: ObservableObject {
                 hasPendingLocalChanges = false
                 setTransientStatus(Localization.t("Entry deleted."))
                 setSteadyStatus("Ready. Using local history.", revealImmediately: false)
-                if let localBackupError {
-                    setSteadyStatus("Entry deleted, but the history backup could not be updated: \(localBackupError)")
-                }
                 return
             }
             let sync = try await historyRepository.persistMutation(
@@ -1452,10 +1258,6 @@ final class ClipmanAppModel: ObservableObject {
             if !SyncConflictResolver.hasSameContent(sync.database, database) {
                 database = sync.database
             }
-            if let backupError = sync.backupError {
-                setSteadyStatus("Entry deleted, but the history backup could not be updated: \(backupError)")
-            }
-            applySyncOutcome(sync)
         } catch is CancellationError {
             return
         } catch {
@@ -1466,10 +1268,7 @@ final class ClipmanAppModel: ObservableObject {
             }
             if savedLocally {
                 hasPendingLocalChanges = settingsSnapshot.storageMode.isSynchronized
-                let retry = settingsSnapshot.storageMode == .server
-                    ? "Entry deleted locally. Server sync will retry."
-                    : "Entry deleted locally. Shared folder sync will retry."
-                setTransientStatus(retry)
+                setTransientStatus(Localization.t("Entry deleted locally. Shared folder sync will retry."))
             } else {
                 hasPendingLocalChanges = false
                 var restored = false
@@ -1509,20 +1308,6 @@ final class ClipmanAppModel: ObservableObject {
         UIApplication.shared.endBackgroundTask(identifier)
     }
 
-    func mergeHistoryBackup(_ data: Data) async throws {
-        guard !settings.historyPassword.isEmpty else {
-            throw CloudHistoryBackupError.unencryptedBackup
-        }
-        let imported = try await DatabaseWorker.load(data: data, password: settings.historyPassword)
-        let merged = SyncConflictResolver.merge(target: database, source: imported)
-        guard !SyncConflictResolver.hasSameContent(merged, database) else {
-            status = Localization.t("History backup contained no newer changes.")
-            return
-        }
-        database = merged
-        queueUpload(successMessage: "History backup merged.")
-    }
-
     private func markUsed(_ entry: ClipEntry) -> ClipDatabase {
         var updated = entry
         updated.LastUsedUnixMs = TimeUtil.nowUnixMs()
@@ -1545,31 +1330,16 @@ final class ClipmanAppModel: ObservableObject {
         pureLinkEntryIDs = Set(items.map(\.entry.Id))
     }
 
-    private func loadedStatusText() -> String {
-        let total = database.Entries.count
-        let richText = settings.richTextEnabled ? database.Entries.filter { $0.RichText != nil }.count : 0
-        let remaining = settings.richTextEnabled ? database.Entries.filter { $0.RichText == nil } : database.Entries
-        let links = remaining.filter { pureLinkEntryIDs.contains($0.Id) }.count
-        let text = max(0, remaining.count - links)
-        var result = Localization.format("Loaded {0} clipboard entries: {1} text", total, text)
-        if settings.richTextEnabled {
-            result += Localization.format(", {0} rich text", richText)
-        }
-        return result + Localization.format(", {0} links.", links)
-    }
-
     private func syncReadyStatus(for mode: MobileStorageMode) -> String {
         switch mode {
         case .local:
             Localization.t("Ready. Using local history.")
-        case .server:
-            Localization.t("Ready. Server sync connected.")
         case .sharedFolder:
             Localization.t("Ready. Shared folder sync connected.")
         }
     }
 
     private func syncPendingName(for mode: MobileStorageMode) -> String {
-        Localization.t(mode == .server ? "server" : "shared folder")
+        Localization.t("shared folder")
     }
 }

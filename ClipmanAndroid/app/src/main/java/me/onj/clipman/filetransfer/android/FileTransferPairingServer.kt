@@ -11,8 +11,7 @@ import javax.security.auth.x500.X500Principal
 data class FileTransferLocalIdentity(
     val deviceId: String,
     val deviceName: String,
-    val certificatePin: String,
-    val relayPublicKeyB64: String
+    val certificatePin: String
 )
 
 data class FileTransferPairRequest(
@@ -155,8 +154,7 @@ class FileTransferPairingServer(
                         "state" to "prompting",
                         "device_id" to identity.deviceId,
                         "device_name" to identity.deviceName,
-                        "eph" to localEph.publicKeyBase64(),
-                        "relay_pub" to identity.relayPublicKeyB64
+                        "eph" to localEph.publicKeyBase64()
                     )
                 )
             )
@@ -268,15 +266,11 @@ class FileTransferPairingServer(
                 )
             )
 
-            val peerRelayPub = FileTransferJson.getString(hello, "relay_pub")
-            val validRelayPub = FileTransferEcKey.fromPublicBase64(peerRelayPub)?.publicKeyBase64().orEmpty()
             val device = trustStore.upsert(
                 FileTransferTrustStore.Device(
                     deviceId = expectedDeviceId,
                     name = peerName,
                     certificatePin = peerPin,
-                    publicKeyB64 = validRelayPub,
-                    receiveAllowed = true,
                     pairedUnixMs = FileTransferProtocol.nowUnixMs(),
                     address = peerAddress,
                     port = if (listenPort > 0) listenPort else 0

@@ -183,4 +183,12 @@ final class UpdateServiceTests: XCTestCase {
         try binary.write(to: executables.appendingPathComponent("Paxclip"))
         return app
     }
+
+    func testUpdateRepositoryAndDefaultFrequency() {
+        XCTAssertEqual(ClipmanSettings.normalizeStorageMode("Server"), "File")
+        XCTAssertEqual(ClipmanSettings.normalizeStorageMode("File"), "File")
+        let defaults = ClipmanSettings.defaults(applicationSupport: URL(fileURLWithPath: NSTemporaryDirectory()))
+        XCTAssertEqual(defaults.storageMode, "File")
+        XCTAssertEqual(defaults.updateCheckFrequency, "Never")
+    }
 }

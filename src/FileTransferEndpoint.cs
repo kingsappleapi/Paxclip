@@ -288,7 +288,12 @@ namespace Clipman
                 client.ReceiveTimeout = FileTransferSession.DefaultTimeoutMilliseconds;
                 client.SendTimeout = FileTransferSession.DefaultTimeoutMilliseconds;
                 var remote = client.Client.RemoteEndPoint as IPEndPoint;
-                if (remote != null) peerAddress = remote.Address.ToString();
+                if (remote == null || !LocalNetworkPolicy.IsAllowedAddress(remote.Address))
+                {
+                    client.Close();
+                    return;
+                }
+                peerAddress = remote.Address.ToString();
 
                 if (Interlocked.Increment(ref activeSessions) > MaximumInboundSessions)
                 {
@@ -441,11 +446,6 @@ namespace Clipman
         /// one this device announced earlier. Both require a paired device, and neither moves bytes
         /// the user did not ask for.
         /// </summary>
-        private static string PeerPublicKeyOf(X509Certificate2 peerCertificate)
-        {
-            return peerCertificate == null ? string.Empty : FileTransferIdentity.PublicKeyOf(peerCertificate);
-        }
-
         private void HandleV3(SslStream ssl, FileTransferHello hello, string peerPin, string peerAddress)
         {
             var paired = trust.FindByPin(peerPin);
@@ -749,11 +749,7 @@ namespace Clipman
                 return;
             }
 
-            var peerKey = string.IsNullOrEmpty(result.PeerPublicKeyB64)
-                ? PeerPublicKeyOf(peerCertificate)
-                : result.PeerPublicKeyB64;
-            trust.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, peerAddress, result.PeerPort,
-                peerKey);
+            trust.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, peerAddress, result.PeerPort);
             lock (sync)
             {
                 pairingCode = string.Empty;
@@ -822,11 +818,7 @@ namespace Clipman
                     return;
                 }
 
-                var peerKey = string.IsNullOrEmpty(result.PeerPublicKeyB64)
-                    ? PeerPublicKeyOf(peerCertificate)
-                    : result.PeerPublicKeyB64;
-                trust.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, peerAddress, result.PeerPort,
-                    peerKey);
+                trust.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, peerAddress, result.PeerPort);
                 var handler = Paired;
                 if (handler != null)
                 {

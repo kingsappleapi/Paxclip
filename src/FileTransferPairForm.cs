@@ -309,6 +309,14 @@ namespace Clipman
                 addressBox.Focus();
                 return;
             }
+            System.Net.IPAddress resolved;
+            string policyError;
+            if (!LocalNetworkPolicy.TryResolveAllowedHost(address, out resolved, out policyError))
+            {
+                statusLabel.Text = Localization.T(policyError);
+                addressBox.Focus();
+                return;
+            }
             if (IsLocalEndpoint(address, port))
             {
                 statusLabel.Text = Localization.T("That address and port belong to this device. Open Paxclip on the other device and choose this device from its list.");

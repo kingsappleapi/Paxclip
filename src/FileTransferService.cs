@@ -149,8 +149,6 @@ namespace Clipman
         private FileTransferPendingPartsStore pendingParts;
         private FileTransferClipStore outbox;
         private FileTransferClipStore inbox;
-        private Thread relayWorker;
-        private volatile bool relayStopping;
         private FileTransferEndpoint endpoint;
         private FileTransferDiscovery discovery;
         private readonly FileTransferClipboardGuard clipboardGuard = new FileTransferClipboardGuard();
@@ -805,19 +803,6 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
                 result.Message = "The stored description of that clip could not be read.";
                 return result;
             }
-            // A relayed clip is fetched from Paxclip Server, not from the sending machine, so the
-            // download goes through the relay path whenever the ledger says that is where it came from.
-            if (string.Equals(record.Transport, FileTransferClipRecord.TransportRelay, StringComparison.Ordinal))
-            {
-                var relayed = DownloadViaRelay(clipId);
-                result.Succeeded = relayed.Succeeded;
-                result.Reason = relayed.Reason;
-                result.Message = relayed.Message;
-                result.TaskFolder = cache == null ? string.Empty : cache.TaskFolder(clipId);
-                if (relayed.Succeeded) result.CachedPaths.AddRange(relayed.Files);
-                if (relayed.Succeeded && publish) PublishPathsForRecord(store.Find(clipId));
-                return result;
-            }
             var localIdentity = identity;
             if (localIdentity == null)
             {
@@ -1104,11 +1089,20 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
                 };
                 return missing;
             }
-            var result = FileTransferPairingSession.Initiate(localIdentity, address, port, code, log);
+            System.Net.IPAddress resolvedAddress;
+            string policyError;
+            if (!LocalNetworkPolicy.TryResolveAllowedHost(address, out resolvedAddress, out policyError))
+            {
+                return new FileTransferPairingResult
+                {
+                    Reason = "local_network_required",
+                    Message = policyError
+                };
+            }
+            var result = FileTransferPairingSession.Initiate(localIdentity, resolvedAddress.ToString(), port, code, log);
             if (result.Succeeded && trust != null)
             {
-                trust.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, address, port,
-                    result.PeerPublicKeyB64);
+                trust.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, resolvedAddress.ToString(), port);
                 OnChanged();
             }
             return result;
@@ -1132,6 +1126,17 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
                 return missing;
             }
 
+            System.Net.IPAddress resolvedAddress;
+            string policyError;
+            if (!LocalNetworkPolicy.TryResolveAllowedHost(address, out resolvedAddress, out policyError))
+            {
+                return new FileTransferPairingResult
+                {
+                    Reason = "local_network_required",
+                    Message = policyError
+                };
+            }
+
             var store = trust;
             var expectedPin = string.Empty;
             if (store != null && !string.IsNullOrEmpty(expectedDeviceId))
@@ -1140,12 +1145,12 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
                 if (known != null) expectedPin = known.CertificatePin;
             }
 
-            var result = FileTransferPairingSession.Request(localIdentity, address, port, expectedDeviceId,
+            var result = FileTransferPairingSession.Request(localIdentity, resolvedAddress.ToString(), port, expectedDeviceId,
                 expectedPin, ListenPort, status, log);
             if (result.Succeeded && store != null)
             {
-                store.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, address,
-                    result.PeerPort > 0 ? result.PeerPort : port, result.PeerPublicKeyB64);
+                store.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, resolvedAddress.ToString(),
+                    result.PeerPort > 0 ? result.PeerPort : port);
                 OnChanged();
             }
             return result;
@@ -1278,53 +1283,10 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
 
         private void EnsureWorkerLocked()
         {
-            EnsureRelayWorkerLocked();
             if (worker != null) return;
             stopping = false;
             worker = new Thread(WorkerLoop) { IsBackground = true, Name = "Paxclip file transfer sender" };
             worker.Start();
-        }
-
-        /// <summary>
-        /// Keeps one long poll open on the relay so a clip announced while this machine was idle is
-        /// noticed within seconds. The thread only exists while the relay is switched on.
-        /// </summary>
-        private void EnsureRelayWorkerLocked()
-        {
-            if (relayWorker != null || !settings.FileTransferRelayEnabled) return;
-            if (RelayClient() == null) return;
-            relayStopping = false;
-            relayWorker = new Thread(RelayLoop) { IsBackground = true, Name = "Paxclip relay poll" };
-            relayWorker.Start();
-        }
-
-        private void StopRelayWorkerLocked()
-        {
-            relayStopping = true;
-            relayWorker = null;
-        }
-
-        private void RelayLoop()
-        {
-            while (!relayStopping && settings.FileTransferRelayEnabled)
-            {
-                try
-                {
-                    List<string> messages;
-                    PollRelay(FileTransferRelayClient.EventsWaitMaximumSeconds, out messages);
-                    if (messages.Count > 0) OnChanged();
-                }
-                catch (Exception ex)
-                {
-                    if (!(ex is IOException || ex is InvalidOperationException || ex is UnauthorizedAccessException ||
-                          ex is System.Security.SecurityException))
-                    {
-                        throw;
-                    }
-                    if (log != null) log("Paxclip relay poll stopped: " + ex.Message, ex);
-                    Thread.Sleep(5000);
-                }
-            }
         }
 
         private void StopLocked()
@@ -1336,7 +1298,6 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
                 try { endpoint.Dispose(); } catch { }
                 endpoint = null;
             }
-            StopRelayWorkerLocked();
             Monitor.PulseAll(sync);
             worker = null;
             runningSends = 0;

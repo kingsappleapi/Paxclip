@@ -17,6 +17,21 @@ func defaultConfigDir() (string, error) {
 	}
 	return filepath.Join(home, ".clipvault"), nil
 }
+
+func defaultDataDir() (string, error) {
+	if value := os.Getenv("XDG_DATA_HOME"); value != "" {
+		abs, err := filepath.Abs(value)
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(abs, "paxclip"), nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".local", "share", "paxclip"), nil
+}
 func hardenDirectory(path string) error {
 	if err := validateOwner(path, true); err != nil {
 		return err

@@ -5,10 +5,12 @@
 > 接收方只需读本文件 + 文中点名的仓库文档，即可接手，不需要翻聊天记录。
 
 - 仓库根：`E:/workspace/ideaProject/clipman/Clipman`（Windows 开发机，Git Bash + PowerShell）
-- 交接版本：Windows 3.1.17、Android 3.1.6（versionCode 34）
-- 交接时测试基线：Windows 回归 **215 项通过 / 0 失败**；Paxclip Server **85 项通过**（含中转 26 项）；
-  Android file-transfer 内核 **19 项通过**；Android `:app:testDebugUnitTest` **178 项通过**；
+- 交接版本：Windows 3.1.17、Android 3.1.7（versionCode 35）
+- 交接时测试基线：Windows 回归 **219 项通过 / 0 失败**；Paxclip Server **85 项通过**（含中转 26 项）；
+  Android file-transfer 内核 **46 项通过**；Android `:app:testDebugUnitTest` **244 项通过**；
+  跨进程互通（C# ↔ Kotlin，`tests/Run-CrossPlatformInteropTests.ps1`）**10 项通过**；
   `tools/check-localization.py --strict` **0 缺失**
+- 已完成里程碑：M1.0、M1.1、**M1.2-b**（手机侧配对 + TLS 监听 + 收发）、**M1.2-c**（手机 → 桌面发送 + 手机作 `pull` 服务端）、M1.2-e（Android 中文本地化）、M1.3（Server 中转）
 
 ---
 
@@ -213,7 +215,7 @@ US = U+001F，行间 U+000A，摘要 = SHA-256 小写十六进制
 
 ---
 
-## 5. 下一步任务：M1.2-b「手机侧配对 + TLS 监听 + 接收推送」
+## 5. M1.2-b「手机侧配对 + TLS 监听 + 接收推送」（已完成，不要重做）
 
 ### 5.1 为什么必须先做这个
 现在手机能打开界面、能发现电脑，但**什么都收不到**。做完这一块，才第一次实现端到端：
@@ -275,12 +277,12 @@ US = U+001F，行间 U+000A，摘要 = SHA-256 小写十六进制
   由手机在 `cap=` 中声明；不要靠「版本号猜能力」。
 - 改这个要同步：`FileTransferProtocol.CapabilitiesV3()`、`gen-v3-vectors.ps1` 若涉及、`01-protocol.md` §1.1、Windows 测试
 
-### 5.3 明确不做（本轮范围外）
-- 手机 → 桌面的发送（手机剪贴板/分享入口做发送方）
-- 手机作为 `pull` 服务端（手机暂时不当发送方）
-- Relay 路径的手机侧接入
-- Cut 语义、文件夹跨端
-- 微信真机矩阵（需要真机，见 §7）
+### 5.3 当时明确不做（M1.2-b 范围外；M1.2-c 已补上前两条）
+- 手机 → 桌面的发送（手机剪贴板/分享入口做发送方）→ **M1.2-c 已完成**
+- 手机作为 `pull` 服务端（手机暂时不当发送方）→ **M1.2-c 已完成**
+- Relay 路径的手机侧接入 → 仍未做
+- Cut 语义、文件夹跨端 → 仍未做
+- 微信真机矩阵（需要真机，见 §7）→ 仍未做
 
 ### 5.4 验收标准（Definition of Done）
 
@@ -300,14 +302,35 @@ US = U+001F，行间 U+000A，摘要 = SHA-256 小写十六进制
 
 ## 6. 之后的路线图（按依赖顺序，供规划用）
 
-| 里程碑 | 内容 | 前置 |
-| --- | --- | --- |
-| **M1.2-c** | 手机 → 桌面发送：手机侧选文件/图片 → 公告或推送到桌面；手机成为 `pull` 服务端 | M1.2-b |
+| 里程碑 | 内容 | 前置 | 状态 |
+| --- | --- | --- | --- |
+| **M1.2-c** | 手机 → 桌面发送：手机侧多选 → 按大小策略推送或公告；手机成为 `pull` 服务端 | M1.2-b | **已完成**（见 §5.5） |
 | **M1.2-d** | 微信 / 厂商 ROM 真机矩阵：按 `14-android-device-matrix.md` 逐格实测并裁决口径 | M1.2-b |
 | **M1.2-e** | Android 界面接入语言包（`05-localization.md` 记录了做法与约束） | 无 |
 | **M1.4** | iOS：受系统限制，只做「收件箱 + 保存到 Files + 分享扩展」；`UIPasteboard` 无文件语义，**不要假装能复制文件** | v3 契约（已有） |
 | **M2** | macOS / Linux 接入 v3（公告 + 拉取）：两者 v1/v2 已完成，缺 v3；Linux GTK 侧 v2 直传对话框尚未接线 | v3 契约 |
 | **M3** | Cut 语义（需可靠确认与回滚设计）、文件夹跨端一致性、功耗与性能收敛 | M1.2/M2 完成 |
+
+### 5.5 M1.2-c 已完成的部分（不要重做）
+
+手机现在是发送端，并且是 `pull` 服务端。新增模块（均在 `ClipmanAndroid/app/src/main/java/me/onj/clipman/filetransfer/`）：
+
+| 文件 | 职责 |
+| --- | --- |
+| `FileTransferOutboxStore.kt` | 公告台账：`clip_id` → meta + 逐条源路径 + 状态（`WAITING_DOWNLOAD`/`TRANSFERRING`/`SERVED`/`FAILED`/`EXPIRED`/`CLEANED`），到期与暂存回收（`sweep`） |
+| `FileTransferClipAnnouncer.kt` | 由文件构建 `FILE_CLIP_META`（小文件才计算摘要）并投递帧 26，等帧 27 |
+| `FileTransferPullServer.kt` | `pull` 服务端：按请求段读源文件、每块 SHA-256、`ENTRY_COMPLETE` 复核整文件摘要、原因码与 `src/FileTransferPullServer.cs` 逐字一致 |
+| `android/FileTransferStaging.kt` | SAF 多选 → 拷入 `files/file-transfer/outbox/<clip_id>/` |
+| `android/FileTransferOutbox.kt` | 进程内唯一台账实例 |
+| `android/FileTransferSender.kt` | 暂存 → 策略判定 → 推送或公告 → 失败回收 |
+
+已验证的取舍（改动前先读 `04-test-report.md` §M1.2-c）：
+
+- 暂存而非直读 `content://`：`pull` 可能几分钟后才发生，SAF 授权可能已失效。
+- `pull` 的门槛是**配对**，不是接收开关（与 Windows `FileTransferEndpoint.HandleV3` 一致）。
+- 早期拒绝同时发 `ERROR` 与 `TASK_STATE_UPDATE`（`clip_unknown`/`clip_expired`/`clip_unreadable`/`mode_not_supported`），否则对端只能看到 `sender_disconnected`。
+- 多文件走一个 `file-transfer/1` 清单（`FileTransferPushSender.sendFiles`），桌面收到一个条目而不是多条。
+- 仍未做：手机侧 Relay、App 内阈值/过滤设置项、`pull` 严格授权名单、真机发送侧回归（多选、>20 MB 公告 + 桌面拉取）。
 
 已记录但未做的事项（不要当作已完成）：
 - Windows↔Windows 两台真机的局域网传输、防火墙、Wi-Fi 切换

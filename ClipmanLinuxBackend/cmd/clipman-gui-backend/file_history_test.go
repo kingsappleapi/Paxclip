@@ -10,7 +10,6 @@ import (
 	"github.com/OnjLouis/Clipman/ClipmanLinuxBackend/internal/clipdb"
 	"github.com/OnjLouis/Clipman/ClipmanLinuxBackend/internal/config"
 	"github.com/OnjLouis/Clipman/ClipmanLinuxBackend/internal/model"
-	"github.com/OnjLouis/Clipman/ClipmanLinuxBackend/internal/syncengine"
 )
 
 func TestFileHistoryRekeysWhenHistoryPasswordChanges(t *testing.T) {
@@ -28,9 +27,8 @@ func TestFileHistoryRekeysWhenHistoryPasswordChanges(t *testing.T) {
 
 	s := &session{
 		configPath: filepath.Join(directory, "settings.json"),
-		cfg:        config.Config{Machine: "Fedora"},
+		cfg:        config.Config{Machine: "Fedora", Limits: config.Default().Limits},
 		password:   "new password",
-		engine:     &syncengine.Engine{Limits: clipdb.DefaultLimits()},
 	}
 	if err := s.loadFileHistory("previous password"); err != nil {
 		t.Fatal(err)

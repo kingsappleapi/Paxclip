@@ -26,4 +26,12 @@ class AndroidUpdateServiceTest {
         assertEquals(null, AndroidUpdateService.clientVersionFromTag("cli-v2.5.1"))
         assertEquals(null, AndroidUpdateService.clientVersionFromTag("2.5.1-beta"))
     }
+
+    @Test
+    fun releasesApiPointsToPaxclipRepository() {
+        assertEquals(
+            "https://api.github.com/repos/kingscodesforyou/Paxclip/releases?per_page=30",
+            AndroidUpdateService.RELEASES_API
+        )
+    }
 }

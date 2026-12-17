@@ -3,12 +3,12 @@
 输出得到相同结论；本脚本是这些数字的唯一来源，向量文件不允许手改。
 
 用法：powershell -File gen-v3-vectors.ps1
-输出：v3-meta-cases.json、filter-cases.json、relay-envelope-cases.json（与本脚本同目录）
+输出：v3-meta-cases.json、filter-cases.json、pair-proof-cases.json（与本脚本同目录）
 
 冻结内容见 docs/file-transfer/12-file-transfer-3-contract-freeze.md：
 * FILE_CLIP_META（帧 26）字段、meta-digest 行格式与拒绝原因；
 * 传输前敏感过滤的判定顺序与原因码；
-* Relay Envelope 密码组合：ECDH P-256 → SHA-256(Z) → HKDF-SHA256 → AES-256-CBC + HMAC-SHA256。
+* 配对证明（pair-proof-cases.json）：ECDH P-256 + HKDF/SHA-256 配对密钥。
 #>
 
 $ErrorActionPreference = 'Stop'
@@ -39,49 +39,6 @@ function Get-HexBytes([string]$hex) {
         $bytes[$i] = [Convert]::ToByte($hex.Substring($i * 2, 2), 16)
     }
     return $bytes
-}
-
-function Get-Base64Url([byte[]]$data) {
-    return ([Convert]::ToBase64String($data)).TrimEnd('=').Replace('+', '-').Replace('/', '_')
-}
-
-function Get-HkdfSha256([byte[]]$ikm, [string]$salt, [string]$info, [int]$length) {
-    $saltBytes = [System.Text.Encoding]::UTF8.GetBytes($salt)
-    $infoBytes = [System.Text.Encoding]::UTF8.GetBytes($info)
-    $extract = [System.Security.Cryptography.HMACSHA256]::new([byte[]]$saltBytes)
-    try { $prk = $extract.ComputeHash([byte[]]$ikm) } finally { $extract.Dispose() }
-    $okm = New-Object System.Collections.Generic.List[byte]
-    $block = New-Object byte[] 0
-    $counter = 1
-    while ($okm.Count -lt $length) {
-        $input = New-Object byte[] ($block.Length + $infoBytes.Length + 1)
-        [Array]::Copy($block, 0, $input, 0, $block.Length)
-        [Array]::Copy($infoBytes, 0, $input, $block.Length, $infoBytes.Length)
-        $input[$input.Length - 1] = [byte]$counter
-        $expand = [System.Security.Cryptography.HMACSHA256]::new([byte[]]$prk)
-        try { $block = $expand.ComputeHash($input) } finally { $expand.Dispose() }
-        foreach ($b in $block) { $okm.Add($b) }
-        $counter++
-    }
-    return $okm.GetRange(0, $length).ToArray()
-}
-
-function Get-AesCbc([byte[]]$key, [byte[]]$iv, [byte[]]$data, [bool]$encrypt, [string]$padding) {
-    $aes = [System.Security.Cryptography.AesCryptoServiceProvider]::new()
-    try {
-        $aes.Key = $key
-        $aes.IV = $iv
-        $aes.Mode = [System.Security.Cryptography.CipherMode]::CBC
-        if ($padding -eq 'none') {
-            $aes.Padding = [System.Security.Cryptography.PaddingMode]::None
-        } else {
-            $aes.Padding = [System.Security.Cryptography.PaddingMode]::PKCS7
-        }
-        $transform = if ($encrypt) { $aes.CreateEncryptor() } else { $aes.CreateDecryptor() }
-        try { return $transform.TransformFinalBlock($data, 0, $data.Length) } finally { $transform.Dispose() }
-    } finally {
-        $aes.Dispose()
-    }
 }
 
 function New-PrivateParams([string]$x, [string]$y, [string]$d) {
@@ -117,103 +74,16 @@ $keys = [ordered]@{
         y = '50185e895372df6221ea3a137557e473fddb6755f05bd507c3c533fce9c91285'
         d = '2222222222222222222222222222222222222222222222222222222222222222'
     }
-    third = [ordered]@{
-        x = '51a7580833898ea1b183cbd7350a4099078c6ef1c1e18e970cd7683035f25e7d'
-        y = '0110522712b0b5a7cff081685486984a94e6831edac46e7360fa9d834a7a81a1'
-        d = '3333333333333333333333333333333333333333333333333333333333333333'
-    }
 }
-
-$cekHex = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f'
-$ivHex = 'a0a1a2a3a4a5a6a7a8a9aaabacadaeaf'
-$plainText = '{"clip_id":"0123456789abcdef0123456789abcdef","source_device_id":"did:clipman:cert:0123456789abcdef0123456789abcdef"}'
 
 $recipientKey = $keys.recipient
 $ephemeralKey = $keys.ephemeral
-$thirdKey = $keys.third
 
 $recipientPrivate = New-PrivateParams $recipientKey.x $recipientKey.y $recipientKey.d
 $ephemeralPrivate = New-PrivateParams $ephemeralKey.x $ephemeralKey.y $ephemeralKey.d
 $recipientPublic = New-PublicParams $recipientKey.x $recipientKey.y
 $ephemeralPublic = New-PublicParams $ephemeralKey.x $ephemeralKey.y
-
-$sender = [System.Security.Cryptography.ECDiffieHellman]::Create($ephemeralPrivate)
-$receiver = [System.Security.Cryptography.ECDiffieHellman]::Create($recipientPublic)
 $hashAlgorithm = [System.Security.Cryptography.HashAlgorithmName]::SHA256
-try {
-    $sharedA = $sender.DeriveKeyFromHash($receiver.PublicKey, $hashAlgorithm)
-} finally {
-    $sender.Dispose(); $receiver.Dispose()
-}
-$receiverSide = [System.Security.Cryptography.ECDiffieHellman]::Create($recipientPrivate)
-$senderPublic = [System.Security.Cryptography.ECDiffieHellman]::Create($ephemeralPublic)
-try {
-    $sharedB = $receiverSide.DeriveKeyFromHash($senderPublic.PublicKey, $hashAlgorithm)
-} finally {
-    $receiverSide.Dispose(); $senderPublic.Dispose()
-}
-if ((Get-Sha256Hex $sharedA) -ne (Get-Sha256Hex $sharedB)) {
-    throw 'ECDH agreement disagreed between the two sides.'
-}
-
-$cek = Get-HexBytes $cekHex
-$iv = Get-HexBytes $ivHex
-$kek = Get-HkdfSha256 $sharedA 'paxclip-relay-v1' 'paxclip-relay-kek-v1' 32
-$wrapped = Get-AesCbc $kek (New-Object byte[] 16) $cek $true 'none'
-$metaKey = Get-HkdfSha256 $cek 'paxclip-relay-v1' 'paxclip-relay-meta-enc-v1' 32
-$metaMacKey = Get-HkdfSha256 $cek 'paxclip-relay-v1' 'paxclip-relay-meta-mac-v1' 32
-$plainBytes = [System.Text.Encoding]::UTF8.GetBytes($plainText)
-$cipher = Get-AesCbc $metaKey $iv $plainBytes $true 'pkcs7'
-$macInput = New-Object byte[] ($iv.Length + $cipher.Length)
-[Array]::Copy($iv, 0, $macInput, 0, $iv.Length)
-[Array]::Copy($cipher, 0, $macInput, $iv.Length, $cipher.Length)
-$mac = [System.Security.Cryptography.HMACSHA256]::new([byte[]]$metaMacKey)
-try { $tag = $mac.ComputeHash($macInput) } finally { $mac.Dispose() }
-
-# 由对方私钥解封，确认包裹可逆。
-$unwrapped = Get-AesCbc $kek (New-Object byte[] 16) $wrapped $false 'none'
-if ((Get-Sha256Hex $unwrapped) -ne (Get-Sha256Hex $cek)) { throw 'The wrapped content key did not unwrap.' }
-$decrypted = Get-AesCbc $metaKey $iv $cipher $false 'pkcs7'
-if ([System.Text.Encoding]::UTF8.GetString($decrypted) -ne $plainText) { throw 'The sealed metadata did not open.' }
-
-$envelopeDoc = [ordered]@{
-    protocol   = 'file-transfer/3'
-    scope      = 'Relay Envelope key wrapping and metadata sealing (ADR-0005)'
-    profile    = 'ECDH P-256 -> SHA-256(Z) -> HKDF-SHA256 -> AES-256-CBC + HMAC-SHA256 (encrypt then MAC)'
-    transcript = 'The wrapped key uses HKDF(kek) and AES-256-CBC with a zero IV over the two-block CEK; the metadata tag covers IV || ciphertext.'
-    salt       = 'paxclip-relay-v1'
-    info       = [ordered]@{
-        kek      = 'paxclip-relay-kek-v1'
-        meta_key = 'paxclip-relay-meta-enc-v1'
-        meta_mac = 'paxclip-relay-meta-mac-v1'
-        chunk_key = 'paxclip-relay-chunk-enc-v1'
-        chunk_mac = 'paxclip-relay-chunk-mac-v1'
-    }
-    shared_secret_note = 'shared_secret is SHA-256 of the raw ECDH x-coordinate (SHA-256(Z)), not a second hash of it. The pinned value was also verified with an independent P-256 implementation.'
-    keys       = $keys
-    cases      = @(
-        [ordered]@{
-            name                 = 'wrap-and-seal'
-            recipient            = 'recipient'
-            ephemeral            = 'ephemeral'
-            cek_hex              = $cekHex
-            iv_hex               = $ivHex
-            plaintext_utf8       = $plainText
-            shared_secret_hex    = ((([byte[]]$sharedA) | ForEach-Object { $_.ToString('x2') }) -join '')
-            ephemeral_public     = (Get-Base64Url ([byte[]](@(0x04) + (Get-HexBytes $ephemeralKey.x) + (Get-HexBytes $ephemeralKey.y))))
-            wrapped_cek_hex      = (Get-Sha256Hex (Get-AesCbc $kek (New-Object byte[] 16) $cek $true 'none')) # 占位，下一行覆盖
-            ciphertext_hex       = (($cipher | ForEach-Object { $_.ToString('x2') }) -join '')
-            tag_hex              = (($tag | ForEach-Object { $_.ToString('x2') }) -join '')
-        }
-    )
-}
-# 包裹后的 CEK 是 32 字节密文本身，不是摘要。
-$envelopeDoc.cases[0].wrapped_cek_hex = (($wrapped | ForEach-Object { $_.ToString('x2') }) -join '')
-$envelopeDoc.cases[0].declined_device = [ordered]@{
-    name  = 'third'
-    note  = 'A revoked or not-yet-authorized device holds this key pair; it must not appear in the recipient list of a new envelope.'
-    public_point = (Get-Base64Url ([byte[]](@(0x04) + (Get-HexBytes $thirdKey.x) + (Get-HexBytes $thirdKey.y))))
-}
 
 # ---- 过滤规则向量 -------------------------------------------------------------
 
@@ -407,85 +277,6 @@ $metaDoc = [ordered]@{
 }
 
 
-# ---------------------------------------------------------------------------------------------
-# 分块密封向量（relay-chunk-cases.json）
-#
-# 每个分块：AES-256-CBC(PKCS7) 用分块 IV 加密，HMAC-SHA256 覆盖 AAD || IV || 密文，
-# AAD 固定为 "paxclip-relay-chunk-v1|<transfer_id>|<entry_index>|<chunk_index>"（UTF-8）。
-# 密钥由 CEK 经 HKDF 派生：paxclip-relay-chunk-enc-v1 / paxclip-relay-chunk-mac-v1。
-# ---------------------------------------------------------------------------------------------
-function Get-ChunkKey([byte[]]$cekBytes, [string]$info) {
-    return (Get-HkdfSha256 $cekBytes 'paxclip-relay-v1' $info 32)
-}
-
-function Get-ChunkTagHex([byte[]]$macKey, [string]$aad, [byte[]]$iv, [byte[]]$ciphertext) {
-    $aadBytes = [Text.Encoding]::UTF8.GetBytes($aad)
-    $input = New-Object 'byte[]' ($aadBytes.Length + $iv.Length + $ciphertext.Length)
-    [Array]::Copy($aadBytes, 0, $input, 0, $aadBytes.Length)
-    [Array]::Copy($iv, 0, $input, $aadBytes.Length, $iv.Length)
-    [Array]::Copy($ciphertext, 0, $input, $aadBytes.Length + $iv.Length, $ciphertext.Length)
-    $hmac = New-Object System.Security.Cryptography.HMACSHA256
-    $hmac.Key = $macKey
-    try { return (($hmac.ComputeHash($input) | ForEach-Object { $_.ToString('x2') }) -join '') }
-    finally { $hmac.Dispose() }
-}
-
-$chunkTransferId = '0123456789abcdef0123456789abcdef'
-$chunkCek = [byte[]](0..31)
-$chunkCases = New-Object System.Collections.ArrayList
-$chunkInputs = @(
-    [ordered]@{ name = 'seal-single-chunk'; entry = 0; index = 0; plaintext = 'paxclip relay chunk' },
-    [ordered]@{ name = 'seal-empty-chunk'; entry = 0; index = 1; plaintext = '' },
-    [ordered]@{ name = 'seal-second-entry'; entry = 2; index = 5; plaintext = 'a different slot never reuses another tag' }
-)
-
-$chunkEncKey = Get-ChunkKey $chunkCek 'paxclip-relay-chunk-enc-v1'
-$chunkMacKey = Get-ChunkKey $chunkCek 'paxclip-relay-chunk-mac-v1'
-
-foreach ($input in $chunkInputs) {
-    $aad = 'paxclip-relay-chunk-v1|' + $chunkTransferId + '|' + $input.entry + '|' + $input.index
-    $iv = New-Object 'byte[]' 16
-    for ($i = 0; $i -lt 16; $i++) { $iv[$i] = [byte](0xA0 + $i) }
-    $plain = [Text.Encoding]::UTF8.GetBytes([string]$input.plaintext)
-    $aes = [System.Security.Cryptography.Aes]::Create()
-    $aes.Mode = 'CBC'
-    $aes.Padding = 'PKCS7'
-    $aes.Key = $chunkEncKey
-    $aes.IV = $iv
-    try { $ciphertext = $aes.CreateEncryptor().TransformFinalBlock($plain, 0, $plain.Length) }
-    finally { $aes.Dispose() }
-    $tagHex = Get-ChunkTagHex $chunkMacKey $aad $iv $ciphertext
-    $sealed = New-Object 'byte[]' ($iv.Length + $ciphertext.Length + 32)
-    [Array]::Copy($iv, 0, $sealed, 0, 16)
-    [Array]::Copy($ciphertext, 0, $sealed, 16, $ciphertext.Length)
-    [Array]::Copy((Get-HexBytes $tagHex), 0, $sealed, 16 + $ciphertext.Length, 32)
-    [void]$chunkCases.Add([ordered]@{
-        name          = $input.name
-        transfer_id   = $chunkTransferId
-        entry_index   = $input.entry
-        chunk_index   = $input.index
-        cek_hex       = (($chunkCek | ForEach-Object { $_.ToString('x2') }) -join '')
-        iv_hex        = (($iv | ForEach-Object { $_.ToString('x2') }) -join '')
-        aad           = $aad
-        plaintext_utf8 = [string]$input.plaintext
-        ciphertext_hex = (($ciphertext | ForEach-Object { $_.ToString('x2') }) -join '')
-        tag_hex        = $tagHex
-        sealed_hex     = (($sealed | ForEach-Object { $_.ToString('x2') }) -join '')
-    })
-}
-
-$chunkDoc = [ordered]@{
-    protocol = 'file-transfer/3 relay chunks'
-    profile  = [ordered]@{
-        cipher    = 'AES-256-CBC with PKCS7 padding, per-chunk IV'
-        mac       = 'HMAC-SHA256 over UTF-8(AAD) || IV || ciphertext'
-        aad       = 'paxclip-relay-chunk-v1|<transfer_id>|<entry_index>|<chunk_index>'
-        keys      = 'HKDF-SHA256(CEK, salt=paxclip-relay-v1, info=paxclip-relay-chunk-enc-v1|paxclip-relay-chunk-mac-v1)'
-        sealed    = 'iv (16 bytes) || ciphertext || tag (32 bytes); the relay stores this blob as-is'
-    }
-    cases    = $chunkCases
-}
-
 $outDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 
 # ---------------------------------------------------------------------------------------------
@@ -576,14 +367,8 @@ $pairProofDoc = [ordered]@{
 
 Write-TextFile (Join-Path $outDir 'filter-cases.json') ($filterDoc | ConvertTo-Json -Depth 12)
 Write-TextFile (Join-Path $outDir 'v3-meta-cases.json') ($metaDoc | ConvertTo-Json -Depth 12)
-Write-TextFile (Join-Path $outDir 'relay-envelope-cases.json') ($envelopeDoc | ConvertTo-Json -Depth 12)
-Write-TextFile (Join-Path $outDir 'relay-chunk-cases.json') ($chunkDoc | ConvertTo-Json -Depth 12)
 Write-TextFile (Join-Path $outDir 'pair-proof-cases.json') ($pairProofDoc | ConvertTo-Json -Depth 12)
 
 Write-Output 'wrote filter-cases.json'
 Write-Output 'wrote v3-meta-cases.json'
-Write-Output 'wrote relay-envelope-cases.json'
-Write-Output 'wrote relay-chunk-cases.json'
 Write-Output 'wrote pair-proof-cases.json'
-Write-Output ('shared_secret = ' + ((([byte[]]$sharedA) | ForEach-Object { $_.ToString('x2') }) -join ''))
-Write-Output ('wrapped_cek   = ' + $envelopeDoc.cases[0].wrapped_cek_hex)

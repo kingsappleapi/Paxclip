@@ -24,7 +24,6 @@ namespace Clipman
         private readonly Button reveal;
         private readonly Button saveCopy;
         private readonly Button remove;
-        private readonly Button sendViaServer;
         private readonly System.Windows.Forms.Timer timer;
         private bool busy;
 
@@ -80,9 +79,6 @@ namespace Clipman
             saveCopy.Click += delegate { SaveSelectedCopy(); };
             remove = NewButton("&Remove from cache", "Delete the cached files. Open or copy them first if you still need them.");
             remove.Click += delegate { RemoveSelected(); };
-            sendViaServer = NewButton("Send via Paxclip &Server...",
-                "Choose files and relay them, encrypted, through your own Paxclip Server to a paired device on another network.");
-            sendViaServer.Click += delegate { SendViaServer(); };
             var close = new Button { Text = "&Close", AutoSize = true, DialogResult = DialogResult.Cancel };
             close.AccessibleDescription = "Close the cross-device file list. Cached files stay where they are.";
 
@@ -99,7 +95,6 @@ namespace Clipman
             buttons.Controls.Add(reveal);
             buttons.Controls.Add(saveCopy);
             buttons.Controls.Add(remove);
-            buttons.Controls.Add(sendViaServer);
             buttons.Controls.Add(close);
 
             Controls.Add(list);
@@ -247,40 +242,6 @@ namespace Clipman
                     : result.Succeeded
                         ? Localization.T("The files are downloaded and ready to copy or open.")
                         : result.Message;
-                OnWorkerFinished(message);
-            });
-            thread.IsBackground = true;
-            thread.Start();
-        }
-
-        private void SendViaServer()
-        {
-            if (service == null || busy) return;
-            if (!service.RelayAvailable)
-            {
-                detail.Text = Localization.T("Turn on the Paxclip Server relay and pair a device that supports it first.");
-                return;
-            }
-            var paths = new List<string>();
-            using (var dialog = new OpenFileDialog
-            {
-                Multiselect = true,
-                Title = Localization.T("Files to relay through Paxclip Server")
-            })
-            {
-                if (dialog.ShowDialog(this) != DialogResult.OK) return;
-                paths.AddRange(dialog.FileNames);
-            }
-            if (paths.Count == 0) return;
-            busy = true;
-            UpdateActions();
-            detail.Text = Localization.T("Encrypting and announcing through Paxclip Server...");
-            var thread = new Thread(delegate()
-            {
-                var result = service.PublishViaRelay(paths);
-                var message = result.Succeeded
-                    ? Localization.T("Announced through Paxclip Server. The other device downloads it when you ask there.")
-                    : result.Message;
                 OnWorkerFinished(message);
             });
             thread.IsBackground = true;

@@ -552,7 +552,7 @@ func (s *Service) preferredDevice() (PairedDevice, error) {
 			break
 		}
 	}
-	if chosen.Address == "" || chosen.Port <= 0 {
+	if !IsLocalNetworkAddress(chosen.Address) || chosen.Port <= 0 {
 		return PairedDevice{}, errors.New("device_unreachable")
 	}
 	return chosen, nil
@@ -727,9 +727,13 @@ func (s *Service) PairWithAddress(address string, port int, code string) Pairing
 	if port <= 0 {
 		port = 45871
 	}
-	result := PairWithCode(s.identity, address, port, code)
+	resolved, err := ResolveLocalNetworkHost(context.Background(), address)
+	if err != nil {
+		return PairingResult{Reason: "non_local_address", Message: "Only local network addresses are allowed."}
+	}
+	result := PairWithCode(s.identity, resolved.String(), port, code)
 	if result.Succeeded {
-		_ = s.trust.Upsert(PairedDevice{DeviceID: result.DeviceID, Name: result.DeviceName, CertificatePin: result.CertificatePin, Address: address, Port: port})
+		_ = s.trust.Upsert(PairedDevice{DeviceID: result.DeviceID, Name: result.DeviceName, CertificatePin: result.CertificatePin, Address: resolved.String(), Port: port})
 		s.notifyChanged()
 	}
 	return result
@@ -752,6 +756,9 @@ func (s *Service) RequestPair(deviceID string) PairingResult {
 	}
 	if !found {
 		return PairingResult{Reason: "device_not_found", Message: "That device is not visible on this network right now."}
+	}
+	if !IsLocalNetworkAddress(peer.Address) {
+		return PairingResult{Reason: "non_local_address", Message: "Only local network addresses are allowed."}
 	}
 	result := RequestPairing(s.identity, peer.Address, peer.Port, peer.DeviceID, "", port, nil)
 	if result.Succeeded {
@@ -852,6 +859,13 @@ func (s *Service) acceptLoop(listener net.Listener) {
 
 func (s *Service) handleInbound(raw net.Conn) {
 	defer raw.Close()
+	if tcpAddr, ok := raw.RemoteAddr().(*net.TCPAddr); ok {
+		if !IsLocalNetworkIP(tcpAddr.IP) {
+			return
+		}
+	} else {
+		return
+	}
 	conn := tls.Server(raw, ServerTLS(s.identity))
 	_ = conn.SetDeadline(time.Now().Add(20 * time.Second))
 	if err := conn.Handshake(); err != nil {

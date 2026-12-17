@@ -6,7 +6,6 @@
 -->
 <paths>
     <cache-path name="updates" path="updates/" />
-    <cache-path name="shared-connections" path="shared-connections/" />
     <cache-path name="clipboard-images" path="clipboard-images/" />
     <cache-path name="shared-images" path="shared-images/" />
     <cache-path name="file-clipboard-cache" path="file-clipboard-cache/" />

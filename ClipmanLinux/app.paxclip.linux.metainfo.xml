@@ -7,7 +7,7 @@
   <project_license>MIT</project_license>
   <developer id="app.paxclip"><name>ZhuRiver</name></developer>
   <description>
-    <p>Paxclip provides an accessible GTK interface to encrypted clipboard history stored by Paxclip Server.</p>
+    <p>Paxclip provides an accessible GTK clipboard history manager with local storage, optional LAN shared folder sync, and direct local-network file transfer.</p>
   </description>
   <launchable type="desktop-id">app.paxclip.linux.desktop</launchable>
   <url type="homepage">https://github.com/kingscodesforyou/Paxclip</url>

@@ -83,7 +83,7 @@
 
   <header>
     <h1>Getting Started with Paxclip</h1>
-    <p>A friendly, step-by-step guide for screen reader users, written to sit alongside the full <a href="https://onjlouis.github.io/Clipman/manual.html">Paxclip manual</a>.</p>
+    <p>A friendly, step-by-step guide for screen reader users, written to sit alongside the full <a href="Manual.html">Paxclip manual</a>.</p>
     <p>By Laurent de Fontenay, with assistance from Claude.</p>
     <p>Jump straight to <a href="#part-2">desktop first steps</a>, <a href="#part-6">iPhone, iPad and Android</a>, or <a href="#part-5">sharing history between devices</a>.</p>
   </header>
@@ -141,10 +141,8 @@
         <ul>
           <li><a href="#choosing-storage">Choosing how to share history</a></li>
           <li><a href="#before-you-sync">Before you start</a></li>
-          <li><a href="#tutorial-dropbox">Tutorial 14: Share history between a Windows PC and an iPhone using Dropbox</a></li>
-          <li><a href="#other-shared-folders">Other shared folders: OneDrive, iCloud Drive, Google Drive and network shares</a></li>
-          <li><a href="#Paxclip-server">Paxclip Server, in brief</a></li>
-          <li><a href="#sync-rules">Sync rules and channels, in brief</a></li>
+          <li><a href="#tutorial-shared-folder">Tutorial 14: Share history across devices using a LAN shared folder</a></li>
+          <li><a href="#lan-p2p">Direct local-network pairing and file transfer</a></li>
           <li><a href="#remote-clipboard">Getting text from one device onto another's clipboard</a></li>
         </ul>
       </li>
@@ -284,21 +282,17 @@
     <h3 id="glossary-sharing">Sharing history between devices</h3>
     <dl>
       <dt>Storage type, or storage mode</dt>
-      <dd>Where your history lives. Windows calls this the storage type and the mobile apps call it the storage mode. There are three choices, described next.</dd>
+      <dd>Where your history lives. Windows calls this the storage type and the mobile apps call it the storage mode: Local or Shared folder.</dd>
       <dt>Local</dt>
-      <dd>History stays on one device only. On Windows and Mac this is the “Local or shared folder” choice with Paxclip's default folder.</dd>
+      <dd>History stays on one device only. On Windows and Mac this is Paxclip's default local data folder.</dd>
       <dt>Shared folder</dt>
-      <dd>History lives in a folder that a service such as Dropbox, OneDrive or iCloud Drive keeps in step between your devices.</dd>
-      <dt>Paxclip Server</dt>
-      <dd>A separate program you run yourself, on a home computer, a Raspberry Pi or a rented server, that keeps history in step between devices.</dd>
+      <dd>History lives in a folder on your local machine or a local-network SMB/NAS share accessible to your devices.</dd>
+      <dt>Local Network (LAN P2P)</dt>
+      <dd>Direct peer-to-peer transfer of clipboard items and files between paired devices on the same local network (loopback, link-local, or private LAN IP ranges).</dd>
       <dt>Data folder</dt>
-      <dd>The folder on your computer where Paxclip keeps your history file, called <code>Paxclip-history.clipdb</code>, along with that computer's settings.</dd>
+      <dd>The folder where Paxclip keeps your history database (<code>clipvault-history.clipdb</code> on desktop/mobile) and local settings.</dd>
       <dt>Sync, synchronize</dt>
-      <dd>Keeping the same history on several devices, so an entry added on one appears on the others.</dd>
-      <dt>Connection file</dt>
-      <dd>A file ending in <code>.clpconf</code> that holds a Paxclip Server's address and access token, so you can set up a device without typing them. Treat it like a password.</dd>
-      <dt>Sync rules, channels and core</dt>
-      <dd>An advanced way to split shared history into separate parts, called channels, so each device only downloads the parts it wants. The main, always-shared part is called core. Most people never need this.</dd>
+      <dd>Keeping the same history on several devices through a Shared folder or direct LAN pairing, so an entry added on one appears on the others.</dd>
     </dl>
   </section>
 
@@ -310,7 +304,7 @@
     <p><strong>The one shortcut to remember:</strong> once Paxclip is running, press <kbd>Ctrl+Alt+Backslash</kbd> from any app to open your history. Press it again, or press <kbd>Escape</kbd>, to hide it. Almost everything in this guide starts with that shortcut.</p>
     <p>Paxclip for Windows is portable. That means there is no installer: you unzip it into a folder and run it from there. Paxclip keeps its settings and history in a folder called <code>Settings</code> next to the program, so choose a folder you own.</p>
     <ol>
-      <li>Get the Windows ZIP from <a href="https://onjlouis.github.io/Clipman/downloads.html#windows">Paxclip downloads for Windows</a>.</li>
+      <li>Get the Windows ZIP from <a href="Downloads.html#windows">Paxclip downloads for Windows</a>.</li>
       <li>Create a folder for Paxclip in your user area, for example <code>C:\Users\YourName\Paxclip</code>. Avoid <code>C:\Program Files</code>, because Paxclip needs to write its settings next to itself and Windows protects that folder.</li>
       <li>Extract the ZIP into the new folder. In File Explorer, focus the ZIP file, press the <kbd>Applications</kbd> key or <kbd>Shift+F10</kbd>, choose “Extract All”, enter your folder, and press <kbd>Enter</kbd>.</li>
       <li>Open the folder and run <code>Paxclip.exe</code>. You will hear a short sound. That is the “monitoring on” sound, and it means Paxclip is running and recording what you copy.</li>
@@ -329,7 +323,7 @@
     <h3 id="install-mac">Mac</h3>
     <p><strong>The one shortcut to remember:</strong> once Paxclip is running, press <kbd>Option+Shift+Grave</kbd> from any app to open your history. Press it again, or press <kbd>Escape</kbd>, to hide it.</p>
     <ol>
-      <li>Get the ZIP that matches your Mac from <a href="https://onjlouis.github.io/Clipman/downloads.html#mac">Paxclip downloads for macOS</a>. There is one for Apple Silicon (M1 and later) and one for Intel. If you are not sure which you have, open the Apple menu, choose “About This Mac”, and check the Chip or Processor line.</li>
+      <li>Get the ZIP that matches your Mac from <a href="Downloads.html#mac">Paxclip downloads for macOS</a>. There is one for Apple Silicon (M1 and later) and one for Intel. If you are not sure which you have, open the Apple menu, choose “About This Mac”, and check the Chip or Processor line.</li>
       <li>Open the downloaded ZIP to unzip it. You will get <code>Paxclip.app</code>.</li>
       <li>Move <code>Paxclip.app</code> into your Applications folder. In Finder, select it, press <kbd>Command+C</kbd>, open Applications with <kbd>Command+Shift+A</kbd>, and press <kbd>Command+V</kbd>.</li>
       <li>Open Paxclip from Applications. You will hear the “monitoring on” sound.</li>
@@ -353,15 +347,15 @@
     <p>As on iPhone, there is no shortcut to remember. You open Paxclip from your apps and it opens straight to your history.</p>
     <p>Paxclip for Android is offered as an APK file rather than through the Play Store. It needs Android 8 or newer.</p>
     <ol>
-      <li>Get the APK from <a href="https://onjlouis.github.io/Clipman/downloads.html#android">Paxclip downloads for Android</a>.</li>
+      <li>Get the APK from <a href="Downloads.html#android">Paxclip downloads for Android</a>.</li>
       <li>Open the APK from your Downloads or Files app. If Android asks whether to allow installing apps from that source, allow it for this install.</li>
       <li>Install and open Paxclip. Settings opens the first time. Choose “Local” under history storage for now, then activate the “Save” button at the top.</li>
     </ol>
 
     <h3 id="install-linux">Linux</h3>
     <p>On Linux, the default shortcut for opening history is the same as on Windows: <kbd>Ctrl+Alt+Backslash</kbd>.</p>
-    <p><a href="https://onjlouis.github.io/Clipman/downloads.html#linux">Get the prebuilt Linux desktop app</a>. Extract the archive and run <code>./install.sh</code> from the extracted folder.</p>
-    <p>Paxclip for Linux works with Paxclip Server, so you need a server set up first (see <a href="#Paxclip-server">Paxclip Server, in brief</a>). The Linux download includes an installer and its own manual, which covers screen reader setup, the differences between X11 and Wayland, and Linux shortcuts. Once installed, the keys in this guide for Windows also apply to Linux unless the Linux manual says otherwise.</p>
+    <p><a href="Downloads.html#linux">Get the prebuilt Linux desktop app</a>. Extract the archive and run <code>./install.sh</code> from the extracted folder.</p>
+    <p>Paxclip for Linux stores local history by default or shares a folder via an accessible mount path, and also supports local-network P2P transfer with paired devices. The Linux download includes an installer and its own manual, which covers screen reader setup, the differences between X11 and Wayland, and Linux shortcuts. Once installed, the keys in this guide for Windows also apply to Linux unless the Linux manual says otherwise.</p>
 
     <h3 id="sounds">The sounds Paxclip makes</h3>
     <p>Paxclip uses short sounds to tell you what happened without interrupting your screen reader. They are the same on every platform, and once you know them you will rarely need to check what Paxclip did. You can turn them off in Preferences (Windows: the option “Play sounds” on the “General” tab).</p>
@@ -660,9 +654,8 @@
     <p>If you copy a lot of web links, turn on the Links section. It shows only entries that are a single web address, so they are not mixed in with your other text.</p>
     <ul>
       <li><strong>Turn it on:</strong> in Preferences, check the option “Show Links history tab” (Windows: on the “General” tab). Then press <kbd>Alt+L</kbd> in the history window to go to Links (Mac: use the <kbd>Command</kbd> and number shown in the View menu). <kbd>Alt+T</kbd> goes back to Text, and <kbd>Ctrl+Tab</kbd> moves through all sections.</li>
-      <li><strong>Readable labels:</strong> instead of reading out a long address, Paxclip reads a short label made from the address, such as “Issues 50; github.com/OnjLouis/Paxclip/issues/50”. The full address is still what gets copied.</li>
+      <li><strong>Readable labels:</strong> instead of reading out a long address, Paxclip generates a short label locally from the address (for example “Issues 50; github.com/kingscodesforyou/Paxclip/issues/50”) without contacting remote websites. The full address is still what gets copied.</li>
       <li><strong>Open a link in your browser:</strong> select it and press <kbd>Alt+Enter</kbd> (Mac: <kbd>Option+Enter</kbd>).</li>
-      <li><strong>Use the page's title as the name:</strong> choose “Use website title as name” from the entry's context menu (press the <kbd>Applications</kbd> key or <kbd>Shift+F10</kbd> on Windows). By default, Paxclip asks first, because this contacts the website once. The confirmation and optional automatic naming settings are explained in the full manual.</li>
       <li><strong>Remove tracking:</strong> many links carry extra tracking codes after a question mark. “Remove URL tracking” strips them. “Clean link for sharing” also removes things like a YouTube start time, so the person you send it to starts from the beginning.</li>
     </ul>
 
@@ -708,7 +701,7 @@
     <p>ClipMerge and <a href="#tutorial-multiple">selecting several entries</a> reach the same result in different ways. ClipMerge builds the combined item as you copy. Selecting several entries combines them afterwards, from history. Use whichever fits the way you work.</p>
 
     <h4>Push an entry to your other devices</h4>
-    <p>If you share history between devices (see <a href="#part-5">Part 5</a>), select an entry and press <kbd>Ctrl+P</kbd> (Mac: <kbd>Command+P</kbd>) to send it to your other devices as if you had just copied it. Devices that have the remote clipboard option turned on place it on their clipboard. This works whether you share history through a shared folder or through Paxclip Server, so you do not need a server for it. See <a href="#remote-clipboard">Getting text from one device onto another's clipboard</a>.</p>
+    <p>If you share history between devices (see <a href="#part-5">Part 5</a>), select an entry and press <kbd>Ctrl+P</kbd> (Mac: <kbd>Command+P</kbd>) to send it to your paired local-network devices or shared history as if you had just copied it. Devices that have the remote clipboard option turned on place it on their clipboard. See <a href="#remote-clipboard">Getting text from one device onto another's clipboard</a>.</p>
 
     <h4>Save the clipboard once while monitoring is off</h4>
     <p>The tray menu's “Save current clipboard to history” command, or a shortcut you set on the “Hotkeys” tab, saves whatever is on the clipboard right now, even if monitoring is off. This could allow for using Paxclip more selectively, if that's your preference: leave monitoring off, and save only the things you choose.</p>
@@ -766,7 +759,7 @@
     <p>None of these are checked to begin with, because pattern matching can catch harmless text by mistake. For example, “international phone numbers” also catches your own phone number when you copy it. Check only the ones that suit you. The full manual has harmless test values you can copy to check each one is working. You will hear the exclude sound when one is caught.</p>
 
     <h3 id="history-password">Protecting history with a password</h3>
-    <p>Paxclip's history file is compressed, so it cannot be read by simply opening it, but anyone with Paxclip could load it. A <strong>history password</strong> encrypts the file so it is unreadable without the password. A password is required for Secrets, and when sharing history through a shared folder with a phone or through Paxclip Server.</p>
+    <p>Paxclip's history file is compressed, so it cannot be read by simply opening it, but anyone with Paxclip could load it. A <strong>history password</strong> encrypts the file so it is unreadable without the password. A password is required for Secrets, and when sharing history through a shared folder on mobile.</p>
     <p><strong>To set a history password on Windows:</strong></p>
     <ol>
       <li>Open Preferences and press <kbd>Ctrl+4</kbd> for the “Storage and Password” tab.</li>
@@ -803,126 +796,43 @@
 
   <section aria-labelledby="part-5">
     <h2 id="part-5">Part 5: Using Paxclip on more than one device</h2>
-    <p>Paxclip can keep the same history on your computer, phone and tablet. Copy an address on your laptop and it is waiting in Paxclip on your iPhone. This is called syncing, and it is where Paxclip saves you from emailing things to yourself.</p>
+    <p>Paxclip works strictly within your <strong>Local Network</strong>. You can share clipboard items and files directly between paired LAN devices in real time, and you can share full encrypted history across devices through a local or LAN shared folder (such as an SMB or NAS share).</p>
 
     <h3 id="choosing-storage">Choosing how to share history</h3>
-    <p>There are three ways to store history. Pick the one that matches the devices you use.</p>
+    <p>There are two storage options on every client:</p>
     <ul>
-      <li><strong>Local:</strong> history stays on one device. This is how Paxclip starts, and it is all you need if you only use one device.</li>
-      <li><strong>Shared folder:</strong> history lives in a folder that a service you already use, such as Dropbox, OneDrive, iCloud Drive or a home network share, keeps in step between your devices. It works on Windows, Mac, iPhone, iPad and Android when the provider supports the required folder access. You may need the provider's own app installed and signed in. Availability and speed depend on that service.</li>
-      <li><strong>Paxclip Server:</strong> you run a small separate program on a computer that is always on, such as a home PC, a Raspberry Pi or a rented server. It is faster and more predictable than a shared folder, and it is the only option on Linux, but it takes more setting up.</li>
+      <li><strong>Local:</strong> history stays on one device. This is the default on mobile and is all you need if you only use one device.</li>
+      <li><strong>Shared folder:</strong> history lives in a folder on a home SMB/NAS share or mounted local network directory accessible to your devices. Availability and speed depend on your LAN share.</li>
     </ul>
-    <p>If you are unsure, start with a shared folder using a service you already have. You can move to Paxclip Server later. This works well enough if you're sharing history between two Windows computers.</p>
 
     <h3 id="before-you-sync">Before you start</h3>
     <ul>
       <li><strong>Back up first.</strong> On each computer that already has history you care about, export it with <kbd>Ctrl+E</kbd> (Mac: <kbd>Command+E</kbd>) as a <code>.clipdb</code> file, and keep the file somewhere outside the shared folder.</li>
-      <li><strong>Choose a history password.</strong> Phones and Paxclip Server require one, and every device must use exactly the same password. Store it in your password manager. See <a href="#history-password">Protecting history with a password</a>.</li>
+      <li><strong>Choose a history password.</strong> Shared folder sync on mobile requires a nonblank password, and every device must use exactly the same password. Store it in your password manager. See <a href="#history-password">Protecting history with a password</a>.</li>
       <li><strong>Update every device.</strong> Install the latest Paxclip on every device you plan to connect.</li>
-      <li><strong>Use a dedicated folder.</strong> Make a new, empty folder just for Paxclip, such as <code>Paxclip Shared</code> in your cloud storage service. Do not edit, rename or delete the files Paxclip puts there.</li>
+      <li><strong>Use a dedicated folder.</strong> Make a new, empty folder just for Paxclip on your LAN share, such as <code>\\NAS\Paxclip\Paxclip Shared</code>. Do not edit, rename or delete the files Paxclip puts there.</li>
     </ul>
 
-    <h3 id="tutorial-dropbox">Tutorial 14: Share history between a Windows PC and an iPhone using Dropbox</h3>
-    <p><strong>What you will learn:</strong> how to set up a shared folder from start to finish, using one of the most common combinations. The same steps work with an iPad, and the Windows half works for a second Windows PC too.</p>
-    <p><strong>You will need:</strong></p>
-    <ul>
-      <li>the Dropbox app installed and signed in on both the PC and the iPhone, using the same Dropbox account;</li>
-      <li>Paxclip on both;</li>
-      <li>a history password you have chosen and saved somewhere safe.</li>
-    </ul>
-
-    <h4>Step 1: Create the shared folder on the PC</h4>
+    <h3 id="tutorial-shared-folder">Tutorial 14: Share history across devices using a LAN shared folder</h3>
+    <p><strong>What you will learn:</strong> how to point desktop and mobile devices at the same LAN SMB/NAS shared folder.</p>
     <ol>
-      <li>Open File Explorer and go to your Dropbox folder. It is usually <code>C:\Users\YourName\Dropbox</code>.</li>
-      <li>Create a new folder with <kbd>Ctrl+Shift+N</kbd>, name it <code>Paxclip Shared</code>, and press <kbd>Enter</kbd>.</li>
-      <li>Make sure Dropbox keeps this folder on your PC rather than only online. Open the folder's context menu with the <kbd>Applications</kbd> key and choose Dropbox's “Make available offline” option if it is offered. On Windows 11 you may first need to choose “Show more options”.</li>
+      <li>Create an empty folder on your LAN SMB/NAS share (for example <code>Paxclip Shared</code>) and verify that each device can read and write to it over your local network.</li>
+      <li><strong>On Windows or Mac:</strong> open Preferences (Windows: <kbd>Ctrl+4</kbd> for Storage and Password), keep Local/Shared folder selected, point the data folder to your mounted LAN shared folder, enter your history password twice, and save/close Preferences. Paxclip writes and merges <code>clipvault-history.clipdb</code> in that folder.</li>
+      <li><strong>On Linux:</strong> mount the LAN share locally and select it as your Shared Folder path in Preferences.</li>
+      <li><strong>On iPhone, iPad, or Android:</strong> connect the SMB/NAS share in the system Files app (iOS) or Storage Access Framework provider (Android), open Paxclip Settings, choose <strong>Shared folder</strong>, enter the exact same history password, select <code>Paxclip Shared</code>, and tap <strong>Save</strong>.</li>
     </ol>
 
-    <h4>Step 2: Back up your existing history</h4>
-    <p>If Paxclip on this PC already has entries you want to keep, open the history window, press <kbd>Ctrl+E</kbd>, choose the <code>.clipdb</code> format, and save the file to your Documents folder, not the shared folder.</p>
-
-    <h4>Step 3: Point Paxclip on the PC at the shared folder</h4>
-    <ol>
-      <li>Open Preferences and press <kbd>Ctrl+4</kbd> for the “Storage and Password” tab.</li>
-      <li>Check that “Storage type” is set to “Local or shared folder”.</li>
-      <li>Go to the “Data folder” field (<kbd>Alt+D</kbd>). Either type the full path of your new folder, such as <code>C:\Users\YourName\Dropbox\Paxclip Shared</code>, or activate the “Browse” button and choose it. Choose the folder itself, not a file inside it.</li>
-      <li>Type your history password in the “History password” field and again in the “Confirm password” field.</li>
-      <li>Check the option “Remember history password on this computer” if you want Paxclip to start without asking.</li>
-      <li>Close Preferences with <kbd>Escape</kbd>. Your changes are saved as the window closes.</li>
-    </ol>
-    <p>Paxclip now keeps this PC's history in the Dropbox folder. A few files appear there, including <code>Paxclip-history.clipdb</code> and a settings file named after your computer. Leave them alone.</p>
-    <p>Open the history window. If your earlier entries are missing, press <kbd>Ctrl+I</kbd> and import the backup you made in Step 2. They are added to the shared history.</p>
-    <p>Before going on, give Dropbox a minute to upload the new files.</p>
-
-    <h4>Step 4: Make sure the iPhone can see Dropbox in the Files app</h4>
-    <ol>
-      <li>Open the Files app on your iPhone and go to the “Browse” tab.</li>
-      <li>Look under Locations for “Dropbox”. If it is there, open it and check you can find the <code>Paxclip Shared</code> folder.</li>
-      <li>If Dropbox is not listed, activate the “More” button on the Browse screen, choose “Edit”, turn on Dropbox, and choose “Done”.</li>
-    </ol>
-
-    <h4>Step 5: Connect Paxclip on the iPhone</h4>
-    <ol>
-      <li>Open Paxclip, activate the “More” button at the top right, and choose “Settings”.</li>
-      <li>Under “History storage”, set “Storage mode” to “Shared folder”. A Shared folder sync section appears.</li>
-      <li>In the “Shared history password” field, type exactly the same password you used on the PC.</li>
-      <li>Activate the “Choose shared folder” button. A folder picker opens. Go to Dropbox, then <code>Paxclip Shared</code>, and choose “Open” to select that folder. Select the folder itself, not a file inside it.</li>
-      <li>Check that the line above the button now reads “Shared folder: Paxclip Shared”.</li>
-      <li>Activate the “Save” button at the top of Settings.</li>
-      <li>Stay in Paxclip for a moment. The status line at the bottom includes the entry count and then “Ready. Shared folder sync connected.” once it finishes. The first sync can take a little while.</li>
-    </ol>
-
-    <h4>Step 6: Test it</h4>
-    <ol>
-      <li>On the PC, copy a short phrase, such as <code>Hello from my PC</code>. Wait a few seconds for Dropbox to upload it.</li>
-      <li>Open Paxclip on the iPhone and wait for its connected status. If the new entry has not arrived, try browsing to <code>Paxclip Shared</code> under Dropbox in the Files app, then return to Paxclip. Some providers need that extra refresh.</li>
-      <li>Find “Hello from my PC” in history, using Search if needed. Its position depends on your sort order.</li>
-      <li>Now go the other way. In Paxclip on the iPhone, activate the “Quick Clip” button and type <code>Hello from my iPhone</code> into “Clipboard text”. From iOS app version 3.1.8, Quick Clip opens with text focus and the keyboard ready. In earlier versions, navigate to the field and double-tap it if needed. Then activate “Save” at the top.</li>
-      <li>Open the history window on the PC. Your iPhone entry appears there too, once Dropbox has passed it along.</li>
-    </ol>
-
-    <h4>Things to know about Dropbox on iPhone</h4>
-    <ul>
-      <li><strong>If Dropbox has not refreshed, try Files.</strong> In Laurent's testing for this guide, new entries from the PC appeared only after browsing to <code>Paxclip Shared</code> in Files first. That is a useful provider-refresh workaround, not a step every user must perform on every sync.</li>
-      <li><strong>Keep Paxclip open for regular refreshes.</strong> iOS limits background work. A share action or pending save can finish separately, but this is not continuous background syncing. Open Paxclip and check its status when you want the latest entries.</li>
-      <li><strong>Each phone keeps a local copy.</strong> If Dropbox or your connection is down, the mobile app can use its cache and retry pending changes when it can sync again. On a computer, the shared folder must remain readable and writable; if it is unavailable, captures can pause or fail. Keep backups, and wait for connected status before relying on another device to have received a change.</li>
-      <li><strong>If Dropbox is too slow for you,</strong> iCloud Drive or Paxclip Server may suit you better. Both are described below.</li>
-    </ul>
-
-    <h3 id="other-shared-folders">Other shared folders: OneDrive, iCloud Drive, Google Drive and network shares</h3>
-    <p>The steps are the same as in Tutorial 14. Only the folder changes.</p>
-    <ul>
-      <li><strong>Several Windows PCs, or Windows and Mac:</strong> follow Step 3 on each computer, choosing the same shared folder and the same password. On Mac, the storage settings are in Preferences.</li>
-      <li><strong>OneDrive or Google Drive on a computer:</strong> make sure the folder is set to stay on your computer, using the provider's “Always keep on this device” or “Available offline” option.</li>
-      <li><strong>iCloud Drive with Windows:</strong> install iCloud for Windows from the Microsoft Store, sign in, turn on iCloud Drive, and set your Paxclip folder to “Always keep on this device”. Apple's <a href="https://support.apple.com/en-gb/118443">iCloud Drive setup guide for Windows</a> has the details. iCloud Drive is usually the most dependable choice between iPhone and other devices.</li>
-      <li><strong>On iPhone and iPad, not every provider works.</strong> Paxclip needs lasting read and write access to a whole folder through Files, not just access to one file. A provider appearing in Files does not guarantee that it supports this. iCloud Drive and Dropbox have worked in testing; if your provider will not let you select and keep access to the folder, use another supported location or Paxclip Server.</li>
-      <li><strong>Android:</strong> in Paxclip's Settings, choose “Shared Folder”, pick the folder with Android's folder picker, enter the same password, and activate the “Save” button.</li>
-      <li><strong>Network shares:</strong> on Windows and Mac, a shared folder on another computer or a home storage device works if it appears as an ordinary folder or mapped drive.</li>
-    </ul>
-
-    <h3 id="Paxclip-server">Paxclip Server, in brief</h3>
-    <p>Paxclip Server is a separate program that holds your shared history on a computer that is always on. It never sees your password, so your history stays encrypted on the server. It is worth the extra effort if a shared folder is too slow, if you use Linux, or if you do not want to rely on a cloud service. It may also prove to be a good alternative for sharing history with an iPhone.</p>
-    <p>Setting up the server itself is covered in the <a href="https://onjlouis.github.io/Clipman/server/manual.html">Paxclip Server manual</a>. Once it is running, it creates a <strong>connection file</strong> ending in <code>.clpconf</code>, which holds the server's address and access token. Connecting a device then only takes a minute:</p>
-    <ul>
-      <li><strong>Windows:</strong> open Preferences, press <kbd>Ctrl+4</kbd>, set “Storage type” to “Paxclip Server”, activate the “Import server file” button, choose the <code>.clpconf</code> file and confirm, enter your history password in both password fields, and close Preferences.</li>
-      <li><strong>Mac:</strong> open Preferences, choose Paxclip Server storage, activate the “Import Server File” button, enter your history password, and activate the “Save and Close” button.</li>
-      <li><strong>iPhone, iPad and Android:</strong> open the <code>.clpconf</code> file from the Files app or your file manager, or use the “Import server connection file” button in Paxclip's Settings. Check the address, enter your history password, and activate the “Save” button.</li>
-    </ul>
-    <p>The connection file works like a key to your server. Send it to your devices privately, then delete unnecessary exported copies or keep a protected backup. Never post it publicly. The server token lets a device reach the server; the separate history password selects and decrypts your history. One server can serve several families or groups using the same token and different history passwords. Devices using exactly the same history password share a history; sync channels within it are not separate security boundaries.</p>
-
-    <h3 id="sync-rules">Sync rules and channels, in brief</h3>
-    <p>Sync rules are an advanced, optional feature for people with a large shared history. They split history into named parts called channels, decided by group, by device, or by whether an entry contains an image. Each device then chooses which channels to download, which saves data and time. Everything not claimed by a channel stays in the main part, called core, which every device always gets.</p>
-    <p>Most people never need sync rules. They currently work only with Paxclip Server, and channels are created on Windows, Mac, Linux or the command line. Phones and tablets can choose which channels they download. Channels organize history. They do not hide anything, since every device with the same password can read every channel. See the full manual's Sync Rules and Channels section if you want to use them.</p>
+    <h3 id="lan-p2p">Direct local-network pairing and file transfer</h3>
+    <p>Between Windows, macOS, Linux, and Android on the same local network, you can pair devices directly in Preferences/Settings without configuring any shared folder or server. Paired devices discover each other on the LAN, authenticate over mutual TLS with a short pairing code, and exchange clips and files directly inside your private network.</p>
 
     <h3 id="remote-clipboard">Getting text from one device onto another's clipboard</h3>
-    <p>Syncing puts new entries into history on your other devices, but it does not automatically put them on their clipboards. If you want that too, there is an option for it. It works with a shared folder as well as with Paxclip Server.</p>
-    <p><strong>Worked example:</strong> you copy a link on your iPhone and want to paste it straight away on your PC.</p>
+    <p>Syncing puts new entries into history on your other devices, but it does not automatically put them on their clipboards. If you want that too, enable the remote-clipboard option:</p>
     <ol>
-      <li>On the PC, open Preferences and, on the “General” tab, check the option “Put new text received or sent to Paxclip on the clipboard”. Close Preferences.</li>
-      <li>On the iPhone, copy the link in Safari, open Paxclip, and activate the “Paste” button to add it.</li>
-      <li>Once it syncs, the PC plays the remote sound. The link is on the PC's clipboard, ready to paste with <kbd>Ctrl+V</kbd>.</li>
+      <li>On the receiving PC, open Preferences and, on the “General” tab, check “Put new text received or sent to Paxclip on the clipboard”. Close Preferences.</li>
+      <li>On the sending device, copy a link or entry and either add it to shared-folder history or push it directly to a paired LAN device with <kbd>Ctrl+P</kbd> (Mac: <kbd>Command+P</kbd>).</li>
+      <li>Once received or synced, the receiving PC plays the remote sound and places the text on its clipboard, ready to paste with <kbd>Ctrl+V</kbd>.</li>
     </ol>
-    <p>The equivalent settings are “Copy latest remote item to iOS clipboard” on iPhone and iPad and “Copy remote additions to Android clipboard” on Android. On mobile they only work while Paxclip is open. To send an older entry this way, select it and use Push to other devices (<kbd>Ctrl+P</kbd>, Mac: <kbd>Command+P</kbd>).</p>
+    <p>The equivalent settings are “Copy latest remote item to iOS clipboard” on iPhone and iPad and “Copy remote additions to Android clipboard” on Android. On mobile they only work while Paxclip is open.</p>
   </section>
 
   <section aria-labelledby="part-6">
@@ -990,7 +900,7 @@
       <li>Activate “Choose a Shortcut”, find Paxclip, and choose “Copy Latest Clip”.</li>
       <li>Leave Settings.</li>
     </ol>
-    <p><strong>Try it:</strong> copy some text on your computer and wait for it to sync. On your iPhone, press and hold the Action Button. Paxclip opens, checks your shared history, and puts the newest entry on the iPhone's clipboard. Paste it wherever you need it. If Paxclip cannot reach your shared history, it tells you, rather than claiming a successful refresh. A folder provider can still return an older copy; with Dropbox, try the Files refresh workaround in <a href="#tutorial-dropbox">Tutorial 14</a> if needed.</p>
+    <p><strong>Try it:</strong> copy some text on your computer and wait for shared-folder sync to complete. On your iPhone, press and hold the Action Button. Paxclip opens, checks your shared history, and puts the newest entry on the iPhone's clipboard. Paste it wherever you need it. If Paxclip cannot reach your shared history, it tells you, rather than claiming a successful refresh.</p>
     <p>You could assign “Add Clipboard to Paxclip” instead, to save what you have just copied on the iPhone with one press.</p>
 
     <h3 id="android-walkthrough">Finding your way around on Android</h3>
@@ -1033,15 +943,13 @@
     <p>Moving with an arrow key without holding <kbd>Ctrl</kbd> selects only the entry you land on, and clears the rest of the selection. Go back through <a href="#tutorial-multiple">Tutorial 2</a>, and keep <kbd>Ctrl</kbd> held down while you move between the entries you want.</p>
 
     <h3 id="trouble-storage">Paxclip says storage is unavailable</h3>
-    <p>Paxclip cannot reach its data folder or server. This can happen when a cloud service is not running, a network drive is disconnected, or the computer is offline. Fix the connection and check the status before relying on new captures or synchronization. Server reconnection is automatic. If a shared data folder remains unavailable, Windows offers “Retry storage” in the tray menu and Mac offers “Retry Storage” in the menu extra. Do not delete or replace the history database as a troubleshooting step.</p>
+    <p>Paxclip cannot reach its data folder. This can happen when a local-network share is disconnected or another device is offline. Fix the LAN connection and check the status before relying on new captures or synchronization. If a shared data folder remains unavailable, Windows offers “Retry storage” in the tray menu and Mac offers “Retry Storage” in the menu extra. Do not delete or replace the history database as a troubleshooting step.</p>
 
     <h3 id="trouble-sync">My phone is not showing entries from my computer</h3>
     <ul>
       <li>Keep Paxclip open on the phone for a few seconds so its regular refresh can run.</li>
-      <li>Check the status line says the sync is connected.</li>
-      <li>For shared-folder mode, check that every device uses the same folder and password. A wrong password cannot decrypt the existing file and should produce an error; do not overwrite it. For server mode, check the same server address, token and history password. A different server history password selects a separate bucket, which may appear empty without a password error.</li>
-      <li>On the computer, check that your cloud service has finished uploading.</li>
-      <li>With Dropbox on iPhone, try opening the shared folder in Files, then return to Paxclip. This helped in Laurent's testing, but is a provider workaround rather than a universal requirement.</li>
+      <li>Check the status line says shared folder sync is connected.</li>
+      <li>Check that every device uses the same folder on your local network and the exact same history password. A wrong password cannot decrypt the existing file and should produce an error; do not overwrite it.</li>
     </ul>
 
     <h3 id="trouble-quick-clip-iphone">On iPhone, Quick Clip does not let me type</h3>
@@ -1057,7 +965,7 @@
     <p>On Windows, press <kbd>Ctrl+Shift+O</kbd> in the history window, or choose “Open settings folder” from the tray menu. On Mac, use “Open Settings Folder” in the menu extra.</p>
 
     <h3 id="trouble-report">Reporting a problem</h3>
-    <p>Open diagnostics with <kbd>Alt+F1</kbd> (Mac: <kbd>Option+F1</kbd>). It describes how Paxclip is set up and what it last did. Include it when you report a problem through the <a href="https://github.com/OnjLouis/Clipman/issues">Paxclip issues page</a> or the “Contact” command in the Help menu.</p>
+    <p>Open diagnostics with <kbd>Alt+F1</kbd> (Mac: <kbd>Option+F1</kbd>). It describes how Paxclip is set up and what it last did. Include it when you report a problem through the <a href="https://github.com/kingscodesforyou/Paxclip/issues">Paxclip issues page</a>.</p>
   </section>
 
   <section aria-labelledby="quick-reference">
@@ -1109,12 +1017,9 @@
     <h2 id="getting-help">Getting more help</h2>
     <ul>
       <li>Press <kbd>F1</kbd> on any control in Paxclip for a short explanation of what it does.</li>
-      <li>The <a href="https://onjlouis.github.io/Clipman/manual.html">full Paxclip manual</a> covers every feature and setting in detail. It is also in the Help menu, under “Manual”.</li>
-      <li>The <a href="https://onjlouis.github.io/Clipman/server/manual.html">Paxclip Server manual</a> covers running your own server.</li>
-      <li>Report problems or suggest improvements on the <a href="https://github.com/OnjLouis/Clipman/issues">Paxclip issues page</a>.</li>
-      <li>Contact the developer, Andre Louis, at <a href="https://onj.me/contact">onj.me/contact</a>, or through “Contact” in the Help menu.</li>
+      <li>The <a href="Manual.html">full Paxclip manual</a> covers every feature and setting in detail. It is also in the Help menu, under “Manual”.</li>
+      <li>Report problems or suggest improvements on the <a href="https://github.com/kingscodesforyou/Paxclip/issues">Paxclip issues page</a>.</li>
     </ul>
-    <p>Paxclip is free software. If it makes your day easier, you can support its development at <a href="https://onj.me/donate">onj.me/donate</a>.</p>
   </section>
 
   </main>

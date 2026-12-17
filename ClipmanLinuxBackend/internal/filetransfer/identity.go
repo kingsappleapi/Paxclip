@@ -304,6 +304,10 @@ func (s *TrustStore) Load() {
 		if len(device.CertificatePin) != 64 || device.DeviceID == "" {
 			continue
 		}
+		if device.Address != "" && !IsLocalNetworkAddress(device.Address) {
+			device.Address = ""
+			device.Port = 0
+		}
 		s.devices = append(s.devices, device)
 	}
 }
@@ -327,6 +331,10 @@ func (s *TrustStore) Find(deviceID string) (PairedDevice, bool) {
 func (s *TrustStore) Upsert(device PairedDevice) error {
 	if len(device.CertificatePin) != 64 || device.DeviceID == "" {
 		return errors.New("a paired device needs a certificate pin and device id")
+	}
+	if device.Address != "" && !IsLocalNetworkAddress(device.Address) {
+		device.Address = ""
+		device.Port = 0
 	}
 	now := NowUnixMs()
 	device.LastSeenUnixMs = now
@@ -403,10 +411,12 @@ func (s *TrustStore) Touch(deviceID, address string, port int) {
 			continue
 		}
 		s.devices[index].LastSeenUnixMs = NowUnixMs()
-		if address != "" {
+		if address != "" && IsLocalNetworkAddress(address) {
 			s.devices[index].Address = address
-		}
-		if port > 0 {
+			if port > 0 {
+				s.devices[index].Port = port
+			}
+		} else if address == "" && port > 0 && s.devices[index].Address != "" {
 			s.devices[index].Port = port
 		}
 		touched = true

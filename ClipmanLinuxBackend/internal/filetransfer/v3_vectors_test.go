@@ -2,15 +2,12 @@ package filetransfer
 
 import (
 	"bytes"
-	"crypto/aes"
-	"crypto/cipher"
 	"crypto/ecdh"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -70,67 +67,6 @@ func hexBytes(t *testing.T, value string) []byte {
 	return raw
 }
 
-// hkdfSha256 is RFC 5869 HKDF with SHA-256, the same derivation the other clients run.
-func hkdfSha256(ikm, salt, info []byte, length int) []byte {
-	extract := hmac.New(sha256.New, salt)
-	extract.Write(ikm)
-	prk := extract.Sum(nil)
-	out := make([]byte, 0, length)
-	block := []byte{}
-	for counter := byte(1); len(out) < length; counter++ {
-		expand := hmac.New(sha256.New, prk)
-		expand.Write(block)
-		expand.Write(info)
-		expand.Write([]byte{counter})
-		block = expand.Sum(nil)
-		out = append(out, block...)
-	}
-	return out[:length]
-}
-
-func aesCbc(key, iv, data []byte, pad bool) ([]byte, error) {
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return nil, err
-	}
-	if !pad {
-		if len(data)%block.BlockSize() != 0 {
-			return nil, fmt.Errorf("data is not block aligned")
-		}
-		out := make([]byte, len(data))
-		cipher.NewCBCEncrypter(block, iv).CryptBlocks(out, data)
-		return out, nil
-	}
-	padding := block.BlockSize() - len(data)%block.BlockSize()
-	padded := append(append([]byte{}, data...), bytes.Repeat([]byte{byte(padding)}, padding)...)
-	out := make([]byte, len(padded))
-	cipher.NewCBCEncrypter(block, iv).CryptBlocks(out, padded)
-	return out, nil
-}
-
-func aesCbcDecrypt(key, iv, data []byte, unpad bool) ([]byte, error) {
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return nil, err
-	}
-	if len(data)%block.BlockSize() != 0 {
-		return nil, fmt.Errorf("ciphertext is not block aligned")
-	}
-	out := make([]byte, len(data))
-	cipher.NewCBCDecrypter(block, iv).CryptBlocks(out, data)
-	if !unpad {
-		return out, nil
-	}
-	if len(out) == 0 {
-		return nil, fmt.Errorf("empty plaintext")
-	}
-	padding := int(out[len(out)-1])
-	if padding <= 0 || padding > block.BlockSize() || padding > len(out) {
-		return nil, fmt.Errorf("invalid padding")
-	}
-	return out[:len(out)-padding], nil
-}
-
 func ecdhKey(t *testing.T, entry map[string]interface{}) *ecdh.PrivateKey {
 	t.Helper()
 	scalar := hexBytes(t, asString(t, entry["d"], "d"))
@@ -145,120 +81,6 @@ func ecdhKey(t *testing.T, entry map[string]interface{}) *ecdh.PrivateKey {
 		t.Fatalf("the pinned public coordinates do not match the private scalar")
 	}
 	return private
-}
-
-func TestRelayEnvelopeVectors(t *testing.T) {
-	doc := readVectorFile(t, "relay-envelope-cases.json")
-	salt := asString(t, doc["salt"], "salt")
-	info := asMap(t, doc["info"], "info")
-	keys := asMap(t, doc["keys"], "keys")
-	cases := asSlice(t, doc["cases"], "cases")
-	if len(cases) == 0 {
-		t.Fatal("the envelope vector must contain a case")
-	}
-	for _, raw := range cases {
-		item := asMap(t, raw, "case")
-		recipient := ecdhKey(t, asMap(t, keys[asString(t, item["recipient"], "recipient")], "recipient key"))
-		ephemeral := ecdhKey(t, asMap(t, keys[asString(t, item["ephemeral"], "ephemeral")], "ephemeral key"))
-
-		shared, err := ephemeral.ECDH(recipient.PublicKey())
-		if err != nil {
-			t.Fatalf("ECDH failed: %v", err)
-		}
-		secret := sha256.Sum256(shared)
-		if hex.EncodeToString(secret[:]) != asString(t, item["shared_secret_hex"], "shared_secret_hex") {
-			t.Fatalf("shared secret disagrees with the vector: %x", secret)
-		}
-		otherSide, err := recipient.ECDH(ephemeral.PublicKey())
-		if err != nil {
-			t.Fatalf("the opposite agreement failed: %v", err)
-		}
-		if !bytes.Equal(shared, otherSide) {
-			t.Fatal("both sides of the agreement must compute the same value")
-		}
-
-		cek := hexBytes(t, asString(t, item["cek_hex"], "cek_hex"))
-		iv := hexBytes(t, asString(t, item["iv_hex"], "iv_hex"))
-		kek := hkdfSha256(secret[:], []byte(salt), []byte(asString(t, info["kek"], "kek info")), 32)
-		wrapped, err := aesCbc(kek, make([]byte, 16), cek, false)
-		if err != nil {
-			t.Fatalf("wrapping failed: %v", err)
-		}
-		if hex.EncodeToString(wrapped) != asString(t, item["wrapped_cek_hex"], "wrapped_cek_hex") {
-			t.Fatalf("wrapped key disagrees with the vector: %x", wrapped)
-		}
-		unwrapped, err := aesCbcDecrypt(kek, make([]byte, 16), wrapped, false)
-		if err != nil || !bytes.Equal(unwrapped, cek) {
-			t.Fatal("the wrapped key must unwrap to the same content key")
-		}
-
-		metaKey := hkdfSha256(cek, []byte(salt), []byte(asString(t, info["meta_key"], "meta key info")), 32)
-		metaMacKey := hkdfSha256(cek, []byte(salt), []byte(asString(t, info["meta_mac"], "meta mac info")), 32)
-		plaintext := []byte(asString(t, item["plaintext_utf8"], "plaintext_utf8"))
-		ciphertext, err := aesCbc(metaKey, iv, plaintext, true)
-		if err != nil {
-			t.Fatalf("sealing failed: %v", err)
-		}
-		if hex.EncodeToString(ciphertext) != asString(t, item["ciphertext_hex"], "ciphertext_hex") {
-			t.Fatalf("ciphertext disagrees with the vector: %x", ciphertext)
-		}
-		mac := hmac.New(sha256.New, metaMacKey)
-		mac.Write(iv)
-		mac.Write(ciphertext)
-		tag := mac.Sum(nil)
-		if hex.EncodeToString(tag) != asString(t, item["tag_hex"], "tag_hex") {
-			t.Fatalf("tag disagrees with the vector: %x", tag)
-		}
-		opened, err := aesCbcDecrypt(metaKey, iv, ciphertext, true)
-		if err != nil || !bytes.Equal(opened, plaintext) {
-			t.Fatal("the sealed metadata must open to its plaintext")
-		}
-
-		ephemeralPoint := asString(t, item["ephemeral_public"], "ephemeral_public")
-		decoded, err := base64.RawURLEncoding.DecodeString(ephemeralPoint)
-		if err != nil || len(decoded) != 65 || decoded[0] != 0x04 {
-			t.Fatalf("the announced ephemeral point must be a 65-byte SEC1 point: %v", err)
-		}
-		ephemeralKey := asMap(t, keys["ephemeral"], "ephemeral")
-		if hex.EncodeToString(decoded[1:33]) != asString(t, ephemeralKey["x"], "ephemeral x") {
-			t.Fatal("the announced ephemeral point must carry the ephemeral key")
-		}
-
-		outsider := ecdhKey(t, asMap(t, keys["third"], "third key"))
-		outsiderShared, err := outsider.ECDH(ephemeral.PublicKey())
-		if err != nil {
-			t.Fatalf("the outsider agreement failed: %v", err)
-		}
-		outsiderSecret := sha256.Sum256(outsiderShared)
-		if bytes.Equal(outsiderSecret[:], secret[:]) {
-			t.Fatal("a device outside the recipient list must not derive the same secret")
-		}
-	}
-}
-
-func TestHkdfMatchesRfc5869(t *testing.T) {
-	caseOne := hkdfSha256(bytes.Repeat([]byte{0x0b}, 22), func() []byte {
-		salt := make([]byte, 13)
-		for i := range salt {
-			salt[i] = byte(i)
-		}
-		return salt
-	}(), func() []byte {
-		info := make([]byte, 10)
-		for i := range info {
-			info[i] = byte(0xf0 + i)
-		}
-		return info
-	}(), 42)
-	expected := "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865"
-	if hex.EncodeToString(caseOne) != expected {
-		t.Fatalf("HKDF test case 1 disagrees: %x", caseOne)
-	}
-	caseThree := hkdfSha256(bytes.Repeat([]byte{0x0b}, 22), nil, nil, 42)
-	expectedThree := "8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d9d201395faa4b61a96c8"
-	if hex.EncodeToString(caseThree) != expectedThree {
-		t.Fatalf("HKDF test case 3 disagrees: %x", caseThree)
-	}
 }
 
 // TestV3MetaVectors checks the announced metadata rules both clients share: field ranges, the

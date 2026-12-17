@@ -16,7 +16,6 @@ namespace Clipman
         public const string StateExpired = "EXPIRED";
         public const string StateCleaned = "CLEANED";
         public const string TransportLan = "lan";
-        public const string TransportRelay = "relay";
 
         public int Version { get; set; }
         public string ClipId { get; set; }
@@ -36,13 +35,8 @@ namespace Clipman
         public Dictionary<int, string> SourcePaths { get; set; }
         /// <summary>Receiving side only: where the verified files ended up in the cache.</summary>
         public List<string> CachedPaths { get; set; }
-        /// <summary>"lan" for a paired device on this network, "relay" for a Paxclip Server transfer.</summary>
+        /// <summary>"lan" for a paired device on this local network.</summary>
         public string Transport { get; set; }
-        /// <summary>
-        /// Sending side, relay only: the content key protected with the current user's DPAPI key, so a
-        /// pull request minutes later can seal chunks without keeping a raw key in a JSON file.
-        /// </summary>
-        public string ProtectedContentKey { get; set; }
 
         public FileTransferClipRecord()
         {
@@ -58,7 +52,6 @@ namespace Clipman
             SourcePaths = new Dictionary<int, string>();
             CachedPaths = new List<string>();
             Transport = TransportLan;
-            ProtectedContentKey = string.Empty;
         }
 
         public FileTransferClipMeta Meta()
@@ -274,10 +267,6 @@ namespace Clipman
             }
             map["cached_paths"] = cached;
             map["transport"] = string.IsNullOrEmpty(record.Transport) ? FileTransferClipRecord.TransportLan : record.Transport;
-            if (!string.IsNullOrEmpty(record.ProtectedContentKey))
-            {
-                map["protected_content_key"] = record.ProtectedContentKey;
-            }
             return map;
         }
 
@@ -313,7 +302,6 @@ namespace Clipman
                     }
                 }
                 record.Transport = FileTransferJson.GetString(source, "transport", FileTransferClipRecord.TransportLan);
-                record.ProtectedContentKey = FileTransferJson.GetString(source, "protected_content_key", string.Empty);
                 var cached = FileTransferJson.GetArray(source, "cached_paths");
                 for (var index = 0; index < cached.Count; index++)
                 {

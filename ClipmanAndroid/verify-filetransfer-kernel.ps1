@@ -77,9 +77,11 @@ try {
     # platform (keystore, FileProvider, Compose) and cannot be compiled without an Android SDK.
     $kernelNames = @(
         'FileTransferJson.kt', 'FileTransferProtocol.kt', 'FileTransferFilter.kt', 'FileTransferMeta.kt',
-        'FileTransferCrypto.kt', 'FileTransferEnvelope.kt', 'FileTransferCache.kt',
+        'FileTransferLocalNetworkPolicy.kt',
+        'FileTransferCrypto.kt', 'FileTransferCache.kt',
         'FileTransferTrustStore.kt', 'FileTransferInboxStore.kt',
-        'FileTransferFrames.kt', 'FileTransferManifest.kt', 'FileTransferDns.kt'
+        'FileTransferFrames.kt', 'FileTransferManifest.kt', 'FileTransferDns.kt',
+        'FileTransferOutboxStore.kt', 'FileTransferClipAnnouncer.kt', 'FileTransferPullServer.kt'
     )
     $kernelDirectory = Join-Path $moduleRoot 'app\src\main\java\me\onj\clipman\filetransfer'
     $sources = $kernelNames | ForEach-Object { Join-Path $kernelDirectory $_ } | Where-Object {
@@ -106,7 +108,10 @@ try {
     & $java -cp $runClasspath org.junit.runner.JUnitCore `
         me.onj.clipman.filetransfer.FileTransferContractTest `
         me.onj.clipman.filetransfer.FileTransferCacheTest `
-        me.onj.clipman.filetransfer.FileTransferInboxStoreTest
+        me.onj.clipman.filetransfer.FileTransferInboxStoreTest `
+        me.onj.clipman.filetransfer.FileTransferOutboxStoreTest `
+        me.onj.clipman.filetransfer.FileTransferPullServerTest `
+        me.onj.clipman.filetransfer.FileTransferLocalNetworkPolicyTest
     if ($LASTEXITCODE -ne 0) { throw "The Kotlin kernel tests failed (exit $LASTEXITCODE)." }
 
     Write-Output 'Android file-transfer kernel: all shared vectors and cache rules passed.'

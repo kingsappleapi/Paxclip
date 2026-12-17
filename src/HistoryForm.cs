@@ -79,7 +79,6 @@ namespace Clipman
         private bool updatingGroupFilter;
         private bool listPositionSaveFailureLogged;
         private bool settingSteadyStatus;
-        private readonly HashSet<string> linkTitleFetches = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         private sealed class RenderedHistoryRow
         {
@@ -741,8 +740,6 @@ namespace Clipman
             help.DropDownItems.Add("&Check for updates...\tShift+F1", null, (s, e) => UpdateService.CheckForUpdates(this, AppVersion(), exitApp));
             help.DropDownItems.Add("&Version history", null, (s, e) => UpdateService.ShowVersionHistory(this, AppVersion()));
             help.DropDownItems.Add("&Project page\tCtrl+F1", null, (s, e) => UpdateService.OpenProjectPage());
-            help.DropDownItems.Add("Con&tact", null, (s, e) => UpdateService.OpenContactPage());
-            help.DropDownItems.Add("&Donate", null, (s, e) => UpdateService.OpenDonatePage());
             help.DropDownItems.Add("Dia&gnostics\tAlt+F1", null, (s, e) => ShowDiagnostics());
             help.DropDownItems.Add("&About Paxclip", null, (s, e) => ShowAbout());
 
@@ -990,8 +987,6 @@ namespace Clipman
             edit.DropDownItems.Add(groupEntryMenuItem);
             edit.DropDownItems.Add("Entry &properties...\tF2", null, (s, e) => ShowEntryProperties());
             edit.DropDownItems.Add("Set as &quick-paste target...", null, (s, e) => ShowEntryProperties(true));
-            var websiteTitle = edit.DropDownItems.Add("Use &website title as name...", null, (s, e) => UseWebsiteTitleAsName());
-            websiteTitle.Enabled = CanUseWebsiteTitleForSelection();
             var openLink = edit.DropDownItems.Add("Open image or lin&k\tAlt+Enter", null, (s, e) => OpenSelectedLink());
             openLink.Enabled = CanOpenSelectedLink();
             edit.DropDownItems.Add("P&ush to other devices\tCtrl+P", null, (s, e) => PushSelectedToOtherMachines());
@@ -1032,8 +1027,6 @@ namespace Clipman
             menu.Items.Add("&Group entry...\tCtrl+G", null, (sender, args) => GroupSelectedEntries());
             menu.Items.Add("Entry &properties...\tF2", null, (sender, args) => ShowEntryProperties());
             menu.Items.Add("Set as &quick-paste target...", null, (sender, args) => ShowEntryProperties(true));
-            var websiteTitle = menu.Items.Add("Use &website title as name...", null, (sender, args) => UseWebsiteTitleAsName());
-            websiteTitle.Enabled = CanUseWebsiteTitleForSelection();
             var openLink = menu.Items.Add("Open image or lin&k\tAlt+Enter", null, (sender, args) => OpenSelectedLink());
             openLink.Enabled = CanOpenSelectedLink();
             menu.Items.Add("P&ush to other devices\tCtrl+P", null, (sender, args) => PushSelectedToOtherMachines());
@@ -3337,16 +3330,6 @@ namespace Clipman
             }
         }
 
-        private bool CanUseWebsiteTitleForSelection()
-        {
-            var selected = SelectedEntries();
-            if (selected.Count != 1 || !string.IsNullOrWhiteSpace(selected[0].Name) || linkTitleFetches.Contains(selected[0].Id)) return false;
-            Uri uri;
-            if (!LinkPresentation.TryGetUri(selected[0], out uri)) return false;
-            return uri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
-                   uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
-        }
-
         private bool CanOpenSelectedLink()
         {
             var selected = SelectedEntries();
@@ -3419,116 +3402,6 @@ namespace Clipman
         private static void OpenWebLink(Uri uri)
         {
             Process.Start(new ProcessStartInfo { FileName = uri.AbsoluteUri, UseShellExecute = true });
-        }
-
-        private void UseWebsiteTitleAsName()
-        {
-            var selected = SelectedEntries();
-            if (selected.Count != 1)
-            {
-                statusText.Text = Localization.T("Select one unnamed website link first.");
-                return;
-            }
-            var entry = selected[0];
-            if (!string.IsNullOrWhiteSpace(entry.Name))
-            {
-                statusText.Text = Localization.T("This link already has a name. Paxclip will not replace it automatically.");
-                return;
-            }
-            Uri uri;
-            if (!LinkPresentation.TryGetUri(entry, out uri))
-            {
-                statusText.Text = Localization.T("The selected entry is not an HTTP or HTTPS website link.");
-                return;
-            }
-            string reason;
-            if (!LinkTitleFetcher.CanOfferExplicit(uri, out reason))
-            {
-                ApplyWebsiteTitleFallback(entry.Id, entry.Text ?? string.Empty, uri, reason);
-                return;
-            }
-            if (settings.ConfirmWebsiteTitleRequests)
-            {
-                bool suppressFuturePrompts;
-                if (!WebsiteTitleConfirmationForm.Ask(
-                    this,
-                    "Paxclip will contact " + uri.Host + " once to read the page title. The website can see that it was contacted. Paxclip sends the selected link request, but no cookies, credentials or other clipboard content.",
-                    out suppressFuturePrompts))
-                {
-                    statusText.Text = Localization.T("Website title request cancelled.");
-                    return;
-                }
-                if (suppressFuturePrompts)
-                {
-                    settings.ConfirmWebsiteTitleRequests = false;
-                    saveSettings();
-                }
-            }
-
-            linkTitleFetches.Add(entry.Id);
-            statusText.Text = Localization.T("Reading the website title from ") + uri.Host + ".";
-            var entryId = entry.Id;
-            var originalText = entry.Text ?? string.Empty;
-            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
-            {
-                var result = LinkTitleFetcher.Fetch(uri, true);
-                if (IsDisposed || !IsHandleCreated) return;
-                BeginInvoke(new Action(() =>
-                {
-                    linkTitleFetches.Remove(entryId);
-                    var current = store.GetEntryById(entryId);
-                    if (current == null)
-                    {
-                        playSkipSound();
-                        statusText.Text = Localization.T("The link was removed before its website title arrived.");
-                        return;
-                    }
-                    if (!string.IsNullOrWhiteSpace(current.Name))
-                    {
-                        playSkipSound();
-                        statusText.Text = Localization.T("The link was named while its website title was being retrieved, so Paxclip kept that name.");
-                        return;
-                    }
-                    if (!string.Equals(current.Text ?? string.Empty, originalText, StringComparison.Ordinal))
-                    {
-                        playSkipSound();
-                        statusText.Text = Localization.T("The link changed while its website title was being retrieved, so Paxclip did not apply the old title.");
-                        return;
-                    }
-                    if (!result.Success)
-                    {
-                        ApplyWebsiteTitleFallback(entryId, originalText, uri, result.Error);
-                        return;
-                    }
-                    if (!store.TrySetNameIfUnchanged(entryId, originalText, result.Title))
-                    {
-                        playSkipSound();
-                        statusText.Text = Localization.T("The link changed while its website title was being retrieved, so Paxclip did not apply the old title.");
-                        return;
-                    }
-                    Reload(entryId, -1);
-                    statusText.Text = Localization.T("Used the website title as the link name.");
-                }));
-            });
-        }
-
-        private void ApplyWebsiteTitleFallback(string entryId, string expectedText, Uri uri, string failureReason)
-        {
-            var fallbackName = LinkPresentation.OfflineLabel(uri).Trim();
-            if (fallbackName.Length == 0)
-            {
-                playSkipSound();
-                statusText.Text = failureReason;
-                return;
-            }
-            if (!store.TrySetNameIfUnchanged(entryId, expectedText, fallbackName))
-            {
-                playSkipSound();
-                statusText.Text = Localization.T("The link changed before its address label could be saved as the name.");
-                return;
-            }
-            Reload(entryId, -1);
-            statusText.Text = Localization.T("Website title unavailable; used ") + fallbackName + " as the link name.";
         }
 
         private static List<KeyValuePair<string, string>> ClipboardEntryDetails(ClipEntry entry)

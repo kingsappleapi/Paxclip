@@ -42,8 +42,6 @@ class FileTransferPushSenderTest {
                 deviceId = desktop.deviceId,
                 name = desktop.name,
                 certificatePin = desktop.certificatePin,
-                publicKeyB64 = desktop.relayPublicKeyB64,
-                receiveAllowed = true,
                 pairedUnixMs = FileTransferProtocol.nowUnixMs(),
                 address = "127.0.0.1",
                 port = 47777
@@ -167,5 +165,81 @@ class FileTransferPushSenderTest {
         assertEquals(1, cachedEntries.size)
         assertEquals("multi-chunk.bin", cachedEntries[0].name)
         assertArrayEquals(fileBytes, File(cachedEntries[0].path).readBytes())
+    }
+
+    @Test
+    fun sendFilesDeliversTheWholeSelectionAsOneClip() {
+        val cachedLatch = CountDownLatch(1)
+        val cachedClipId = AtomicReference<String>("")
+        val listener = FileTransferListener(
+            serverSocketFactory = TestTlsFixtures.serverSocketFactory(TestTlsFixtures.phone),
+            identity = TestTlsFixtures.phone.localIdentity,
+            trustStore = trustStore,
+            inboxStore = inboxStore,
+            cache = cache,
+            onCached = { clipId, _ ->
+                cachedClipId.set(clipId)
+                cachedLatch.countDown()
+            }
+        )
+        listener.start()
+        activeListener = listener
+
+        val documents = ByteArray(70_000) { idx -> ((idx * 13 + 5) and 0xFF).toByte() }
+        val empty = ByteArray(0)
+        val first = File(root, "selection-a.bin").apply { writeBytes(documents) }
+        val second = File(root, "selection-empty.txt").apply { writeBytes(empty) }
+
+        val result = FileTransferPushSender.sendFiles(
+            socketFactory = TestTlsFixtures.clientSocketFactory(
+                TestTlsFixtures.desktop,
+                TestTlsFixtures.phone.certificatePin
+            ),
+            host = "127.0.0.1",
+            port = listener.port,
+            expectedDeviceId = TestTlsFixtures.phone.deviceId,
+            identity = TestTlsFixtures.desktop.localIdentity,
+            listenPort = 47777,
+            files = listOf(
+                FileTransferPushSender.SendEntry("selection-a.bin", first.length(), FileTransferProtocol.sha256Hex(documents)) { first.inputStream() },
+                FileTransferPushSender.SendEntry("selection-empty.txt", 0L, FileTransferProtocol.sha256Hex(empty)) { second.inputStream() }
+            )
+        )
+
+        assertTrue("Expected sendFiles to succeed, got: ${result.reason} ${result.message}", result.succeeded)
+        assertTrue(cachedLatch.await(5, TimeUnit.SECONDS))
+
+        val clipId = cachedClipId.get()
+        val record = inboxStore.find(clipId)
+        assertNotNull(record)
+        assertEquals(FileTransferInboxStore.STATE_CACHED, record!!.state)
+        assertEquals("Two files must arrive in one clip, not two transfers.", 2, record.cachedPaths.size)
+
+        val cachedEntries = cache.entriesFor(clipId).associateBy { it.name }
+        assertEquals(2, cachedEntries.size)
+        assertArrayEquals(documents, File(cachedEntries.getValue("selection-a.bin").path).readBytes())
+        assertEquals(0L, File(cachedEntries.getValue("selection-empty.txt").path).length())
+    }
+
+    @Test
+    fun sendFilesRefusesADuplicateNameBeforeAnythingIsSent() {
+        val result = FileTransferPushSender.sendFiles(
+            socketFactory = TestTlsFixtures.clientSocketFactory(
+                TestTlsFixtures.desktop,
+                TestTlsFixtures.phone.certificatePin
+            ),
+            host = "127.0.0.1",
+            port = 1,
+            expectedDeviceId = TestTlsFixtures.phone.deviceId,
+            identity = TestTlsFixtures.desktop.localIdentity,
+            listenPort = 47777,
+            files = listOf(
+                FileTransferPushSender.SendEntry("dup.txt", 4L, FileTransferProtocol.sha256Hex("abcd".toByteArray())) { ByteArray(4).inputStream() },
+                FileTransferPushSender.SendEntry("DUP.txt", 4L, FileTransferProtocol.sha256Hex("abcd".toByteArray())) { ByteArray(4).inputStream() }
+            )
+        )
+
+        assertFalse(result.succeeded)
+        assertEquals("duplicate_name", result.reason)
     }
 }

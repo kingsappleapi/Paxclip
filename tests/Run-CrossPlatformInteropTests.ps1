@@ -178,20 +178,25 @@ try {
         (Join-Path $ktBase 'FileTransferProtocol.kt'),
         (Join-Path $ktBase 'FileTransferFilter.kt'),
         (Join-Path $ktBase 'FileTransferMeta.kt'),
+        (Join-Path $ktBase 'FileTransferLocalNetworkPolicy.kt'),
         (Join-Path $ktBase 'FileTransferCrypto.kt'),
-        (Join-Path $ktBase 'FileTransferEnvelope.kt'),
         (Join-Path $ktBase 'FileTransferCache.kt'),
         (Join-Path $ktBase 'FileTransferTrustStore.kt'),
         (Join-Path $ktBase 'FileTransferInboxStore.kt'),
         (Join-Path $ktBase 'FileTransferFrames.kt'),
         (Join-Path $ktBase 'FileTransferManifest.kt'),
         (Join-Path $ktBase 'FileTransferDns.kt'),
+        (Join-Path $ktBase 'FileTransferOutboxStore.kt'),
+        (Join-Path $ktBase 'FileTransferClipAnnouncer.kt'),
+        (Join-Path $ktBase 'FileTransferPullServer.kt'),
         (Join-Path $ktBase 'android\FileTransferPairingServer.kt'),
         (Join-Path $ktBase 'android\FileTransferPairingClient.kt'),
         (Join-Path $ktBase 'android\FileTransferPushReceiver.kt'),
         (Join-Path $ktBase 'android\FileTransferPushSender.kt'),
         (Join-Path $ktBase 'android\FileTransferPuller.kt'),
         (Join-Path $ktBase 'android\FileTransferListener.kt'),
+        (Join-Path $ktBase '..\Localization.kt'),
+        (Join-Path $ktBase '..\LocalizationCatalog.kt'),
         (Join-Path $PSScriptRoot 'cross-platform\KotlinInteropHarness.kt')
     )
     $kotlincArgs = @('-cp', (Join-Path $gradleLib '*'), 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler') + $ktSources + @('-d', $ktClasses, '-no-stdlib', '-no-reflect', '-classpath', $kotlinStdlib)
@@ -273,8 +278,6 @@ try {
         Assert-True ([int]$winTrust.count -eq 1 -and $winTrust.pin -eq $ktAInfo.pin) 'Windows trust store must save Android pin'
         Assert-True ([int]$ktTrust.count -eq 1 -and $ktTrust.pin -eq $winAInfo.pin) 'Android trust store must save Windows pin'
         Assert-True ([int]$ktTrust.port -eq [int]$winAInfo.port) "Android must save Windows listen_port ($($winAInfo.port)), got $($ktTrust.port)"
-        Assert-True ((Decode-B64 $winTrust.relayPub) -eq (Decode-B64 $ktAInfo.relayPub)) 'Windows must save Android relay_pub'
-        Assert-True ((Decode-B64 $ktTrust.relayPub) -eq (Decode-B64 $winAInfo.relayPub)) 'Android must save Windows relay_pub'
 
         $again = Send-Command $winA ("PAIR_REQUEST 127.0.0.1 $($ktAInfo.port) $($ktAInfo.deviceId) $($ktAInfo.pin)")
         Assert-True ($again.succeeded -eq 'True' -and $again.alreadyPaired -eq 'True') 'Repeat PC->Phone pair_request must return alreadyPaired=True'
@@ -302,7 +305,6 @@ try {
         $ktBTrust = Send-Command $ktB 'TRUST_INFO'
         Assert-True ([int]$winBTrust.count -eq 1 -and $winBTrust.pin -eq $ktBInfo.pin) 'Windows must save Android B pin'
         Assert-True ([int]$winBTrust.port -eq [int]$ktBInfo.port) "Windows must store Android listen_port=$($ktBInfo.port), got $($winBTrust.port)"
-        Assert-True ((Decode-B64 $winBTrust.relayPub) -eq (Decode-B64 $ktBInfo.relayPub)) 'Windows must save Android relay_pub'
         Assert-True ([int]$ktBTrust.count -eq 1 -and $ktBTrust.pin -eq $winBInfo.pin) 'Android B must save Windows B pin'
 
         # Verify already_paired does NOT overwrite peer listen_port with Windows's own port (FileTransferEndpoint.cs fix)
@@ -424,6 +426,66 @@ try {
         Assert-True ($winGotFile.found -eq 'True' -and $winGotFile.payload -eq 'files') 'Windows must receive payload=files'
         $winLanded = (Decode-B64 $winGotFile.paths).Split('|')
         Assert-True ($winLanded.Count -eq 1 -and (Get-Sha256FileHex $winLanded[0]) -eq $pSha) 'Windows received file SHA-256 mismatch'
+    }
+
+    # 9. Phone -> PC v3 announcement, and Windows downloads it from the Android pull server
+    Run-Step 'Phone -> PC v3 clip_meta announcement + Windows pull from Android pull server' {
+        $srcDir = Join-Path $workspace 'src-phone-offer'
+        New-Item -ItemType Directory -Force -Path $srcDir | Out-Null
+        $big = Join-Path $srcDir 'phone-video-260k.mp4'
+        $note = Join-Path $srcDir 'phone-note.txt'
+        $bigBytes = New-Object byte[] (260 * 1024 + 59)
+        for ($i = 0; $i -lt $bigBytes.Length; $i++) { $bigBytes[$i] = [byte](($i * 37 + 11) % 251) }
+        [System.IO.File]::WriteAllBytes($big, $bigBytes)
+        [System.IO.File]::WriteAllText($note, '手机公告给电脑的文本文件 ✅', (New-Object System.Text.UTF8Encoding($false)))
+        $bigSha = Get-Sha256FileHex $big
+        $noteSha = Get-Sha256FileHex $note
+
+        $ann = Send-Command $ktB ("ANNOUNCE_CLIP 127.0.0.1 $($winBInfo.port) $($winBInfo.pin) $($winBInfo.deviceId) " + (Encode-B64 "$big|$note"))
+        Assert-True ($ann.succeeded -eq 'True') ("Phone announcement failed: $($ann.reason) " + (Decode-B64 $ann.message))
+        Assert-True ($ann.alreadyCached -eq 'False') 'First phone announcement must not be alreadyCached'
+        Assert-True (-not [string]::IsNullOrEmpty($ann.clipId)) 'Phone announcement must return a clipId'
+
+        $pulled = Send-Command $winB ("PULL_CLIP 127.0.0.1 $($ktBInfo.port) $($ktBInfo.pin) $($ktBInfo.deviceId) $($ann.clipId)")
+        Assert-True ($pulled.succeeded -eq 'True') ("Windows pull from Android failed: $($pulled.reason) " + (Decode-B64 $pulled.message))
+        $landed = (Decode-B64 $pulled.paths).Split('|')
+        Assert-True ($landed.Count -eq 2) "Expected 2 files pulled from the phone, got $($landed.Count)"
+        $byName = @{}
+        foreach ($path in $landed) { $byName[[System.IO.Path]::GetFileName($path)] = $path }
+        Assert-True ($byName.ContainsKey('phone-video-260k.mp4') -and (Get-Sha256FileHex $byName['phone-video-260k.mp4']) -eq $bigSha) 'Pulled video SHA-256 mismatch'
+        Assert-True ($byName.ContainsKey('phone-note.txt') -and (Get-Sha256FileHex $byName['phone-note.txt']) -eq $noteSha) 'Pulled note SHA-256 mismatch'
+        Assert-True ($pulled.state -eq 'CACHED') "Windows clip record must end CACHED, got $($pulled.state)"
+
+        $outbox = Send-Command $ktB "OUTBOX_INFO $($ann.clipId)"
+        Assert-True ($outbox.state -eq 'SERVED') "Phone outbox must record the download, got $($outbox.state)"
+        Assert-True ((Decode-B64 $outbox.servedName) -eq 'WIN-PC-B') "Phone outbox must name the downloading device, got $(Decode-B64 $outbox.servedName)"
+        Assert-True ($outbox.names -eq (Encode-B64 'phone-video-260k.mp4|phone-note.txt')) 'Phone outbox must keep the announced names'
+    }
+
+    # 10. Phone -> PC multi-file v1 push (two small files incl. a 0-byte one) as a single clip
+    Run-Step 'Phone -> PC multi-file push arrives as one clipboard entry with exact bytes' {
+        $srcDir = Join-Path $workspace 'src-phone-push'
+        New-Item -ItemType Directory -Force -Path $srcDir | Out-Null
+        $one = Join-Path $srcDir 'phone-a.bin'
+        $two = Join-Path $srcDir 'phone-empty.txt'
+        $bytes = New-Object byte[] (70 * 1024 + 13)
+        for ($i = 0; $i -lt $bytes.Length; $i++) { $bytes[$i] = [byte](($i * 41 + 2) % 247) }
+        [System.IO.File]::WriteAllBytes($one, $bytes)
+        [System.IO.File]::WriteAllBytes($two, (New-Object byte[] 0))
+        $oneSha = Get-Sha256FileHex $one
+        $twoSha = Get-Sha256FileHex $two
+
+        $push = Send-Command $ktB ("SEND_FILES 127.0.0.1 $($winBInfo.port) $($winBInfo.pin) $($winBInfo.deviceId) " + (Encode-B64 "$one|$two"))
+        Assert-True ($push.succeeded -eq 'True') ("Phone multi-file push failed: $($push.reason) " + (Decode-B64 $push.message))
+
+        $got = Send-Command $winB 'WAIT_RECEIVED 5000'
+        Assert-True ($got.found -eq 'True' -and $got.payload -eq 'files') 'Windows must receive the phone multi-file push as payload=files'
+        $paths = (Decode-B64 $got.paths).Split('|')
+        Assert-True ($paths.Count -eq 2) "Expected 2 pushed files, got $($paths.Count)"
+        $byName = @{}
+        foreach ($path in $paths) { $byName[[System.IO.Path]::GetFileName($path)] = $path }
+        Assert-True ($byName.ContainsKey('phone-a.bin') -and (Get-Sha256FileHex $byName['phone-a.bin']) -eq $oneSha) 'Pushed phone-a.bin SHA-256 mismatch'
+        Assert-True ($byName.ContainsKey('phone-empty.txt') -and (Get-Sha256FileHex $byName['phone-empty.txt']) -eq $twoSha) 'Pushed 0-byte file SHA-256 mismatch'
     }
 
     Write-Host "All $passed cross-platform Windows C# (Schannel) <-> Android Kotlin (JCA) interop scenarios PASSED."

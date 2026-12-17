@@ -274,6 +274,7 @@ public final class FileTransferDiscovery: @unchecked Sendable {
     }
 
     private func handlePacket(_ data: Data, from: String, fromPort: Int) {
+        guard FileTransferLocalNetworkPolicy.isAllowedLiteral(from) else { return }
         let message: FileTransferDnsMessage
         do {
             message = try FileTransferDns.decode(data)
@@ -350,14 +351,22 @@ public final class FileTransferDiscovery: @unchecked Sendable {
         peer.name = texts["name"].flatMap { $0.isEmpty ? nil : $0 } ?? Self.name(fromInstance: instance)
         if let service = serviceRecords[instance] {
             peer.port = service.port
-            if let host = addressRecords[service.host], !host.isEmpty {
+            if let host = addressRecords[service.host],
+               !host.isEmpty,
+               FileTransferLocalNetworkPolicy.isAllowedLiteral(host) {
                 peer.address = host
             }
         }
-        if peer.address.isEmpty, !from.isEmpty, from != "127.0.0.1", from != "::1" {
+        if peer.address.isEmpty,
+           !from.isEmpty,
+           from != "127.0.0.1",
+           from != "::1",
+           FileTransferLocalNetworkPolicy.isAllowedLiteral(from) {
             peer.address = from
         }
-        guard !peer.address.isEmpty, peer.port > 0 else { return false }
+        guard !peer.address.isEmpty,
+              FileTransferLocalNetworkPolicy.isAllowedLiteral(peer.address),
+              peer.port > 0 else { return false }
         peer.lastSeenUnixMs = FileTransferProtocol.nowUnixMs()
         peerTable[instance] = peer
         return previous != peer
@@ -602,7 +611,7 @@ public final class FileTransferDiscovery: @unchecked Sendable {
             )
             guard status == 0 else { continue }
             let ip = Self.string(from: hostname)
-            guard !ip.hasPrefix("169.254.") else { continue }
+            guard FileTransferLocalNetworkPolicy.isAllowedNonLoopbackIPv4(ip) else { continue }
             var nameTuple = interface.ifa_name
             let name = withUnsafePointer(to: &nameTuple) { tuplePointer in
                 tuplePointer.withMemoryRebound(to: CChar.self, capacity: 64) { charPointer in
@@ -618,27 +627,30 @@ public final class FileTransferDiscovery: @unchecked Sendable {
     /// falling back to the first usable interface address.
     public static func localAddress() -> String? {
         var address: String?
-        let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
-        guard fd >= 0 else { return ipv4Interfaces().first?.address }
-        defer { close(fd) }
-        var destination = sockaddrIn(address: "192.0.2.1", port: 9)
-        let connected = withUnsafePointer(to: &destination) { pointer in
-            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockaddrPointer in
-                connect(fd, sockaddrPointer, socklen_t(MemoryLayout<sockaddr_in>.size))
-            }
-        }
-        if connected == 0 {
-            var local = sockaddr_in()
-            var length = socklen_t(MemoryLayout<sockaddr_in>.size)
-            let got = withUnsafeMutablePointer(to: &local) { pointer in
+        for target in ["10.255.255.255", "192.168.0.1", "172.16.0.1"] {
+            let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+            guard fd >= 0 else { continue }
+            defer { close(fd) }
+            var destination = sockaddrIn(address: target, port: 9)
+            let connected = withUnsafePointer(to: &destination) { pointer in
                 pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockaddrPointer in
-                    getsockname(fd, sockaddrPointer, &length)
+                    connect(fd, sockaddrPointer, socklen_t(MemoryLayout<sockaddr_in>.size))
                 }
             }
-            if got == 0 {
-                let candidate = addressString(local)
-                if !candidate.isEmpty, candidate != "0.0.0.0", !candidate.hasPrefix("127.") {
-                    address = candidate
+            if connected == 0 {
+                var local = sockaddr_in()
+                var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+                let got = withUnsafeMutablePointer(to: &local) { pointer in
+                    pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockaddrPointer in
+                        getsockname(fd, sockaddrPointer, &length)
+                    }
+                }
+                if got == 0 {
+                    let candidate = addressString(local)
+                    if !candidate.isEmpty, FileTransferLocalNetworkPolicy.isAllowedNonLoopbackIPv4(candidate) {
+                        address = candidate
+                        break
+                    }
                 }
             }
         }

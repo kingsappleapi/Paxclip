@@ -183,6 +183,11 @@ func (d *Discovery) receiveLoop() {
 }
 
 func (d *Discovery) handlePacket(packet []byte, from net.Addr) {
+	udp, ok := from.(*net.UDPAddr)
+	if !ok || udp.IP == nil || !IsLocalNetworkIP(udp.IP) {
+		return
+	}
+	address := udp.IP.String()
 	var parser dnsmessage.Parser
 	header, err := parser.Start(packet)
 	if err != nil {
@@ -190,10 +195,6 @@ func (d *Discovery) handlePacket(packet []byte, from net.Addr) {
 	}
 	if err := parser.SkipAllQuestions(); err != nil {
 		return
-	}
-	address := ""
-	if udp, ok := from.(*net.UDPAddr); ok && udp.IP != nil {
-		address = udp.IP.String()
 	}
 	ptrTargets := []string{}
 	services := map[string]struct {
@@ -253,7 +254,7 @@ func (d *Discovery) handlePacket(packet []byte, from net.Addr) {
 		if hostAddress == "" {
 			hostAddress = address
 		}
-		if hostAddress == "" || service.port <= 0 {
+		if !IsLocalNetworkAddress(hostAddress) || service.port <= 0 {
 			continue
 		}
 		if name == "" {
@@ -298,7 +299,10 @@ func (d *Discovery) readRecord(record dnsmessage.Resource, fallback string, ptrT
 		}
 		texts[name] = values
 	case *dnsmessage.AResource:
-		hosts[name] = net.IP(body.A[:]).String()
+		ip := net.IP(body.A[:])
+		if IsLocalNetworkIP(ip) {
+			hosts[name] = ip.String()
+		}
 	}
 }
 
@@ -429,11 +433,11 @@ func localAddress() net.IP {
 	if conn, err := net.Dial("udp4", "192.0.2.1:9"); err == nil {
 		address := conn.LocalAddr().(*net.UDPAddr).IP
 		conn.Close()
-		if address.To4() != nil && !address.IsLoopback() {
+		if address.To4() != nil && !address.IsLoopback() && IsLocalNetworkIP(address) {
 			return address
 		}
 	}
-	// Offline machines have no default route; fall back to the first usable interface address.
+	// Offline machines have no default route; fall back to the first usable local-network interface address.
 	if interfaces, err := net.Interfaces(); err == nil {
 		for _, iface := range interfaces {
 			if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
@@ -444,7 +448,7 @@ func localAddress() net.IP {
 				continue
 			}
 			for _, addr := range addrs {
-				if ipNet, ok := addr.(*net.IPNet); ok && ipNet.IP.To4() != nil {
+				if ipNet, ok := addr.(*net.IPNet); ok && ipNet.IP.To4() != nil && IsLocalNetworkIP(ipNet.IP) {
 					return ipNet.IP
 				}
 			}

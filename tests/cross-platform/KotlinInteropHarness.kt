@@ -35,6 +35,7 @@ object KotlinInteropHarness {
         var trust: FileTransferTrustStore? = null
         var inbox: FileTransferInboxStore? = null
         var cache: FileTransferCache? = null
+        var outbox: FileTransferOutboxStore? = null
         var listener: FileTransferListener? = null
         var keyStore: KeyStore? = null
         var localIdentity: FileTransferLocalIdentity? = null
@@ -69,16 +70,17 @@ object KotlinInteropHarness {
                         val cert = ks.getCertificate("paxclip") as X509Certificate
                         val pin = FileTransferProtocol.sha256Hex(cert.encoded)
                         val did = FileTransferProtocol.deviceIdFor(pin)
-                        val relay = FileTransferRelayKeyCompat.open(File(dir, "relay-key.json"))
-                        val id = FileTransferLocalIdentity(did, name, pin, relay.publicKeyBase64())
+                        val id = FileTransferLocalIdentity(did, name, pin)
                         localIdentity = id
 
                         val ts = FileTransferTrustStore(File(dir, "paired-devices.json"))
                         val ib = FileTransferInboxStore(File(dir, "inbox.json"))
                         val cc = FileTransferCache(File(dir, "cache"))
+                        val ob = FileTransferOutboxStore(File(dir, "outbox.json"), File(dir, "outbox"))
                         trust = ts
                         inbox = ib
                         cache = cc
+                        outbox = ob
 
                         val srv = FileTransferListener(
                             serverSocketFactory = serverFactory(ks, password),
@@ -86,6 +88,7 @@ object KotlinInteropHarness {
                             trustStore = ts,
                             inboxStore = ib,
                             cache = cc,
+                            outboxStore = ob,
                             approvePairing = { _ -> approvePairing },
                             onTextReceived = { _, _, text ->
                                 lastReceivedText = text
@@ -93,11 +96,20 @@ object KotlinInteropHarness {
                             },
                             onError = { msg, err ->
                                 System.err.println("[KT] $msg: ${err.javaClass.simpleName}: ${err.message}")
+                            },
+                            onClipServed = { served ->
+                                if (served.succeeded && served.clipId.isNotEmpty()) {
+                                    ob.markState(
+                                        served.clipId,
+                                        FileTransferOutboxStore.STATE_SERVED,
+                                        servedDeviceName = served.peerName
+                                    )
+                                }
                             }
                         )
                         srv.start()
                         listener = srv
-                        writer.println("READY port=${srv.port} pin=$pin deviceId=$did relayPub=${b64(id.relayPublicKeyB64)}")
+                        writer.println("READY port=${srv.port} pin=$pin deviceId=$did")
                     }
                     "SET_APPROVE" -> {
                         approvePairing = parts[1].equals("allow", ignoreCase = true)
@@ -231,6 +243,88 @@ object KotlinInteropHarness {
                         )
                         writer.println("OK succeeded=${res.succeeded} reason=${res.reason} message=${b64(res.message)}")
                     }
+                    "SEND_FILES" -> {
+                        // SEND_FILES <host> <port> <serverPin> <serverDeviceId> <pathsB64 joined by |>
+                        val host = parts[1]
+                        val port = parts[2].toInt()
+                        val serverPin = parts[3]
+                        val serverDid = parts[4]
+                        val paths = unb64(parts[5]).split('|').map { File(it) }
+                        val res = FileTransferPushSender.sendFiles(
+                            socketFactory = clientFactory(keyStore!!, password, serverPin),
+                            host = host,
+                            port = port,
+                            expectedDeviceId = serverDid,
+                            identity = localIdentity!!,
+                            listenPort = listener!!.port,
+                            files = paths.map { file ->
+                                FileTransferPushSender.SendEntry(
+                                    name = file.name,
+                                    size = file.length(),
+                                    sha256Hex = FileTransferCache.digestOf(file),
+                                    openStream = { file.inputStream() }
+                                )
+                            }
+                        )
+                        writer.println("OK succeeded=${res.succeeded} reason=${res.reason} message=${b64(res.message)}")
+                    }
+                    "ANNOUNCE_CLIP" -> {
+                        // ANNOUNCE_CLIP <host> <port> <peerPin> <peerDid> <pathsB64 joined by |>
+                        val host = parts[1]
+                        val port = parts[2].toInt()
+                        val peerPin = parts[3]
+                        val peerDid = parts[4]
+                        val paths = unb64(parts[5]).split('|').map { File(it) }
+                        val id = localIdentity!!
+                        val clipId = FileTransferClipAnnouncer.newClipId()
+                        val built = FileTransferClipAnnouncer.buildMeta(
+                            clipId = clipId,
+                            deviceId = id.deviceId,
+                            sources = paths.map { file -> FileTransferClipAnnouncer.Source(file.name, file) }
+                        )
+                        val meta = built.meta
+                            ?: throw IllegalStateException("Clip could not be announced: ${built.error}")
+                        outbox!!.upsert(
+                            FileTransferOutboxStore.Record(
+                                clipId = clipId,
+                                deviceName = id.deviceName,
+                                state = FileTransferOutboxStore.STATE_WAITING_DOWNLOAD,
+                                metaJson = meta.toJson(),
+                                sourcePaths = paths.map { it.absolutePath }.toMutableList()
+                            )
+                        )
+                        val res = FileTransferClipAnnouncer.announce(
+                            socketFactory = clientFactory(keyStore!!, password, peerPin),
+                            host = host,
+                            port = port,
+                            expectedDeviceId = peerDid,
+                            deviceId = id.deviceId,
+                            deviceName = id.deviceName,
+                            listenPort = listener!!.port,
+                            meta = meta
+                        )
+                        writer.println(
+                            "OK succeeded=${res.succeeded} alreadyCached=${res.alreadyCached} " +
+                                "reason=${res.reason} message=${b64(res.message)} clipId=$clipId"
+                        )
+                    }
+                    "OUTBOX_INFO" -> {
+                        // OUTBOX_INFO [clipId]
+                        val ob = outbox!!
+                        val clipId = if (parts.size > 1) parts[1] else ""
+                        val record = if (clipId.isEmpty()) ob.all().firstOrNull() else ob.find(clipId)
+                        if (record == null) {
+                            writer.println("OK count=${ob.all().size} state=none")
+                        } else {
+                            val meta = record.meta()
+                            writer.println(
+                                "OK count=${ob.all().size} clipId=${record.clipId} state=${record.state} " +
+                                    "servedName=${b64(record.servedDeviceName)} error=${b64(record.errorMessage)} " +
+                                    "files=${meta?.files?.size ?: 0} bytes=${meta?.totalBytes ?: 0L} " +
+                                    "names=${b64(meta?.files?.joinToString("|") { it.relativeName } ?: "")}"
+                            )
+                        }
+                    }
                     "INBOX_INFO" -> {
                         val ib = inbox!!
                         val cc = cache!!
@@ -258,8 +352,7 @@ object KotlinInteropHarness {
                             val d = list[0]
                             writer.println(
                                 "OK count=${list.size} deviceId=${d.deviceId} name=${b64(d.name)} " +
-                                    "pin=${d.certificatePin} address=${d.address} port=${d.port} " +
-                                    "relayPub=${b64(d.publicKeyB64)}"
+                                    "pin=${d.certificatePin} address=${d.address} port=${d.port}"
                             )
                         }
                     }
@@ -270,15 +363,6 @@ object KotlinInteropHarness {
             }
         }
         listener?.close()
-    }
-
-    private object FileTransferRelayKeyCompat {
-        fun open(file: File): FileTransferEcKey {
-            val created = FileTransferEcKey.create()
-            file.parentFile?.mkdirs()
-            file.writeText(created.publicKeyBase64(), Charsets.UTF_8)
-            return created
-        }
     }
 
     private fun generateIdentityP12(target: File, cn: String, password: CharArray) {

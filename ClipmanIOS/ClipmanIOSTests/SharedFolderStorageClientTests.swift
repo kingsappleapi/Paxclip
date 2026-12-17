@@ -46,7 +46,7 @@ final class SharedFolderStorageClientTests: XCTestCase {
                 createOnly: false
             )
             XCTFail("A stale revision must not overwrite a newer shared file.")
-        } catch ServerStorageError.conflict {
+        } catch HistoryStorageError.conflict {
             let stored = try await client.download()
             XCTAssertEqual(try ClipDatabaseFile.load(stored.data, password: password).Entries.map(\.Text), ["External"])
         }
@@ -62,7 +62,7 @@ final class SharedFolderStorageClientTests: XCTestCase {
         do {
             _ = try await client.download()
             XCTFail("An unreadable existing history must not be reported as missing.")
-        } catch ServerStorageError.notFound {
+        } catch HistoryStorageError.notFound {
             XCTFail("An unreadable existing history must not be reported as missing.")
         } catch {
             // Expected: callers retain their local cache and retry after hydration.
@@ -157,15 +157,6 @@ final class SharedFolderStorageClientTests: XCTestCase {
         let updated = SyncConflictResolver.merge(target: ClipDatabase(Entries: staleEntries + [newCopy]), source: remote)
         XCTAssertEqual(updated.Entries.map(\.Id), [newCopy.Id])
         XCTAssertEqual(updated.DeletedEntries.count, staleEntries.count)
-    }
-
-    func testChannelUsesMacCompatibleFilename() throws {
-        let directory = try temporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let client = SharedFolderStorageClient(directory: directory, password: password)
-        let channel = try XCTUnwrap(client.historyChannel("desktop only", password: password))
-        XCTAssertEqual(channel.databaseID, "clipman-channel-desktop-only.clipdb")
-        XCTAssertEqual(client.historySyncRules(password: password)?.databaseID, "clipman-sync-rules.clipdb")
     }
 
     private func encodedDatabase(id: String = UUID().uuidString, text: String) throws -> Data {

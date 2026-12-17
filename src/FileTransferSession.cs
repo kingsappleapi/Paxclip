@@ -130,11 +130,6 @@ namespace Clipman
         public int ListenPort;
         /// <summary>Capability names a file-transfer/3 greeting announces (empty for v1 and v2).</summary>
         public List<string> Capabilities;
-        /// <summary>
-        /// The sender's relay public point when it is pairing. Relay keys are exchanged during pairing
-        /// so a relayed clip never depends on a certificate key being exportable (ADR-0005).
-        /// </summary>
-        public string RelayPublicKey;
 
         public FileTransferHello()
         {
@@ -165,7 +160,6 @@ namespace Clipman
             map["device_name"] = DeviceName;
             map["transfer_id"] = TransferId;
             if (!string.IsNullOrEmpty(EphemeralKey)) map["eph"] = EphemeralKey;
-            if (!string.IsNullOrEmpty(RelayPublicKey)) map["relay_pub"] = RelayPublicKey;
             if (ListenPort > 0) map["listen_port"] = ListenPort;
             if (Capabilities != null && Capabilities.Count > 0)
             {
@@ -212,7 +206,6 @@ namespace Clipman
                 parsed.DeviceName = FileTransferJson.GetString(source, "device_name", string.Empty);
                 parsed.TransferId = FileTransferJson.GetString(source, "transfer_id", string.Empty);
                 parsed.EphemeralKey = FileTransferJson.GetString(source, "eph", string.Empty);
-                parsed.RelayPublicKey = FileTransferJson.GetString(source, "relay_pub", string.Empty);
                 parsed.ListenPort = FileTransferJson.GetInt(source, "listen_port", 0);
                 var caps = FileTransferJson.GetArray(source, "caps");
                 for (var index = 0; index < caps.Count; index++)
@@ -621,10 +614,16 @@ namespace Clipman
         {
             if (string.IsNullOrWhiteSpace(address)) throw new ArgumentException("An address is required.", "address");
             if (port <= 0 || port > 65535) throw new ArgumentException("A usable port is required.", "port");
-            var client = new TcpClient { ReceiveTimeout = timeoutMilliseconds, SendTimeout = timeoutMilliseconds, NoDelay = true };
+            var resolved = LocalNetworkPolicy.ResolveAllowedHost(address);
+            var client = new TcpClient(resolved.AddressFamily)
+            {
+                ReceiveTimeout = timeoutMilliseconds,
+                SendTimeout = timeoutMilliseconds,
+                NoDelay = true
+            };
             try
             {
-                var async = client.BeginConnect(IPAddress.Parse(StripBrackets(address)), port, null, null);
+                var async = client.BeginConnect(resolved, port, null, null);
                 if (!async.AsyncWaitHandle.WaitOne(timeoutMilliseconds))
                 {
                     throw new IOException("The connection timed out.");
@@ -637,16 +636,6 @@ namespace Clipman
                 client.Close();
                 throw;
             }
-        }
-
-        private static string StripBrackets(string address)
-        {
-            var value = address.Trim();
-            if (value.StartsWith("[", StringComparison.Ordinal) && value.EndsWith("]", StringComparison.Ordinal))
-            {
-                return value.Substring(1, value.Length - 2);
-            }
-            return value;
         }
 
         private static SslStream OpenTls(TcpClient client, FileTransferIdentity identity, FileTransferPairedDevice peer)

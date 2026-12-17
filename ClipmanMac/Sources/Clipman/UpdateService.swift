@@ -25,7 +25,7 @@ final class UpdateService {
         let assetName: String
     }
 
-    private let releasesURL = URL(string: "https://api.github.com/repos/OnjLouis/Clipman/releases?per_page=20")!
+    private let releasesURL = URL(string: "https://api.github.com/repos/kingscodesforyou/Paxclip/releases?per_page=20")!
 
     func check(currentVersion: String, manual: Bool, installSilently: Bool) {
         let request = URLRequest(url: releasesURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
@@ -66,7 +66,7 @@ final class UpdateService {
     }
 
     func openVersionHistory() {
-        if let url = URL(string: "https://github.com/OnjLouis/Clipman/releases") {
+        if let url = URL(string: "https://github.com/kingscodesforyou/Paxclip/releases") {
             NSWorkspace.shared.open(url)
         }
     }
@@ -108,7 +108,7 @@ final class UpdateService {
     }
 
     private func fetchReleaseAssets(id: Int) async throws -> [GitHubAsset] {
-        let url = URL(string: "https://api.github.com/repos/OnjLouis/Clipman/releases/\(id)/assets?per_page=100")!
+        let url = URL(string: "https://api.github.com/repos/kingscodesforyou/Paxclip/releases/\(id)/assets?per_page=100")!
         let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {

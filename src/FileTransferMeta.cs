@@ -135,7 +135,7 @@ namespace Clipman
                 builder.Append(file.ModifiedUnixMs.ToString(CultureInfo.InvariantCulture)).Append('\u001f');
                 builder.Append(file.Sha256 ?? string.Empty);
             }
-            return FileTransferCrypto.ToHex(FileTransferCrypto.Sha256(Encoding.UTF8.GetBytes(builder.ToString())));
+            return FileTransferProtocol.Hex(FileTransferHashing.HashText(builder.ToString()));
         }
 
         public string ToJson()

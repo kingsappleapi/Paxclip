@@ -73,15 +73,13 @@ class FileTransferListenerTest {
         return listener
     }
 
-    private fun pairDesktopInTrustStore(receiveAllowed: Boolean = true) {
+    private fun pairDesktopInTrustStore() {
         val desktop = TestTlsFixtures.desktop
         trustStore.upsert(
             FileTransferTrustStore.Device(
                 deviceId = desktop.deviceId,
                 name = desktop.name,
                 certificatePin = desktop.certificatePin,
-                publicKeyB64 = desktop.relayPublicKeyB64,
-                receiveAllowed = receiveAllowed,
                 pairedUnixMs = FileTransferProtocol.nowUnixMs(),
                 address = "127.0.0.1",
                 port = 47777
@@ -134,8 +132,7 @@ class FileTransferListenerTest {
                     "device_name" to fixture.name,
                     "transfer_id" to "11111111111111111111111111111111",
                     "listen_port" to listenPort,
-                    "eph" to eph.publicKeyBase64(),
-                    "relay_pub" to fixture.relayPublicKeyB64
+                    "eph" to eph.publicKeyBase64()
                 )
             )
         )
@@ -221,7 +218,6 @@ class FileTransferListenerTest {
             assertTrue(FileTransferJson.getBool(ackJson, "ok"))
             assertEquals("prompting", FileTransferJson.getString(ackJson, "state"))
             assertEquals(phone.deviceId, FileTransferJson.getString(ackJson, "device_id"))
-            assertEquals(phone.relayPublicKeyB64, FileTransferJson.getString(ackJson, "relay_pub"))
             val serverEph = FileTransferEcKey.fromPublicBase64(FileTransferJson.getString(ackJson, "eph"))
             assertNotNull("Server ephemeral key must be valid P-256 point", serverEph)
 
@@ -273,8 +269,6 @@ class FileTransferListenerTest {
         assertEquals(desktop.name, persisted.name)
         assertEquals("127.0.0.1", persisted.address)
         assertEquals(47890, persisted.port)
-        assertEquals(desktop.relayPublicKeyB64, persisted.publicKeyB64)
-        assertTrue(persisted.receiveAllowed)
 
         // Second pair_request from the already-paired desktop short-circuits with already_paired: true.
         TestTlsFixtures.openTlsClient("127.0.0.1", listener.port, desktop, phone.certificatePin).use { socket ->
@@ -587,7 +581,7 @@ class FileTransferListenerTest {
     }
 
     @Test
-    fun pullModeFromPairedDeviceRefusedAsModeNotSupported() {
+    fun pullModeFromPairedDeviceIsServedButAnUnknownClipIsRefused() {
         pairDesktopInTrustStore()
         val listener = startListener()
         val phone = TestTlsFixtures.phone
@@ -609,36 +603,16 @@ class FileTransferListenerTest {
             val ackFrame = FileTransferFrames.read(input)!!
             assertEquals(FileTransferProtocol.FrameHelloAck, ackFrame.type)
             val ackJson = FileTransferJson.parseObject(ackFrame.text)
-            assertFalse(FileTransferJson.getBool(ackJson, "ok", true))
-            assertEquals("mode_not_supported", FileTransferJson.getString(ackJson, "reason"))
-        }
-    }
-
-    @Test
-    fun receiveDisabledPairedDeviceRefusedWithReceiveDisabled() {
-        pairDesktopInTrustStore(receiveAllowed = false)
-        val listener = startListener()
-        val phone = TestTlsFixtures.phone
-        val desktop = TestTlsFixtures.desktop
-
-        TestTlsFixtures.openTlsClient("127.0.0.1", listener.port, desktop, phone.certificatePin).use { socket ->
-            val input = BufferedInputStream(socket.inputStream)
-            val output = BufferedOutputStream(socket.outputStream)
-            FileTransferFrames.writeJson(
-                output,
-                FileTransferProtocol.FrameHello,
-                FileTransferProtocol.helloJson(
-                    FileTransferProtocol.ModeClipMeta,
-                    desktop.deviceId,
-                    desktop.name,
-                    "0123456789abcdef0123456789abcdef"
-                )
+            assertTrue(
+                "A paired device may download a clip this phone announced: ${ackJson}",
+                FileTransferJson.getBool(ackJson, "ok", false)
             )
-            val ackFrame = FileTransferFrames.read(input)!!
-            assertEquals(FileTransferProtocol.FrameHelloAck, ackFrame.type)
-            val ackJson = FileTransferJson.parseObject(ackFrame.text)
-            assertFalse(FileTransferJson.getBool(ackJson, "ok", true))
-            assertEquals("receive_disabled", FileTransferJson.getString(ackJson, "reason"))
+            assertEquals(FileTransferProtocol.ModePull, FileTransferJson.getString(ackJson, "mode"))
+
+            // No outbox was supplied here, so the very next thing the phone says is the refusal.
+            val refusal = FileTransferFrames.read(input)!!
+            assertEquals(FileTransferProtocol.FrameError, refusal.type)
+            assertEquals("clip_unknown", FileTransferJson.getString(FileTransferJson.parseObject(refusal.text), "reason"))
         }
     }
 }

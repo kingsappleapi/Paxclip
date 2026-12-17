@@ -91,11 +91,11 @@ func (s *session) importHistory(raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	blob, err := platform.ReadFileBounded(path, s.engine.Limits.MaxBlobBytes)
+	blob, err := platform.ReadFileBounded(path, s.codecLimits().MaxBlobBytes)
 	if err != nil {
 		return nil, fmt.Errorf("could not read the import file: %w", err)
 	}
-	imported, err := clipdb.Decode(blob, p.Password, s.engine.Limits)
+	imported, err := clipdb.Decode(blob, p.Password, s.codecLimits())
 	if err != nil {
 		return nil, fmt.Errorf("the import file could not be opened; check its password: %w", err)
 	}

@@ -111,28 +111,6 @@ do {
         expect(error as? ClipDatabaseError == .outputTooLarge(ClipDatabaseFile.maximumStoredDatabaseBytes), "container output over the exact limit should report outputTooLarge")
     }
 
-    var exactBuffer = try BoundedDataBuffer(maximumBytes: 4, expectedBytes: 4)
-    try exactBuffer.append(Data([1, 2, 3, 4]))
-    expect(exactBuffer.data == Data([1, 2, 3, 4]), "a bounded response exactly at its byte limit should succeed")
-    do {
-        try exactBuffer.append(Data([5]))
-        expect(false, "a bounded response one byte over its limit should fail before appending")
-    } catch {
-        expect(error as? BoundedDataBufferError == .limitExceeded(4), "bounded response overflow should report the configured limit")
-        expect(exactBuffer.data == Data([1, 2, 3, 4]), "bounded response overflow must not change the accepted data")
-    }
-    let exactServerBuffer = try BoundedDataBuffer(
-        maximumBytes: ClipDatabaseFile.maximumStoredDatabaseBytes,
-        expectedBytes: Int64(ClipDatabaseFile.maximumStoredDatabaseBytes)
-    )
-    expect(exactServerBuffer.data.isEmpty, "an advertised server response exactly at 272 MiB should pass validation without eagerly allocating the full response")
-    do {
-        _ = try BoundedDataBuffer(maximumBytes: ClipDatabaseFile.maximumStoredDatabaseBytes, expectedBytes: Int64(ClipDatabaseFile.maximumStoredDatabaseBytes) + 1)
-        expect(false, "an advertised server response one byte over 272 MiB should fail before allocation")
-    } catch {
-        expect(error as? BoundedDataBufferError == .limitExceeded(ClipDatabaseFile.maximumStoredDatabaseBytes), "oversized server Content-Length should report the exact 272 MiB client limit")
-    }
-
     let oversizedContainerURL = temporaryURL("oversized.clipdb")
     try createSparseFile(oversizedContainerURL, size: UInt64(ClipDatabaseFile.maximumStoredDatabaseBytes) + 1)
     do {
@@ -185,20 +163,6 @@ do {
     expect(plainJSONBytes.count <= ClipDatabaseFile.maximumEncodedJSONBytes, "saved plain JSON must remain within its reloadable limit")
     let plainJSONLoaded = try ClipDatabaseFile.load(plainJSONURL)
     expect(plainJSONLoaded.Entries.first?.Text == "hello", "a successfully saved plain JSON database should reload")
-
-    expect(WebsiteAddressSafety.allowsLiteralAddress("2606:4700:4700::1"), "an ordinary public IPv6 address ending ::1 should remain allowed")
-    expect(WebsiteAddressSafety.allowsLiteralAddress("2606:4700:4700::808:808"), "an ordinary public IPv6 address with a public-looking tail should remain allowed")
-    expect(!WebsiteAddressSafety.allowsLiteralAddress("2606:4700:4700::a00:1"), "an otherwise-global IPv6 address ending in 10.0.0.1 should be rejected")
-    expect(!WebsiteAddressSafety.allowsLiteralAddress("2606:4700:4700::6440:1"), "an otherwise-global IPv6 address ending in carrier-grade NAT space should be rejected")
-    expect(!WebsiteAddressSafety.allowsLiteralAddress("64:ff9b::808:808"), "the well-known NAT64 prefix should remain blocked")
-    expect(!WebsiteAddressSafety.allowsLiteralAddress("64:ff9b:1::808:808"), "the local-use NAT64 prefix should remain blocked")
-    expect(!WebsiteAddressSafety.allowsLiteralAddress("2002:0808:0808::1"), "6to4 should remain blocked")
-
-    let expiredDeadline = MonotonicDeadline(timeoutSeconds: 0)
-    expect(expiredDeadline.isExpired, "a zero-length monotonic deadline should be expired")
-    let futureDeadline = MonotonicDeadline(timeoutSeconds: 60)
-    expect(!futureDeadline.isExpired, "a future monotonic deadline should not be expired")
-    expect(futureDeadline.dispatchTime.uptimeNanoseconds > DispatchTime.now().uptimeNanoseconds, "the monotonic deadline should expose one future uptime target")
 
     let migrationDirectory = temporaryURL("migration").deletingLastPathComponent()
     let migrationTextURL = migrationDirectory.appendingPathComponent("text.clipdb")
@@ -271,7 +235,7 @@ do {
     expect(unknownReloaded.Entries[0].unknownFields["FutureEntryField"] == .object(["Nested": .bool(true)]), "entry unknown field should be preserved")
 
     let linkCases: [(String, String)] = [
-        ("https://github.com/OnjLouis/Paxclip/issues/50", "Issues 50; github.com/OnjLouis/Paxclip/issues/50"),
+        ("https://github.com/kingscodesforyou/Paxclip/issues/50", "Issues 50; github.com/kingscodesforyou/Paxclip/issues/50"),
         ("https://example.com/2024/03/how-to-fix-the-thing", "How to fix the thing; example.com/2024/03/how-to-fix-the-thing"),
         ("https://example.com/", "example.com"),
         ("https://www.example.com/a/b/8f3ac91e-2b1d-4c5a-9f11-6d2e7c0a5b3f", "B; example.com/a/b/8f3ac91e-2b1d-4c5a-9f11-6d2e7c0a5b3f"),
@@ -315,44 +279,6 @@ do {
     let sourcesDirectory = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent()
         .deletingLastPathComponent()
-    let appControllerSource = try String(
-        contentsOf: sourcesDirectory.appendingPathComponent("Clipman/AppController.swift"),
-        encoding: .utf8
-    )
-    expect(
-        appControllerSource.contains("LinkFetchSafety.validatedURL(current.Text, resolveHost: false, allowCapabilityURL: true)"),
-        "manual website-title validation must honor explicit sensitive-looking links without resolving before consent"
-    )
-    expect(
-        appControllerSource.contains("Website title unavailable; used \\(fallbackName) as the link name.")
-            && appControllerSource.contains("LinkPresentation.make(urlText: expectedText)?.label"),
-        "failed manual website-title requests must persist the generic offline label"
-    )
-    let serverStorageSource = try String(
-        contentsOf: sourcesDirectory.appendingPathComponent("Clipman/ServerStorageClient.swift"),
-        encoding: .utf8
-    )
-    expect(
-        serverStorageSource.contains("URLSessionDataDelegate")
-            && serverStorageSource.contains("expectedBytes: response.expectedContentLength")
-            && serverStorageSource.contains("try buffer.append(data)")
-            && !serverStorageSource.contains("dataTask(with: request) {"),
-        "server downloads must enforce the database limit incrementally instead of completion-handler buffering"
-    )
-    expect(
-        serverStorageSource.contains("let configuration = URLSessionConfiguration.ephemeral")
-            && serverStorageSource.contains("request.cachePolicy = .reloadIgnoringLocalCacheData")
-            && serverStorageSource.contains("session.invalidateAndCancel()"),
-        "HTTPS server requests must use fresh cancellable sessions across network changes"
-    )
-    expect(
-        serverStorageSource.contains("NWConnection(host: host, port: port, using: .tcp)")
-            && serverStorageSource.contains("completionSignal.wait(timeout:")
-            && serverStorageSource.contains("connection.forceCancel()")
-            && !serverStorageSource.contains("Stream.getStreamsToHost")
-            && !serverStorageSource.contains("rawHTTPRequestWithTimeout"),
-        "private HTTP server requests must use cancellable Network framework connections so network changes can recover without restarting Paxclip"
-    )
     let updateServiceSource = try String(
         contentsOf: sourcesDirectory.appendingPathComponent("Clipman/UpdateService.swift"),
         encoding: .utf8
@@ -361,121 +287,6 @@ do {
         updateServiceSource.contains("hasPrefix(\"mac-v\")")
             && updateServiceSource.contains("dropFirst(\"mac-v\".count)"),
         "Mac-only release tags must display and compare as ordinary semantic versions"
-    )
-    let titleFetcherSource = try String(
-        contentsOf: sourcesDirectory.appendingPathComponent("Clipman/WebsiteTitleFetcher.swift"),
-        encoding: .utf8
-    )
-    expect(
-        titleFetcherSource.contains("LinkFetchSafety.validatedTarget(urlText, deadline: deadline, allowCapabilityURL: allowCapabilityURL)"),
-        "website-title requests must preserve intent while resolving and validating a pinned target"
-    )
-    guard let fetchLengthGuard = titleFetcherSource.range(of: "guard LinkPresentation.isURLTextWithinLimit(text)"),
-          let fetchURLParser = titleFetcherSource.range(of: "let trimmed = text.trimmingCharacters")
-    else {
-        expect(false, "website-title source should contain the URL bound and parser")
-        exit(1)
-    }
-    expect(fetchLengthGuard.lowerBound < fetchURLParser.lowerBound, "website-title validation must enforce the URL bound before URL parsing")
-    guard let redirectLengthGuard = titleFetcherSource.range(of: "LinkPresentation.isURLTextWithinLimit(location)"),
-          let redirectURLParser = titleFetcherSource.range(of: "let redirectURL = URL(string: location")
-    else {
-        expect(false, "website-title redirects should contain the URL bound and parser")
-        exit(1)
-    }
-    expect(redirectLengthGuard.lowerBound < redirectURLParser.lowerBound, "redirect locations must be bounded before URL parsing")
-    expect(
-        titleFetcherSource.contains("LinkFetchSafety.validatedTarget(redirectURL.absoluteString, deadline: deadline, allowCapabilityURL: allowCapabilityURL)"),
-        "website-title redirects must preserve intent while resolving and validating a new pinned target"
-    )
-    expect(
-        titleFetcherSource.contains("let deadline = MonotonicDeadline(timeoutSeconds: 8)")
-            && !titleFetcherSource.contains("Date().addingTimeInterval")
-            && !titleFetcherSource.contains("timeIntervalSinceNow"),
-        "website-title DNS, requests, and redirects must share one monotonic deadline"
-    )
-    expect(
-        titleFetcherSource.contains("numericAddresses: try resolvedPublicAddresses(host, deadline: deadline)"),
-        "website-title targets must carry only addresses returned by public-address validation"
-    )
-    expect(!titleFetcherSource.contains("URLSession"), "website-title fetching must not pass validated hostnames back to URLSession")
-    let pinnedTransportSource = try String(
-        contentsOf: sourcesDirectory.appendingPathComponent("Clipman/PinnedHTTPTransport.swift"),
-        encoding: .utf8
-    )
-    expect(
-        pinnedTransportSource.contains("deadline: MonotonicDeadline")
-            && pinnedTransportSource.contains("completionSignal.wait(timeout: deadline.dispatchTime)")
-            && !pinnedTransportSource.contains("timeIntervalSinceNow"),
-        "website-title retries and reads must consume the shared monotonic deadline directly"
-    )
-    expect(
-        titleFetcherSource.contains("struct ValidatedNumericAddress") && titleFetcherSource.contains("fileprivate init(_ value: String)"),
-        "only DNS safety validation should be able to construct validated numeric addresses"
-    )
-    expect(
-        pinnedTransportSource.contains("PinnedConnectionEndpoint(validatedAddress: validatedAddress)"),
-        "website-title transport should accept only resolver-validated numeric addresses"
-    )
-    expect(
-        pinnedTransportSource.contains("networkHost = .ipv4(address)") && pinnedTransportSource.contains("networkHost = .ipv6(address)"),
-        "website-title transport targets must be typed numeric IP endpoints"
-    )
-    expect(
-        pinnedTransportSource.contains("NWConnection(host: endpoint.networkHost"),
-        "website-title connections must use the validated numeric endpoint"
-    )
-    expect(
-        pinnedTransportSource.contains("sec_protocol_options_set_tls_server_name") && pinnedTransportSource.contains("originalHostname.withCString"),
-        "pinned HTTPS transport must validate TLS using the original hostname"
-    )
-    expect(
-        pinnedTransportSource.contains("Accept-Encoding: gzip") && pinnedTransportSource.contains("Connection: close"),
-        "website-title requests should negotiate bounded gzip responses and close the direct connection"
-    )
-    expect(
-        !pinnedTransportSource.contains("Cookie:") && !pinnedTransportSource.contains("Authorization:"),
-        "website-title transport must not send cookies or credentials"
-    )
-
-    expect(
-        LinkDisplayTextSanitizer.normalizedTitle("Café\u{200D}\u{0007} 日本\u{FFFD}\u{2028} 😀") == "Café 日本 😀",
-        "fetched titles should strip format, control, replacement, and line-separator scalars while retaining normal Unicode"
-    )
-    expect(
-        LinkDisplayTextSanitizer.normalizedTitle("Safe\u{FFFD}Title") == "SafeTitle",
-        "fetched titles should remove replacement characters produced by invalid input"
-    )
-    expect(
-        WebsiteMetadataParser.title(from: "<title>Safe&#x110000;Title</title>", host: "example.com") == "SafeTitle",
-        "website-title entity decoding should drop invalid scalar entities before applying the shared title sanitizer"
-    )
-    let titleResponse = URLResponse(
-        url: URL(string: "https://example.com/")!,
-        mimeType: "text/html",
-        expectedContentLength: -1,
-        textEncodingName: "utf-8"
-    )
-    let scriptHeavyHTML = "<html><head><script>" + String(repeating: "x", count: 160 * 1024)
-        + "</script><meta property=\"og:title\" content=\"Useful &amp; Title\"><title>Fallback</title></head></html>"
-    expect(
-        WebsiteMetadataParser.title(from: Data(scriptHeavyHTML.utf8), response: titleResponse, host: "example.com") == "Useful & Title",
-        "website-title parsing should ignore large inline scripts without consuming the metadata budget"
-    )
-    expect(
-        WebsiteMetadataParser.title(
-            from: "<html><head><title>Real title</title></head><body><svg><title>Icon title</title></svg></body></html>",
-            host: "example.com"
-        ) == "Real title",
-        "website-title parsing should ignore SVG title elements"
-    )
-    expect(
-        WebsiteMetadataParser.title(from: "<title>Reddit - Please wait for verification</title>", host: "reddit.com") == nil,
-        "website-title parsing should reject bot-challenge titles"
-    )
-    expect(
-        WebsiteMetadataParser.title(from: "<main><h1>Hand-written page</h1></main>", host: "example.com") == "Hand-written page",
-        "website-title parsing should use a useful first heading only as a final fallback"
     )
 
     let onePixelPNG = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")!

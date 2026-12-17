@@ -19,11 +19,6 @@ namespace Clipman
         public string CertificatePin;
         /// <summary>The other device's listening port, when it published one during pairing.</summary>
         public int PeerPort;
-        /// <summary>
-        /// The other device's relay public point, read from the certificate it presented. The trust
-        /// store keeps it so a later relay can wrap a content key without asking again.
-        /// </summary>
-        public string PeerPublicKeyB64;
 
         public FileTransferPairingResult()
         {
@@ -32,33 +27,17 @@ namespace Clipman
             DeviceId = string.Empty;
             DeviceName = string.Empty;
             CertificatePin = string.Empty;
-            PeerPublicKeyB64 = string.Empty;
         }
     }
 
     /// <summary>
     /// Pairing over the same listener as transfers, in two forms. Normally one device asks and the
     /// other person only approves a prompt; the code path is kept for older builds. Both end with a
-    /// proof keyed by a fresh ephemeral ECDH secret and bound to both certificates, so neither a
-    /// relay nor an offline guess can succeed.
+    /// proof keyed by a fresh ephemeral ECDH secret and bound to both certificates, so an offline
+    /// guess cannot succeed.
     /// </summary>
     internal static class FileTransferPairingSession
     {
-        /// <summary>Reads the relay point a pairing answer carries, ignoring anything malformed.</summary>
-        internal static string RelayKeyFrom(IDictionary<string, object> answer)
-        {
-            if (answer == null) return string.Empty;
-            return RelayPointOf(FileTransferJson.GetString(answer, "relay_pub", string.Empty));
-        }
-
-        /// <summary>Keeps only a well-formed P-256 point, so a broken peer cannot poison the trust store.</summary>
-        internal static string RelayPointOf(string value)
-        {
-            if (string.IsNullOrWhiteSpace(value)) return string.Empty;
-            var key = FileTransferEcKey.FromPublicBase64(value.Trim());
-            return key == null || !key.HasPoint ? string.Empty : value.Trim();
-        }
-
         public const int PairingWindowSeconds = 60;
         public const int MaximumAttempts = 5;
         /// <summary>How long the other person has to answer a pairing request.</summary>
@@ -113,8 +92,7 @@ namespace Clipman
                         Mode = "pair",
                         DeviceId = identity.DeviceId,
                         DeviceName = identity.Name,
-                        EphemeralKey = Convert.ToBase64String(localPoint),
-                        RelayPublicKey = identity.PublicKeyB64
+                        EphemeralKey = Convert.ToBase64String(localPoint)
                     };
                     FileTransferFrames.WriteJson(ssl, FileTransferFrames.Hello, hello.ToJson());
 
@@ -133,7 +111,6 @@ namespace Clipman
                             "The other device refused pairing. Start pairing there first to see its code.");
                         return result;
                     }
-                    result.PeerPublicKeyB64 = RelayKeyFrom(ack);
                     var peerPointText = FileTransferJson.GetString(ack, "eph", string.Empty);
                     byte[] peerPoint;
                     try
@@ -259,7 +236,6 @@ namespace Clipman
                         DeviceId = identity.DeviceId,
                         DeviceName = identity.Name,
                         EphemeralKey = Convert.ToBase64String(local.ExportPublicPoint()),
-                        RelayPublicKey = identity.PublicKeyB64,
                         ListenPort = listenPort
                     };
                     FileTransferFrames.WriteJson(ssl, FileTransferFrames.Hello, hello.ToJson());
@@ -314,7 +290,6 @@ namespace Clipman
                     result.DeviceName = FileTransferJson.GetString(ack, "device_name", "Paxclip device");
                     result.DeviceId = ackId;
                     result.CertificatePin = serverPin;
-                    result.PeerPublicKeyB64 = RelayKeyFrom(ack);
 
                     if (FileTransferJson.GetBool(ack, "already_paired", false))
                     {
@@ -508,7 +483,6 @@ namespace Clipman
                 ack["device_id"] = identity.DeviceId;
                 ack["device_name"] = identity.Name;
                 ack["eph"] = Convert.ToBase64String(localPoint);
-                ack["relay_pub"] = identity.PublicKeyB64;
                 FileTransferFrames.WriteJson(stream, FileTransferFrames.HelloAck, FileTransferJson.Write(ack));
 
                 var request = new FileTransferPairRequest
@@ -579,7 +553,6 @@ namespace Clipman
                 result.DeviceId = deviceId;
                 result.DeviceName = deviceName;
                 result.PeerPort = hello.ListenPort;
-                result.PeerPublicKeyB64 = RelayPointOf(hello.RelayPublicKey);
                 return result;
             }
         }
@@ -652,7 +625,6 @@ namespace Clipman
                 ack["device_id"] = identity.DeviceId;
                 ack["device_name"] = identity.Name;
                 ack["eph"] = Convert.ToBase64String(localPoint);
-                ack["relay_pub"] = identity.PublicKeyB64;
                 FileTransferFrames.WriteJson(stream, FileTransferFrames.HelloAck, FileTransferJson.Write(ack));
 
                 byte[] peerPoint;
@@ -702,7 +674,6 @@ namespace Clipman
                 result.DeviceId = FileTransferIdentity.DeviceIdFor(clientPin);
                 result.DeviceName = string.IsNullOrEmpty(hello.DeviceName) ? "Paxclip device" : hello.DeviceName;
                 result.PeerPort = hello.ListenPort;
-                result.PeerPublicKeyB64 = RelayPointOf(hello.RelayPublicKey);
                 return result;
             }
         }

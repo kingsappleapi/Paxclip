@@ -53,8 +53,9 @@ class FileTransferPuller(
         var socket: Socket? = null
         val cached = ArrayList<String>()
         try {
+            val targetAddress = FileTransferLocalNetworkPolicy.resolveAllowedAddress(host)
             socket = Socket()
-            socket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MILLIS)
+            socket.connect(InetSocketAddress(targetAddress, port), CONNECT_TIMEOUT_MILLIS)
             socket.soTimeout = READ_TIMEOUT_MILLIS
             val ssl = socketFactory.createSocket(socket, host, port, true) as SSLSocket
             configureProtocols(ssl)
@@ -287,6 +288,8 @@ class FileTransferPuller(
             }
 
             return Result(true, "", Localization.t("The files are downloaded."), cached)
+        } catch (error: IllegalArgumentException) {
+            return Result(false, "non_local_address", error.message ?: Localization.t("Only local network addresses are allowed."), cached)
         } catch (error: IOException) {
             return Result(false, "connection_failed", Localization.format("The download could not finish: {0}", error.message), cached)
         } catch (_: FileTransferJson.Invalid) {

@@ -5,7 +5,6 @@ root="${XDG_DATA_HOME:-$HOME/.local/share}/clipvault-linux"
 applications="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 icons="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps"
 metainfo="${XDG_DATA_HOME:-$HOME/.local/share}/metainfo"
-mime="${XDG_DATA_HOME:-$HOME/.local/share}/mime/packages"
 bin="$HOME/.local/bin"
 
 missing=""
@@ -21,7 +20,7 @@ if [ -n "$missing" ]; then
     exit 1
 fi
 
-mkdir -p "$root/libexec" "$root/sounds" "$root/locales" "$applications" "$icons" "$metainfo" "$mime" "$bin"
+mkdir -p "$root/libexec" "$root/sounds" "$root/locales" "$applications" "$icons" "$metainfo" "$bin"
 install -m 0755 clipman.py "$root/clipman.py"
 install -m 0755 clipman-hotkeys.py "$root/clipman-hotkeys.py"
 install -m 0755 clipman-updater.py "$root/clipman-updater.py"
@@ -34,10 +33,8 @@ install -m 0644 locales/*.json "$root/locales/"
 install -m 0644 app.paxclip.linux.desktop "$applications/"
 install -m 0644 app.paxclip.linux.png "$icons/app.paxclip.linux.png"
 install -m 0644 app.paxclip.linux.metainfo.xml "$metainfo/"
-install -m 0644 app.paxclip.linux.xml "$mime/"
 
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$applications" >/dev/null 2>&1 || true
-command -v update-mime-database >/dev/null 2>&1 && update-mime-database "${XDG_DATA_HOME:-$HOME/.local/share}/mime" >/dev/null 2>&1 || true
 command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor" >/dev/null 2>&1 || true
 
 printf 'Paxclip installed. Open Paxclip from the application menu or run: paxclip-linux\n'

@@ -574,7 +574,6 @@ protocol HistoryWindowControllerDelegate: AnyObject {
     func historyWindowDidRequestSaveCurrentClipboard(_ controller: HistoryWindowController)
     func historyWindowDidRequestImport(_ controller: HistoryWindowController)
     func historyWindowDidRequestExport(_ controller: HistoryWindowController)
-    func historyWindow(_ controller: HistoryWindowController, didRequestWebsiteTitleFor entry: ClipEntry)
     func historyWindow(_ controller: HistoryWindowController, didCleanURLTracking entries: [ClipEntry])
     func historyWindow(_ controller: HistoryWindowController, didCleanLinksForSharing entries: [ClipEntry])
     func historyWindow(_ controller: HistoryWindowController, didNormalizeLineEndings entries: [ClipEntry], style: LineEndingStyle)
@@ -1808,9 +1807,6 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
 				addNativeItem(Localization.t("Open Image or Link"), action: #selector(menuOpenLink), to: menu, key: "\r", modifiers: [.option], enabled: enabled && selectedEntry().map { LinkPresentation.webURL($0.Text) != nil || EmbeddedImageHTML.imageInfo(from: $0.RichText) != nil } == true)
 				addNativeItem(Localization.t("Set as Quick Paste Target..."), action: #selector(menuSetQuickCopyTarget), to: menu, enabled: hasTextSelection)
 				addNativeItem(Localization.t("Push to Other Devices"), action: #selector(menuPushToOtherMachines), to: menu, key: "p", enabled: hasTextSelection)
-				if let entry = selectedEntry(), entry.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, LinkClassifier.isLinkOnlyText(entry.Text) {
-					addNativeItem(Localization.t("Use Website Title as Name..."), action: #selector(menuUseWebsiteTitleAsName), to: menu, enabled: enabled)
-				}
 				menu.addItem(.separator())
 				addNativeItem(Localization.t("Remove URL Tracking"), action: #selector(menuCleanTracking), to: menu, key: "r", modifiers: [.command, .shift], enabled: hasTextSelection)
 				addNativeItem(Localization.t("Clean Link for Sharing"), action: #selector(menuCleanForSharing), to: menu, key: "s", modifiers: [.command, .shift], enabled: hasTextSelection)
@@ -2041,16 +2037,6 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
     @objc private func menuFind() { focusSearch() }
     @objc private func menuFindNext() { selectSearchResult(direction: 1) }
     @objc private func menuFindPrevious() { selectSearchResult(direction: -1) }
-    @objc private func menuUseWebsiteTitleAsName() {
-        guard let entry = selectedEntry(),
-              entry.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              LinkClassifier.isLinkOnlyText(entry.Text)
-        else {
-            NSSound.beep()
-            return
-        }
-        historyDelegate?.historyWindow(self, didRequestWebsiteTitleFor: entry)
-    }
 
     private var openedImageFiles: [EmbeddedImagePasteboardFile] = []
     private static let maximumOpenedImageFiles = 16

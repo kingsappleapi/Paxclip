@@ -5,13 +5,12 @@ final class QuickActionRefreshTests: XCTestCase {
     @MainActor
     func testCopyLatestRefreshesSynchronizedHistoryBeforeSelectingAnEntry() async {
         var settings = ClipmanSettings.empty
-        settings.storageMode = .server
-        settings.serverURL = "https://example.test"
-        settings.serverToken = "test-token"
+        settings.storageMode = .sharedFolder
+        settings.sharedFolderBookmark = Data([1, 2, 3])
         settings.historyPassword = "test-password"
 
         let cached = ClipEntry(Id: "cached", Text: "Cached entry", CreatedUnixMs: 100)
-        let remote = ClipEntry(Id: "remote", Text: "Current server entry", CreatedUnixMs: 200)
+        let remote = ClipEntry(Id: "remote", Text: "Current shared entry", CreatedUnixMs: 200)
         let repository = QuickActionRefreshRepository(
             behavior: .success(ClipDatabase(Entries: [cached, remote]))
         )
@@ -28,9 +27,8 @@ final class QuickActionRefreshTests: XCTestCase {
     @MainActor
     func testCopyLatestDoesNotUseCachedHistoryWhenRefreshFails() async {
         var settings = ClipmanSettings.empty
-        settings.storageMode = .server
-        settings.serverURL = "https://example.test"
-        settings.serverToken = "test-token"
+        settings.storageMode = .sharedFolder
+        settings.sharedFolderBookmark = Data([1, 2, 3])
         settings.historyPassword = "test-password"
 
         let cached = ClipEntry(Id: "cached", Text: "Cached entry", CreatedUnixMs: 100)
@@ -69,11 +67,7 @@ private actor QuickActionRefreshRepository: MobileHistoryRepositoryProtocol {
 
     func loadLocal(password: String) async throws -> ClipDatabase? { local }
 
-    func saveLocal(
-        _ database: ClipDatabase,
-        password: String,
-        backupSettings: ClipmanSettings?
-    ) async throws -> String? { nil }
+    func saveLocal(_ database: ClipDatabase, password: String) async throws {}
 
     func synchronize(
         settings: ClipmanSettings,
@@ -91,8 +85,7 @@ private actor QuickActionRefreshRepository: MobileHistoryRepositoryProtocol {
         return MobileSyncResult(
             database: database,
             revision: "current-revision",
-            uploaded: false,
-            backupError: nil
+            uploaded: false
         )
     }
 

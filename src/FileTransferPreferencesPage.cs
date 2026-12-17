@@ -36,8 +36,6 @@ namespace Clipman
         private readonly NumericUpDown cacheGigabytes;
         private readonly NumericUpDown retentionHours;
         private readonly NumericUpDown concurrency;
-        private readonly CheckBox relayEnabled;
-        private readonly NumericUpDown relayHours;
         private readonly Button pairDevice;
         private readonly Button manageDevices;
         private readonly Button transferHistory;
@@ -146,15 +144,6 @@ namespace Clipman
             concurrency.AccessibleDescription = "How many outgoing transfers may run at once. Lower values keep disk and network use predictable on slow machines.";
             AddLabeledRow(layout, "Simultaneous &transfers:", concurrency, new Label { Text = string.Empty, AutoSize = true });
 
-            relayEnabled = NewCheck("Use Paxclip &Server for devices on another network", settings.FileTransferRelayEnabled);
-            relayEnabled.AccessibleDescription = "When enabled and a Paxclip Server is configured in Settings, a clip for a device that is not on this network is encrypted on this device and relayed through your own server. The server only stores encrypted blocks it cannot read. Off by default.";
-            AddFullRow(layout, relayEnabled);
-
-            relayHours = NewNumeric(SafeHours(settings.FileTransferRelayTtlHours), 1, FileTransferRelayEnvelope.TtlHoursMaximum, 1);
-            relayHours.AccessibleName = "Hours the server keeps a relayed clip";
-            relayHours.AccessibleDescription = "How long Paxclip Server keeps an unclaimed relayed clip before deleting it. The transfer is deleted as soon as every receiving device has acknowledged it, whatever this value is.";
-            AddLabeledRow(layout, "Keep relayed clips for:", relayHours, new Label { Text = "hours", AutoSize = true });
-
             pairDevice = new Button { Text = "&Pair a device...", AutoSize = true };
             pairDevice.AccessibleDescription = "Pair another Paxclip device on this local network. Paxclip finds nearby devices by itself; choose one and send a request, then approve it on the other device. Only paired devices can exchange files.";
             pairDevice.Click += delegate { PairDevice(); };
@@ -188,7 +177,7 @@ namespace Clipman
             {
                 AutoSize = true,
                 MaximumSize = new Size(700, 0),
-                Text = "Files travel directly between paired devices on this network. They are checked with SHA-256 before they reach the clipboard. When the server relay is enabled, only encrypted blocks leave this machine and Paxclip Server cannot read a file name or a byte of content. Cut stays on the computer where you pressed it."
+                Text = "Files travel directly between paired devices on this local network. They are checked with SHA-256 before they reach the clipboard. Cut stays on the computer where you pressed it."
             });
 
             Page.Controls.Add(layout);
@@ -220,8 +209,6 @@ namespace Clipman
             target.FileTransferCacheDirectory = folder;
             target.FileTransferCacheMaxBytes = (long)cacheGigabytes.Value * BytesPerGigabyte;
             target.FileTransferRetentionHours = (int)retentionHours.Value;
-            target.FileTransferRelayEnabled = relayEnabled.Checked;
-            target.FileTransferRelayTtlHours = (int)relayHours.Value;
             target.FileTransferMaxConcurrentTransfers = (int)concurrency.Value;
         }
 

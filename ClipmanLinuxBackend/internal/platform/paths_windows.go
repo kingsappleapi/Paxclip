@@ -33,6 +33,14 @@ func defaultConfigDir() (string, error) {
 	}
 	return filepath.Join(root, "Paxclip Linux Backend"), nil
 }
+
+func defaultDataDir() (string, error) {
+	root := os.Getenv("LOCALAPPDATA")
+	if root == "" {
+		return "", errors.New("LOCALAPPDATA is unavailable")
+	}
+	return filepath.Join(root, "Paxclip"), nil
+}
 func hardenDirectory(path string) error          { return nil }
 func hardenFile(path string) error               { return nil }
 func validatePrivateDirectory(path string) error { return validatePrivate(path) }

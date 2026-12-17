@@ -37,7 +37,7 @@ class HistoryDeletionUxTest {
     }
 
     @Test
-    fun failureMessagesDistinguishRollbackFromPendingServerSync() {
+    fun failureMessagesDistinguishRollbackFromPendingSync() {
         val error = IllegalStateException("disk unavailable")
 
         assertEquals(
@@ -45,7 +45,7 @@ class HistoryDeletionUxTest {
             localHistoryWriteFailureStatus("Deleting entry", error)
         )
         assertEquals(
-            "Deleting entry saved locally; server sync is pending: disk unavailable",
+            "Deleting entry saved locally; shared folder sync is pending: disk unavailable",
             remoteHistoryWriteFailureStatus("Deleting entry", error)
         )
     }

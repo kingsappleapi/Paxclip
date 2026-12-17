@@ -1,6 +1,6 @@
 # Paxclip
 
-Paxclip is a cross-platform, accessibility-first clipboard manager that keeps local and cross-device clipboard workflows fast, predictable, and under user control.
+Paxclip is a cross-platform, accessibility-first clipboard manager that keeps local and **Local Network** cross-device clipboard workflows fast, predictable, and under user control.
 
 ## Language
 
@@ -64,20 +64,12 @@ _Avoid_: Temporary pairing, trust cache
 
 **Trusted Device**:
 A peer device bound to a long-term cryptographic identity approved by the user, serving as the authorization boundary for **Cross-device File Clipboard** rules and revocation.
-_Avoid_: Sync channel device, whitelisted host, named peer
+_Avoid_: Whitelisted host, named peer
 
-**Remote Pairing**:
-Establishing a **Trusted Device** relationship outside the local network via a short-lived QR code or pairing token exchanged through **Relay** to pin both devices' cryptographic identities.
-_Avoid_: Cloud login, account sync
+**Local Network**:
+The network boundary permitted for Paxclip cross-device communication—covering loopback, link-local, RFC 1918 private subnets, IPv6 unique local addresses, and private tunnel subnets (`100.64.0.0/10`)—with all public IP addresses and public domains rejected.
+_Avoid_: Public internet, WAN, cloud sync, remote server
 
-**Sync Channel**:
-A named partition of shared text, link, and rich-text clipboard history used to organize and reduce sync traffic; it is not a security boundary and does not govern **Cross-device File Clipboard** permissions.
-_Avoid_: Permission group, file sync rule
-
-**Relay**:
-Optional end-to-end encrypted storage and forwarding through Paxclip Server used when **Trusted Devices** cannot reach each other directly on the local network or when a recipient is offline.
-_Avoid_: Cloud storage, file backup, server drive
-
-**Relay Envelope**:
-An end-to-end encrypted **Relay** package whose per-transfer key is wrapped separately for each authorized **Trusted Device**, so Paxclip Server never sees plaintext and revoking a device immediately blocks future access.
-_Avoid_: Shared-password blob, server bucket
+**Shared Folder**:
+A local or **Local Network** mounted directory (such as SMB or NAS) used to share a single clipboard history file across devices without a server.
+_Avoid_: Cloud drive, cloud backup, sync server

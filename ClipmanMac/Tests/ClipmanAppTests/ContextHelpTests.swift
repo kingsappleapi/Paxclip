@@ -169,7 +169,7 @@ final class ContextHelpTests: XCTestCase {
             $0.acceptsFirstResponder && ($0 as? NSControl)?.isEnabled != false
         }
         XCTAssertTrue(controls.contains { $0 is HotkeyCaptureField }, "Shortcut fields are intentionally read-only, but must still be reachable.")
-        XCTAssertGreaterThan(controls.count, 30)
+        XCTAssertGreaterThan(controls.count, 25)
         XCTAssertTrue(window.makeFirstResponder(controls[0]))
         for target in Array(controls.dropFirst()) + [controls[0]] {
             XCTAssertTrue(KeyboardNavigation.move(in: window, backwards: false))

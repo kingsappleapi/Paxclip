@@ -109,24 +109,41 @@ class FileTransferCacheTest {
     }
 
     @Test
-    fun onlyAllowedDevicesAreRelayTargets() {
+    fun legacyPairedDevicesJsonIgnoresRelayFieldsAndNoteAddressEnforcesLocalNetwork() {
         val path = File(temporary.newFolder(), "paired-devices.json")
-        val store = FileTransferTrustStore(path)
-        val phone = FileTransferTrustStore.Device(
-            deviceId = "did:clipman:cert:" + "b".repeat(32),
-            name = "PHONE",
-            certificatePin = "b".repeat(64),
-            publicKeyB64 = "point"
+        val phoneId = "did:clipman:cert:" + "b".repeat(32)
+        val phonePin = "b".repeat(64)
+        path.writeText(
+            """
+            {
+              "version": 1,
+              "devices": [
+                {
+                  "device_id": "$phoneId",
+                  "name": "PHONE",
+                  "certificate_pin": "$phonePin",
+                  "public_key_b64": "legacy-relay-pub",
+                  "receive_allowed": false,
+                  "paired_unix_ms": 1700000000000,
+                  "address": "192.168.1.50",
+                  "port": 47000
+                }
+              ]
+            }
+            """.trimIndent(),
+            Charsets.UTF_8
         )
-        store.upsert(phone)
-        assertEquals(1, store.relayTargets().size)
-        assertEquals("BBBB-BBBB", store.shortFingerprint(phone.certificatePin))
 
-        assertTrue(store.setReceiveAllowed(phone.deviceId, false))
-        assertTrue("A revoked device must stop being a relay target.", store.relayTargets().isEmpty())
+        val store = FileTransferTrustStore(path)
+        assertTrue("Legacy paired-devices.json must keep device trusted.", store.isTrusted(phonePin))
+        val loaded = store.findById(phoneId)
+        assertEquals("PHONE", loaded?.name)
+        assertEquals("192.168.1.50", loaded?.address)
+        assertEquals("BBBB-BBBB", store.shortFingerprint(phonePin))
 
-        val reopened = FileTransferTrustStore(path)
-        assertFalse("Revocation must survive a restart.", reopened.findById(phone.deviceId)!!.receiveAllowed)
-        assertNull(reopened.findByPin("f".repeat(64)))
+        // Public IP addresses must never overwrite saved local LAN endpoints.
+        store.noteAddress(phoneId, "8.8.8.8", 47000)
+        assertEquals("192.168.1.50", store.findById(phoneId)?.address)
+        assertNull(store.findByPin("f".repeat(64)))
     }
 }

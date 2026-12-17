@@ -73,13 +73,13 @@ final class DeletionUXTests: XCTestCase {
     }
 
     @MainActor
-    func testServerFailureKeepsTheDurableLocalDeletionPendingForRetry() async throws {
+    func testSharedFolderFailureKeepsTheDurableLocalDeletionPendingForRetry() async throws {
         let repository = DeletionTestRepository(
             saveBehavior: .succeed,
             synchronizeBehavior: .fail
         )
         let model = ClipmanAppModel(
-            settings: testSettings(storageMode: .server),
+            settings: testSettings(storageMode: .sharedFolder),
             historyRepository: repository
         )
         let entry = ClipEntry(Id: "target", Text: "Target", ManualOrder: 1)
@@ -89,17 +89,17 @@ final class DeletionUXTests: XCTestCase {
         await task.value
 
         XCTAssertTrue(model.database.Entries.isEmpty)
-        XCTAssertEqual(model.status, "Entry deleted locally. Server sync will retry.")
+        XCTAssertEqual(model.status, "Entry deleted locally. Shared folder sync will retry.")
     }
 
     @MainActor
-    func testServerSuccessIsNotReportedUntilSynchronizationCompletes() async throws {
+    func testSharedFolderSuccessIsNotReportedUntilSynchronizationCompletes() async throws {
         let repository = DeletionTestRepository(
             saveBehavior: .succeed,
             synchronizeBehavior: .waitForRelease
         )
         let model = ClipmanAppModel(
-            settings: testSettings(storageMode: .server),
+            settings: testSettings(storageMode: .sharedFolder),
             historyRepository: repository
         )
         let entry = ClipEntry(Id: "target", Text: "Target", ManualOrder: 1)
@@ -108,10 +108,10 @@ final class DeletionUXTests: XCTestCase {
         let task = try XCTUnwrap(model.delete(entry))
         await repository.waitUntilSynchronizeStarts()
 
-        XCTAssertEqual(model.status, "Deleting entry; server sync in progress.")
+        XCTAssertEqual(model.status, "Deleting entry; shared folder sync in progress.")
         await repository.releaseSynchronize()
         await task.value
-        XCTAssertEqual(model.status, "Entry deleted and synced with Paxclip Server.")
+        XCTAssertEqual(model.status, "Entry deleted and synced with shared folder.")
     }
 
     func testFocusMovesForwardThenBackwardAndHandlesGroupedLinkRows() {
@@ -351,20 +351,19 @@ private actor DeletionTestRepository: MobileHistoryRepositoryProtocol {
 
     func saveLocal(
         _ database: ClipDatabase,
-        password: String,
-        backupSettings: ClipmanSettings?
-    ) async throws -> String? {
+        password: String
+    ) async throws {
         saveStarted = true
         saveStartWaiters.forEach { $0.resume() }
         saveStartWaiters.removeAll()
         switch saveBehavior {
         case .succeed:
-            return nil
+            return
         case .fail:
             throw DeletionTestError.expectedFailure
         case .waitForRelease:
             await withCheckedContinuation { saveRelease = $0 }
-            return nil
+            return
         }
     }
 
@@ -380,7 +379,7 @@ private actor DeletionTestRepository: MobileHistoryRepositoryProtocol {
         if synchronizeBehavior == .waitForRelease {
             await withCheckedContinuation { synchronizeRelease = $0 }
         }
-        return MobileSyncResult(database: current, revision: "test", uploaded: true, backupError: nil)
+        return MobileSyncResult(database: current, revision: "test", uploaded: true)
     }
 
     func persistMutation(
@@ -389,10 +388,9 @@ private actor DeletionTestRepository: MobileHistoryRepositoryProtocol {
         expectedRevision: String
     ) async throws -> MobileSyncResult {
         do {
-            _ = try await saveLocal(
+            try await saveLocal(
                 current,
-                password: settings.historyPassword,
-                backupSettings: settings
+                password: settings.historyPassword
             )
         } catch {
             throw MobileMutationError(localSaved: false, message: error.localizedDescription)

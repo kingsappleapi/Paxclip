@@ -198,6 +198,11 @@ public final class FileTransferPairingService: @unchecked Sendable {
     // MARK: - Inbound
 
     private func handleInbound(_ connection: FileTransferConnection, pinBox: PeerPinBox) {
+        let remote = connection.remoteAddress
+        if !remote.isEmpty && !FileTransferLocalNetworkPolicy.isAllowedLiteral(remote) {
+            connection.cancel()
+            return
+        }
         Task { [weak self] in
             guard let self else { return }
             do {

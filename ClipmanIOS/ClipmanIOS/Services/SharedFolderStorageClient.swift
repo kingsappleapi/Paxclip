@@ -1,11 +1,50 @@
 import CryptoKit
 import Foundation
 
+struct HistoryStorageDownload: Sendable {
+    var revision: String
+    var data: Data
+}
+
+struct HistoryStorageMetadata: Sendable {
+    var revision: String
+}
+
+protocol HistoryStorageClient: Sendable {
+    var isConfigured: Bool { get }
+    var syncCacheIdentity: String { get }
+    var databaseID: String { get }
+    var storageName: String { get }
+    var createOnlyWhenMissing: Bool { get }
+    func metadata() async throws -> HistoryStorageMetadata
+    func download() async throws -> HistoryStorageDownload
+    func upload(data: Data, expectedRevision: String, createOnly: Bool) async throws -> String
+}
+
+enum HistoryStorageError: Error, LocalizedError, Sendable {
+    case notConfigured
+    case notFound
+    case conflict
+    case responseTooLarge
+
+    var errorDescription: String? {
+        switch self {
+        case .notConfigured:
+            "Shared folder storage is not configured."
+        case .notFound:
+            "The shared clipboard history database does not exist yet."
+        case .conflict:
+            "The shared clipboard history changed concurrently."
+        case .responseTooLarge:
+            "The Paxclip database transfer exceeds Paxclip's 272 MiB container safety limit."
+        }
+    }
+}
+
 enum SharedFolderStorageError: Error, LocalizedError {
     case unavailable
     case staleBookmark
     case invalidPassword
-    case invalidRules
 
     var errorDescription: String? {
         switch self {
@@ -15,20 +54,14 @@ enum SharedFolderStorageError: Error, LocalizedError {
             "Permission for the shared folder has expired. Choose the folder again in Settings."
         case .invalidPassword:
             "Shared folder sync requires a nonblank history password."
-        case .invalidRules:
-            "The shared sync-rules file could not be decoded."
         }
     }
 }
 
-/// Presents a coordinated file as the same revisioned storage contract used by
-/// Paxclip Server. The repository therefore applies one merge algorithm to both
-/// transports, including deletion tombstones and channel routing.
+/// Presents a coordinated file (`clipvault-history.clipdb` in a user-selected
+/// local or LAN-mounted folder) as a revisioned storage contract.
 final class SharedFolderStorageClient: @unchecked Sendable, HistoryStorageClient {
-    enum ContentKind: Sendable {
-        case history
-        case rules
-    }
+    static let canonicalFileName = "clipvault-history.clipdb"
 
     let isConfigured: Bool
     let syncCacheIdentity: String
@@ -40,82 +73,56 @@ final class SharedFolderStorageClient: @unchecked Sendable, HistoryStorageClient
     private let directDirectory: URL?
     private let password: String
     private let fileName: String
-    private let contentKind: ContentKind
 
     init(bookmark: Data, password: String) {
         self.bookmark = bookmark
         self.directDirectory = nil
         self.password = password
-        self.fileName = "clipvault-history.clipdb"
-        self.contentKind = .history
+        self.fileName = Self.canonicalFileName
         self.databaseID = fileName
         self.isConfigured = !bookmark.isEmpty && !password.isEmpty
         self.syncCacheIdentity = "shared-folder|\(Self.bookmarkIdentity(bookmark))|\(fileName)"
     }
 
-    init(directory: URL, password: String, fileName: String = "clipvault-history.clipdb", contentKind: ContentKind = .history) {
+    init(directory: URL, password: String, fileName: String = SharedFolderStorageClient.canonicalFileName) {
         self.bookmark = nil
         self.directDirectory = directory
         self.password = password
         self.fileName = fileName
-        self.contentKind = contentKind
         self.databaseID = fileName
         self.isConfigured = !password.isEmpty
         self.syncCacheIdentity = "shared-folder|\(directory.standardizedFileURL.path)|\(fileName)"
     }
 
-    private init(parent: SharedFolderStorageClient, fileName: String, contentKind: ContentKind) {
-        self.bookmark = parent.bookmark
-        self.directDirectory = parent.directDirectory
-        self.password = parent.password
-        self.fileName = fileName
-        self.contentKind = contentKind
-        self.databaseID = fileName
-        self.isConfigured = parent.isConfigured
-        self.syncCacheIdentity = "\(parent.syncCacheIdentity.components(separatedBy: "|").dropLast().joined(separator: "|"))|\(fileName)"
+    static func bookmark(for directory: URL) throws -> Data {
+        let accessed = directory.startAccessingSecurityScopedResource()
+        defer { if accessed { directory.stopAccessingSecurityScopedResource() } }
+        return try directory.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
     }
 
-    func historyChannel(_ channelKey: String, password: String) -> (any HistoryStorageClient)? {
-        guard isConfigured, self.password == password else { return nil }
-        return SharedFolderStorageClient(
-            parent: self,
-            fileName: SyncRuleEngine.channelFileName(channelKey),
-            contentKind: .history
-        )
-    }
-
-    func historySyncRules(password: String) -> (any HistoryStorageClient)? {
-        guard isConfigured, self.password == password else { return nil }
-        return SharedFolderStorageClient(
-            parent: self,
-            fileName: SyncRuleEngine.syncRulesFileName,
-            contentKind: .rules
-        )
-    }
-
-    func metadata() async throws -> ServerDatabaseMetadata {
+    func metadata() async throws -> HistoryStorageMetadata {
         let candidates = try readCandidates()
-        guard !candidates.isEmpty else { throw ServerStorageError.notFound }
-        return ServerDatabaseMetadata(revision: Self.revision(for: candidates))
+        guard !candidates.isEmpty else { throw HistoryStorageError.notFound }
+        return HistoryStorageMetadata(revision: Self.revision(for: candidates))
     }
 
-    func download() async throws -> ServerDatabaseDownload {
+    func download() async throws -> HistoryStorageDownload {
         let candidates = try readCandidates()
-        guard let first = candidates.first else { throw ServerStorageError.notFound }
+        guard let first = candidates.first else { throw HistoryStorageError.notFound }
         let revision = Self.revision(for: candidates)
         guard candidates.count > 1 else {
-            return ServerDatabaseDownload(revision: revision, data: first.data)
+            return HistoryStorageDownload(revision: revision, data: first.data)
         }
 
         let merged = try await merge(candidates.map(\.data))
-        return ServerDatabaseDownload(revision: revision, data: merged)
+        return HistoryStorageDownload(revision: revision, data: merged)
     }
 
     func upload(data: Data, expectedRevision: String, createOnly: Bool = false) async throws -> String {
         guard isConfigured else {
             throw password.isEmpty ? SharedFolderStorageError.invalidPassword : SharedFolderStorageError.unavailable
         }
-        guard data.count <= ClipDatabaseFile.maximumFileBytes else { throw ServerStorageError.responseTooLarge }
+        guard data.count <= ClipDatabaseFile.maximumFileBytes else { throw HistoryStorageError.responseTooLarge }
         return try withDirectory { directory in
             let target = directory.appendingPathComponent(fileName, isDirectory: false)
             var coordinationError: NSError?
@@ -124,10 +131,10 @@ final class SharedFolderStorageClient: @unchecked Sendable, HistoryStorageClient
             NSFileCoordinator().coordinate(writingItemAt: target, options: [], error: &coordinationError) { coordinatedURL in
                 do {
                     let candidates = try Self.readCandidates(canonical: coordinatedURL)
-                    if createOnly && !candidates.isEmpty { throw ServerStorageError.conflict }
+                    if createOnly && !candidates.isEmpty { throw HistoryStorageError.conflict }
                     if !expectedRevision.isEmpty,
                        Self.revision(for: candidates) != expectedRevision {
-                        throw ServerStorageError.conflict
+                        throw HistoryStorageError.conflict
                     }
                     try data.write(to: coordinatedURL, options: [.atomic, .completeFileProtectionUnlessOpen])
                     didWrite = true
@@ -164,38 +171,19 @@ final class SharedFolderStorageClient: @unchecked Sendable, HistoryStorageClient
 
     private func merge(_ payloads: [Data]) async throws -> Data {
         let password = password
-        let kind = contentKind
         return try await Task.detached(priority: .userInitiated) {
-            switch kind {
-            case .history:
-                var merged = ClipDatabase()
-                for data in payloads {
-                    merged = SyncConflictResolver.merge(
-                        target: merged,
-                        source: try ClipDatabaseFile.load(data, password: password)
-                    )
-                }
-                return try ClipDatabaseFile.save(
-                    merged,
-                    password: password,
-                    preferredSalt: payloads.compactMap(ClipDatabaseFile.encryptedSalt).first
-                )
-            case .rules:
-                var merged: SyncRulesDocument?
-                for data in payloads {
-                    let raw = try ClipDatabaseFile.loadRawPayload(data, password: password)
-                    guard let document = SyncRuleEngine.parse(raw) else { continue }
-                    merged = SyncRuleEngine.merge(local: merged, remote: document) ?? document
-                }
-                guard let merged, let raw = SyncRuleEngine.serialize(merged) else {
-                    throw SharedFolderStorageError.invalidRules
-                }
-                return try ClipDatabaseFile.saveRawPayload(
-                    raw,
-                    password: password,
-                    preferredSalt: payloads.compactMap(ClipDatabaseFile.encryptedSalt).first
+            var merged = ClipDatabase()
+            for data in payloads {
+                merged = SyncConflictResolver.merge(
+                    target: merged,
+                    source: try ClipDatabaseFile.load(data, password: password)
                 )
             }
+            return try ClipDatabaseFile.save(
+                merged,
+                password: password,
+                preferredSalt: payloads.compactMap(ClipDatabaseFile.encryptedSalt).first
+            )
         }.value
     }
 
@@ -243,7 +231,7 @@ final class SharedFolderStorageClient: @unchecked Sendable, HistoryStorageClient
                 let data = try ClipDatabaseFile.readBounded(from: url)
                 result.append(Candidate(url: url, data: data))
             } catch ClipDatabaseError.databaseFileTooLarge {
-                throw ServerStorageError.responseTooLarge
+                throw HistoryStorageError.responseTooLarge
             } catch {
                 // A cloud placeholder can exist before its bytes are available.
                 // Treat that as unavailable rather than missing so a local create

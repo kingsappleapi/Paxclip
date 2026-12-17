@@ -91,7 +91,6 @@ final class UniversalClipboardTests: XCTestCase {
         saved = settings
         return true
     }
-    func preferencesWindowShowSyncRules(_ controller: PreferencesWindowController) {}
 }
 
 @MainActor private final class ClipboardCaptureSpy: ClipboardMonitorDelegate {

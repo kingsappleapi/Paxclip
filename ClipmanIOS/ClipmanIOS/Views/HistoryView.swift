@@ -4,7 +4,6 @@ import UIKit
 struct HistoryView: View {
     @EnvironmentObject private var app: ClipmanAppModel
     @State private var pendingDeleteEntry: ClipEntry?
-    @State private var pendingWebsiteTitleItem: LinkExtractor.LinkItem?
     @State private var imageShareFile: EmbeddedImageShareFile?
     @State private var showingHistoryFilter = false
     @State private var moreActionPresentation: HistoryMoreActionPresentation?
@@ -116,19 +115,6 @@ struct HistoryView: View {
             } message: {
                 Text("This removes the entry from synchronized history.")
             }
-            .confirmationDialog("Use Website Title as Name?", isPresented: Binding(
-                get: { pendingWebsiteTitleItem != nil },
-                set: { if !$0 { pendingWebsiteTitleItem = nil } }
-            ), titleVisibility: .visible) {
-                Button("Cancel", role: .cancel) { pendingWebsiteTitleItem = nil }
-                Button("Use Website Title") {
-                    guard let item = pendingWebsiteTitleItem else { return }
-                    pendingWebsiteTitleItem = nil
-                    Task { await app.useWebsiteTitleAsName(entryID: item.entry.Id, url: item.url) }
-                }
-            } message: {
-                Text("Paxclip will contact \(pendingWebsiteTitleItem?.url.host ?? "the website") once to read the page title. The website can see that it was contacted. Paxclip sends the selected link request, but no cookies, credentials or other clipboard content.")
-            }
         }
     }
 
@@ -221,8 +207,7 @@ struct HistoryView: View {
                             view: { app.beginViewing(item.entry) },
                             edit: { app.beginEditing(item.entry) },
                             togglePinned: { app.togglePinned(item.entry) },
-                            delete: { requestDelete(item.entry) },
-                            useWebsiteTitle: { pendingWebsiteTitleItem = item }
+                            delete: { requestDelete(item.entry) }
                         )
                     }
                     .readingPositionRow(item.id, in: space)
@@ -256,14 +241,7 @@ struct HistoryView: View {
                             togglePinned: { app.togglePinned(entry) },
                             delete: { requestDelete(entry) },
                             saveImageToPhotos: saveImageToPhotos,
-                            shareImage: shareImage,
-                            useWebsiteTitle: { url in
-                                pendingWebsiteTitleItem = LinkExtractor.LinkItem(
-                                    id: "\(entry.Id)-website-title",
-                                    url: url,
-                                    entry: entry
-                                )
-                            }
+                            shareImage: shareImage
                         )
                         .equatable()
                     }
@@ -479,7 +457,6 @@ private struct HistoryEntryRow: View, Equatable {
     let delete: () -> Void
     let saveImageToPhotos: (EmbeddedImage) -> Void
     let shareImage: (EmbeddedImage) -> Void
-    let useWebsiteTitle: (URL) -> Void
 
     nonisolated static func == (left: Self, right: Self) -> Bool {
         // Callbacks target this stable app instance and the compared entry; focus is owned outside this view.
@@ -501,7 +478,6 @@ private struct HistoryEntryRow: View, Equatable {
         let httpURL = exactLinkURL.flatMap { url in
             ["http", "https"].contains(url.scheme?.lowercased() ?? "") ? url : nil
         }
-        let websiteTitleURL = hasName ? nil : httpURL
         let preview = entry.historyPreview(embeddedImage: embeddedImage, exactHTTPURL: httpURL)
         return Button(action: copy) {
             EntryRow(displayText: preview.text, detailText: entry.detailText, pinned: entry.Pinned)
@@ -551,9 +527,6 @@ private struct HistoryEntryRow: View, Equatable {
             .accessibilityAction(.default, copy)
             .namedLinkAccessibilityAction(enabled: showsCopyLinkAlternative, label: "Copy Link", action: copyLinkOnly)
             .namedLinkAccessibilityAction(enabled: showsCopyNameAndLinkAlternative, action: copyNameAndLink)
-            .websiteTitleAccessibilityAction(enabled: websiteTitleURL != nil) {
-                if let websiteTitleURL { useWebsiteTitle(websiteTitleURL) }
-            }
             .contextMenu {
                 if exactLinkURL != nil {
                     if showsCopyLinkAlternative {
@@ -570,9 +543,6 @@ private struct HistoryEntryRow: View, Equatable {
                 }
                 Button("View", action: view)
                 Button("Edit", action: edit)
-                if let websiteTitleURL {
-                    Button("Use Website Title as Name") { useWebsiteTitle(websiteTitleURL) }
-                }
                 Button(entry.Pinned ? Localization.t("Unpin") : Localization.t("Pin"), action: togglePinned)
                 Button("Delete", role: .destructive, action: delete)
                 if let embeddedImage {
@@ -604,12 +574,6 @@ private struct LinkHistoryRow: View {
     let edit: () -> Void
     let togglePinned: () -> Void
     let delete: () -> Void
-    let useWebsiteTitle: () -> Void
-
-    private var canUseWebsiteTitle: Bool {
-        return item.entry.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && LinkExtractor.isExactWebsiteTitleTarget(item.entry, matching: item.url)
-    }
 
     private var hasName: Bool {
         !item.entry.Name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -665,7 +629,6 @@ private struct LinkHistoryRow: View {
         .accessibilityAddTraits(.isButton)
         .namedLinkAccessibilityAction(enabled: showsCopyLinkAlternative, label: "Copy Link", action: copyLinkOnly)
         .namedLinkAccessibilityAction(enabled: showsCopyNameAndLinkAlternative, action: copyNameAndLink)
-        .websiteTitleAccessibilityAction(enabled: canUseWebsiteTitle, action: useWebsiteTitle)
         .contextMenu {
             if showsCopyLinkAlternative {
                 Button("Copy Link", action: copyLinkOnly)
@@ -676,9 +639,6 @@ private struct LinkHistoryRow: View {
             Button("Open Link", action: open)
             Button("View", action: view)
             Button("Edit", action: edit)
-            if canUseWebsiteTitle {
-                Button("Use Website Title as Name", action: useWebsiteTitle)
-            }
             Button(item.entry.Pinned ? Localization.t("Unpin") : Localization.t("Pin"), action: togglePinned)
             Button("Delete", role: .destructive, action: delete)
         }
@@ -694,15 +654,6 @@ private extension View {
     ) -> some View {
         if enabled {
             accessibilityAction(named: label, action)
-        } else {
-            self
-        }
-    }
-
-    @ViewBuilder
-    func websiteTitleAccessibilityAction(enabled: Bool, action: @escaping () -> Void) -> some View {
-        if enabled {
-            accessibilityAction(named: "Use Website Title as Name", action)
         } else {
             self
         }

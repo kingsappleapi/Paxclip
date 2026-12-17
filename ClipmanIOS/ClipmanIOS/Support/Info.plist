@@ -25,47 +25,8 @@
     <string>$(MARKETING_VERSION)</string>
     <key>CFBundleVersion</key>
     <string>$(CURRENT_PROJECT_VERSION)</string>
-    <key>CFBundleDocumentTypes</key>
-    <array>
-        <dict>
-            <key>CFBundleTypeName</key>
-            <string>Paxclip Server Connection</string>
-            <key>CFBundleTypeRole</key>
-            <string>Viewer</string>
-            <key>LSHandlerRank</key>
-            <string>Owner</string>
-            <key>LSItemContentTypes</key>
-            <array>
-                <string>app.paxclip.server-connection</string>
-            </array>
-        </dict>
-    </array>
-    <key>UTExportedTypeDeclarations</key>
-    <array>
-        <dict>
-            <key>UTTypeIdentifier</key>
-            <string>app.paxclip.server-connection</string>
-            <key>UTTypeDescription</key>
-            <string>Paxclip Server Connection</string>
-            <key>UTTypeConformsTo</key>
-            <array>
-                <string>public.json</string>
-            </array>
-            <key>UTTypeTagSpecification</key>
-            <dict>
-                <key>public.filename-extension</key>
-                <array>
-                    <string>clpconf</string>
-                </array>
-                <key>public.mime-type</key>
-                <string>application/x-clipman-server-connection</string>
-            </dict>
-        </dict>
-    </array>
-    <key>LSSupportsOpeningDocumentsInPlace</key>
-    <true />
     <key>ClipmanBuildStampUtcMs</key>
-    <string>1797260755071</string>
+    <string>1797411069293</string>
     <key>LSRequiresIPhoneOS</key>
     <true />
     <key>NSFaceIDUsageDescription</key>
@@ -74,36 +35,6 @@
     <string>Paxclip saves an image entry to your photo library only when you choose Save to Photos.</string>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false />
-    <key>NSLocalNetworkUsageDescription</key>
-    <string>Paxclip connects to a Paxclip Server on your local or private network to synchronize clipboard history.</string>
-    <key>NSAppTransportSecurity</key>
-    <dict>
-        <key>NSAllowsLocalNetworking</key>
-        <true />
-        <key>NSExceptionDomains</key>
-        <dict>
-            <key>10.0.0.0/8</key>
-            <dict>
-                <key>NSExceptionAllowsInsecureHTTPLoads</key>
-                <true />
-            </dict>
-            <key>100.64.0.0/10</key>
-            <dict>
-                <key>NSExceptionAllowsInsecureHTTPLoads</key>
-                <true />
-            </dict>
-            <key>172.16.0.0/12</key>
-            <dict>
-                <key>NSExceptionAllowsInsecureHTTPLoads</key>
-                <true />
-            </dict>
-            <key>192.168.0.0/16</key>
-            <dict>
-                <key>NSExceptionAllowsInsecureHTTPLoads</key>
-                <true />
-            </dict>
-        </dict>
-    </dict>
     <key>UILaunchScreen</key>
     <dict />
     <key>UIRequiresFullScreen</key>

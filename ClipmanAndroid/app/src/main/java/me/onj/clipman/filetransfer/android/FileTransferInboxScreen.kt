@@ -1,11 +1,8 @@
 package me.onj.clipman.filetransfer
 
 import android.app.Activity
-import android.content.Context
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -56,7 +53,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import me.onj.clipman.Localization
-import java.security.MessageDigest
 
 /**
  * The cross-device file list on Android: what other devices announced, what is cached, and which
@@ -85,6 +81,7 @@ class FileTransferInboxActivity : ComponentActivity() {
                         }
                         val expired = store.expire()
                         cache.sweep()
+                        runCatching { FileTransferOutbox.sweep(this@FileTransferInboxActivity) }
                         if (expired > 0) {
                             FileTransferRuntime.notifyInboxChanged()
                         }
@@ -161,6 +158,8 @@ fun FileTransferInboxScreen(
     var sendingDeviceId by remember { mutableStateOf<String?>(null) }
     var pendingSaveFile by remember { mutableStateOf<File?>(null) }
     var pendingSendPeer by remember { mutableStateOf<FileTransferDiscovery.Peer?>(null) }
+    val outbox = remember(context) { FileTransferOutbox.store(context) }
+    var offers by remember { mutableStateOf(emptyList<FileTransferOutboxStore.Record>()) }
     val currentStore = rememberUpdatedState(store)
     val activeTrustStore = trust ?: remember(context) {
         FileTransferTrustStore(File(context.filesDir, "file-transfer/paired-devices.json"))
@@ -172,25 +171,42 @@ fun FileTransferInboxScreen(
     val trustRevision by FileTransferRuntime.trustRevision.collectAsState()
 
     val openFilePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
         val targetPeer = pendingSendPeer
         pendingSendPeer = null
-        if (uri != null && targetPeer != null && sendingDeviceId == null) {
+        if (!uris.isNullOrEmpty() && targetPeer != null && sendingDeviceId == null) {
             sendingDeviceId = targetPeer.deviceId
-            message = Localization.format("Sending file to {0}…", targetPeer.name)
+            message = Localization.format("Sending {0} file(s) to {1}…", uris.size, targetPeer.name)
             scope.launch {
                 val outcome = try {
                     withContext(Dispatchers.IO) {
-                        sendUriToPeer(context, uri, targetPeer, listening.port)
+                        runCatching {
+                            FileTransferSender.sendSelection(
+                                context = context,
+                                peer = targetPeer,
+                                listenPort = listening.port,
+                                uris = uris,
+                                rules = FileTransferFilterRules.DEFAULT
+                            )
+                        }.getOrElse { error ->
+                            FileTransferSender.Result(
+                                succeeded = false,
+                                announced = false,
+                                reason = "send_failed",
+                                message = error.message ?: Localization.t("Could not send file.")
+                            )
+                        }
                     }
                 } finally {
                     sendingDeviceId = null
                 }
-                message = if (outcome.succeeded) {
-                    Localization.format("Sent file to {0}.", targetPeer.name)
-                } else {
-                    outcome.message.ifEmpty { Localization.t("Could not send file.") }
+                records = currentStore.value.all()
+                offers = outbox.all()
+                message = when {
+                    !outcome.succeeded -> outcome.message.ifEmpty { Localization.t("Could not send file.") }
+                    outcome.announced -> outcome.message
+                    else -> Localization.format("Sent {0} file(s) to {1}.", outcome.fileCount, targetPeer.name)
                 }
             }
         }
@@ -233,6 +249,7 @@ fun FileTransferInboxScreen(
             currentStore.value.load()
             currentStore.value.all()
         }
+        offers = withContext(Dispatchers.IO) { outbox.all() }
     }
 
     LaunchedEffect(trustRevision) {
@@ -246,6 +263,7 @@ fun FileTransferInboxScreen(
 
     fun refresh() {
         records = currentStore.value.all()
+        offers = outbox.all()
     }
 
     val prompt = pendingPairPrompt
@@ -365,8 +383,7 @@ fun FileTransferInboxScreen(
                                             identity = FileTransferLocalIdentity(
                                                 identity.deviceId,
                                                 deviceName,
-                                                identity.certificatePin,
-                                                identity.publicKeyB64
+                                                identity.certificatePin
                                             ),
                                             listenPort = listening.port,
                                             trustStore = activeTrustStore,
@@ -420,8 +437,7 @@ fun FileTransferInboxScreen(
                                                     identity = FileTransferLocalIdentity(
                                                         identity.deviceId,
                                                         deviceName,
-                                                        identity.certificatePin,
-                                                        identity.publicKeyB64
+                                                        identity.certificatePin
                                                     ),
                                                     listenPort = listening.port,
                                                     text = text
@@ -461,6 +477,22 @@ fun FileTransferInboxScreen(
                             discovery.start { found -> peers = found }
                         }
                     )
+                }
+                if (offers.isNotEmpty()) {
+                    item {
+                        OffersSection(
+                            offers = offers,
+                            onWithdraw = { record ->
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        FileTransferSender.withdraw(context, record.clipId)
+                                    }
+                                    refresh()
+                                    message = Localization.t("Paxclip no longer offers those files.")
+                                }
+                            }
+                        )
+                    }
                 }
                 if (records.isEmpty()) {
                     item {
@@ -665,6 +697,77 @@ private fun PeersSection(
     }
 }
 
+/**
+ * What this phone offered to the other devices. A file is only readable here for as long as the
+ * offer stands, so the list also carries the state of every offer and a way to withdraw it.
+ */
+@Composable
+private fun OffersSection(
+    offers: List<FileTransferOutboxStore.Record>,
+    onWithdraw: (FileTransferOutboxStore.Record) -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = Localization.t("Offered by this phone"),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.semantics { heading() }
+            )
+            Text(
+                text = Localization.t("A paired computer can download these files until the offer expires. Nothing leaves the phone until it asks."),
+                style = MaterialTheme.typography.bodySmall
+            )
+            offers.forEach { record ->
+                val meta = remember(record.clipId, record.metaJson) { record.meta() }
+                val stateLabel = offerStateLabel(record)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { stateDescription = stateLabel },
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = meta?.files?.joinToString(", ") { it.relativeName }
+                            ?: Localization.t("Unreadable clip"),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = Localization.format(
+                            "{0} file(s) · {1}",
+                            meta?.files?.size ?: 0,
+                            humanBytes(meta?.totalBytes ?: 0L)
+                        ),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(text = stateLabel, style = MaterialTheme.typography.labelLarge)
+                    if (FileTransferOutboxStore.isActive(record.state)) {
+                        TextButton(onClick = { onWithdraw(record) }) {
+                            Text(Localization.t("Stop offering"))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun offerStateLabel(record: FileTransferOutboxStore.Record): String = when (record.state) {
+    FileTransferOutboxStore.STATE_WAITING_DOWNLOAD -> Localization.t("Waiting for the other device to download")
+    FileTransferOutboxStore.STATE_TRANSFERRING -> Localization.t("Downloading")
+    FileTransferOutboxStore.STATE_SERVED -> Localization.format(
+        "Downloaded by {0}",
+        record.servedDeviceName.ifEmpty { Localization.t("the other device") }
+    )
+
+    FileTransferOutboxStore.STATE_FAILED -> record.errorMessage.ifEmpty { Localization.t("Failed") }
+    FileTransferOutboxStore.STATE_EXPIRED -> Localization.t("Expired")
+    FileTransferOutboxStore.STATE_CLEANED -> Localization.t("Cleaned")
+    else -> record.state
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InboxRow(
@@ -848,77 +951,6 @@ private fun InboxRow(
             }
         }
     }
-}
-
-private fun sendUriToPeer(
-    context: Context,
-    uri: Uri,
-    peer: FileTransferDiscovery.Peer,
-    listenPort: Int
-): FileTransferPushSender.Result {
-    var tempFile: File? = null
-    return try {
-        val displayName = resolveDisplayName(context, uri)
-        val stage = File.createTempFile("paxclip-send-", ".tmp", context.cacheDir)
-        tempFile = stage
-        val digest = MessageDigest.getInstance("SHA-256")
-        val inputStream = context.contentResolver.openInputStream(uri)
-            ?: return FileTransferPushSender.Result(false, "source_missing", Localization.t("Could not read the selected file."))
-        inputStream.use { input ->
-            stage.outputStream().use { output ->
-                val buffer = ByteArray(64 * 1024)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count <= 0) break
-                    digest.update(buffer, 0, count)
-                    output.write(buffer, 0, count)
-                }
-            }
-        }
-        val sha256Hex = FileTransferProtocol.hex(digest.digest())
-        val identity = FileTransferIdentity.load(context)
-        val deviceName = Build.MODEL?.takeIf { it.isNotBlank() } ?: Localization.t("Android device")
-        FileTransferPushSender.sendFile(
-            socketFactory = FileTransferTls.clientFactory(context, peer.certificatePin),
-            host = peer.address,
-            port = peer.port,
-            expectedDeviceId = peer.deviceId,
-            identity = FileTransferLocalIdentity(
-                identity.deviceId,
-                deviceName,
-                identity.certificatePin,
-                identity.publicKeyB64
-            ),
-            listenPort = listenPort,
-            fileName = displayName,
-            fileSize = stage.length(),
-            sha256Hex = sha256Hex,
-            openStream = { stage.inputStream() }
-        )
-    } catch (error: Exception) {
-        FileTransferPushSender.Result(
-            succeeded = false,
-            reason = "send_failed",
-            message = error.message ?: Localization.t("Could not send file.")
-        )
-    } finally {
-        runCatching { tempFile?.delete() }
-    }
-}
-
-private fun resolveDisplayName(context: Context, uri: Uri): String {
-    runCatching {
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (idx >= 0) {
-                    val value = cursor.getString(idx)
-                    if (!value.isNullOrBlank()) return value
-                }
-            }
-        }
-    }
-    return uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "file.bin"
 }
 
 private fun humanBytes(bytes: Long): String = when {

@@ -11,7 +11,7 @@ import (
 
 func TestLoadRejectsMalformedQuotedString(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
-	if err := os.WriteFile(path, []byte("server = not-quoted\n"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("storage_mode = not-quoted\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	_, err := Load(path)
@@ -23,8 +23,8 @@ func TestLoadRejectsMalformedQuotedString(t *testing.T) {
 func TestSaveLoadRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
 	want := Default()
-	want.Server = "clipman://example.test:54321"
-	want.Token = "token-value"
+	want.StorageMode = StorageModeSharedFolder
+	want.SharedFolder = "/mnt/nas/paxclip"
 	want.Machine = "Terminal"
 	want.PinnedFirst = true
 	want.PasswordMode = "prompt"
@@ -35,14 +35,58 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Server != want.Server || got.Token != want.Token || got.Machine != want.Machine || !got.PinnedFirst {
+	if got.StorageMode != want.StorageMode || got.SharedFolder != want.SharedFolder || got.Machine != want.Machine || !got.PinnedFirst || got.PasswordMode != want.PasswordMode {
 		t.Fatalf("round trip mismatch: %#v", got)
+	}
+}
+
+func TestLoadDowngradesLegacyServerConfigToLocalWithoutError(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	content := strings.Join([]string{
+		`server = "https://legacy.example.com:54321"`,
+		`token = "legacy-secret-token"`,
+		`ca_cert_pem = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----"`,
+		`ca_host = "legacy.example.com"`,
+		`machine = "Workstation"`,
+		`renderer = "line"`,
+		`default_kind = "history"`,
+		`password_mode = "prompt"`,
+	}, "\n") + "\n"
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(path)
+	if err != nil {
+		t.Fatalf("legacy config should load cleanly, got error: %v", err)
+	}
+	if !got.MigratedFromServer {
+		t.Fatal("expected MigratedFromServer = true for legacy server config")
+	}
+	if got.StorageMode != StorageModeLocal {
+		t.Fatalf("StorageMode = %q, want %q", got.StorageMode, StorageModeLocal)
+	}
+	if got.Machine != "Workstation" || got.PasswordMode != "prompt" {
+		t.Fatalf("preserved fields mismatch: %#v", got)
+	}
+
+	if err := Save(path, got); err != nil {
+		t.Fatal(err)
+	}
+	savedBytes, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := string(savedBytes)
+	for _, legacyKey := range []string{"server =", "token =", "ca_cert_pem", "ca_host"} {
+		if strings.Contains(saved, legacyKey) {
+			t.Fatalf("saved config should not retain legacy key %q:\n%s", legacyKey, saved)
+		}
 	}
 }
 
 func TestLoadRejectsUnsafeLimit(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
-	content := "renderer = \"line\"\ndefault_kind = \"history\"\npassword_mode = \"prompt\"\n[limits]\nmax_blob_bytes = -1\n"
+	content := "renderer = \"line\"\ndefault_kind = \"history\"\npassword_mode = \"none\"\n[limits]\nmax_blob_bytes = -1\n"
 	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +98,7 @@ func TestLoadRejectsUnsafeLimit(t *testing.T) {
 
 func TestLoadMigratesLegacyClientContainerLimit(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
-	content := "renderer = \"line\"\ndefault_kind = \"history\"\npassword_mode = \"prompt\"\n[limits]\nmax_blob_bytes = 67108864\n"
+	content := "renderer = \"line\"\ndefault_kind = \"history\"\npassword_mode = \"none\"\n[limits]\nmax_blob_bytes = 67108864\n"
 	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -69,8 +113,8 @@ func TestLoadMigratesLegacyClientContainerLimit(t *testing.T) {
 
 func TestLoadRejectsUnknownKeyAndSection(t *testing.T) {
 	for name, content := range map[string]string{
-		"key":     "renderer = \"line\"\ndefault_kind = \"history\"\npassword_mode = \"prompt\"\nunknown = \"value\"\n",
-		"section": "renderer = \"line\"\ndefault_kind = \"history\"\npassword_mode = \"prompt\"\n[future]\nvalue = 1\n",
+		"key":     "renderer = \"line\"\ndefault_kind = \"history\"\npassword_mode = \"none\"\nunknown = \"value\"\n",
+		"section": "renderer = \"line\"\ndefault_kind = \"history\"\npassword_mode = \"none\"\n[future]\nvalue = 1\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "config.toml")
@@ -84,18 +128,17 @@ func TestLoadRejectsUnknownKeyAndSection(t *testing.T) {
 	}
 }
 
-func TestValidateRejectsPasswordlessServerProfile(t *testing.T) {
-	value := Default()
-	value.PasswordMode = "passwordless"
-	if err := Validate(value); err == nil || !strings.Contains(err.Error(), "no longer supported") {
-		t.Fatalf("passwordless profile error = %v", err)
+func TestValidateAcceptsPasswordlessNoneAndRejectsInvalidModes(t *testing.T) {
+	noneCfg := Default()
+	if err := Validate(noneCfg); err != nil {
+		t.Fatalf("default passwordless local config rejected: %v", err)
 	}
-}
 
-func TestValidateRejectsUnimplementedModesAndAmbiguousPassword(t *testing.T) {
 	for name, mutate := range map[string]func(*Config){
-		"tui":     func(value *Config) { value.Renderer = "tui" },
-		"keyring": func(value *Config) { value.PasswordMode = "keyring" },
+		"tui":              func(value *Config) { value.Renderer = "tui" },
+		"keyring":          func(value *Config) { value.PasswordMode = "keyring" },
+		"bad storage mode": func(value *Config) { value.StorageMode = "server" },
+		"missing folder":   func(value *Config) { value.StorageMode = StorageModeSharedFolder; value.SharedFolder = "" },
 		"ambiguous password": func(value *Config) {
 			value.PasswordMode = "config"
 			value.Password = "one"

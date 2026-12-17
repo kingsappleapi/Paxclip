@@ -2,10 +2,9 @@
 Type=Application
 Name=Paxclip
 Comment=Accessible encrypted clipboard history
-Exec=paxclip-linux %U
+Exec=paxclip-linux
 Icon=app.paxclip.linux
 Terminal=false
 Categories=Utility;GTK;Accessibility;
 Keywords=clipboard;history;accessible;vault;
-MimeType=application/x-clipman-server-connection;
 StartupNotify=true

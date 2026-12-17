@@ -18,7 +18,7 @@ import javax.net.ssl.SSLSocket
  *
  * Accepts mutually-authenticated TLS connections, enforces trust immediately after reading
  * `HELLO` (only `pair_request` is reachable before pairing; all other modes require a trusted
- * peer whose `receiveAllowed` flag is enabled), and dispatches to [FileTransferPairingServer],
+ * peer on the local network), and dispatches to [FileTransferPairingServer],
  * `clip_meta` announcement persistence, or [FileTransferPushReceiver].
  */
 class FileTransferListener(
@@ -27,6 +27,7 @@ class FileTransferListener(
     private val trustStore: FileTransferTrustStore,
     private val inboxStore: FileTransferInboxStore,
     private val cache: FileTransferCache,
+    private val outboxStore: FileTransferOutboxStore? = null,
     private val limits: FileTransferLimits = FileTransferLimits.DEFAULT,
     private val acceptIncoming: () -> Boolean = { true },
     private val approvePairing: ((FileTransferPairRequest) -> Boolean)? = null,
@@ -34,7 +35,8 @@ class FileTransferListener(
     private val onInboxChanged: () -> Unit = {},
     private val onCached: (clipId: String, fileCount: Int) -> Unit = { _, _ -> },
     private val onError: (String, Throwable) -> Unit = { _, _ -> },
-    private val onTextReceived: (clipId: String, sourceDeviceName: String, text: String) -> Unit = { _, _, _ -> }
+    private val onTextReceived: (clipId: String, sourceDeviceName: String, text: String) -> Unit = { _, _, _ -> },
+    private val onClipServed: (FileTransferPullServer.Result) -> Unit = {}
 ) : AutoCloseable {
     private val semaphore = Semaphore(MAX_CONCURRENT_SESSIONS)
     private val activeSockets = Collections.synchronizedSet(HashSet<SSLSocket>())
@@ -129,6 +131,9 @@ class FileTransferListener(
 
     private fun handleConnection(socket: SSLSocket) {
         try {
+            if (!FileTransferLocalNetworkPolicy.isAllowedAddress(socket.inetAddress)) {
+                return
+            }
             socket.soTimeout = FileTransferProtocol.DefaultTimeoutMillis
             configureClientProtocols(socket)
             socket.startHandshake()
@@ -172,21 +177,51 @@ class FileTransferListener(
                     )
                     return
                 }
-            } else if (!paired.receiveAllowed && mode != FileTransferProtocol.ModePairRequest) {
-                writeHelloAckRefusal(
-                    output,
-                    helloProtocol.ifEmpty { FileTransferProtocol.ProtocolIdV1 },
-                    mode,
-                    "receive_disabled",
-                    Localization.t("Receiving is switched off for this device.")
-                )
-                return
             }
 
             when (mode) {
                 FileTransferProtocol.ModePairRequest -> {
                     socket.soTimeout = FileTransferProtocol.PairDecisionTimeoutMillis
                     pairingServer.handle(input, output, hello, peerCert, peerAddress)
+                }
+
+                // A paired device downloads a clip this phone announced earlier. Pairing is the only
+                // gate: the phone is the sender here, so its "accept incoming" switch does not apply.
+                FileTransferProtocol.ModePull -> {
+                    if (helloProtocol != FileTransferProtocol.ProtocolIdV3) {
+                        writeHelloAckRefusal(
+                            output,
+                            helloProtocol.ifEmpty { FileTransferProtocol.ProtocolIdV3 },
+                            mode,
+                            "unsupported_protocol",
+                            Localization.t("This device used an unsupported protocol for downloads.")
+                        )
+                        return
+                    }
+                    val trustedPeer = paired ?: return
+                    if (listenPort > 0 && peerAddress.isNotEmpty()) {
+                        trustStore.noteAddress(trustedPeer.deviceId, peerAddress, listenPort)
+                    }
+                    FileTransferFrames.writeJson(
+                        output,
+                        FileTransferProtocol.FrameHelloAck,
+                        FileTransferJson.write(
+                            linkedMapOf<String, Any?>(
+                                "protocol" to FileTransferProtocol.ProtocolIdV3,
+                                "mode" to FileTransferProtocol.ModePull,
+                                "ok" to true,
+                                "device_id" to identity.deviceId,
+                                "device_name" to identity.deviceName
+                            )
+                        )
+                    )
+                    val served = FileTransferPullServer.serve(
+                        input = input,
+                        output = output,
+                        hello = hello,
+                        outbox = outboxStore
+                    )
+                    onClipServed(served)
                 }
 
                 FileTransferProtocol.ModeClipMeta -> {
@@ -300,7 +335,7 @@ class FileTransferListener(
                         helloProtocol.ifEmpty { FileTransferProtocol.ProtocolIdV3 },
                         mode,
                         "mode_not_supported",
-                        Localization.t("This phone does not serve outbound pull requests.")
+                        Localization.t("This phone does not handle that kind of connection.")
                     )
                 }
             }

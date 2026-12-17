@@ -3,13 +3,16 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"io"
-	"net/http"
-	"net/http/httptest"
+	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/OnjLouis/Clipman/ClipmanLinuxBackend/internal/clipdb"
+	"github.com/OnjLouis/Clipman/ClipmanLinuxBackend/internal/config"
+	"github.com/OnjLouis/Clipman/ClipmanLinuxBackend/internal/localstore"
 	"github.com/OnjLouis/Clipman/ClipmanLinuxBackend/internal/model"
 )
 
@@ -21,7 +24,7 @@ func TestSectionClassification(t *testing.T) {
 		"example.org/path":               "links",
 		"See https://example.com":        "text",
 		"two words":                      "text",
-		"https://example.com/" + strings.Repeat("a", websiteTitleURLLimit): "text",
+		"https://example.com/" + strings.Repeat("a", maxLinkURLRunes): "text",
 	}
 	for input, want := range tests {
 		if got := section(input); got != want {
@@ -89,68 +92,33 @@ func TestRichTextExportBoundsAndClear(t *testing.T) {
 	}
 }
 
-func TestConfiguredSessionMutationRoundTrip(t *testing.T) {
-	var blob []byte
-	revision := ""
-	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer test-token" {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		if r.URL.Path == "/api/v1/health" {
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"status":"ok"}`))
-			return
-		}
-		if !strings.HasPrefix(r.URL.Path, "/api/v1/database/") {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		switch r.Method {
-		case http.MethodGet:
-			if blob == nil {
-				w.WriteHeader(http.StatusNotFound)
-				return
-			}
-			w.Header().Set("X-Clipman-Revision", revision)
-			_, _ = w.Write(blob)
-		case http.MethodHead:
-			if blob == nil {
-				w.WriteHeader(http.StatusNotFound)
-				return
-			}
-			w.Header().Set("X-Clipman-Revision", revision)
-			w.WriteHeader(http.StatusOK)
-		case http.MethodPut:
-			blob, _ = io.ReadAll(r.Body)
-			revision = "r1"
-			w.Header().Set("X-Clipman-Revision", revision)
-			w.WriteHeader(http.StatusOK)
-		default:
-			w.WriteHeader(http.StatusMethodNotAllowed)
-		}
-	})
-	testServer := httptest.NewServer(handler)
-	defer testServer.Close()
-	dir := t.TempDir()
-	s := &session{configPath: filepath.Join(dir, "config.toml"), cachePath: filepath.Join(dir, "cache.clipdb")}
+func newTestSession(t *testing.T, dir string) *session {
+	t.Helper()
+	return &session{
+		configPath:      filepath.Join(dir, "config.toml"),
+		legacyCachePath: filepath.Join(dir, "gui-cache.clipdb"),
+		localDBPath:     filepath.Join(dir, "local", localstore.CanonicalFileName),
+		cfg:             config.Default(),
+	}
+}
 
-	configured, err := s.configure(json.RawMessage(`{"Server":"` + testServer.URL + `","Token":"test-token","Password":"history-pass","Machine":"Linux test","Remember":true}`))
+func TestConfiguredSessionMutationRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	s := newTestSession(t, dir)
+
+	configured, err := s.configure(json.RawMessage(`{"storage_mode":"local","password":"history-pass","machine":"Linux test","remember":true}`))
 	if err != nil {
 		t.Fatalf("configure: %v", err)
 	}
-	if configured == nil || s.engine == nil {
+	if configured == nil || s.store == nil {
 		t.Fatal("configured session was not activated")
 	}
-	reconfigured, err := s.configure(json.RawMessage(`{"Server":"` + testServer.URL + `","Token":"","Password":"","Machine":"Saved Linux device","Remember":true}`))
+	reconfigured, err := s.configure(json.RawMessage(`{"storage_mode":"local","password":"","machine":"Saved Linux device","remember":true}`))
 	if err != nil {
-		t.Fatalf("reconfigure with protected credentials: %v", err)
+		t.Fatalf("reconfigure retaining password: %v", err)
 	}
 	if reconfigured == nil || s.cfg.Machine != "Saved Linux device" {
 		t.Fatalf("saved device name was not retained: %#v", reconfigured)
-	}
-	if token, tokenErr := s.cfg.ResolvedToken(); tokenErr != nil || token != "test-token" {
-		t.Fatalf("saved token was not retained: token=%q err=%v", token, tokenErr)
 	}
 	if password, ok, passwordErr := s.cfg.ResolvedPassword(); passwordErr != nil || !ok || password != "history-pass" {
 		t.Fatalf("saved password was not retained: password=%q ok=%v err=%v", password, ok, passwordErr)
@@ -160,8 +128,12 @@ func TestConfiguredSessionMutationRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("put: %v", err)
 	}
+	blob, err := os.ReadFile(s.localDBPath)
+	if err != nil {
+		t.Fatalf("read local db: %v", err)
+	}
 	if bytes.Contains(blob, []byte("private text")) {
-		t.Fatal("encrypted server blob contains plaintext")
+		t.Fatal("encrypted local db contains plaintext")
 	}
 	if len(s.database.Entries) != 1 || !s.database.Entries[0].IsTemplate {
 		t.Fatalf("entry was not stored as template: %#v", created)
@@ -169,13 +141,12 @@ func TestConfiguredSessionMutationRoundTrip(t *testing.T) {
 	if rich, _ := richTextFromEntry(s.database.Entries[0]); rich == nil || rich.HTMLFragment != "<b>private text</b>" {
 		t.Fatalf("rich text was not stored: %#v", rich)
 	}
-	s.offline = true
 	refreshed, err := s.refresh(false)
 	if err != nil {
 		t.Fatalf("refresh unchanged revision: %v", err)
 	}
-	if s.offline || refreshed.(map[string]any)["offline"].(bool) {
-		t.Fatal("successful unchanged-revision poll did not leave offline mode")
+	if refreshed.(map[string]any)["offline"].(bool) {
+		t.Fatal("local refresh reported offline=true")
 	}
 	id := s.database.Entries[0].ID
 
@@ -264,27 +235,147 @@ func TestConfiguredSessionMutationRoundTrip(t *testing.T) {
 	if len(s.database.Entries) != 1 || s.database.Entries[0].Text != "Alpha\nBeta" {
 		t.Fatalf("ClipMerge result = %#v", s.database.Entries)
 	}
-	if _, err = s.delete(json.RawMessage(`{"id":"` + s.database.Entries[0].ID + `"}`)); err != nil {
-		t.Fatalf("delete merged test entry: %v", err)
+}
+
+func TestLocalPasswordlessSessionDefaultsAndRekey(t *testing.T) {
+	dir := t.TempDir()
+	s := newTestSession(t, dir)
+	s.loadConfiguration()
+	if s.store == nil {
+		t.Fatal("fresh installation should activate in passwordless local mode without requiring configure")
+	}
+	if _, err := s.put(json.RawMessage(`{"text":"passwordless item","duplicate":"move"}`)); err != nil {
+		t.Fatalf("passwordless put: %v", err)
 	}
 
-	if _, err = s.put(json.RawMessage(`{"text":"https://example.com/article","name":"","group":"","pinned":false,"is_template":false,"duplicate":"move"}`)); err != nil {
-		t.Fatalf("put unnamed link: %v", err)
+	// Rekey from passwordless -> passworded -> passwordless.
+	if _, err := s.configure(json.RawMessage(`{"storage_mode":"local","password":"secret","remember":false}`)); err != nil {
+		t.Fatalf("set password: %v", err)
 	}
-	linkID := s.database.Entries[0].ID
-	titleRequest, _ := json.Marshal(map[string]string{
-		"id": linkID, "expected_text": "https://example.com/article", "name": "Example article",
+	encryptedBlob, err := os.ReadFile(s.localDBPath)
+	if err != nil {
+		t.Fatalf("read encrypted db: %v", err)
+	}
+	if !clipdb.IsEncrypted(encryptedBlob) {
+		t.Fatal("database should be encrypted after setting password")
+	}
+
+	reloaded := newTestSession(t, dir)
+	reloaded.loadConfiguration()
+	if reloaded.store != nil {
+		t.Fatal("passworded session with remember=false should wait for unlock")
+	}
+	if _, err := reloaded.handle("unlock", json.RawMessage(`{"password":"secret","remember":false}`)); err != nil {
+		t.Fatalf("unlock: %v", err)
+	}
+	if len(reloaded.database.Entries) != 1 || reloaded.database.Entries[0].Text != "passwordless item" {
+		t.Fatalf("unexpected entries after unlock: %#v", reloaded.database.Entries)
+	}
+
+	if _, err := reloaded.configure(json.RawMessage(`{"storage_mode":"local","clear_password":true}`)); err != nil {
+		t.Fatalf("clear password: %v", err)
+	}
+	plainBlob, err := os.ReadFile(s.localDBPath)
+	if err != nil {
+		t.Fatalf("read cleared db: %v", err)
+	}
+	if clipdb.IsEncrypted(plainBlob) {
+		t.Fatal("database should be unencrypted after clear_password=true")
+	}
+}
+
+func TestSharedFolderConcurrentMutationMerge(t *testing.T) {
+	dir := t.TempDir()
+	sharedDir := filepath.Join(dir, "shared")
+	if err := os.MkdirAll(sharedDir, 0o700); err != nil {
+		t.Fatalf("mkdir shared: %v", err)
+	}
+
+	s1 := newTestSession(t, filepath.Join(dir, "pc1"))
+	s2 := newTestSession(t, filepath.Join(dir, "pc2"))
+	cfgPayload, _ := json.Marshal(map[string]any{
+		"storage_mode":  "shared_folder",
+		"shared_folder": sharedDir,
+		"password":      "lan-pass",
+		"machine":       "pc1",
+		"remember":      true,
 	})
-	if _, err = s.setNameIfBlank(titleRequest); err != nil {
-		t.Fatalf("set blank link name: %v", err)
+	if _, err := s1.configure(cfgPayload); err != nil {
+		t.Fatalf("s1 configure: %v", err)
 	}
-	if s.database.Entries[0].Name != "Example article" {
-		t.Fatalf("website title name was not persisted: %#v", s.database.Entries[0])
-	}
-	secondTitleRequest, _ := json.Marshal(map[string]string{
-		"id": linkID, "expected_text": "https://example.com/article", "name": "Overwritten title",
+	cfgPayload2, _ := json.Marshal(map[string]any{
+		"storage_mode":  "shared_folder",
+		"shared_folder": sharedDir,
+		"password":      "lan-pass",
+		"machine":       "pc2",
+		"remember":      true,
 	})
-	if _, err = s.setNameIfBlank(secondTitleRequest); err == nil {
-		t.Fatal("website title overwrote a name already supplied by another operation")
+	if _, err := s2.configure(cfgPayload2); err != nil {
+		t.Fatalf("s2 configure: %v", err)
+	}
+
+	if _, err := s1.put(json.RawMessage(`{"text":"from pc1","duplicate":"move"}`)); err != nil {
+		t.Fatalf("s1 put: %v", err)
+	}
+	if _, err := s2.put(json.RawMessage(`{"text":"from pc2","duplicate":"move"}`)); err != nil {
+		t.Fatalf("s2 put: %v", err)
+	}
+	if len(s2.database.Entries) != 2 {
+		t.Fatalf("s2 should keep s1 entry via disk reload+merge, got %#v", s2.database.Entries)
+	}
+}
+
+func TestLegacyServerConfigAndGuiCacheMigration(t *testing.T) {
+	dir := t.TempDir()
+	s := newTestSession(t, dir)
+
+	protected, err := config.ProtectForConfig("legacy-pass")
+	if err != nil {
+		t.Fatalf("protect legacy password: %v", err)
+	}
+	legacyTOML := fmt.Sprintf(`storage_mode = "server"
+server = "https://clipman.example.com"
+token = "legacy-secret-token"
+machine = "Old Desktop"
+password_mode = "config"
+password_protected = %q
+`, protected)
+	if err := os.WriteFile(s.configPath, []byte(legacyTOML), 0o600); err != nil {
+		t.Fatalf("write legacy config: %v", err)
+	}
+	db := model.NewDatabase(time.Now().UnixMilli())
+	db.Entries = append(db.Entries, model.Entry{
+		ID:            "legacy-1",
+		Text:          "preserved server history entry",
+		SourceMachine: "Old Desktop",
+		CreatedUnixMs: 1000,
+	})
+	cacheBlob, err := clipdb.Encode(db, "legacy-pass", nil)
+	if err != nil {
+		t.Fatalf("encode legacy gui cache: %v", err)
+	}
+	if err := os.WriteFile(s.legacyCachePath, cacheBlob, 0o600); err != nil {
+		t.Fatalf("write legacy gui cache: %v", err)
+	}
+
+	s.loadConfiguration()
+	if !s.migratedFromServer {
+		t.Fatal("expected migratedFromServer=true")
+	}
+	if s.store == nil {
+		t.Fatal("expected downgraded session to unlock legacy gui-cache with saved password")
+	}
+	if len(s.database.Entries) != 1 || s.database.Entries[0].Text != "preserved server history entry" {
+		t.Fatalf("legacy cache entries lost during migration: %#v", s.database.Entries)
+	}
+	if _, err := os.Stat(s.legacyCachePath); err != nil {
+		t.Fatalf("legacy gui-cache.clipdb must not be deleted during migration: %v", err)
+	}
+	rewrittenConfig, err := os.ReadFile(s.configPath)
+	if err != nil {
+		t.Fatalf("read migrated config: %v", err)
+	}
+	if strings.Contains(string(rewrittenConfig), "token") || strings.Contains(string(rewrittenConfig), "clipman.example.com") {
+		t.Fatalf("migrated config should strip legacy server fields: %s", string(rewrittenConfig))
 	}
 }

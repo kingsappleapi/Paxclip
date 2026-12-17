@@ -169,11 +169,12 @@ class FileTransferForegroundService : Service() {
                 val trustStore = FileTransferTrustStore(File(filesDir, "file-transfer/paired-devices.json"))
                 val inboxStore = FileTransferInboxStore(File(filesDir, "file-transfer/inbox.json"))
                 val cache = FileTransferCache(File(cacheDir, "file-clipboard-cache"))
+                val outboxStore = FileTransferOutbox.store(context)
+                runCatching { outboxStore.sweep() }
                 val localIdentity = FileTransferLocalIdentity(
                     deviceId = identity.deviceId,
                     deviceName = deviceName,
-                    certificatePin = identity.certificatePin,
-                    relayPublicKeyB64 = identity.publicKeyB64
+                    certificatePin = identity.certificatePin
                 )
                 val newListener = FileTransferListener(
                     serverSocketFactory = FileTransferTls.serverFactory(context),
@@ -181,6 +182,7 @@ class FileTransferForegroundService : Service() {
                     trustStore = trustStore,
                     inboxStore = inboxStore,
                     cache = cache,
+                    outboxStore = outboxStore,
                     approvePairing = { req ->
                         FileTransferNotifications.notifyPairingRequest(context, req.deviceName, req.fingerprint)
                         FileTransferRuntime.awaitPairingApproval(req)
@@ -206,6 +208,42 @@ class FileTransferForegroundService : Service() {
                             sourceName,
                             text
                         )
+                    },
+                    onClipServed = { served ->
+                        if (served.clipId.isNotEmpty()) {
+                            when {
+                                served.succeeded -> outboxStore.markState(
+                                    served.clipId,
+                                    FileTransferOutboxStore.STATE_SERVED,
+                                    servedDeviceName = served.peerName
+                                )
+
+                                served.cancelled -> outboxStore.markState(
+                                    served.clipId,
+                                    FileTransferOutboxStore.STATE_WAITING_DOWNLOAD,
+                                    served.message
+                                )
+
+                                served.reason == "peer_closed" -> outboxStore.markState(
+                                    served.clipId,
+                                    FileTransferOutboxStore.STATE_WAITING_DOWNLOAD,
+                                    served.message
+                                )
+
+                                served.state == FileTransferPullServer.STATE_EXPIRED -> outboxStore.markState(
+                                    served.clipId,
+                                    FileTransferOutboxStore.STATE_EXPIRED,
+                                    served.message
+                                )
+
+                                else -> outboxStore.markState(
+                                    served.clipId,
+                                    FileTransferOutboxStore.STATE_FAILED,
+                                    served.message
+                                )
+                            }
+                            FileTransferRuntime.notifyInboxChanged()
+                        }
                     }
                 )
                 createdListener = newListener

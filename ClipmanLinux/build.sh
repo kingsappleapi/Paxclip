@@ -137,18 +137,16 @@ assert "text.set_accepts_tab(False)" in source
 assert '"check-updates": lambda *_: self.check_for_updates(True)' in source
 assert '"update_check_frequency": "never"' in source
 assert '"install_updates_silently": False' in source
-assert "if not self._open_pending_connection(configuring=True):" in source
-assert 'def show_connection_settings(self, parent):' in source
+assert 'def show_storage_settings(self, parent=None):' in source
+assert 'storage_mode' in source
+assert source.count('.present()') == 1
 assert '(initial or {}).get("machine") or self.machine_name or os.uname().nodename' in source
-assert 'Leave blank to keep the stored server token' in source
-assert 'Leave blank to keep the stored history password' in source
+assert 'Leave blank to keep the current password' in source
 assert 'set_placeholder_text("Stored' not in source
-assert "if self.backend_is_ready:\n            self._open_pending_connection(configuring=not self.backend_configured)" in source
-assert 'lambda message: self._open_connection_response(message, configuring)' in source
 assert 'rm -f "$config/autostart/app.paxclip.linux.desktop"' in pathlib.Path("ClipmanLinux/uninstall.sh").read_text(encoding="utf-8")
 manual = pathlib.Path("ClipmanLinux/Manual.html").read_text(encoding="utf-8")
 for required in (
-    "checks the server every two seconds", "File History", "Groups", "Import and export",
+    "File History", "Groups", "Import and export",
     "Ctrl+Shift+1", "Alt+I", "Alt+R", "Rich Text history", "Storage and Password", "Paxclip project on GitHub",
     "Quick Paste", "Secrets", "Sensitive Data", "Ctrl+A", "seven tabs", "tab list", "Left Arrow",
     "File transfer", "Language",
@@ -277,8 +275,8 @@ with tempfile.TemporaryDirectory() as directory:
         archive.add(package, arcname=package.name)
     payload = payload_file.read_bytes()
     staged_candidate = update_service.UpdateCandidate(
-        "9.8.7", "https://github.com/OnjLouis/Clipman/releases/tag/v9.8.7",
-        "https://github.com/OnjLouis/Clipman/releases/download/v9.8.7/update.tar.gz",
+        "9.8.7", "https://github.com/kingscodesforyou/Paxclip/releases/tag/v9.8.7",
+        "https://github.com/kingscodesforyou/Paxclip/releases/download/v9.8.7/update.tar.gz",
         "update.tar.gz", "sha256:" + hashlib.sha256(payload).hexdigest(), len(payload),
     )
     staged, temporary = update_service.stage_update(
@@ -423,13 +421,6 @@ assert hotkey_manager.quick_registered == {"entry": True}
 assert module.GlobalHotkeys._deliver(hotkey_manager, {"event": "activated", "action": "show"}, 7) is False
 assert module.GlobalHotkeys._deliver(hotkey_manager, {"event": "activated", "action": "toggle"}, 7) is False
 assert hotkey_events == ["ready", "show", "toggle"]
-
-pending = types.SimpleNamespace(pending_open_file="/tmp/example.clpconf", opened=[])
-pending._open_connection_path = lambda path, configuring=False: pending.opened.append((path, configuring))
-assert module.ClipmanApplication._open_pending_connection(pending, True)
-assert pending.opened == [("/tmp/example.clpconf", True)]
-assert pending.pending_open_file is None
-assert not module.ClipmanApplication._open_pending_connection(pending)
 
 description = module.ClipmanApplication.entry_description(
     types.SimpleNamespace(section="text"),
@@ -624,7 +615,7 @@ assert module.file_event_summary({
 }).startswith("example.txt; Operation: Copy; Files: 1; Source: Files; Device: Fedora")
 PY
 install -m 0755 ClipmanLinux/clipman.py ClipmanLinux/clipman-hotkeys.py ClipmanLinux/clipman-updater.py ClipmanLinux/paxclip-linux ClipmanLinux/install.sh ClipmanLinux/uninstall.sh "$stage/"
-install -m 0644 ClipmanLinux/update_service.py ClipmanLinux/context_help.py ClipmanLinux/VERSION ClipmanLinux/Manual.html LICENSE.txt ClipmanLinux/app.paxclip.linux.desktop ClipmanLinux/app.paxclip.linux.metainfo.xml ClipmanLinux/app.paxclip.linux.xml ClipmanLinux/app.paxclip.linux.png "$stage/"
+install -m 0644 ClipmanLinux/update_service.py ClipmanLinux/context_help.py ClipmanLinux/VERSION ClipmanLinux/Manual.html LICENSE.txt ClipmanLinux/app.paxclip.linux.desktop ClipmanLinux/app.paxclip.linux.metainfo.xml ClipmanLinux/app.paxclip.linux.png "$stage/"
 printf '%s\n' "$build_stamp" > "$stage/BUILD_STAMP"
 install -m 0644 Assets/sounds/*.wav "$stage/sounds/"
 install -m 0644 locales/*.json "$stage/locales/"

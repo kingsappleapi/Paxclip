@@ -19,14 +19,6 @@ namespace Clipman
         public DateTime PairedUtc { get; set; }
         public DateTime LastSeenUtc { get; set; }
         public bool Preferred { get; set; }
-        /// <summary>
-        /// The peer's P-256 public point (SEC1 0x04 || X || Y, base64), captured from its certificate
-        /// when pairing. The relay wraps the content key for this point, so it must be the device's
-        /// own key and never a name or an id (ADR-0005).
-        /// </summary>
-        public string PublicKeyB64 { get; set; }
-        /// <summary>Whether clips may still be relayed to this device; revoked devices are skipped.</summary>
-        public bool ReceiveAllowed { get; set; }
 
         public FileTransferPairedDevice()
         {
@@ -34,8 +26,6 @@ namespace Clipman
             Name = string.Empty;
             CertificatePin = string.Empty;
             Address = string.Empty;
-            PublicKeyB64 = string.Empty;
-            ReceiveAllowed = true;
         }
 
         public FileTransferPairedDevice Clone()
@@ -49,9 +39,7 @@ namespace Clipman
                 Port = Port,
                 PairedUtc = PairedUtc,
                 LastSeenUtc = LastSeenUtc,
-                Preferred = Preferred,
-                PublicKeyB64 = PublicKeyB64,
-                ReceiveAllowed = ReceiveAllowed
+                Preferred = Preferred
             };
         }
     }
@@ -68,7 +56,6 @@ namespace Clipman
         private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Clipman.FileTransfer.Identity.v1");
 
         private X509Certificate2 certificate;
-        private FileTransferRelayIdentity relay;
 
         public string DeviceId { get; private set; }
         public string CertificatePin { get; private set; }
@@ -204,57 +191,6 @@ namespace Clipman
             }
         }
 
-        /// <summary>
-        /// This device's relay key. It is separate from the TLS certificate key: the certificate says
-        /// who the device is, this key unwraps relayed content keys (ADR-0005).
-        /// </summary>
-        public FileTransferRelayIdentity Relay
-        {
-            get
-            {
-                if (relay == null) relay = FileTransferRelayIdentity.Open(Directory);
-                return relay;
-            }
-        }
-
-        /// <summary>The public point a peer wraps a relay content key for.</summary>
-        public string PublicKeyB64
-        {
-            get
-            {
-                var local = Relay;
-                return local == null ? string.Empty : local.PublicKeyB64;
-            }
-        }
-
-        /// <summary>
-        /// Reads the P-256 point out of a device certificate. The point is the same curve point the
-        /// certificate signs with, so ECDH against it produces the key the peer derives itself.
-        /// </summary>
-        public static string PublicKeyOf(X509Certificate2 certificate)
-        {
-            if (certificate == null) return string.Empty;
-            try
-            {
-                using (var publicKey = certificate.GetECDsaPublicKey())
-                {
-                    if (publicKey == null) return string.Empty;
-                    var parameters = publicKey.ExportParameters(false);
-                    if (parameters.Q.X == null || parameters.Q.X.Length != FileTransferEcKey.CoordinateBytes) return string.Empty;
-                    if (parameters.Q.Y == null || parameters.Q.Y.Length != FileTransferEcKey.CoordinateBytes) return string.Empty;
-                    var point = new byte[FileTransferEcKey.PointBytes];
-                    point[0] = 0x04;
-                    Buffer.BlockCopy(parameters.Q.X, 0, point, 1, FileTransferEcKey.CoordinateBytes);
-                    Buffer.BlockCopy(parameters.Q.Y, 0, point, 1 + FileTransferEcKey.CoordinateBytes, FileTransferEcKey.CoordinateBytes);
-                    return Convert.ToBase64String(point);
-                }
-            }
-            catch (CryptographicException)
-            {
-                return string.Empty;
-            }
-        }
-
         /// <summary>SHA-256 of the whole certificate; used for pairing pins and the device id.</summary>
         public static string PinOf(X509Certificate2 certificate)
         {
@@ -324,11 +260,6 @@ namespace Clipman
                 certificate.Dispose();
                 certificate = null;
             }
-            if (relay != null)
-            {
-                relay.Dispose();
-                relay = null;
-            }
         }
     }
 
@@ -378,8 +309,6 @@ namespace Clipman
                         device.PairedUtc = FromUnixMs(FileTransferJson.GetLong(item, "paired_unix_ms", 0));
                         device.LastSeenUtc = FromUnixMs(FileTransferJson.GetLong(item, "last_seen_unix_ms", 0));
                         device.Preferred = FileTransferJson.GetBool(item, "preferred", false);
-                        device.PublicKeyB64 = FileTransferJson.GetString(item, "public_key_b64", string.Empty);
-                        device.ReceiveAllowed = FileTransferJson.GetBool(item, "receive_allowed", true);
                         if (device.CertificatePin.Length != 64 || device.DeviceId.Length == 0) continue;
                         devices.Add(device);
                     }
@@ -427,16 +356,6 @@ namespace Clipman
 
         public FileTransferPairedDevice Upsert(string certificatePin, string deviceId, string name, string address, int port)
         {
-            return Upsert(certificatePin, deviceId, name, address, port, null);
-        }
-
-        /// <summary>
-        /// Records a pairing. <paramref name="publicKeyB64"/> is the peer's relay public point; the
-        /// relay cannot wrap a content key without it, so pairing captures it once and keeps it.
-        /// </summary>
-        public FileTransferPairedDevice Upsert(string certificatePin, string deviceId, string name, string address, int port,
-            string publicKeyB64)
-        {
             if (string.IsNullOrEmpty(certificatePin)) throw new ArgumentException("A certificate pin is required.", "certificatePin");
             lock (sync)
             {
@@ -463,11 +382,6 @@ namespace Clipman
                 {
                     existing.Address = address;
                     existing.Port = port;
-                }
-                if (!string.IsNullOrEmpty(publicKeyB64) &&
-                    !string.Equals(existing.PublicKeyB64, publicKeyB64, StringComparison.Ordinal))
-                {
-                    existing.PublicKeyB64 = publicKeyB64;
                 }
                 existing.LastSeenUtc = DateTime.UtcNow;
                 SaveLocked();
@@ -499,31 +413,6 @@ namespace Clipman
                     device.Preferred = string.Equals(device.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase);
                 }
                 SaveLocked();
-            }
-        }
-
-        /// <summary>Devices the relay may still wrap a content key for.</summary>
-        public List<FileTransferPairedDevice> RelayTargets()
-        {
-            lock (sync)
-            {
-                return devices
-                    .Where(device => device.ReceiveAllowed && !string.IsNullOrEmpty(device.PublicKeyB64))
-                    .Select(device => device.Clone())
-                    .ToList();
-            }
-        }
-
-        public bool SetReceiveAllowed(string deviceId, bool allowed)
-        {
-            lock (sync)
-            {
-                var device = devices.FirstOrDefault(item =>
-                    string.Equals(item.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase));
-                if (device == null) return false;
-                device.ReceiveAllowed = allowed;
-                SaveLocked();
-                return true;
             }
         }
 
@@ -567,8 +456,6 @@ namespace Clipman
                 map["paired_unix_ms"] = ToUnixMs(device.PairedUtc);
                 map["last_seen_unix_ms"] = ToUnixMs(device.LastSeenUtc);
                 map["preferred"] = device.Preferred;
-                map["public_key_b64"] = device.PublicKeyB64 ?? string.Empty;
-                map["receive_allowed"] = device.ReceiveAllowed;
                 items.Add(map);
             }
             var root = FileTransferJson.NewObject();

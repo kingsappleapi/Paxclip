@@ -7,10 +7,6 @@ struct ClipmanSettings: Codable, Equatable {
     var deviceName: String
     var databasePath: String
     var storageMode: String
-    var serverUrl: String
-    var serverToken: String
-    var serverCaCertPem: String
-    var serverCaHost: String
     var monitoringEnabled: Bool
     var soundsEnabled: Bool
     var clipMergeEnabled: Bool
@@ -40,8 +36,6 @@ struct ClipmanSettings: Codable, Equatable {
     var deviceFilter: String
     var confirmDeletions: Bool
     var confirmSingleModifierHotkeys: Bool
-    var confirmWebsiteTitleRequests: Bool
-    var autoNameCopiedWebsiteLinks: Bool
     var runAtStartup: Bool
     var captureClipboardOnStartup: Bool
     var captureUniversalClipboard: Bool
@@ -74,8 +68,8 @@ struct ClipmanSettings: Codable, Equatable {
     var fileTransferUnpairedHintShown: Bool
 
     enum CodingKeys: String, CodingKey {
-        case machineName, deviceName, databasePath, storageMode = "StorageMode", serverUrl = "ServerUrl", serverToken = "ServerToken", serverCaCertPem = "ServerCaCertPem", serverCaHost = "ServerCaHost", monitoringEnabled, soundsEnabled, clipMergeEnabled, clipMergeWindowMilliseconds, clipMergeSeparatorMode, clipMergeCustomSeparator, multipleEntrySeparatorMode, multipleEntryCustomSeparator, showHistoryHotkey, toggleMonitoringHotkey, saveCurrentClipboardHotkey, quickClipHotkey, windowFrame
-        case sortMode, sortDescending, fileHistorySortMode, fileHistorySortDescending, lastSelectedTab, lastSelectedHistoryTab, historyTabOrder, linksHistoryEnabled, richTextHistoryEnabled, includeImagesInRichTextHistory, alsoAddCopiedImageFilesToRichTextHistory, groupFilter, historyFilterType, deviceFilter, confirmDeletions, confirmSingleModifierHotkeys, confirmWebsiteTitleRequests, autoNameCopiedWebsiteLinks, runAtStartup
+        case machineName, deviceName, databasePath, storageMode = "StorageMode", monitoringEnabled, soundsEnabled, clipMergeEnabled, clipMergeWindowMilliseconds, clipMergeSeparatorMode, clipMergeCustomSeparator, multipleEntrySeparatorMode, multipleEntryCustomSeparator, showHistoryHotkey, toggleMonitoringHotkey, saveCurrentClipboardHotkey, quickClipHotkey, windowFrame
+        case sortMode, sortDescending, fileHistorySortMode, fileHistorySortDescending, lastSelectedTab, lastSelectedHistoryTab, historyTabOrder, linksHistoryEnabled, richTextHistoryEnabled, includeImagesInRichTextHistory, alsoAddCopiedImageFilesToRichTextHistory, groupFilter, historyFilterType, deviceFilter, confirmDeletions, confirmSingleModifierHotkeys, runAtStartup
         case captureClipboardOnStartup, captureUniversalClipboard
         case rememberDatabasePassword
         case autoCopyLatestRemoteText, pasteAfterEnter, dynamicHistoryMode, updateCheckFrequency, installUpdatesSilently, lastUpdateCheckUnixMs, quickCopyHotkeys, quickPasteModes
@@ -104,10 +98,6 @@ struct ClipmanSettings: Codable, Equatable {
         deviceName: String,
         databasePath: String,
         storageMode: String,
-        serverUrl: String,
-        serverToken: String,
-        serverCaCertPem: String,
-        serverCaHost: String,
         monitoringEnabled: Bool,
         soundsEnabled: Bool,
         clipMergeEnabled: Bool,
@@ -137,8 +127,6 @@ struct ClipmanSettings: Codable, Equatable {
         deviceFilter: String,
         confirmDeletions: Bool,
         confirmSingleModifierHotkeys: Bool,
-        confirmWebsiteTitleRequests: Bool,
-        autoNameCopiedWebsiteLinks: Bool,
         runAtStartup: Bool,
         captureClipboardOnStartup: Bool,
         captureUniversalClipboard: Bool,
@@ -170,11 +158,7 @@ struct ClipmanSettings: Codable, Equatable {
         self.machineName = machineName
         self.deviceName = deviceName
         self.databasePath = databasePath
-        self.storageMode = storageMode
-        self.serverUrl = serverUrl
-        self.serverToken = serverToken
-        self.serverCaCertPem = serverCaCertPem
-        self.serverCaHost = serverCaHost
+        self.storageMode = ClipmanSettings.normalizeStorageMode(storageMode)
         self.monitoringEnabled = monitoringEnabled
         self.soundsEnabled = soundsEnabled
         self.clipMergeEnabled = clipMergeEnabled
@@ -208,8 +192,6 @@ struct ClipmanSettings: Codable, Equatable {
         self.deviceFilter = deviceFilter
         self.confirmDeletions = confirmDeletions
         self.confirmSingleModifierHotkeys = confirmSingleModifierHotkeys
-        self.confirmWebsiteTitleRequests = confirmWebsiteTitleRequests
-        self.autoNameCopiedWebsiteLinks = autoNameCopiedWebsiteLinks
         self.runAtStartup = runAtStartup
         self.captureClipboardOnStartup = captureClipboardOnStartup
         self.captureUniversalClipboard = captureUniversalClipboard
@@ -246,10 +228,6 @@ struct ClipmanSettings: Codable, Equatable {
         deviceName = try container.decodeIfPresent(String.self, forKey: .deviceName) ?? machineName
         databasePath = try container.decodeIfPresent(String.self, forKey: .databasePath) ?? fallback.databasePath
         storageMode = ClipmanSettings.normalizeStorageMode(try container.decodeIfPresent(String.self, forKey: .storageMode))
-        serverUrl = ServerSettingsSanitizer.cleanURL(try container.decodeIfPresent(String.self, forKey: .serverUrl) ?? "")
-        serverToken = ServerSettingsSanitizer.cleanToken(try container.decodeIfPresent(String.self, forKey: .serverToken) ?? "")
-        serverCaCertPem = try container.decodeIfPresent(String.self, forKey: .serverCaCertPem) ?? ""
-        serverCaHost = try container.decodeIfPresent(String.self, forKey: .serverCaHost) ?? ""
         monitoringEnabled = try container.decodeIfPresent(Bool.self, forKey: .monitoringEnabled) ?? fallback.monitoringEnabled
         soundsEnabled = try container.decodeIfPresent(Bool.self, forKey: .soundsEnabled) ?? true
         clipMergeEnabled = try container.decodeIfPresent(Bool.self, forKey: .clipMergeEnabled) ?? false
@@ -285,8 +263,6 @@ struct ClipmanSettings: Codable, Equatable {
         deviceFilter = try container.decodeIfPresent(String.self, forKey: .deviceFilter) ?? "All"
         confirmDeletions = try container.decodeIfPresent(Bool.self, forKey: .confirmDeletions) ?? true
         confirmSingleModifierHotkeys = try container.decodeIfPresent(Bool.self, forKey: .confirmSingleModifierHotkeys) ?? true
-        confirmWebsiteTitleRequests = try container.decodeIfPresent(Bool.self, forKey: .confirmWebsiteTitleRequests) ?? true
-        autoNameCopiedWebsiteLinks = try container.decodeIfPresent(Bool.self, forKey: .autoNameCopiedWebsiteLinks) ?? false
         runAtStartup = try container.decodeIfPresent(Bool.self, forKey: .runAtStartup) ?? false
         captureClipboardOnStartup = try container.decodeIfPresent(Bool.self, forKey: .captureClipboardOnStartup) ?? false
         captureUniversalClipboard = try container.decodeIfPresent(Bool.self, forKey: .captureUniversalClipboard) ?? true
@@ -349,9 +325,6 @@ struct ClipmanSettings: Codable, Equatable {
         try container.encode(deviceName, forKey: .deviceName)
         try container.encode(databasePath, forKey: .databasePath)
         try container.encode(storageMode, forKey: .storageMode)
-        try container.encode(serverUrl, forKey: .serverUrl)
-        try container.encode(serverCaCertPem, forKey: .serverCaCertPem)
-        try container.encode(serverCaHost, forKey: .serverCaHost)
         try container.encode(monitoringEnabled, forKey: .monitoringEnabled)
         try container.encode(soundsEnabled, forKey: .soundsEnabled)
         try container.encode(clipMergeEnabled, forKey: .clipMergeEnabled)
@@ -388,8 +361,6 @@ struct ClipmanSettings: Codable, Equatable {
         try container.encode(deviceFilter, forKey: .deviceFilter)
         try container.encode(confirmDeletions, forKey: .confirmDeletions)
         try container.encode(confirmSingleModifierHotkeys, forKey: .confirmSingleModifierHotkeys)
-        try container.encode(confirmWebsiteTitleRequests, forKey: .confirmWebsiteTitleRequests)
-        try container.encode(autoNameCopiedWebsiteLinks, forKey: .autoNameCopiedWebsiteLinks)
         try container.encode(runAtStartup, forKey: .runAtStartup)
         try container.encode(captureClipboardOnStartup, forKey: .captureClipboardOnStartup)
         try container.encode(captureUniversalClipboard, forKey: .captureUniversalClipboard)
@@ -426,10 +397,6 @@ struct ClipmanSettings: Codable, Equatable {
             deviceName: machineName,
             databasePath: applicationSupport.appendingPathComponent("clipvault-history.clipdb").path,
             storageMode: "File",
-            serverUrl: "",
-            serverToken: "",
-            serverCaCertPem: "",
-            serverCaHost: "",
             monitoringEnabled: true,
             soundsEnabled: true,
             clipMergeEnabled: false,
@@ -459,8 +426,6 @@ struct ClipmanSettings: Codable, Equatable {
             deviceFilter: "All",
             confirmDeletions: true,
             confirmSingleModifierHotkeys: true,
-            confirmWebsiteTitleRequests: true,
-            autoNameCopiedWebsiteLinks: false,
             runAtStartup: false,
             captureClipboardOnStartup: false,
             captureUniversalClipboard: true,
@@ -492,9 +457,8 @@ struct ClipmanSettings: Codable, Equatable {
     }
 
     static func normalizeStorageMode(_ value: String?) -> String {
-        (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare("Server") == .orderedSame
-            ? "Server"
-            : "File"
+        _ = value
+        return "File"
     }
 
     static func normalizeClipMergeSeparatorMode(_ value: String?) -> String {

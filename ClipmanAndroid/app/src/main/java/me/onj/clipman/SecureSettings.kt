@@ -14,25 +14,9 @@ class AndroidSettings(context: Context) {
     private val preferences = context.getSharedPreferences("clipman-android-settings", Context.MODE_PRIVATE)
     private val crypto = SettingsCrypto()
 
-    var serverUrl: String
-        get() = getString("serverUrl")
-        set(value) = putString("serverUrl", value)
-
     var storageMode: MobileStorageMode
         get() = MobileStorageMode.fromStoredValue(preferences.getString("storageMode", null))
         set(value) = preferences.edit().putString("storageMode", value.storedValue).apply()
-
-    var serverToken: String
-        get() = getString("serverToken")
-        set(value) = putString("serverToken", value)
-
-    var serverCaCertPem: String
-        get() = preferences.getString("serverCaCertPem", "") ?: ""
-        set(value) = preferences.edit().putString("serverCaCertPem", value).apply()
-
-    var serverCaHost: String
-        get() = preferences.getString("serverCaHost", "") ?: ""
-        set(value) = preferences.edit().putString("serverCaHost", value.trim()).apply()
 
     var historyPassword: String
         get() = getString("historyPassword")
@@ -88,7 +72,7 @@ class AndroidSettings(context: Context) {
         set(value) = preferences.edit().putBoolean("requireAuthentication", value).apply()
 
     var checkForUpdatesAutomatically: Boolean
-        get() = preferences.getBoolean("checkForUpdatesAutomatically", true)
+        get() = preferences.getBoolean("checkForUpdatesAutomatically", false)
         set(value) = preferences.edit().putBoolean("checkForUpdatesAutomatically", value).apply()
 
     var lastUpdateCheckUnixMs: Long
@@ -103,18 +87,6 @@ class AndroidSettings(context: Context) {
         get() = preferences.getBoolean("useHaptics", false)
         set(value) = preferences.edit().putBoolean("useHaptics", value).apply()
 
-    var cloudBackupEnabled: Boolean
-        get() = preferences.getBoolean("cloudBackupEnabled", false)
-        set(value) = preferences.edit().putBoolean("cloudBackupEnabled", value).apply()
-
-    var cloudBackupTreeUri: String
-        get() = getString("cloudBackupTreeUri")
-        set(value) = putString("cloudBackupTreeUri", value)
-
-    var cloudBackupLocationName: String
-        get() = preferences.getString("cloudBackupLocationName", "") ?: ""
-        set(value) = preferences.edit().putString("cloudBackupLocationName", value.trim()).apply()
-
     var sharedFolderTreeUri: String
         get() = getString("sharedFolderTreeUri")
         set(value) = putString("sharedFolderTreeUri", value)
@@ -122,37 +94,6 @@ class AndroidSettings(context: Context) {
     var sharedFolderLocationName: String
         get() = preferences.getString("sharedFolderLocationName", "") ?: ""
         set(value) = preferences.edit().putString("sharedFolderLocationName", value.trim()).apply()
-
-    var syncStorageIdentity: String
-        get() = getString("syncStorageIdentity")
-        set(value) = putString("syncStorageIdentity", value)
-
-    /**
-     * The last-seen sync rules document (sync-rules-spec.md section 4,
-     * Caching). It keeps the rules in effect when the rules bucket is
-     * unreachable and re-creates the bucket when it disappears.
-     */
-    var syncRulesDocument: String
-        get() = getString("syncRulesDocument")
-        set(value) = putString("syncRulesDocument", value)
-
-    /**
-     * Entries bound for channels this device does not subscribe to whose
-     * write-through failed (spec section 6). They hold real clipboard content,
-     * so they are encrypted like every other secret here.
-     */
-    var pendingChannelWrites: String
-        get() = getString("pendingChannelWrites")
-        set(value) = putString("pendingChannelWrites", value)
-
-    /**
-     * Per-channel revisions and durable plaintext hashes recorded with the
-     * local channel caches, so a poll can skip unchanged channels and a save
-     * can upload only the channels whose plaintext actually changed.
-     */
-    var channelSyncState: String
-        get() = preferences.getString("channelSyncState", "") ?: ""
-        set(value) = preferences.edit().putString("channelSyncState", value).apply()
 
     private fun getString(key: String): String {
         val value = preferences.getString(key, "") ?: ""
@@ -205,7 +146,6 @@ internal fun historySortAccessibilityActionLabels(): List<String> =
 
 enum class MobileStorageMode(val storedValue: String, private val labelKey: String) {
     Local("local", "Local"),
-    Server("server", "Server"),
     SharedFolder("sharedFolder", "Shared Folder");
 
     val label: String
@@ -213,24 +153,8 @@ enum class MobileStorageMode(val storedValue: String, private val labelKey: Stri
 
     companion object {
         fun fromStoredValue(value: String?): MobileStorageMode =
-            entries.firstOrNull { it.storedValue.equals(value, ignoreCase = true) } ?: Server
+            entries.firstOrNull { it.storedValue.equals(value, ignoreCase = true) } ?: Local
     }
-}
-
-internal data class SharedFolderSelection(
-    val treeUri: String,
-    val locationName: String
-)
-
-internal fun initialSharedFolderSelection(
-    sharedTreeUri: String,
-    sharedLocationName: String,
-    backupTreeUri: String,
-    backupLocationName: String
-): SharedFolderSelection = if (sharedTreeUri.isNotBlank()) {
-    SharedFolderSelection(sharedTreeUri, sharedLocationName)
-} else {
-    SharedFolderSelection(backupTreeUri, backupLocationName)
 }
 
 private class SettingsCrypto {

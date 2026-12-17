@@ -462,6 +462,9 @@ class FileTransferDiscovery(
                     try {
                         val pkt = DatagramPacket(buf, buf.size)
                         sock.receive(pkt)
+                        if (!FileTransferLocalNetworkPolicy.isAllowedAddress(pkt.address)) {
+                            continue
+                        }
                         val queryId = FileTransferDns.isServiceQuery(buf, pkt.length)
                         if (queryId != null) {
                             dispatchQuery(sock, queryId, pkt.address, pkt.port)
@@ -511,6 +514,7 @@ class FileTransferDiscovery(
         replyAddress: InetAddress,
         replyPort: Int
     ) {
+        if (!FileTransferLocalNetworkPolicy.isAllowedAddress(replyAddress)) return
         val spec = activeAdSpec ?: return
         if (!synchronized(sync) { advertising }) return
         val reply = FileTransferDns.encodeAnnouncement(
@@ -656,6 +660,9 @@ class FileTransferDiscovery(
                     try {
                         val pkt = DatagramPacket(buf, buf.size)
                         sock.receive(pkt)
+                        if (!FileTransferLocalNetworkPolicy.isAllowedAddress(pkt.address)) {
+                            continue
+                        }
                         val rxQueryId = FileTransferDns.isServiceQuery(buf, pkt.length)
                         if (rxQueryId != null) {
                             dispatchQuery(sock, rxQueryId, pkt.address, pkt.port)
@@ -767,11 +774,15 @@ class FileTransferDiscovery(
             }
 
             override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
+                @Suppress("DEPRECATION")
+                val resolvedHost = serviceInfo.host
                 val attributes = attributesOf(serviceInfo)
                 val deviceId = attributes[TXT_ID].orEmpty()
                 synchronized(sync) {
                     resolving = false
-                    if (ownDeviceIdValue.isNotEmpty() && deviceId.equals(ownDeviceIdValue, ignoreCase = true)) {
+                    if (!FileTransferLocalNetworkPolicy.isAllowedAddress(resolvedHost)) {
+                        resolvedServices.remove(serviceInfo.serviceName)
+                    } else if (ownDeviceIdValue.isNotEmpty() && deviceId.equals(ownDeviceIdValue, ignoreCase = true)) {
                         resolvedServices.remove(serviceInfo.serviceName)
                     } else {
                         resolvedServices[serviceInfo.serviceName] = serviceInfo
@@ -848,7 +859,12 @@ class FileTransferDiscovery(
             it.trim().equals(FileTransferProtocol.CapabilityMetadataFirst, ignoreCase = true)
         }
         @Suppress("DEPRECATION")
-        val address = serviceInfo.host?.hostAddress?.substringBefore('%') ?: ""
+        val resolvedHost = serviceInfo.host
+        val address = if (FileTransferLocalNetworkPolicy.isAllowedAddress(resolvedHost)) {
+            resolvedHost?.hostAddress?.substringBefore('%') ?: ""
+        } else {
+            ""
+        }
         val port = serviceInfo.port
         return buildPeer(deviceId, name, address, port, pin, version, v3)
     }
@@ -879,6 +895,8 @@ class FileTransferDiscovery(
         when {
             deviceId.isEmpty() -> reason = Localization.t("A device answered without an identity.")
             address.isEmpty() || port <= 0 -> reason = Localization.t("A device answered without a usable address.")
+            !FileTransferLocalNetworkPolicy.isAllowedLiteral(address) ->
+                reason = Localization.t("This device address is outside the local network.")
             !v3 -> reason = Localization.t("This device runs a Paxclip version without the cross-device clipboard.")
             pin.length != 64 -> reason = Localization.t("This device did not publish its certificate pin.")
             else -> {
@@ -888,8 +906,6 @@ class FileTransferDiscovery(
                     reason = Localization.t("Not paired with this phone.")
                 } else if (!known.deviceId.equals(deviceId, ignoreCase = true)) {
                     reason = Localization.t("The device identity does not match the paired certificate.")
-                } else if (!known.receiveAllowed) {
-                    reason = Localization.t("Receiving is switched off for this device.")
                 } else {
                     usable = true
                 }

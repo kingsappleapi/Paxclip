@@ -11,19 +11,36 @@ import (
 
 	"github.com/OnjLouis/Clipman/ClipmanLinuxBackend/internal/clipdb"
 	"github.com/OnjLouis/Clipman/ClipmanLinuxBackend/internal/platform"
-	"github.com/OnjLouis/Clipman/ClipmanLinuxBackend/internal/server"
+)
+
+const (
+	StorageModeLocal        = "local"
+	StorageModeSharedFolder = "shared_folder"
 )
 
 type Limits struct{ MaxBlobBytes, MaxJSONBytes, MaxEntries, MaxTextBytes int64 }
+
 type Config struct {
-	Server, Token, TokenProtected, Machine, Renderer, DefaultKind, PasswordMode, Password, PasswordProtected string
-	CACertPEM, CAHost                                                                                        string
-	PinnedFirst                                                                                              bool
-	Limits                                                                                                   Limits
+	StorageMode, SharedFolder, Machine, Renderer, DefaultKind string
+	PasswordMode, Password, PasswordProtected                 string
+	PinnedFirst                                               bool
+	MigratedFromServer                                        bool
+	Limits                                                    Limits
 }
 
 func Default() Config {
-	return Config{Renderer: "line", DefaultKind: "history", PasswordMode: "prompt", Limits: Limits{MaxBlobBytes: clipdb.DefaultMaxBlobBytes, MaxJSONBytes: clipdb.DefaultMaxJSONBytes, MaxEntries: 100000, MaxTextBytes: 64 << 20}}
+	return Config{
+		StorageMode:  StorageModeLocal,
+		Renderer:     "line",
+		DefaultKind:  "history",
+		PasswordMode: "none",
+		Limits: Limits{
+			MaxBlobBytes: clipdb.DefaultMaxBlobBytes,
+			MaxJSONBytes: clipdb.DefaultMaxJSONBytes,
+			MaxEntries:   100000,
+			MaxTextBytes: 64 << 20,
+		},
+	}
 }
 
 func Load(path string) (Config, error) {
@@ -64,29 +81,48 @@ func Load(path string) (Config, error) {
 	if result.Limits.MaxBlobBytes == 64<<20 {
 		result.Limits.MaxBlobBytes = clipdb.DefaultMaxBlobBytes
 	}
+	normalizeLegacy(&result)
 	if err := Validate(result); err != nil {
 		return result, err
 	}
 	return result, nil
 }
 
+func normalizeLegacy(value *Config) {
+	mode := strings.ToLower(strings.TrimSpace(value.StorageMode))
+	switch mode {
+	case "", "server":
+		if mode == "server" {
+			value.MigratedFromServer = true
+		}
+		value.StorageMode = StorageModeLocal
+	case "sharedfolder", "shared_folder":
+		value.StorageMode = StorageModeSharedFolder
+	case "local":
+		value.StorageMode = StorageModeLocal
+	}
+	if strings.EqualFold(strings.TrimSpace(value.PasswordMode), "passwordless") {
+		value.PasswordMode = "none"
+	}
+}
+
 func Save(path string, value Config) error {
+	if strings.TrimSpace(value.StorageMode) == "" {
+		value.StorageMode = StorageModeLocal
+	}
+	if strings.TrimSpace(value.PasswordMode) == "" {
+		value.PasswordMode = "none"
+	}
 	if err := Validate(value); err != nil {
 		return err
 	}
 	var out strings.Builder
-	writeString := func(key, value string) { fmt.Fprintf(&out, "%s = %s\n", key, strconv.Quote(value)) }
-	writeString("server", value.Server)
-	if value.TokenProtected != "" {
-		writeString("token_protected", value.TokenProtected)
-	} else {
-		writeString("token", value.Token)
+	writeString := func(key, item string) { fmt.Fprintf(&out, "%s = %s\n", key, strconv.Quote(item)) }
+	writeString("storage_mode", strings.ToLower(strings.TrimSpace(value.StorageMode)))
+	if strings.TrimSpace(value.SharedFolder) != "" {
+		writeString("shared_folder", strings.TrimSpace(value.SharedFolder))
 	}
 	writeString("machine", value.Machine)
-	if value.CACertPEM != "" {
-		writeString("ca_cert_pem", value.CACertPEM)
-		writeString("ca_host", value.CAHost)
-	}
 	writeString("renderer", value.Renderer)
 	fmt.Fprintf(&out, "pinned_first = %t\n", value.PinnedFirst)
 	writeString("default_kind", value.DefaultKind)
@@ -101,13 +137,6 @@ func Save(path string, value Config) error {
 	return platform.SavePrivate(path, []byte(out.String()))
 }
 
-func (c Config) ResolvedToken() (string, error) {
-	if c.TokenProtected != "" {
-		value, err := platform.Unprotect(c.TokenProtected)
-		return string(value), err
-	}
-	return c.Token, nil
-}
 func (c Config) ResolvedPassword() (string, bool, error) {
 	switch strings.ToLower(strings.TrimSpace(c.PasswordMode)) {
 	case "config":
@@ -116,30 +145,29 @@ func (c Config) ResolvedPassword() (string, bool, error) {
 			return string(value), true, err
 		}
 		return c.Password, true, nil
+	case "none":
+		return "", true, nil
 	default:
 		return "", false, nil
 	}
 }
+
 func ProtectForConfig(value string) (string, error) { return platform.Protect([]byte(value)) }
 func Exists(path string) bool                       { _, err := os.Stat(path); return err == nil }
 
 func Validate(value Config) error {
-	if value.Token != "" && value.TokenProtected != "" {
-		return errors.New("configuration contains both token and token_protected")
+	mode := strings.ToLower(strings.TrimSpace(value.StorageMode))
+	switch mode {
+	case StorageModeLocal:
+	case StorageModeSharedFolder:
+		if strings.TrimSpace(value.SharedFolder) == "" {
+			return errors.New("shared_folder requires a folder path")
+		}
+	default:
+		return errors.New("storage_mode must be local or shared_folder")
 	}
 	if value.Password != "" && value.PasswordProtected != "" {
 		return errors.New("configuration contains both password and password_protected")
-	}
-	if value.CACertPEM != "" {
-		authority, err := server.ParsePrivateAuthority([]byte(value.CACertPEM), value.Server)
-		if err != nil {
-			return err
-		}
-		if value.CAHost != "" && !strings.EqualFold(strings.TrimSpace(value.CAHost), authority.Host) {
-			return errors.New("private certificate authority is configured for a different server host")
-		}
-	} else if value.CAHost != "" {
-		return errors.New("ca_host requires ca_cert_pem")
 	}
 	if !strings.EqualFold(value.PasswordMode, "config") && (value.Password != "" || value.PasswordProtected != "") {
 		return errors.New("saved password values require password_mode config")
@@ -155,11 +183,9 @@ func Validate(value Config) error {
 		return errors.New("default_kind must be history, templates, or all")
 	}
 	switch strings.ToLower(strings.TrimSpace(value.PasswordMode)) {
-	case "prompt", "config":
-	case "passwordless":
-		return errors.New("passwordless Paxclip Server profiles are no longer supported; configure a nonblank history password")
+	case "none", "prompt", "config":
 	default:
-		return errors.New("password_mode must be prompt or config")
+		return errors.New("password_mode must be none, prompt, or config")
 	}
 	limits := []struct {
 		name       string
@@ -217,18 +243,25 @@ func assign(c *Config, section, key, raw string) error {
 		return nil
 	}
 	switch key {
+	// Accept and ignore legacy Paxclip Server settings so old configs downgrade cleanly to Local.
 	case "server":
-		return setString(&c.Server)
-	case "token":
-		return setString(&c.Token)
-	case "token_protected":
-		return setString(&c.TokenProtected)
+		v, err := stringValue()
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(v) != "" {
+			c.MigratedFromServer = true
+		}
+		return nil
+	case "token", "token_protected", "ca_cert_pem", "ca_host":
+		_, err := stringValue()
+		return err
+	case "storage_mode":
+		return setString(&c.StorageMode)
+	case "shared_folder":
+		return setString(&c.SharedFolder)
 	case "machine":
 		return setString(&c.Machine)
-	case "ca_cert_pem":
-		return setString(&c.CACertPEM)
-	case "ca_host":
-		return setString(&c.CAHost)
 	case "renderer":
 		return setString(&c.Renderer)
 	case "default_kind":
@@ -250,6 +283,7 @@ func assign(c *Config, section, key, raw string) error {
 	}
 	return nil
 }
+
 func commentIndex(value string) int {
 	quoted := false
 	escaped := false

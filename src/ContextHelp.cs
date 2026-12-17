@@ -47,14 +47,11 @@ namespace Clipman
             { "Maximum entry age, days", "Remove old normal text history after this many days. Zero means no age limit. Pinned entries are retained." },
             { "Automatically remove unavailable file-history events", "Remove unpinned events whose referenced files are no longer available. This removes history records, never the files themselves." },
             { "Diagnostics event limit", "Limit the number of file events included in diagnostics, not the number stored in history." },
-            { "History storage type", "Local or shared folder uses your chosen data folder. Paxclip Server exchanges encrypted history with the configured server; file events and secrets remain device-local." },
-            { "Data folder", "Folder containing this device's settings, sounds, logs and history. Use a dedicated folder. A cloud provider must actually synchronize shared files; Paxclip does not configure that provider." },
+            { "Data folder", "Folder containing this device's settings, sounds, logs and history. Use a dedicated local folder or a mounted local-network share (such as SMB or NAS)." },
             { "Browse", "Select the Paxclip data folder. Review the destination before accepting a settings move." },
-            { "Paxclip Server host", "Enter the reachable server address and port. Use HTTPS for a remote connection. A wildcard listen address such as 0.0.0.0 is not a client destination." },
-            { "Private certificate authority SHA-256 fingerprint", "Compare this public certificate fingerprint with the server owner's trusted copy before accepting a private authority." },
             { "Show history password", "Reveal or hide the password fields on screen. This does not change encryption or whether the password is remembered." },
-            { "Generate password", "Generate a strong history password. Keep a safe copy and use the same password on devices that should share history." },
-            { "Use no password", "Remove history encryption after confirmation. Do not use this for a shared or public server." },
+            { "Generate password", "Generate a strong history password. Keep a safe copy and use the same password on devices that share a folder." },
+            { "Use no password", "Remove history encryption after confirmation. Only do this on a folder you trust." },
             { "Ignored applications", "One process name per line, with or without .exe. Automatic copies from these apps are ignored; explicit imports are separate." },
             { "Add running app", "Choose a currently running application to add to the ignore list." },
             { "Refresh", "Refresh the list of running applications without changing the ignored applications list." },
@@ -64,21 +61,13 @@ namespace Clipman
             { "Add Paxclip to the Windows Send To menu for text files", "Add selected text-file contents to history from Explorer's Send To menu without opening the file in an editor." },
             { "Show history window after Send To imports", "Open history after a Send To import. Otherwise the import completes in the background." },
             { "Sensitive data mode", "Exclude from history applies selected detection presets to automatic capture only. It does not erase the system clipboard, existing history or deliberate imports." },
-            { "History password", "Unlock the encrypted history. Devices using different history passwords have separate server buckets; the server token alone does not select your history." },
+            { "History password", "Unlock the encrypted history." },
             { "Secret name", "Label for this device-local secret. The name is visible in the secrets list; its value remains hidden." },
             { "Secret value", "Private value copied or pasted by this secret. It stays in the device-local encrypted secrets database, not shared history." },
             { "Confirm secret value", "Retype the secret to catch mistakes before saving. This field is never included in help or diagnostics." },
             { "Paste and restore previous clipboard", "Paste the target into the previous application, then restore the prior clipboard contents." },
             { "Paste and keep target on clipboard", "Paste the target into the previous application and leave it on the clipboard afterward." },
             { "Copy to clipboard only", "Put the target on the clipboard without sending a paste command to another application." },
-            { "Channel name", "Name this sync channel using 1 to 32 letters, digits, spaces, dashes or underscores. Reserved names cannot be used." },
-            { "Groups that route into this channel", "Match these source groups. Multiple choices are alternatives; leave empty to match every group." },
-            { "Source devices this channel captures from", "Match these source devices. Leave empty to match every device. Device and group conditions must both match." },
-            { "All channels", "Receive every channel, including channels added later. Main history is always received." },
-            { "Channels received", "Select the channels this device receives. Unsubscribing hides that channel locally; it does not delete its clips." },
-            { "Add channel", "Create a routing channel. Rules are evaluated in list order; the first matching channel receives an entry." },
-            { "Edit channel", "Change the selected channel's name or conditions. Saving can relocate matching history entries." },
-            { "Edit subscriptions", "Choose which channels the selected device receives without deleting history from the server." },
             { "Close", "Close this window and return to the previous control. In Preferences, changes are applied as you make them." },
             { "Cancel", "Dismiss this dialog without accepting its pending changes." },
             { "OK", "Accept this dialog's changes. Review any validation message if it remains open." },
@@ -227,7 +216,7 @@ namespace Clipman
             try
             {
                 var path = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Manual.html");
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(System.IO.File.Exists(path) ? path : "https://onjlouis.github.io/clipman/manual.html") { UseShellExecute = true });
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(System.IO.File.Exists(path) ? path : UpdateService.ProjectUrl) { UseShellExecute = true });
             }
             catch
             {

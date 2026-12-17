@@ -11,7 +11,6 @@ namespace Clipman
     {
         private readonly AppSettings settings;
         private readonly Action<AppSettings> applySettings;
-        private readonly Func<bool> openSyncRules;
         private readonly TextBox showHotkey;
         private readonly TextBox toggleHotkey;
         private readonly TextBox saveCurrentClipboardHotkey;
@@ -39,19 +38,12 @@ namespace Clipman
         private readonly CheckBox active;
         private readonly TextBox deviceName;
         private readonly CheckBox confirmDeletions;
-        private readonly CheckBox confirmWebsiteTitleRequests;
-        private readonly CheckBox autoNameCopiedWebsiteLinks;
         private readonly CheckBox runAtStartup;
         private readonly CheckBox captureClipboardOnStartup;
         private readonly ComboBox updateCheckFrequency;
         private readonly CheckBox installUpdatesSilently;
         private readonly TabControl preferencesTabs;
         private readonly TextBox databasePath;
-        private readonly ComboBox storageMode;
-        private readonly TextBox serverUrl;
-        private readonly TextBox serverToken;
-        private readonly Label serverCaStatus;
-        private readonly TextBox serverCaFingerprint;
         private readonly TextBox databasePassword;
         private readonly TextBox databasePasswordConfirm;
         private readonly CheckBox showDatabasePassword;
@@ -73,11 +65,10 @@ namespace Clipman
         private readonly List<string> languageCodes;
         private bool loading;
 
-        public PreferencesForm(AppSettings current, Action<AppSettings> applySettings, Action<string> copySensitiveText, Func<bool> openSyncRules, FileTransferService fileTransfer = null)
+        public PreferencesForm(AppSettings current, Action<AppSettings> applySettings, Action<string> copySensitiveText, FileTransferService fileTransfer = null)
         {
             this.applySettings = applySettings;
             this.copySensitiveText = copySensitiveText;
-            this.openSyncRules = openSyncRules;
             settings = CloneSettings(current);
 
             Text = "Paxclip Preferences";
@@ -122,10 +113,6 @@ namespace Clipman
             deviceName.AccessibleName = "Device name";
             deviceName.AccessibleDescription = "Name recorded on new clipboard entries created by this device. Existing entries keep their original device name.";
             confirmDeletions = NewCheckBox("Confirm before deleting entr&ies", settings.ConfirmDeletions);
-            confirmWebsiteTitleRequests = NewCheckBox("Ask before c&ontacting a website for its title", settings.ConfirmWebsiteTitleRequests);
-            confirmWebsiteTitleRequests.AccessibleDescription = "When checked, the Use Website Title as Name command asks before contacting the selected public website. You can also turn this prompt off from its confirmation dialog.";
-            autoNameCopiedWebsiteLinks = NewCheckBox("Automatically name copied website links from page &headings", settings.AutoNameCopiedWebsiteLinks);
-            autoNameCopiedWebsiteLinks.AccessibleDescription = "When checked, newly copied unnamed public website links can be contacted once in the background to read their page title. Existing, imported, synchronized, private-looking and unsafe links are never scanned. This is off by default.";
             soundsEnabled = NewCheckBox("Play &sounds", settings.SoundsEnabled);
             clipMergeEnabled = NewCheckBox("T&urn on ClipMerge", settings.ClipMergeEnabled);
             clipMergeEnabled.AccessibleDescription = "When checked, copying the same text or file selection twice within the merge window appends it to the clipboard. This is off by default.";
@@ -219,8 +206,6 @@ namespace Clipman
             AddRow(generalLayout, "&Language:", language);
             AddRow(generalLayout, "Device la&bel:", deviceName);
             AddFullRow(generalLayout, confirmDeletions);
-            AddFullRow(generalLayout, confirmWebsiteTitleRequests);
-            AddFullRow(generalLayout, autoNameCopiedWebsiteLinks);
             AddFullRow(generalLayout, soundsEnabled);
             AddFullRow(generalLayout, clipMergeEnabled);
             AddRow(generalLayout, "Merge &window, milliseconds:", clipMergeWindow);
@@ -274,18 +259,6 @@ namespace Clipman
             hotkeys.Controls.Add(hotkeyLayout);
 
             databasePath = NewTextBox(DisplayDatabaseFolder(settings.DatabasePath));
-            storageMode = NewComboBox("History storage type", new[] { "Local or shared folder", "Paxclip Server" }, DisplayStorageMode(settings.StorageMode));
-            serverUrl = NewTextBox(settings.ServerUrl);
-            serverUrl.AccessibleName = "Paxclip Server host";
-            serverToken = NewTextBox(settings.ServerToken);
-            serverToken.UseSystemPasswordChar = true;
-            serverToken.AccessibleName = "Paxclip Server token";
-            serverToken.AccessibleDescription = "Server authentication token. The token is hidden on screen and saved with Windows user protection.";
-            serverCaStatus = NewNote(string.Empty);
-            serverCaStatus.AccessibleName = "Private certificate authority status";
-            serverCaFingerprint = NewTextBox(string.Empty);
-            serverCaFingerprint.ReadOnly = true;
-            serverCaFingerprint.AccessibleName = "Private certificate authority SHA-256 fingerprint";
             databasePassword = new TextBox
             {
                 Width = 260,
@@ -322,22 +295,6 @@ namespace Clipman
             clearPassword.Click += (s, e) => UseNoDatabasePassword();
             var addRunningApp = new Button { Text = "Add runn&ing app...", Width = 125 };
             addRunningApp.Click += (s, e) => AddRunningApplication();
-            var importServerConnection = new Button { Text = "Import server &file...", AutoSize = true };
-            importServerConnection.AccessibleDescription = "Import a Paxclip Server connection file, review its address, and apply it to these preferences.";
-            importServerConnection.Click += (s, e) => ImportServerConnection();
-            var exportServerConnection = new Button { Text = "E&xport server file...", AutoSize = true };
-            exportServerConnection.AccessibleDescription = "Export the current Paxclip Server address and private token to a connection file.";
-            exportServerConnection.Click += (s, e) => ExportServerConnection();
-            var importServerAuthority = new Button { Text = "Import a&uthority...", AutoSize = true };
-            importServerAuthority.AccessibleDescription = "Import a public private-authority certificate for the currently entered HTTPS server host.";
-            importServerAuthority.Click += (s, e) => ImportServerAuthority();
-            var removeServerAuthority = new Button { Text = "Remo&ve authority", AutoSize = true };
-            removeServerAuthority.AccessibleDescription = "Remove the app-specific private certificate authority without changing the server address or token.";
-            var syncRulesButton = new Button { Text = "S&ync rules...", AutoSize = true };
-            syncRulesButton.AccessibleName = "Sync rules";
-            syncRulesButton.AccessibleDescription = "Opens the sync rules editor, which partitions clipboard history into named channels and controls which devices receive each channel.";
-            syncRulesButton.Click += (s, e) => OpenSyncRulesEditor();
-            removeServerAuthority.Click += (s, e) => RemoveServerAuthority();
 
             var dbPanel = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight };
             dbPanel.Controls.Add(databasePath);
@@ -355,22 +312,8 @@ namespace Clipman
             ignoredPanel.Controls.Add(addRunningApp);
 
             var storageLayout = NewRows();
-            AddRow(storageLayout, "Storage &type:", storageMode);
             AddRow(storageLayout, "&Data folder:", dbPanel);
-            AddFullRow(storageLayout, NewNote("Choose the folder that contains Paxclip's settings, sounds, logs, file history, and local text-history cache. In server mode, Paxclip syncs that text-history cache with a Paxclip Server."));
-            AddRow(storageLayout, "Server &host:", serverUrl);
-            AddRow(storageLayout, "Server t&oken:", serverToken);
-            var serverFilePanel = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight };
-            serverFilePanel.Controls.Add(importServerConnection);
-            serverFilePanel.Controls.Add(exportServerConnection);
-            serverFilePanel.Controls.Add(importServerAuthority);
-            serverFilePanel.Controls.Add(removeServerAuthority);
-            AddFullRow(storageLayout, serverFilePanel);
-            AddFullRow(storageLayout, serverCaStatus);
-            AddRow(storageLayout, "Authority fingerprint chec&ksum:", serverCaFingerprint);
-            AddFullRow(storageLayout, NewNote("Enter a host and port such as home-server:49152. Paxclip will infer the local server protocol. Server mode stores the raw clipvault-history.clipdb on a Paxclip Server. The server never knows the history password; encryption still happens on this computer."));
-            AddFullRow(storageLayout, syncRulesButton);
-            AddFullRow(storageLayout, NewNote("Sync rules split clipboard history into named channels so only chosen devices receive each channel. This is off by default and independent of the storage type above."));
+            AddFullRow(storageLayout, NewNote("Choose the folder that contains Paxclip's settings, sounds, logs, file history, and history database. To share full text history without a server, point this to a local-network SMB or NAS folder."));
             AddRow(storageLayout, "History &password:", passwordPanel);
             AddRow(storageLayout, "&Confirm password:", passwordConfirmPanel);
             AddFullRow(storageLayout, rememberDatabasePassword);
@@ -379,7 +322,6 @@ namespace Clipman
             AddRow(storageLayout, "Ignored &applications:", ignoredPanel);
             AddFullRow(storageLayout, NewNote("One process name per line, such as keepass, chrome, or passwordmanager.exe."));
             storage.Controls.Add(storageLayout);
-            UpdateServerAuthorityStatus();
 
             runAtStartup = NewCheckBox("Run Paxclip at Windows &startup", settings.RunAtStartup);
             captureClipboardOnStartup = NewCheckBox("Add current &clipboard item to Paxclip on start", settings.CaptureClipboardOnStartup);
@@ -531,8 +473,6 @@ namespace Clipman
             active.CheckedChanged += (s, e) => ApplyNow();
             deviceName.Leave += (s, e) => ApplyNow();
             confirmDeletions.CheckedChanged += (s, e) => ApplyNow();
-            confirmWebsiteTitleRequests.CheckedChanged += (s, e) => ApplyNow();
-            autoNameCopiedWebsiteLinks.CheckedChanged += (s, e) => ApplyNow();
             autoRemoveUnavailableFileHistoryEvents.CheckedChanged += (s, e) => ApplyNow();
             diagnosticsFileHistoryLimit.ValueChanged += (s, e) => ApplyNow();
             runAtStartup.CheckedChanged += (s, e) => ApplyNow();
@@ -600,8 +540,6 @@ namespace Clipman
             settings.DeviceName = string.IsNullOrWhiteSpace(deviceName.Text) ? Environment.MachineName : deviceName.Text.Trim();
             settings.ConfirmDeletions = confirmDeletions.Checked;
             settings.ConfirmSingleModifierHotkeys = confirmSingleModifierHotkeys.Checked;
-            settings.ConfirmWebsiteTitleRequests = confirmWebsiteTitleRequests.Checked;
-            settings.AutoNameCopiedWebsiteLinks = autoNameCopiedWebsiteLinks.Checked;
             settings.AutoRemoveUnavailableFileHistoryEvents = autoRemoveUnavailableFileHistoryEvents.Checked;
             settings.DiagnosticsFileHistoryLimit = (int)diagnosticsFileHistoryLimit.Value;
             settings.RunAtStartup = runAtStartup.Checked;
@@ -629,15 +567,6 @@ namespace Clipman
             }
             settings.DatabasePath = resolvedDatabasePath;
             settings.UseDefaultDatabasePath = IsCurrentDefaultDatabasePath(settings.DatabasePath);
-            settings.StorageMode = StoredStorageMode(Convert.ToString(storageMode.SelectedItem));
-            settings.ServerUrl = ServerSettingsSanitizer.CleanUrl(serverUrl.Text);
-            settings.ServerToken = ServerSettingsSanitizer.CleanToken(serverToken.Text);
-            NormalizePendingServerAuthority(!loading);
-            if (!loading)
-            {
-                UpdateTextIfChanged(serverUrl, settings.ServerUrl);
-                UpdateTextIfChanged(serverToken, settings.ServerToken);
-            }
             settings.MaxHistoryEntries = (int)maxHistoryEntries.Value;
             settings.MaxHistoryDays = (int)maxHistoryDays.Value;
             settings.SendToEnabled = sendToEnabled.Checked;
@@ -767,265 +696,6 @@ namespace Clipman
             base.OnFormClosing(e);
         }
 
-        private void OpenSyncRulesEditor()
-        {
-            if (openSyncRules == null) return;
-            var applied = openSyncRules();
-            if (applied)
-            {
-                MessageBox.Show(this, Localization.T("Sync rules were updated."), Localization.T("Paxclip Sync Rules"), MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
-        }
-
-        private void ImportServerConnection()
-        {
-            using (var dialog = new OpenFileDialog
-            {
-                Title = "Import Paxclip Server connection",
-                Filter = "Paxclip Server connection (*.clpconf)|*.clpconf|All files (*.*)|*.*",
-                CheckFileExists = true,
-                Multiselect = false
-            })
-            {
-                if (dialog.ShowDialog(this) != DialogResult.OK) return;
-
-                if (new FileInfo(dialog.FileName).Length > 65536)
-                {
-                    MessageBox.Show(this, Localization.T("This connection file is too large."), Localization.T("Paxclip Server connection"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-
-                ServerConnectionDetails details;
-                string error;
-                if (!ServerSettingsSanitizer.TryParseConnectionConfig(File.ReadAllText(dialog.FileName), out details, out error))
-                {
-                    MessageBox.Show(this, error, Localization.T("Paxclip Server connection"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-
-                var result = MessageBox.Show(
-                    this,
-                    Localization.T("Import this Paxclip Server connection?\r\n\r\n") + details.Address +
-                    ConnectionAuthoritySummary(details.Authority) +
-                    "\r\n\r\nThe token will remain hidden in preferences. Paxclip Server requires a unique history password. Synchronization will not start until the connection is applied with a password.",
-                    Localization.T("Paxclip Server connection"),
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Question);
-                if (result != DialogResult.Yes) return;
-
-                storageMode.SelectedItem = "Paxclip Server";
-                serverUrl.Text = details.Address;
-                serverToken.Text = details.Token;
-                if (details.Authority != null)
-                {
-                    settings.ServerCaCertPem = details.Authority.Pem;
-                    settings.ServerCaHost = details.Authority.Host;
-                }
-                else
-                {
-                    ServerCertificateAuthority existing;
-                    string existingError;
-                    if (!ServerSettingsSanitizer.TryParseCertificateAuthority(
-                        settings.ServerCaCertPem,
-                        details.Address,
-                        out existing,
-                        out existingError) ||
-                        (existing != null && !string.Equals(existing.Host, settings.ServerCaHost, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        settings.ServerCaCertPem = string.Empty;
-                        settings.ServerCaHost = string.Empty;
-                    }
-                }
-                UpdateServerAuthorityStatus();
-                if (HasEffectiveDatabasePassword())
-                {
-                    serverUrl.Focus();
-                }
-                else
-                {
-                    databasePassword.Focus();
-                }
-            }
-        }
-
-        private void ExportServerConnection()
-        {
-            string json;
-            string error;
-            if (!ServerSettingsSanitizer.TryCreateConnectionConfig(
-                serverUrl.Text,
-                serverToken.Text,
-                settings.ServerCaCertPem,
-                settings.ServerCaHost,
-                out json,
-                out error))
-            {
-                MessageBox.Show(this, error, Localization.T("Paxclip Server connection"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            var confirm = MessageBox.Show(
-                this,
-                Localization.T("This file contains the private Paxclip Server token. Anyone with the file can connect to that server. Save it only somewhere you trust, then delete it or move it to a password manager after configuring your devices.\r\n\r\nExport the connection file?"),
-                Localization.T("Export Paxclip Server connection"),
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning);
-            if (confirm != DialogResult.Yes) return;
-
-            using (var dialog = new SaveFileDialog
-            {
-                Title = "Export Paxclip Server connection",
-                Filter = "Paxclip Server connection (*.clpconf)|*.clpconf",
-                FileName = "clipvault-server-connection.clpconf",
-                AddExtension = true,
-                DefaultExt = "clpconf",
-                OverwritePrompt = true
-            })
-            {
-                if (dialog.ShowDialog(this) != DialogResult.OK) return;
-                File.WriteAllText(dialog.FileName, json, new System.Text.UTF8Encoding(false));
-                MessageBox.Show(this, Localization.T("The Paxclip Server connection file was exported."), Localization.T("Paxclip Server connection"), MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
-        }
-
-        private void ImportServerAuthority()
-        {
-            using (var dialog = new OpenFileDialog
-            {
-                Title = "Import private certificate authority",
-                Filter = "Certificate files (*.crt;*.pem;*.cer)|*.crt;*.pem;*.cer|All files (*.*)|*.*",
-                CheckFileExists = true,
-                Multiselect = false
-            })
-            {
-                if (dialog.ShowDialog(this) != DialogResult.OK) return;
-                if (new FileInfo(dialog.FileName).Length > 32 * 1024)
-                {
-                    MessageBox.Show(this, Localization.T("This certificate authority file is too large."), Localization.T("Private certificate authority"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-                ServerCertificateAuthority authority;
-                string error;
-                if (!ServerSettingsSanitizer.TryParseCertificateAuthority(
-                    File.ReadAllText(dialog.FileName),
-                    serverUrl.Text,
-                    out authority,
-                    out error) || authority == null)
-                {
-                    MessageBox.Show(this, error.Length == 0 ? "This file does not contain a certificate authority." : error, Localization.T("Private certificate authority"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-                var result = MessageBox.Show(
-                    this,
-                    Localization.T("Import private authority for this server?\r\n\r\n") +
-                    "Host: " + authority.Host + "\r\n" +
-                    "Subject: " + authority.Subject + "\r\n" +
-                    "Expires: " + authority.Expires.ToString("D") + "\r\n" +
-                    "SHA-256 fingerprint: " + authority.Fingerprint +
-                    "\r\n\r\nPaxclip will trust this authority only for the displayed server host.",
-                    Localization.T("Import private authority for this server?"),
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Warning,
-                    MessageBoxDefaultButton.Button2);
-                if (result != DialogResult.Yes) return;
-                settings.ServerCaCertPem = authority.Pem;
-                settings.ServerCaHost = authority.Host;
-                UpdateServerAuthorityStatus();
-            }
-        }
-
-        private void RemoveServerAuthority()
-        {
-            if (string.IsNullOrWhiteSpace(settings.ServerCaCertPem)) return;
-            var result = MessageBox.Show(
-                this,
-                Localization.T("Remove the private certificate authority?\r\n\r\nA private-CA server will stop synchronizing unless its authority is trusted by Windows or a new CA-bearing connection file is imported."),
-                Localization.T("Remove private certificate authority?"),
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning,
-                MessageBoxDefaultButton.Button2);
-            if (result != DialogResult.Yes) return;
-            settings.ServerCaCertPem = string.Empty;
-            settings.ServerCaHost = string.Empty;
-            UpdateServerAuthorityStatus();
-        }
-
-        private void NormalizePendingServerAuthority(bool notify)
-        {
-            if (string.IsNullOrWhiteSpace(settings.ServerCaCertPem))
-            {
-                settings.ServerCaHost = string.Empty;
-                UpdateServerAuthorityStatus();
-                return;
-            }
-            ServerCertificateAuthority authority;
-            string error;
-            if (!ServerSettingsSanitizer.TryParseCertificateAuthority(
-                settings.ServerCaCertPem,
-                settings.ServerUrl,
-                out authority,
-                out error) ||
-                authority == null ||
-                (!string.IsNullOrWhiteSpace(settings.ServerCaHost) &&
-                 !string.Equals(settings.ServerCaHost, authority.Host, StringComparison.OrdinalIgnoreCase)))
-            {
-                settings.ServerCaCertPem = string.Empty;
-                settings.ServerCaHost = string.Empty;
-                if (notify)
-                {
-                    MessageBox.Show(
-                        this,
-                        Localization.T("The private certificate authority was removed because the server host or connection scheme changed. Import the correct authority for the new HTTPS server if it uses a private certificate."),
-                        Localization.T("Private certificate authority removed"),
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
-                }
-            }
-            else
-            {
-                settings.ServerCaCertPem = authority.Pem;
-                settings.ServerCaHost = authority.Host;
-            }
-            UpdateServerAuthorityStatus();
-        }
-
-        private void UpdateServerAuthorityStatus()
-        {
-            ServerCertificateAuthority authority;
-            string error;
-            if (string.IsNullOrWhiteSpace(settings.ServerCaCertPem))
-            {
-                serverCaStatus.Text = Localization.T("Private certificate authority: Not configured");
-                serverCaFingerprint.Text = string.Empty;
-                return;
-            }
-            if (!ServerSettingsSanitizer.TryParseCertificateAuthority(
-                settings.ServerCaCertPem,
-                serverUrl.Text,
-                out authority,
-                out error) || authority == null)
-            {
-                serverCaStatus.Text = Localization.T("Private certificate authority: ") + error;
-                serverCaFingerprint.Text = string.Empty;
-                return;
-            }
-            var expiresSoon = authority.Expires <= DateTime.Now.AddDays(30);
-            serverCaStatus.Text = Localization.T("Private certificate authority: ") +
-                (expiresSoon ? "Expires soon" : "Configured for " + authority.Host) +
-                "; Subject: " + authority.Subject +
-                "; Authority expires: " + authority.Expires.ToString("D");
-            serverCaFingerprint.Text = authority.Fingerprint;
-        }
-
-        private static string ConnectionAuthoritySummary(ServerCertificateAuthority authority)
-        {
-            if (authority == null) return string.Empty;
-            return "\r\n\r\nThis file configures a private certificate authority only for " + authority.Host + "." +
-                "\r\nSubject: " + authority.Subject +
-                "\r\nAuthority expires: " + authority.Expires.ToString("D") +
-                "\r\nSHA-256 fingerprint: " + authority.Fingerprint;
-        }
-
         private bool ConfirmSingleModifierHotkeys()
         {
             if (!confirmSingleModifierHotkeys.Checked)
@@ -1074,33 +744,7 @@ namespace Clipman
                 return false;
             }
 
-            if (IsServerStorageSelected() && !HasEffectiveDatabasePassword())
-            {
-                if (showMessage)
-                {
-                    MessageBox.Show(
-                        this,
-                        Localization.T("Paxclip Server requires a history password. Enter and confirm a unique password before connecting. This prevents an unencrypted history and avoids accidentally sharing a database with another user who chose no password."),
-                        Localization.T("Paxclip Server history password"),
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
-                    databasePassword.Focus();
-                }
-                return false;
-            }
-
             return true;
-        }
-
-        private bool IsServerStorageSelected()
-        {
-            return string.Equals(StoredStorageMode(Convert.ToString(storageMode.SelectedItem)), "Server", StringComparison.OrdinalIgnoreCase);
-        }
-
-        private bool HasEffectiveDatabasePassword()
-        {
-            return databasePassword.Text.Length > 0 ||
-                (!passwordClearRequested && settings.DatabaseEncryptionEnabled);
         }
 
         private void BrowseDatabase()
@@ -1162,13 +806,6 @@ namespace Clipman
 
         private void UseNoDatabasePassword()
         {
-            if (IsServerStorageSelected())
-            {
-                MessageBox.Show(this, Localization.T("Paxclip Server requires a history password. Switch to local or shared-folder storage before removing the password."), Localization.T("Paxclip Server history password"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                databasePassword.Focus();
-                return;
-            }
-
             if (settings.DatabaseEncryptionEnabled || !string.IsNullOrWhiteSpace(settings.ProtectedDatabasePassword))
             {
                 var result = MessageBox.Show(this, Localization.T("Remove the saved history password and rewrite the Paxclip database without password encryption?"), Localization.T("Paxclip history password"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
@@ -1223,12 +860,6 @@ namespace Clipman
                 SaveListPosition = current.SaveListPosition,
                 Active = current.Active,
                 DatabasePath = current.DatabasePath,
-                StorageMode = current.StorageMode,
-                ServerUrl = current.ServerUrl,
-                ServerCaCertPem = current.ServerCaCertPem,
-                ServerCaHost = current.ServerCaHost,
-                ServerToken = current.ServerToken,
-                ProtectedServerToken = current.ProtectedServerToken,
                 LastSelectedIndex = current.LastSelectedIndex,
                 LastSelectedTab = current.LastSelectedTab,
                 LastPreferencesTab = current.LastPreferencesTab,
@@ -1246,8 +877,6 @@ namespace Clipman
                 DeviceFilter = current.DeviceFilter,
                 ConfirmDeletions = current.ConfirmDeletions,
                 ConfirmSingleModifierHotkeys = current.ConfirmSingleModifierHotkeys,
-                ConfirmWebsiteTitleRequests = current.ConfirmWebsiteTitleRequests,
-                AutoNameCopiedWebsiteLinks = current.AutoNameCopiedWebsiteLinks,
                 DuplicateMode = current.DuplicateMode,
                 AutoGroupByApp = current.AutoGroupByApp,
                 AutoRemoveUrlTracking = current.AutoRemoveUrlTracking,
@@ -1290,9 +919,7 @@ namespace Clipman
                 FileTransferBlockedExtensions = current.FileTransferBlockedExtensions == null
                     ? new List<string>() : new List<string>(current.FileTransferBlockedExtensions),
                 FileTransferExcludedDirectories = current.FileTransferExcludedDirectories == null
-                    ? new List<string>() : new List<string>(current.FileTransferExcludedDirectories),
-                FileTransferRelayEnabled = current.FileTransferRelayEnabled,
-                FileTransferRelayTtlHours = current.FileTransferRelayTtlHours
+                    ? new List<string>() : new List<string>(current.FileTransferExcludedDirectories)
             };
         }
 
@@ -1556,21 +1183,6 @@ namespace Clipman
             if (MatchesChoice(value, "Comma and space")) return "CommaSpace";
             if (MatchesChoice(value, "Custom")) return "Custom";
             return "BlankLine";
-        }
-
-        private static string DisplayStorageMode(string value)
-        {
-            return string.Equals(value, "Server", StringComparison.OrdinalIgnoreCase)
-                ? "Paxclip Server"
-                : "Local or shared folder";
-        }
-
-        private static string StoredStorageMode(string value)
-        {
-            return MatchesChoice(value, "Paxclip Server") ||
-                   string.Equals(value, "Server", StringComparison.OrdinalIgnoreCase)
-                ? "Server"
-                : "File";
         }
 
         private static void UpdateTextIfChanged(TextBox box, string value)

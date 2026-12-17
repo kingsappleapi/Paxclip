@@ -42,7 +42,6 @@ namespace Clipman.Tests
             run("only copy operations are forwarded between devices", CopySemanticsOnly);
             FileTransferV3VectorTests.RunAll(run);
             FileTransferBlobTests.RunAll(run);
-            FileTransferRelayTests.RunAll(run);
             FileTransferPullTests.RunAll(run);
             FileTransferDirectSendTests.RunAll(run);
         }

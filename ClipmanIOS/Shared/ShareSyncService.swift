@@ -25,17 +25,15 @@ enum ShareSyncError: Error, LocalizedError {
     }
 }
 
-/// One synchronized-history bucket the Share extension writes to. Core history and
-/// every sync channel are ordinary buckets (`sync-rules-spec.md` section 2), so
-/// the extension needs nothing but this to route a shared item into a channel.
+/// One synchronized-history bucket the Share extension writes to (`clipvault-history.clipdb`
+/// in Shared Folder storage).
 protocol ShareSyncBucket {
     var databaseID: String { get }
     var createOnlyWhenMissing: Bool { get }
-    func download() async throws -> ServerDatabaseDownload
+    func download() async throws -> HistoryStorageDownload
     func upload(data: Data, expectedRevision: String, createOnly: Bool) async throws -> String
 }
 
-extension ServerStorageClient: ShareSyncBucket {}
 extension SharedFolderStorageClient: ShareSyncBucket {}
 
 struct ShareSyncService {
@@ -81,28 +79,17 @@ struct ShareSyncService {
         try await synchronize(
             payload: payload,
             settings: settings,
-            rules: ShareSyncConfigurationStore.loadRules()
-        ) { channelKey in
-            try Self.storageBucket(channelKey: channelKey, settings: settings)
-        }
+            bucket: try Self.storageBucket(settings: settings)
+        )
     }
 
-    /// Routes the shared item with the cached rules document and writes it to the
-    /// bucket of the channel it belongs in, with the same conflict retry loop the
-    /// extension has always used. `resolveBucket` receives the normalized channel
-    /// key, `""` meaning the core history.
     func synchronize(
         payload: MobileClipboardPayload,
         settings: ShareSyncSettings,
-        rules: SyncRulesDocument?,
-        resolveBucket: (String) throws -> any ShareSyncBucket
+        bucket: any ShareSyncBucket
     ) async throws -> ShareSyncResult {
         let text = payload.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw PendingSharedTextError.emptyText }
-
-        let channelKey = Self.targetChannelKey(payload: payload, settings: settings, rules: rules)
-        let bucket = try resolveBucket(channelKey)
-        let createsChannel = !channelKey.isEmpty
 
         for _ in 0..<Self.maximumConflictAttempts {
             let remoteData: Data?
@@ -111,10 +98,10 @@ struct ShareSyncService {
                 let download = try await bucket.download()
                 remoteData = download.data
                 revision = download.revision
-            } catch ServerStorageError.notFound {
+            } catch HistoryStorageError.notFound {
                 remoteData = nil
                 revision = ""
-            } catch ServerStorageError.responseTooLarge {
+            } catch HistoryStorageError.responseTooLarge {
                 throw ShareSyncError.databaseTooLargeForExtension
             }
 
@@ -133,8 +120,6 @@ struct ShareSyncService {
                 to: remote,
                 settings: settings
             )
-            // A channel blob created for the first time copies the core
-            // database's salt, so one PBKDF2 derivation serves every bucket.
             let encoded = try await DatabaseWorker.save(
                 mutation.database,
                 password: settings.historyPassword,
@@ -145,63 +130,28 @@ struct ShareSyncService {
                 _ = try await bucket.upload(
                     data: encoded,
                     expectedRevision: revision,
-                    createOnly: (createsChannel || bucket.createOnlyWhenMissing) && revision.isEmpty
+                    createOnly: bucket.createOnlyWhenMissing && revision.isEmpty
                 )
                 return mutation.alreadyExists ? .alreadyExists : .added
-            } catch ServerStorageError.conflict {
+            } catch HistoryStorageError.conflict {
                 continue
-            } catch ServerStorageError.responseTooLarge {
+            } catch HistoryStorageError.responseTooLarge {
                 throw ShareSyncError.databaseTooLargeForExtension
             }
         }
         throw ShareSyncError.repeatedConflict
     }
 
-    /// The channel a shared item routes to, computed from the same fields every
-    /// other client routes on (spec section 4). Shared items carry no group, so
-    /// only `SourceDevices` and `RichTextImages` routes can match them.
-    static func targetChannelKey(
-        payload: MobileClipboardPayload,
-        settings: ShareSyncSettings,
-        rules: SyncRulesDocument?
-    ) -> String {
-        SyncRuleEngine.route(
-            document: rules,
-            entry: ClipEntry(
-                Text: payload.text.trimmingCharacters(in: .whitespacesAndNewlines),
-                SourceMachine: settings.deviceName,
-                RichText: settings.richTextEnabled ? payload.richText : nil
-            )
-        )
-    }
-
-    static func serverBucket(channelKey: String, settings: ShareSyncSettings) throws -> any ShareSyncBucket {
-        let client = ServerStorageClient(
-            settings: settings,
-            maximumResponseBytes: maximumExtensionDatabaseBytes
-        )
-        guard client.isConfigured else { throw ShareSyncConfigurationError.invalidConfiguration }
-        guard !channelKey.isEmpty else { return client }
-        guard let channel = client.addressingChannel(channelKey, password: settings.historyPassword) else {
-            throw ShareSyncConfigurationError.invalidConfiguration
-        }
-        return channel
-    }
-
-    static func storageBucket(channelKey: String, settings: ShareSyncSettings) throws -> any ShareSyncBucket {
+    static func storageBucket(settings: ShareSyncSettings) throws -> any ShareSyncBucket {
         guard settings.storageMode == "sharedFolder" else {
-            return try serverBucket(channelKey: channelKey, settings: settings)
+            throw ShareSyncConfigurationError.invalidConfiguration
         }
         let client = SharedFolderStorageClient(
             bookmark: settings.sharedFolderBookmark,
             password: settings.historyPassword
         )
         guard client.isConfigured else { throw ShareSyncConfigurationError.invalidConfiguration }
-        guard !channelKey.isEmpty else { return client }
-        guard let channel = client.historyChannel(channelKey, password: settings.historyPassword) as? SharedFolderStorageClient else {
-            throw ShareSyncConfigurationError.invalidConfiguration
-        }
-        return channel
+        return client
     }
 }
 

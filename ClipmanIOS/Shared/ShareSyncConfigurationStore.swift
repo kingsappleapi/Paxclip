@@ -3,21 +3,14 @@ import Security
 
 struct ShareSyncConfiguration: Codable, Equatable, Sendable {
     var storageMode: String
-    var serverURL: String
-    var serverCaCertPEM: String
-    var serverCaHost: String
     var deviceName: String
     var richTextEnabled: Bool
     var includeImagesInRichText: Bool
     var sharedFolderBookmark: Data? = nil
 }
 
-struct ShareSyncSettings: Equatable, Sendable, ServerStorageSettingsProviding {
-    var storageMode: String = "server"
-    var serverURL: String
-    var serverToken: String
-    var serverCaCertPEM: String
-    var serverCaHost: String
+struct ShareSyncSettings: Equatable, Sendable {
+    var storageMode: String = "sharedFolder"
     var historyPassword: String
     var deviceName: String
     var richTextEnabled: Bool
@@ -46,16 +39,10 @@ enum ShareSyncConfigurationStore {
     private static let appGroup = "group.app.paxclip.ios"
     private static let directoryName = "ShareSync"
     private static let configurationName = "configuration.json"
-    private static let syncRulesName = "sync-rules.json"
     private static let historySaltName = "history-salt.bin"
-    private static let maximumSyncRulesBytes = 256 * 1024
 
     static func publish(
         storageMode: String,
-        serverURL: String,
-        serverToken: String,
-        serverCaCertPEM: String,
-        serverCaHost: String,
         historyPassword: String,
         deviceName: String,
         richTextEnabled: Bool,
@@ -64,16 +51,12 @@ enum ShareSyncConfigurationStore {
     ) {
         let configuration = ShareSyncConfiguration(
             storageMode: storageMode,
-            serverURL: serverURL,
-            serverCaCertPEM: serverCaCertPEM,
-            serverCaHost: serverCaHost,
             deviceName: deviceName,
             richTextEnabled: richTextEnabled,
             includeImagesInRichText: richTextEnabled && includeImagesInRichText,
             sharedFolderBookmark: sharedFolderBookmark
         )
-        guard SharedShareKeychain.set(serverToken, account: .serverToken),
-              SharedShareKeychain.set(historyPassword, account: .historyPassword),
+        guard SharedShareKeychain.set(historyPassword, account: .historyPassword),
               let data = try? JSONEncoder().encode(configuration),
               let url = try? configurationURL(createDirectory: true) else {
             return
@@ -94,67 +77,28 @@ enum ShareSyncConfigurationStore {
             ShareSyncConfiguration.self,
             from: Data(contentsOf: url)
         )
-        guard configuration.storageMode == "server" || configuration.storageMode == "sharedFolder" else {
+        guard configuration.storageMode == "sharedFolder" else {
             throw ShareSyncConfigurationError.invalidConfiguration
         }
         guard let historyPassword = SharedShareKeychain.string(account: .historyPassword) else {
             throw ShareSyncConfigurationError.secureSettingsUnavailable
         }
-        let serverToken = SharedShareKeychain.string(account: .serverToken) ?? ""
-        if configuration.storageMode == "server" && serverToken.isEmpty {
-            throw ShareSyncConfigurationError.secureSettingsUnavailable
-        }
         let settings = ShareSyncSettings(
             storageMode: configuration.storageMode,
-            serverURL: configuration.serverURL,
-            serverToken: serverToken,
-            serverCaCertPEM: configuration.serverCaCertPEM,
-            serverCaHost: configuration.serverCaHost,
             historyPassword: historyPassword,
             deviceName: configuration.deviceName,
             richTextEnabled: configuration.richTextEnabled,
             includeImagesInRichText: configuration.includeImagesInRichText,
             sharedFolderBookmark: configuration.sharedFolderBookmark ?? Data()
         )
-        let configured = settings.storageMode == "sharedFolder"
-            ? SharedFolderStorageClient(
-                bookmark: settings.sharedFolderBookmark,
-                password: settings.historyPassword
-            ).isConfigured
-            : ServerStorageClient(settings: settings).isConfigured
+        let configured = SharedFolderStorageClient(
+            bookmark: settings.sharedFolderBookmark,
+            password: settings.historyPassword
+        ).isConfigured
         guard configured else {
             throw ShareSyncConfigurationError.invalidConfiguration
         }
         return settings
-    }
-
-    /// Publishes the sync-rules document the Share extension routes with. The
-    /// extension cannot reach the rules bucket cheaply, so the app hands it the
-    /// document it last read (`sync-rules-spec.md` sections 4 and 6). A nil or
-    /// disabled document removes the cache, which puts the extension back on the
-    /// core bucket.
-    static func publishRules(_ document: SyncRulesDocument?) {
-        guard let url = try? sharedFileURL(named: syncRulesName, createDirectory: true) else { return }
-        guard let document, document.Enabled, let data = SyncRuleEngine.serialize(document),
-              data.count <= maximumSyncRulesBytes else {
-            try? FileManager.default.removeItem(at: url)
-            return
-        }
-        try? data.write(to: url, options: [.atomic, .completeFileProtectionUnlessOpen])
-    }
-
-    static func loadRules() -> SyncRulesDocument? {
-        guard let url = try? sharedFileURL(named: syncRulesName, createDirectory: false),
-              let values = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
-              values.isRegularFile == true,
-              let byteCount = values.fileSize,
-              byteCount > 0,
-              byteCount <= maximumSyncRulesBytes,
-              let data = try? Data(contentsOf: url) else {
-            return nil
-        }
-        guard let document = SyncRuleEngine.parse(data), document.Enabled else { return nil }
-        return document
     }
 
     /// Publishes the history database's PBKDF2 salt so a channel blob the Share
@@ -196,7 +140,6 @@ enum ShareSyncConfigurationStore {
 
 private enum SharedShareKeychain {
     enum Account: String {
-        case serverToken = "server-token"
         case historyPassword = "history-password"
     }
 

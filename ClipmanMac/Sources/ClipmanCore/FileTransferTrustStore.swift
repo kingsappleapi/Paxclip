@@ -70,7 +70,16 @@ public final class FileTransferTrustStore {
         devices = []
         guard let data = try? Data(contentsOf: fileURL),
               let document = try? JSONDecoder().decode(Document.self, from: data) else { return }
-        devices = document.devices.filter { $0.certificatePin.count == 64 && !$0.deviceID.isEmpty }
+        devices = document.devices
+            .filter { $0.certificatePin.count == 64 && !$0.deviceID.isEmpty }
+            .map { device in
+                var sanitized = device
+                if !sanitized.address.isEmpty && !FileTransferLocalNetworkPolicy.isAllowedLiteral(sanitized.address) {
+                    sanitized.address = ""
+                    sanitized.port = 0
+                }
+                return sanitized
+            }
     }
 
     public func snapshot() -> [FileTransferPairedDevice] {
@@ -127,7 +136,7 @@ public final class FileTransferTrustStore {
             devices.append(device)
             resultIndex = devices.count - 1
         }
-        if !address.isEmpty {
+        if !address.isEmpty && FileTransferLocalNetworkPolicy.isAllowedLiteral(address) {
             devices[resultIndex].address = address
             devices[resultIndex].port = port
         }
@@ -170,7 +179,7 @@ public final class FileTransferTrustStore {
         lock.lock()
         defer { lock.unlock() }
         guard let index = devices.firstIndex(where: { $0.deviceID.caseInsensitiveCompare(deviceID) == .orderedSame }) else { return }
-        if !address.isEmpty {
+        if !address.isEmpty && FileTransferLocalNetworkPolicy.isAllowedLiteral(address) {
             devices[index].address = address
             devices[index].port = port
         }

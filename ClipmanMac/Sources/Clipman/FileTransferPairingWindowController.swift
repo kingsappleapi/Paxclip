@@ -228,6 +228,10 @@ final class FileTransferPairingWindowController: NSWindowController {
             statusLabel.stringValue = Localization.t("Enter the address shown on the other Mac.")
             return
         }
+        if FileTransferLocalNetworkPolicy.tryParseLiteralIP(address) != nil && !FileTransferLocalNetworkPolicy.isAllowedLiteral(address) {
+            statusLabel.stringValue = Localization.t("Only local-network addresses are allowed.")
+            return
+        }
         guard let port = Int(remotePortField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)),
               port > 0, port <= 65535 else {
             statusLabel.stringValue = Localization.t("Enter the port shown on the other Mac (1–65535).")

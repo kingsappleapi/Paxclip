@@ -97,8 +97,7 @@ namespace Clipman.Tests
                     endpoint.Start(bindAddress, 0);
                     Console.WriteLine("READY port=" + endpoint.Port +
                         " pin=" + identity.CertificatePin +
-                        " deviceId=" + identity.DeviceId +
-                        " relayPub=" + B64(identity.PublicKeyB64));
+                        " deviceId=" + identity.DeviceId);
                     break;
                 }
                 case "DISCOVERY_START":
@@ -228,8 +227,7 @@ namespace Clipman.Tests
                         });
                     if (result.Succeeded)
                     {
-                        trust.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, host, port,
-                            result.PeerPublicKeyB64);
+                        trust.Upsert(result.CertificatePin, result.DeviceId, result.DeviceName, host, port);
                     }
                     var list = trust.Snapshot();
                     var peerPort = list.Count > 0 ? list[0].Port : 0;
@@ -243,14 +241,13 @@ namespace Clipman.Tests
                 }
                 case "TRUST_UPSERT":
                 {
-                    // TRUST_UPSERT <pin> <deviceId> <nameB64> <host> <port> <relayPubB64>
+                    // TRUST_UPSERT <pin> <deviceId> <nameB64> <host> <port> [ignored]
                     var pin = parts[1];
                     var did = parts[2];
                     var name = UnB64(parts[3]);
                     var host = parts[4];
                     var port = int.Parse(parts[5]);
-                    var relayPub = parts.Length > 6 && parts[6] != "-" ? UnB64(parts[6]) : string.Empty;
-                    trust.Upsert(pin, did, name, host, port, relayPub);
+                    trust.Upsert(pin, did, name, host, port);
                     Console.WriteLine("OK trustCount=" + trust.Snapshot().Count);
                     break;
                 }
@@ -390,6 +387,62 @@ namespace Clipman.Tests
                         " message=" + B64(res.Message));
                     break;
                 }
+                case "PULL_CLIP":
+                {
+                    // PULL_CLIP <host> <port> <peerPin> <peerDid> <clipId>
+                    var host = parts[1];
+                    var port = int.Parse(parts[2]);
+                    var peerPin = parts[3];
+                    var peerDid = parts[4];
+                    var clipId = parts[5];
+
+                    var record = store.Find(clipId);
+                    if (record == null)
+                    {
+                        Console.WriteLine("OK succeeded=False reason=clip_unknown message=" + B64("") +
+                            " paths=" + B64("") + " state=unknown");
+                        break;
+                    }
+                    var meta = record.Meta();
+                    if (meta == null)
+                    {
+                        Console.WriteLine("OK succeeded=False reason=clip_unreadable message=" + B64("") +
+                            " paths=" + B64("") + " state=" + record.State);
+                        break;
+                    }
+
+                    record.State = FileTransferClipRecord.StateTransferring;
+                    store.Save();
+                    var pullTarget = new FileTransferPairedDevice
+                    {
+                        DeviceId = peerDid,
+                        Name = record.SourceDeviceName,
+                        CertificatePin = peerPin,
+                        Address = host,
+                        Port = port
+                    };
+                    var pulled = FileTransferPullClient.Pull(identity, pullTarget, meta, cache,
+                        FileTransferLimits.Default(), null, null);
+                    if (pulled.Succeeded)
+                    {
+                        record.State = FileTransferClipRecord.StateCached;
+                        record.CachedPaths = new List<string>(pulled.CachedPaths);
+                        record.ErrorMessage = string.Empty;
+                    }
+                    else
+                    {
+                        record.State = FileTransferClipRecord.StateFailed;
+                        record.ErrorMessage = pulled.Message;
+                    }
+                    record.UpdatedUnixMs = FileTransferProtocol.NowUnixMs();
+                    store.Save();
+                    Console.WriteLine("OK succeeded=" + pulled.Succeeded +
+                        " reason=" + pulled.Reason +
+                        " message=" + B64(pulled.Message) +
+                        " paths=" + B64(string.Join("|", pulled.CachedPaths)) +
+                        " state=" + record.State);
+                    break;
+                }
                 case "WAIT_RECEIVED":
                 {
                     // WAIT_RECEIVED <timeoutMs>
@@ -436,8 +489,7 @@ namespace Clipman.Tests
                             " name=" + B64(d.Name) +
                             " pin=" + d.CertificatePin +
                             " address=" + d.Address +
-                            " port=" + d.Port +
-                            " relayPub=" + B64(d.PublicKeyB64));
+                            " port=" + d.Port);
                     }
                     break;
                 }

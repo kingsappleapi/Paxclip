@@ -18,36 +18,6 @@
     <string>$(MARKETING_VERSION)</string>
     <key>CFBundleVersion</key>
     <string>$(CURRENT_PROJECT_VERSION)</string>
-    <key>NSLocalNetworkUsageDescription</key>
-    <string>Paxclip connects to a Paxclip Server on your local or private network to synchronize shared clipboard items.</string>
-    <key>NSAppTransportSecurity</key>
-    <dict>
-        <key>NSAllowsLocalNetworking</key>
-        <true />
-        <key>NSExceptionDomains</key>
-        <dict>
-            <key>10.0.0.0/8</key>
-            <dict>
-                <key>NSExceptionAllowsInsecureHTTPLoads</key>
-                <true />
-            </dict>
-            <key>100.64.0.0/10</key>
-            <dict>
-                <key>NSExceptionAllowsInsecureHTTPLoads</key>
-                <true />
-            </dict>
-            <key>172.16.0.0/12</key>
-            <dict>
-                <key>NSExceptionAllowsInsecureHTTPLoads</key>
-                <true />
-            </dict>
-            <key>192.168.0.0/16</key>
-            <dict>
-                <key>NSExceptionAllowsInsecureHTTPLoads</key>
-                <true />
-            </dict>
-        </dict>
-    </dict>
     <key>NSExtension</key>
     <dict>
         <key>NSExtensionAttributes</key>

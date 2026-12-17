@@ -11,7 +11,7 @@ namespace Clipman
 {
     internal static class UpdateService
     {
-        public const string ProjectUrl = "https://github.com/OnjLouis/Clipman";
+        public const string ProjectUrl = "https://github.com/kingscodesforyou/Paxclip";
 
         private const string UserAgent = "Paxclip updater";
 
@@ -164,16 +164,6 @@ namespace Clipman
         public static void OpenProjectPage()
         {
             OpenUrl(ProjectUrl);
-        }
-
-        public static void OpenContactPage()
-        {
-            OpenUrl("https://onj.me/contact");
-        }
-
-        public static void OpenDonatePage()
-        {
-            OpenUrl("https://onj.me/donate");
         }
 
         private static void ShowUpdateAvailableDialog(IWin32Window owner, GitHubReleaseInfo release, IEnumerable<GitHubReleaseInfo> releases, Version current, Version remote, Action exitApp)

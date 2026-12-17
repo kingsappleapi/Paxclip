@@ -86,17 +86,13 @@ class FileTransferPairingClientTest {
         assertNotNull(savedOnClient)
         assertEquals(desktop.deviceId, savedOnClient?.deviceId)
         assertEquals(desktop.name, savedOnClient?.name)
-        assertEquals(desktop.relayPublicKeyB64, savedOnClient?.publicKeyB64)
         assertEquals("127.0.0.1", savedOnClient?.address)
         assertEquals(listener.port, savedOnClient?.port)
-        assertTrue(savedOnClient?.receiveAllowed == true)
 
         val savedOnServer = serverTrustStore.findByPin(phone.certificatePin)
         assertNotNull(savedOnServer)
         assertEquals(phone.deviceId, savedOnServer?.deviceId)
-        assertEquals(phone.relayPublicKeyB64, savedOnServer?.publicKeyB64)
         assertEquals(45678, savedOnServer?.port)
-        assertTrue(savedOnServer?.receiveAllowed == true)
 
         val repeatOutcome = FileTransferPairingClient.requestPairing(
             socketFactory = TestTlsFixtures.clientSocketFactory(phone, desktop.certificatePin),
@@ -111,7 +107,6 @@ class FileTransferPairingClientTest {
 
         assertTrue(repeatOutcome.succeeded)
         assertTrue(repeatOutcome.alreadyPaired)
-        assertEquals(desktop.relayPublicKeyB64, clientTrustStore.findByPin(desktop.certificatePin)?.publicKeyB64)
     }
 
     @Test

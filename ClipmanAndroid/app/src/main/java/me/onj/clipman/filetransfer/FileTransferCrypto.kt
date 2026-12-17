@@ -13,10 +13,8 @@ import java.security.spec.ECParameterSpec
 import java.security.spec.ECPoint
 import java.security.spec.ECPrivateKeySpec
 import java.security.spec.ECPublicKeySpec
-import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
 import javax.crypto.Mac
-import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
@@ -32,7 +30,7 @@ class FileTransferEcKey(
     val hasPrivate: Boolean get() = d != null && d.size == COORDINATE_BYTES
     val hasPoint: Boolean get() = x.size == COORDINATE_BYTES && y.size == COORDINATE_BYTES
 
-    /** SEC1 uncompressed point as base64; the only public-key spelling the relay accepts. */
+    /** SEC1 uncompressed point as base64. */
     fun publicKeyBase64(): String {
         val point = ByteArray(POINT_BYTES)
         point[0] = 0x04
@@ -128,21 +126,10 @@ internal fun hexToBytes(value: String): ByteArray {
 }
 
 /**
- * The relay envelope profile frozen in docs/file-transfer/13-relay-contract.md:
- * ECDH P-256 -> SHA-256(Z) -> HKDF-SHA256 -> AES-256-CBC + HMAC-SHA256. The server never holds a key,
- * so everything here runs on the two devices only (ADR-0002, ADR-0005).
+ * Cryptographic primitives for LAN pairing (ephemeral ECDH P-256 and HMAC-SHA256 pairing proofs).
  */
 object FileTransferCrypto {
     const val KEY_BYTES = 32
-    const val IV_BYTES = 16
-    const val TAG_BYTES = 32
-
-    const val RELAY_SALT = "paxclip-relay-v1"
-    const val KEK_INFO = "paxclip-relay-kek-v1"
-    const val META_KEY_INFO = "paxclip-relay-meta-enc-v1"
-    const val META_MAC_INFO = "paxclip-relay-meta-mac-v1"
-    const val CHUNK_KEY_INFO = "paxclip-relay-chunk-enc-v1"
-    const val CHUNK_MAC_INFO = "paxclip-relay-chunk-mac-v1"
 
     /** Raw 32-byte x-coordinate from ECDH P-256, without hashing. */
     fun rawAgree(own: FileTransferEcKey, peer: FileTransferEcKey): ByteArray {
@@ -160,10 +147,6 @@ object FileTransferCrypto {
         }
         return normalized
     }
-
-    /** SHA-256 of the raw x-coordinate, which is what every client feeds into HKDF. */
-    fun agree(own: FileTransferEcKey, peer: FileTransferEcKey): ByteArray =
-        MessageDigest.getInstance("SHA-256").digest(rawAgree(own, peer))
 
     /** Pairing proof bound to both certificate pins, the pairing code, and the ECDH secret. */
     fun derivePairingProof(
@@ -190,139 +173,10 @@ object FileTransferCrypto {
         return constantTimeEquals(left, right)
     }
 
-    /** RFC 5869 HKDF with SHA-256, over UTF-8 salt and info strings from the frozen list. */
-    fun hkdfSha256(ikm: ByteArray, salt: String, info: String, length: Int): ByteArray =
-        hkdfSha256(ikm, salt.toByteArray(Charsets.UTF_8), info.toByteArray(Charsets.UTF_8), length)
-
-    fun hkdfSha256(ikm: ByteArray, salt: ByteArray, info: ByteArray, length: Int): ByteArray {
-        require(length in 1..255 * KEY_BYTES) { "HKDF output must be between 1 and 8160 bytes." }
-        val effectiveSalt = if (salt.isEmpty()) ByteArray(KEY_BYTES) else salt
-        val extract = Mac.getInstance("HmacSHA256")
-        extract.init(SecretKeySpec(effectiveSalt, "HmacSHA256"))
-        val pseudoRandomKey = extract.doFinal(ikm)
-        val expand = Mac.getInstance("HmacSHA256")
-        expand.init(SecretKeySpec(pseudoRandomKey, "HmacSHA256"))
-        val output = ByteArray(length)
-        var previous = ByteArray(0)
-        var offset = 0
-        var counter = 1
-        while (offset < length) {
-            expand.reset()
-            expand.update(previous)
-            expand.update(info)
-            expand.update(counter.toByte())
-            previous = expand.doFinal()
-            val take = minOf(previous.size, length - offset)
-            previous.copyInto(output, offset, 0, take)
-            offset += take
-            counter++
-        }
-        return output
-    }
-
-    fun kek(sharedSecret: ByteArray): ByteArray = hkdfSha256(sharedSecret, RELAY_SALT, KEK_INFO, KEY_BYTES)
-    fun metaKey(cek: ByteArray): ByteArray = hkdfSha256(cek, RELAY_SALT, META_KEY_INFO, KEY_BYTES)
-    fun metaMacKey(cek: ByteArray): ByteArray = hkdfSha256(cek, RELAY_SALT, META_MAC_INFO, KEY_BYTES)
-    fun chunkKey(cek: ByteArray): ByteArray = hkdfSha256(cek, RELAY_SALT, CHUNK_KEY_INFO, KEY_BYTES)
-    fun chunkMacKey(cek: ByteArray): ByteArray = hkdfSha256(cek, RELAY_SALT, CHUNK_MAC_INFO, KEY_BYTES)
-
-    /** Wraps the content key with the key-encryption key; two AES blocks, no padding. */
-    fun wrapCek(sharedSecret: ByteArray, cek: ByteArray): ByteArray {
-        require(cek.size == KEY_BYTES) { "A content key must be 32 bytes." }
-        return aesCbcEncrypt(kek(sharedSecret), ByteArray(IV_BYTES), cek, false)
-    }
-
-    fun unwrapCek(sharedSecret: ByteArray, wrapped: ByteArray): ByteArray {
-        require(wrapped.size == KEY_BYTES) { "A wrapped content key must be 32 bytes." }
-        return aesCbcDecrypt(kek(sharedSecret), ByteArray(IV_BYTES), wrapped, false)
-    }
-
-    fun metaTag(cek: ByteArray, iv: ByteArray, ciphertext: ByteArray): ByteArray {
-        val mac = Mac.getInstance("HmacSHA256")
-        mac.init(SecretKeySpec(metaMacKey(cek), "HmacSHA256"))
-        mac.update(iv)
-        mac.update(ciphertext)
-        return mac.doFinal()
-    }
-
-    /** Seals the clip metadata; the tag covers the IV and the ciphertext. */
-    fun metaEncrypt(cek: ByteArray, iv: ByteArray, plaintext: ByteArray): Pair<ByteArray, ByteArray> {
-        val ciphertext = aesCbcEncrypt(metaKey(cek), iv, plaintext, true)
-        return ciphertext to metaTag(cek, iv, ciphertext)
-    }
-
-    fun metaDecrypt(cek: ByteArray, iv: ByteArray, ciphertext: ByteArray, tag: ByteArray): ByteArray? {
-        if (cek.size != KEY_BYTES || iv.size != IV_BYTES || tag.size != TAG_BYTES) return null
-        if (ciphertext.isEmpty() || ciphertext.size % 16 != 0) return null
-        val expected = metaTag(cek, iv, ciphertext)
-        if (!constantTimeEquals(expected, tag)) return null
-        return try {
-            aesCbcDecrypt(metaKey(cek), iv, ciphertext, true)
-        } catch (error: Exception) {
-            null
-        }
-    }
-
-    /**
-     * The associated data a relay chunk is bound to. Binding the slot into the MAC is what stops a
-     * chunk from being replayed in another position.
-     */
-    fun chunkAad(transferId: String, entryIndex: Int, chunkIndex: Int): String =
-        "paxclip-relay-chunk-v1|$transferId|$entryIndex|$chunkIndex"
-
-    fun chunkTag(cek: ByteArray, aad: String, iv: ByteArray, ciphertext: ByteArray): ByteArray {
-        val mac = Mac.getInstance("HmacSHA256")
-        mac.init(SecretKeySpec(chunkMacKey(cek), "HmacSHA256"))
-        mac.update(aad.toByteArray(Charsets.UTF_8))
-        mac.update(iv)
-        mac.update(ciphertext)
-        return mac.doFinal()
-    }
-
-    /** Seals one chunk as iv || ciphertext || tag, exactly what the relay stores. */
-    fun sealChunk(cek: ByteArray, iv: ByteArray, aad: String, plaintext: ByteArray): ByteArray {
-        require(iv.size == IV_BYTES) { "A 16-byte IV is required." }
-        val ciphertext = aesCbcEncrypt(chunkKey(cek), iv, plaintext, true)
-        val tag = chunkTag(cek, aad, iv, ciphertext)
-        return iv + ciphertext + tag
-    }
-
-    fun openChunk(cek: ByteArray, aad: String, sealed: ByteArray): ByteArray? {
-        if (cek.size != KEY_BYTES) return null
-        if (sealed.size <= IV_BYTES + TAG_BYTES) return null
-        val ciphertextLength = sealed.size - IV_BYTES - TAG_BYTES
-        if (ciphertextLength % 16 != 0) return null
-        val iv = sealed.copyOfRange(0, IV_BYTES)
-        val ciphertext = sealed.copyOfRange(IV_BYTES, IV_BYTES + ciphertextLength)
-        val tag = sealed.copyOfRange(IV_BYTES + ciphertextLength, sealed.size)
-        val expected = chunkTag(cek, aad, iv, ciphertext)
-        if (!constantTimeEquals(expected, tag)) return null
-        return try {
-            aesCbcDecrypt(chunkKey(cek), iv, ciphertext, true)
-        } catch (error: Exception) {
-            null
-        }
-    }
-
-    fun randomIv(): ByteArray = ByteArray(IV_BYTES).also { SecureRandom().nextBytes(it) }
-    fun randomContentKey(): ByteArray = ByteArray(KEY_BYTES).also { SecureRandom().nextBytes(it) }
-
     fun constantTimeEquals(first: ByteArray?, second: ByteArray?): Boolean {
         if (first == null || second == null || first.size != second.size) return false
         var difference = 0
         for (index in first.indices) difference = difference or (first[index].toInt() xor second[index].toInt())
         return difference == 0
-    }
-
-    private fun aesCbcEncrypt(key: ByteArray, iv: ByteArray, data: ByteArray, padding: Boolean): ByteArray {
-        val cipher = Cipher.getInstance("AES/CBC/" + if (padding) "PKCS5Padding" else "NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(iv))
-        return cipher.doFinal(data)
-    }
-
-    private fun aesCbcDecrypt(key: ByteArray, iv: ByteArray, data: ByteArray, padding: Boolean): ByteArray {
-        val cipher = Cipher.getInstance("AES/CBC/" + if (padding) "PKCS5Padding" else "NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(iv))
-        return cipher.doFinal(data)
     }
 }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
@@ -24,8 +24,7 @@ namespace Clipman.Tests
             Run("clearing shared history prevents a stale device from bringing it back", ClearHistorySurvivesStaleDevice);
             Run("merge timing retains the original clipboard notification time", MergeTimingRetainsNotificationTime);
             Run("native queued copies retain merge timing through a stalled UI", NativeQueuedCopiesRetainMergeTiming);
-            Run("routine website-title diagnostics stay bounded and private", WebsiteTitleDiagnosticsStayBounded);
-            Run("server-cache startup requests an unremembered password", ServerCacheStartupRequestsPassword);
+            Run("local-cache startup requests an unremembered password", LocalCacheStartupRequestsPassword);
             Run("startup unlock preserves the remember-password choice", StartupUnlockPreservesRememberChoice);
             Run("startup unlock cancellation preserves settings and history", StartupUnlockCancellationPreservesData);
             Run("startup unlock retries without saving an incorrect password", StartupUnlockRetriesIncorrectPassword);
@@ -40,13 +39,8 @@ namespace Clipman.Tests
             Run("Quick Clip restores one existing draft", QuickClipRestoresOneExistingDraft);
             Run("Quick Clip saves and cancels its modeless draft", QuickClipSavesAndCancelsDraft);
             Run("database container caps are aligned", DatabaseContainerCapsAreAligned);
-            Run("server polls cannot overlap and respect failure backoff", ServerPollSchedulingIsBounded);
-            Run("brief server poll timeouts do not report storage unavailable", TransientServerPollFailuresAreQuiet);
-            Run("history status respects transient server grace", HistoryStatusRespectsTransientServerGrace);
-            Run("metadata success cannot mask failed downloads", MetadataSuccessCannotMaskFailedDownloads);
             Run("storage retries contain network failures", StorageRetriesContainNetworkFailures);
             Run("storage recovery publishes availability transitions", StorageRecoveryPublishesAvailabilityTransitions);
-            Run("failed server uploads recover and refresh storage state", FailedServerUploadsRecoverAndRefreshStorageState);
             Run("existing instances have a dedicated recovery signal", ExistingInstancesHaveRecoverySignal);
             Run("paste input keeps Control active through V", PasteInputKeepsControlActiveThroughV);
             Run("bounded exact reads handle partial streams", BoundedExactReadsHandlePartialStreams);
@@ -57,8 +51,6 @@ namespace Clipman.Tests
             Run("clipboard text fields leave word navigation to Windows", ClipboardTextFieldsUseNativeWordNavigation);
             Run("URL-only clipboard items are imported as links", UrlOnlyClipboardItemsAreImportedAsLinks);
             Run("URL labels accept characters that are illegal in Windows paths", UrlLabelsAcceptWindowsPathCharacters);
-            Run("website title safety distinguishes readable slugs from capability tokens", WebsiteTitleSafetyDistinguishesReadableSlugs);
-            Run("explicit website title requests allow sensitive-looking public links", ExplicitWebsiteTitleRequestsAllowSensitiveLookingPublicLinks);
             Run("download links provide a persistent fallback name", DownloadLinksProvidePersistentFallbackName);
             Run("link labels remove unsafe Unicode categories", LinkLabelsRemoveUnsafeUnicode);
             Run("runtime logs rotate with a bounded generation count", RuntimeLogsRotateWithBoundedGenerations);
@@ -100,35 +92,12 @@ namespace Clipman.Tests
             Run("running history reloads explicit external changes", RunningHistoryReloadsExplicitExternalChanges);
             Run("command-line entries retain the configured device identity", CommandLineEntriesRetainConfiguredDeviceIdentity);
             Run("command-line clipboard handoff is exact, consumable, and bounded", CommandLineClipboardHandoffIsBounded);
-            Run("channel identity matches the cross-client fixture", ChannelIdentityMatchesCrossClientFixture);
-            Run("the go sync rules fixture corpus decodes into the expected view", GoSyncRulesFixtureCorpusDecodesIntoExpectedView);
-            Run("sync rule channel keys follow the normalized grammar", SyncRuleChannelKeyGrammar);
-            Run("sync rule routing honors first-match and AND semantics", SyncRuleRoutingFirstMatchAndAndSemantics);
-            Run("sync rule subscriptions resolve per device", SyncRuleSubscriptions);
-            Run("sync rules document round trips through JSON", SyncRulesDocumentJsonRoundTrip);
-            Run("sync rules documents merge with last-writer-wins", SyncRulesMergeDocumentsLastWriterWins);
-            Run("equal sync rules retain the downloaded server revision", EqualSyncRulesRetainDownloadedRevision);
-            Run("future sync rules documents are read-only and parsed leniently", SyncRulesLenientParsingAndReadOnlyDocuments);
-            Run("sync rules route entries into channel files on save", RulesRouteEntriesIntoChannelFilesOnSave);
-            Run("sync rules disabled keeps a single database file", RulesDisabledKeepsSingleDatabaseFile);
-            Run("a group change relocates an entry between channel files", GroupChangeRelocatesEntryBetweenChannelFiles);
-            Run("cross-channel tombstones suppress only matching text", CrossChannelTombstonesSuppressOnlyMatchingText);
             Run("newer entries survive stale relocation markers", NewerEntriesSurviveStaleRelocationMarkers);
             Run("duplicate text converges on one stable identity", DuplicateTextConvergesOnStableIdentity);
-            Run("unsubscribed channel files are not loaded into the view", UnsubscribedChannelFileIsNotLoadedIntoView);
-            Run("new channel entries stay at the end of manual order", NewChannelEntriesStayAtEndOfManualOrder);
-            Run("dirty hashes skip rewriting untouched channel files", DirtyHashSkipsRewritingUntouchedChannelFiles);
-            Run("unchanged server downloads do not rewrite channel caches", UnchangedServerDownloadsDoNotRewriteChannelCaches);
-            Run("relocations write the target file before the source", RelocationWritesTargetFileBeforeSource);
-            Run("sync rules round trip through the store", SyncRulesRoundTripThroughStore);
-            Run("routing stops at the first matching route even when unresolvable", RouteStopsAtUnresolvableFirstMatch);
-            Run("read-only rules never relocate resident entries", ReadOnlyRulesNeverRelocateResidentEntries);
-            Run("channel conflict copies are merged into the channel file", ChannelConflictCopiesAreMergedIntoTheChannelFile);
-            Run("a channel file is never consumed as another channel's conflict copy", ChannelFilesAreNeverConsumedAsConflictCopies);
-            Run("removing a channel relocates its entries first", RemovingAChannelRelocatesItsEntries);
-            Run("removing a channel this device cannot see is refused", RemovingAChannelThisDeviceCannotSeeIsRefused);
-            Run("a folded-storage-name collision loads but cannot be saved", FoldedStorageNameCollisionLoadsButCannotBeSaved);
-            Run("sync rule summary text is stable", SyncRuleSummaryTextIsStable);
+            Run("local network policy enforces private boundary", LocalNetworkPolicyEnforcesPrivateBoundary);
+            Run("legacy server settings fall back to local and migrate cache", LegacyServerSettingsFallBackToLocalAndMigrateCache);
+            Run("legacy paired-devices json ignores relay fields", LegacyPairedDevicesJsonIgnoresRelayFields);
+            Run("updater defaults to manual and targets Paxclip repo", UpdaterDefaultsToManualAndTargetsPaxclipRepo);
             FileTransferTests.RunAll(delegate(string name, Action test) { Run(name, test); });
             FileTransferCacheTests.RunAll(delegate(string name, Action test) { Run(name, test); });
             FileTransferTransportTests.RunAll(delegate(string name, Action test) { Run(name, test); });
@@ -151,23 +120,23 @@ namespace Clipman.Tests
                     seed.Entries.Add(new ClipEntry { Text = "Synthetic selection " + index, LastUsedUnixMs = 1 });
                 var path = Path.Combine(directory, "history.clipdb");
                 ClipDatabaseFile.SaveAtomic(path, seed, password);
-                using (var server = new RecoveringStorageServer(File.ReadAllBytes(path)))
+                var beforeUpdated = ClipDatabaseFile.Load(path, password).UpdatedUnixMs;
+                Thread.Sleep(25);
                 using (var store = new ClipStore(path, password, "Synthetic device"))
                 {
-                    store.ConfigureServerStorage(true, server.Url, "test-token", string.Empty, string.Empty);
-                    Assert(WaitUntil(() => store.GetServerSyncStatus().LastSuccessUnixMs > 0, 5000), "Initial fixture sync failed.");
-                    var before = server.SuccessfulUploads;
                     var timer = System.Diagnostics.Stopwatch.StartNew();
                     var ids = seed.Entries.Select(entry => entry.Id).ToArray();
                     store.MarkUsedMany(ids.Concat(new[] { ids[0], "missing", null }));
                     timer.Stop();
-                    Console.WriteLine("Multi-copy fixture: " + (server.SuccessfulUploads - before) + " uploads, " + timer.ElapsedMilliseconds + " ms.");
-                    Assert(server.SuccessfulUploads == before + 1, "One copy rewrote and uploaded the database once per selected entry.");
+                    Console.WriteLine("Multi-copy fixture: 1 save, " + timer.ElapsedMilliseconds + " ms.");
                     var saved = ClipDatabaseFile.Load(path, password);
+                    Assert(saved.UpdatedUnixMs > beforeUpdated, "MarkUsedMany did not persist the updated database.");
                     Assert(saved.Entries.All(entry => entry.LastUsedUnixMs > 1), "Some selected timestamps were not persisted.");
                     Assert(saved.Entries.Select(entry => entry.LastUsedUnixMs).Distinct().Count() == 1, "One selection received inconsistent timestamps.");
+                    Thread.Sleep(25);
                     store.MarkUsedMany(new[] { "missing", (string)null });
-                    Assert(server.SuccessfulUploads == before + 1, "Missing IDs caused an unnecessary save.");
+                    var afterMissing = ClipDatabaseFile.Load(path, password);
+                    Assert(afterMissing.UpdatedUnixMs == saved.UpdatedUnixMs, "Missing IDs caused an unnecessary save.");
                 }
             }
             finally { Directory.Delete(directory, true); }
@@ -284,18 +253,6 @@ namespace Clipman.Tests
             public void Dispose() { DestroyHandle(); FirstReceived.Dispose(); }
         }
 
-        private static void WebsiteTitleDiagnosticsStayBounded()
-        {
-            var type = typeof(ClipStore).Assembly.GetType("Clipman.WebsiteTitleDiagnostics");
-            Assert(type != null, "Routine website failures have no bounded in-memory diagnostics.");
-            var diagnostics = Activator.CreateInstance(type, true);
-            for (var index = 0; index < 1000; index++)
-                type.GetMethod("RecordFailure").Invoke(diagnostics, new object[] { "The website returned HTTP 403. https://private.example/token" });
-            var summary = (string)type.GetMethod("Summary").Invoke(diagnostics, null);
-            Assert(summary.Contains("1000") && summary.Contains("HTTP 403"), "Website failure counts or reason were lost.");
-            Assert(summary.Length < 256 && !summary.Contains("private.example") && !summary.Contains("token"), "Website diagnostics retained private URL details or grew without bounds.");
-        }
-
         private static void ClearHistorySurvivesStaleDevice()
         {
             WithCustomDataFolder((settings, folder) =>
@@ -347,7 +304,7 @@ namespace Clipman.Tests
             });
         }
 
-        private static void ServerCacheStartupRequestsPassword()
+        private static void LocalCacheStartupRequestsPassword()
         {
             using (var fixture = new StartupUnlockFixture())
             {
@@ -568,7 +525,7 @@ namespace Clipman.Tests
                 root = Path.Combine(Path.GetTempPath(), "PaxclipStartupUnlock-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(root);
                 Store = new SettingsStore(root);
-                Settings = new AppSettings { StorageMode = "Server", DatabasePath = Store.DefaultDatabasePath(), UseDefaultDatabasePath = true };
+                Settings = new AppSettings { DatabasePath = Store.DefaultDatabasePath(), UseDefaultDatabasePath = true };
                 Store.Save(Settings);
                 CachePath = Path.Combine(root, "cache.clipdb");
                 // Bypass application startup: never register real hotkeys or touch the real cache.
@@ -674,7 +631,7 @@ namespace Clipman.Tests
         private static void PreferencesHaveContextHelp()
         {
             var forms = new Form[] {
-                new PreferencesForm(new AppSettings(), _ => {}, _ => {}, () => false),
+                new PreferencesForm(new AppSettings(), _ => {}, _ => {}),
                 new EntryPropertiesForm(new ClipEntry { Text = "test" }, false, "", QuickPasteModes.CopyOnly, false),
                 new EntryPropertiesForm(new ClipEntry { Text = "test" }, false, "", QuickPasteModes.CopyOnly, false, true),
                 new SecretEditorForm(new SecretEntry(), true),
@@ -684,8 +641,6 @@ namespace Clipman.Tests
                 new PasswordPromptForm("Unlock", "Enter the history password."),
                 new TextViewerForm("test"),
                 new FileTransferClipCenterForm(null),
-                new SyncChannelEditorForm(null, new List<string>(), new List<string>(), new SyncRulesDocument(), -1),
-                new SyncDeviceSubscriptionForm("Test device", new List<SyncChannel>(), new List<string>()),
                 (Form)Activator.CreateInstance(typeof(ExportPasswordForm), BindingFlags.NonPublic | BindingFlags.Instance, null, new object[] { false, new Func<string, bool>(_ => false) }, null)
             };
             try
@@ -848,16 +803,12 @@ namespace Clipman.Tests
 
         private static void DatabaseContainerCapsAreAligned()
         {
-            Assert(ServerStorageClient.MaximumServerTransferBytes == 272L * 1024L * 1024L,
-                "The client server-transfer cap should be exactly 272 MiB.");
-            Assert(ClipDatabaseFile.MaximumLocalDatabaseFileBytes == ServerStorageClient.MaximumServerTransferBytes,
-                "Local and server-transfer container compatibility should remain aligned.");
+            Assert(ClipDatabaseFile.MaximumLocalDatabaseFileBytes == 272L * 1024L * 1024L,
+                "Local database container limit should be 272 MiB.");
             Assert(ClipDatabaseFile.MaximumLocalDatabaseFileBytes > ClipDatabaseFile.MaximumDecompressedDatabaseBytes,
                 "The local container limit must allow bounded encryption and compression overhead.");
-            ClipDatabaseFile.ValidateLocalDatabaseFileLength(ServerStorageClient.MaximumServerTransferBytes);
-            ServerStorageClient.ValidateServerTransferLength(ServerStorageClient.MaximumServerTransferBytes);
+            ClipDatabaseFile.ValidateLocalDatabaseFileLength(ClipDatabaseFile.MaximumLocalDatabaseFileBytes);
             Expect<InvalidDataException>(() => ClipDatabaseFile.ValidateLocalDatabaseFileLength(ClipDatabaseFile.MaximumLocalDatabaseFileBytes + 1));
-            Expect<InvalidDataException>(() => ServerStorageClient.ValidateServerTransferLength(ServerStorageClient.MaximumServerTransferBytes + 1));
         }
 
         private static void BoundedExactReadsHandlePartialStreams()
@@ -905,9 +856,6 @@ namespace Clipman.Tests
             Assert(!LinkPresentation.TryGetUri(overlong, out uri), "An overlong URL reached URI presentation parsing.");
 
             var parsedOverlong = new Uri(overlong, UriKind.Absolute);
-            string reason;
-            Assert(!LinkTitleFetcher.CanOffer(parsedOverlong, out reason), "An overlong URL was offered for website-title retrieval.");
-            Assert(reason.IndexOf("8192", StringComparison.Ordinal) >= 0, "The overlong URL rejection was not useful to the user.");
             Assert(LinkPresentation.Destination(parsedOverlong).Length == 0, "An overlong URL reached destination unescaping.");
             Assert(LinkPresentation.OfflineLabel(parsedOverlong).Length == 0, "An overlong URL reached offline-label parsing.");
         }
@@ -1055,45 +1003,13 @@ namespace Clipman.Tests
             var unsafeText = "Alpha\u200BBeta\uD800\uFFFD\u0000Gamma\u2028Delta\u2029Epsilon \uD83D\uDE00";
             const string expected = "AlphaBeta Gamma Delta Epsilon \uD83D\uDE00";
             var offline = LinkPresentation.SanitizeLabel(unsafeText, 200);
-            var title = LinkTitleFetcher.SanitizeTitle(unsafeText);
             Assert(offline == expected, "Offline label sanitization produced an unexpected value: " + offline);
-            Assert(title == expected, "Website title sanitization was not consistent with offline labels: " + title);
             Assert(!ContainsForbiddenLabelCharacter(offline), "Offline label retained a prohibited Unicode category.");
-            Assert(!ContainsForbiddenLabelCharacter(title), "Website title retained a prohibited Unicode category.");
-        }
-
-        private static void WebsiteTitleSafetyDistinguishesReadableSlugs()
-        {
-            var readable = new Uri("https://example.org/a-long-human-readable-article-title-with-2026-and-many-words?utm_source=share");
-            var readableWithArticleID = new Uri("https://nautil.us/a-new-toad-species-emerges-from-the-la-brea-tar-pits-1283396?utm_source=firefox-newtab-en-gb");
-            var readableWithPrefixedArticleID = new Uri("https://www.independent.co.uk/news/science/monkeys-primates-friendships-animals-b3028129.html?utm_source=firefox-newtab-en-gb");
-            var opaque = new Uri("https://example.org/download/Az19Qw82Er73Ty64Ui50Op21Lm98Qr76");
-            var uuid = new Uri("https://example.org/download/550e8400-e29b-41d4-a716-446655440000");
-            var reset = new Uri("https://example.org/page?reset_token=value");
-            Assert(!LinkTitleFetcher.IsCapabilityUrl(readable), "A readable article slug was mistaken for a private capability URL.");
-            Assert(!LinkTitleFetcher.IsCapabilityUrl(readableWithArticleID), "A readable article slug with a numeric article ID was mistaken for a private capability URL.");
-            Assert(!LinkTitleFetcher.IsCapabilityUrl(readableWithPrefixedArticleID), "A readable article filename with a prefixed numeric ID was mistaken for a private capability URL.");
-            Assert(LinkTitleFetcher.IsCapabilityUrl(opaque), "An uninterrupted opaque path token was accepted.");
-            Assert(LinkTitleFetcher.IsCapabilityUrl(uuid), "A UUID-like path token was accepted.");
-            Assert(LinkTitleFetcher.IsCapabilityUrl(reset), "A reset-token query was accepted.");
-        }
-
-        private static void ExplicitWebsiteTitleRequestsAllowSensitiveLookingPublicLinks()
-        {
-            string reason;
-            Assert(LinkTitleFetcher.CanOfferExplicit(new Uri("https://example.org/download/file.7z?utm_source=newsletter&session_token=opaque"), out reason),
-                "A deliberate request rejected an ordinary public link with tracking or sensitive-looking query data: " + reason);
-            Assert(!LinkTitleFetcher.CanOfferExplicit(new Uri("https://user:password@example.org/file.7z"), out reason),
-                "A deliberate request accepted embedded credentials.");
-            Assert(!LinkTitleFetcher.CanOfferExplicit(new Uri("https://example.org:8443/file.7z"), out reason),
-                "A deliberate request accepted a non-standard port.");
-            Assert(!LinkTitleFetcher.CanOfferExplicit(new Uri("https://127.0.0.1/file.7z"), out reason),
-                "A deliberate request accepted a loopback destination.");
         }
 
         private static void DownloadLinksProvidePersistentFallbackName()
         {
-            var uri = new Uri("https://3.onj.me/bbcip/Inside%20No.%209.7z");
+            var uri = new Uri("https://example.org/files/Inside%20No.%209.7z");
             Assert(LinkPresentation.OfflineLabel(uri) == "Inside No. 9.7z",
                 "The filename-derived fallback name was not preserved exactly.");
         }
@@ -1266,10 +1182,10 @@ namespace Clipman.Tests
                         transitions.Add(args);
                     };
 
-                    store.RecordServerRetryFailure(new WebException("Temporary gateway failure", WebExceptionStatus.ProtocolError));
+                    store.RecordStorageRetryFailure(new IOException("Temporary storage failure"));
                     Assert(transitions.Count == 1 && transitions[0].Unavailable,
                         "Entering unavailable storage did not publish a state transition.");
-                    Assert(transitions[0].Error.IndexOf("Temporary gateway failure", StringComparison.OrdinalIgnoreCase) >= 0,
+                    Assert(transitions[0].Error.IndexOf("Temporary storage failure", StringComparison.OrdinalIgnoreCase) >= 0,
                         "The unavailable transition did not retain its diagnostic reason.");
 
                     store.Reload();
@@ -1283,73 +1199,6 @@ namespace Clipman.Tests
             {
                 Directory.Delete(directory, true);
             }
-        }
-
-        private static void FailedServerUploadsRecoverAndRefreshStorageState()
-        {
-            const string password = "server recovery test password";
-            var directory = Path.Combine(Path.GetTempPath(), "PaxclipServerRecovery-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(directory);
-            try
-            {
-                var seedPath = Path.Combine(directory, "server-seed.clipdb");
-                var seed = new ClipDatabase();
-                seed.Entries.Add(new ClipEntry
-                {
-                    Id = Guid.NewGuid().ToString("N"),
-                    Text = "Existing server entry",
-                    CreatedUnixMs = TimeUtil.NowUnixMs(),
-                    LastUsedUnixMs = TimeUtil.NowUnixMs()
-                });
-                ClipDatabaseFile.SaveAtomic(seedPath, seed, password);
-
-                using (var server = new RecoveringStorageServer(File.ReadAllBytes(seedPath)))
-                using (var store = new ClipStore(Path.Combine(directory, "local-history.clipdb"), password, "Test device"))
-                {
-                    var unavailableSeen = false;
-                    var recoveredSeen = false;
-                    store.StorageStateChanged += delegate(object sender, StorageStateChangedEventArgs args)
-                    {
-                        if (args.Unavailable) unavailableSeen = true;
-                        if (!args.Unavailable && unavailableSeen) recoveredSeen = true;
-                    };
-
-                    store.ConfigureServerStorage(true, server.Url, "test-token", string.Empty, string.Empty);
-                    Assert(WaitUntil(() => store.GetServerSyncStatus().LastSuccessUnixMs > 0, 5000),
-                        "The disposable server did not complete the initial synchronization.");
-
-                    server.FailNextUpload();
-                    store.AddText("Queued during outage", "KeepBoth", 100, 0);
-                    Assert(unavailableSeen && !string.IsNullOrWhiteSpace(store.LastStorageError),
-                        "The failed upload did not enter unavailable storage state.");
-
-                    Assert(WaitUntil(() => server.SuccessfulUploads > 0 && string.IsNullOrWhiteSpace(store.LastStorageError), 12000),
-                        "The failed upload was not retried after the server recovered.");
-                    Assert(recoveredSeen,
-                        "The successful retry did not publish a recovered storage transition.");
-
-                    var recoveredPath = Path.Combine(directory, "server-recovered.clipdb");
-                    File.WriteAllBytes(recoveredPath, server.Data);
-                    var recovered = ClipDatabaseFile.Load(recoveredPath, password);
-                    Assert(recovered.Entries.Any(entry => entry.Text == "Queued during outage"),
-                        "The history entry from the failed upload never reached the recovered server.");
-                }
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
-        private static bool WaitUntil(Func<bool> condition, int timeoutMilliseconds)
-        {
-            var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMilliseconds);
-            while (DateTime.UtcNow < deadline)
-            {
-                if (condition()) return true;
-                Thread.Sleep(25);
-            }
-            return condition();
         }
 
         private static void ExistingInstancesHaveRecoverySignal()
@@ -1385,16 +1234,9 @@ namespace Clipman.Tests
             {
                 var settingsStore = new SettingsStore(directory);
                 var configuredPath = Path.Combine(directory, "configured-history.clipdb");
-                var settings = new AppSettings { DatabasePath = configuredPath, StorageMode = "File" };
+                var settings = new AppSettings { DatabasePath = configuredPath };
                 Assert(settingsStore.EffectiveTextHistoryDatabasePath(settings) == configuredPath,
                     "File storage did not retain the configured history database path.");
-
-                settings.StorageMode = "Server";
-                var serverPath = settingsStore.EffectiveTextHistoryDatabasePath(settings);
-                Assert(!string.Equals(serverPath, configuredPath, StringComparison.OrdinalIgnoreCase),
-                    "Server storage incorrectly selected the configured file-storage database.");
-                Assert(serverPath.EndsWith(Path.Combine("ServerCache", Environment.MachineName, "clipvault-history.clipdb"), StringComparison.OrdinalIgnoreCase),
-                    "Server storage selected an unexpected cache database path: " + serverPath);
             }
             finally
             {
@@ -1461,7 +1303,7 @@ namespace Clipman.Tests
                         commandStore.AddText("Explicit external import", "MoveToTop", 100, 0);
                     }
 
-                    runningStore.ReloadExternalChangeAndSync();
+                    runningStore.ReloadExternalChange();
                     Assert(runningStore.GetEntries().Any(entry => entry.Text == "Explicit external import"),
                         "The running store did not ingest a command-line history change.");
                     Assert(!runningStore.LastChangeWasExternal,
@@ -1527,766 +1369,6 @@ namespace Clipman.Tests
             }
         }
 
-        private static void ChannelIdentityMatchesCrossClientFixture()
-        {
-            Assert(ServerDatabaseIdentity.FromTokenAndPassword("example-token", "example-password") == "l4GLcFU7RrlmkGXoRyQ7-zVG5D5S0VmfwO6-dGNmebU",
-                "The existing database identity derivation regressed.");
-            Assert(ServerDatabaseIdentity.SyncRulesFromTokenAndPassword("example-token", "example-password") == "j5Z6kOIWgsJMqS0IRzNJEq38aqJ-iA8e6yzyX0W71WQ",
-                "The sync rules identity derivation did not match the cross-client fixture.");
-            Assert(ServerDatabaseIdentity.ChannelFromTokenAndPassword("example-token", "example-password", "work") == "F0MZBlui50Vd37JVf-JcvOWvoHV71IDlQE5OnfVBKeA",
-                "The \"work\" channel identity derivation did not match the cross-client fixture.");
-            Assert(ServerDatabaseIdentity.ChannelFromTokenAndPassword("example-token", "example-password", "desktop only") == "02tgOt5QC_sWY2RmoI2pqII9MocLQ7-XIMHaSRVBE1o",
-                "The \"desktop only\" channel identity derivation did not match the cross-client fixture.");
-            Assert(ServerDatabaseIdentity.ChannelFromTokenAndPassword("", "example-password", "work") == string.Empty,
-                "A blank server token should yield an empty channel identity.");
-            Assert(ServerDatabaseIdentity.ChannelFromTokenAndPassword("example-token", "", "work") == string.Empty,
-                "A blank history password should yield an empty channel identity.");
-            Assert(ServerDatabaseIdentity.SyncRulesFromTokenAndPassword("", "example-password") == string.Empty,
-                "A blank server token should yield an empty sync rules identity.");
-            Assert(ServerDatabaseIdentity.SyncRulesFromTokenAndPassword("example-token", "") == string.Empty,
-                "A blank history password should yield an empty sync rules identity.");
-        }
-
-        // The reduced expectation shape recorded in the fixture corpus
-        // (ClipmanCli/testdata/fixtures/README.md). Property names match the
-        // JSON keys exactly because JavaScriptSerializer maps them literally.
-        private sealed class FixtureViewEntry
-        {
-            public string id { get; set; }
-            public string text { get; set; }
-            public string name { get; set; }
-            public string group { get; set; }
-            public string sourceMachine { get; set; }
-            public long createdUnixMs { get; set; }
-            public long lastUsedUnixMs { get; set; }
-            public bool pinned { get; set; }
-            public bool isTemplate { get; set; }
-            public long manualOrder { get; set; }
-            public bool hasRichText { get; set; }
-        }
-
-        private sealed class FixtureExpectedView
-        {
-            public int version { get; set; }
-            public long updatedUnixMs { get; set; }
-            public List<FixtureViewEntry> entries { get; set; }
-            public List<object> deleted { get; set; }
-        }
-
-        private static string FindGoSyncRulesFixtureDirectory()
-        {
-            var root = Environment.GetEnvironmentVariable("CLIPMAN_REPO_ROOT");
-            if (!string.IsNullOrEmpty(root))
-            {
-                var fromRoot = Path.Combine(Path.Combine(Path.Combine(root, "ClipmanCli"), "testdata"), Path.Combine("fixtures", "go"));
-                if (Directory.Exists(fromRoot)) return fromRoot;
-            }
-            var probe = Environment.CurrentDirectory;
-            while (!string.IsNullOrEmpty(probe))
-            {
-                var candidate = Path.Combine(Path.Combine(Path.Combine(probe, "ClipmanCli"), "testdata"), Path.Combine("fixtures", "go"));
-                if (Directory.Exists(candidate)) return candidate;
-                probe = Path.GetDirectoryName(probe);
-            }
-            return null;
-        }
-
-        // Task 6.1 of the sync rules plan: decode the blobs the Go reference
-        // implementation generated, apply this client's own subscription and
-        // merge logic for device Jeff-iPhone (subscribed to the work channel
-        // only), and compare the assembled view against expected-view.json.
-        // A failure here is a real cross-device sync break, not a style
-        // disagreement.
-        private static void GoSyncRulesFixtureCorpusDecodesIntoExpectedView()
-        {
-            var directory = FindGoSyncRulesFixtureDirectory();
-            Assert(directory != null,
-                "The go-reference sync rules fixture corpus was not found; set CLIPMAN_REPO_ROOT or run from the repository.");
-
-            var password = "example-password";
-            var rules = ClipDatabaseFile.Load<SyncRulesDocument>(Path.Combine(directory, "sync-rules.clipdb"), password);
-            Assert(rules != null && rules.Clipman == "sync-rules" && rules.Enabled,
-                "The rules blob did not decode into an enabled sync-rules document.");
-            Assert(SyncRuleEngine.Validate(rules) == null, "The fixture rules document failed validation.");
-
-            var subscribed = SyncRuleEngine.SubscribedChannels(rules, "Jeff-iPhone");
-            Assert(subscribed != null && subscribed.Count == 1 && subscribed.Contains("work"),
-                "Jeff-iPhone must subscribe to the work channel and nothing else.");
-
-            var core = ClipDatabaseFile.Load(Path.Combine(directory, "core.clipdb"), password);
-            var work = ClipDatabaseFile.Load(Path.Combine(directory, "channel-work.clipdb"), password);
-            var images = ClipDatabaseFile.Load(Path.Combine(directory, "channel-images.clipdb"), password);
-            Assert(core.Entries.Count > 0 && work.Entries.Count > 0 && images.Entries.Count > 0,
-                "Every fixture channel blob must decode to at least one entry.");
-
-            // Assemble the subscribed view and retain each entry's channel so
-            // the same channel-local ordering pass used by ClipStore can form
-            // the combined manual sequence.
-            var view = new ClipDatabase();
-            SyncConflictResolver.MergeInto(view, core);
-            SyncConflictResolver.MergeInto(view, work);
-            var owners = view.Entries
-                .Select(e => e.Group == "Work" || e.Group == "Standup" ? "work" : string.Empty)
-                .ToList();
-            var applyOrder = typeof(ClipStore).GetMethod(
-                "ApplyCombinedManualOrder",
-                BindingFlags.Static | BindingFlags.NonPublic);
-            Assert(applyOrder != null, "The channel-local manual-order assembler was not found.");
-            view.Entries = (List<ClipEntry>)applyOrder.Invoke(null, new object[] { view.Entries, owners });
-
-            var serializer = new System.Web.Script.Serialization.JavaScriptSerializer();
-            var expected = serializer.Deserialize<FixtureExpectedView>(
-                File.ReadAllText(Path.Combine(directory, "expected-view.json")));
-            Assert(expected != null && expected.entries != null, "expected-view.json did not parse.");
-
-            var actual = view.Entries.OrderBy(e => e.Id, StringComparer.Ordinal).ToList();
-            Assert(actual.Count == expected.entries.Count,
-                "The assembled view holds " + actual.Count.ToString(CultureInfo.InvariantCulture) +
-                " entries, but the fixture expects " + expected.entries.Count.ToString(CultureInfo.InvariantCulture) + ".");
-            for (var index = 0; index < actual.Count; index++)
-            {
-                var got = actual[index];
-                var want = expected.entries[index];
-                Assert(got.Id == want.id, "View entry " + want.id + " is missing or out of order.");
-                Assert(got.Text == want.text, "View entry " + want.id + " text mismatch.");
-                Assert((got.Name ?? string.Empty) == want.name, "View entry " + want.id + " name mismatch.");
-                Assert((got.Group ?? string.Empty) == want.group, "View entry " + want.id + " group mismatch.");
-                Assert((got.SourceMachine ?? string.Empty) == want.sourceMachine, "View entry " + want.id + " source device mismatch.");
-                Assert(got.CreatedUnixMs == want.createdUnixMs, "View entry " + want.id + " created timestamp mismatch.");
-                Assert(got.LastUsedUnixMs == want.lastUsedUnixMs, "View entry " + want.id + " last-used timestamp mismatch.");
-                Assert(got.Pinned == want.pinned, "View entry " + want.id + " pinned mismatch.");
-                Assert(got.IsTemplate == want.isTemplate, "View entry " + want.id + " template mismatch.");
-                Assert(got.ManualOrder == want.manualOrder, "View entry " + want.id + " manual order mismatch.");
-                Assert((got.RichText != null) == want.hasRichText, "View entry " + want.id + " rich text presence mismatch.");
-            }
-            Assert((view.DeletedEntries == null ? 0 : view.DeletedEntries.Count) == (expected.deleted == null ? 0 : expected.deleted.Count),
-                "The assembled view's tombstone count does not match the fixture.");
-
-            // The images channel is unsubscribed: none of its entries may
-            // appear in the view.
-            foreach (var entry in images.Entries)
-            {
-                var identifier = entry.Id;
-                Assert(!view.Entries.Any(e => string.Equals(e.Id, identifier, StringComparison.OrdinalIgnoreCase)),
-                    "An unsubscribed channel's entry leaked into the view.");
-            }
-        }
-
-        private static void SyncRuleChannelKeyGrammar()
-        {
-            Assert(SyncRuleEngine.ChannelKey("Work ") == "work", "Trailing whitespace and casing should normalize to the channel key.");
-            Assert(SyncRuleEngine.ChannelKey("Desktop Only") == "desktop only", "Internal spaces should be preserved and lowercased.");
-            Assert(SyncRuleEngine.ChannelKey("-bad") == string.Empty, "A leading dash should not produce a valid channel key.");
-            Assert(SyncRuleEngine.ChannelKey("core") == "core", "A reserved name should still produce a syntactically valid key.");
-
-            var doc = new SyncRulesDocument();
-            doc.Channels.Add(new SyncChannel { Name = "core", Route = new SyncRoute { Groups = new List<string> { "Anything" } } });
-            var error = SyncRuleEngine.Validate(doc);
-            Assert(error != null, "A reserved channel name should be rejected by Validate.");
-
-            var longName = new string('a', 33);
-            Assert(SyncRuleEngine.ChannelKey(longName) == string.Empty, "A 33-character channel name should exceed the grammar's length limit.");
-            Assert(SyncRuleEngine.ChannelKey("café") == string.Empty, "A non-ASCII channel name should be rejected.");
-
-            // Spaces become dashes in file names, so two keys that differ only there would share
-            // one channel file.
-            Assert(SyncRuleEngine.ChannelStorageName("my work") == "my-work",
-                "The storage name should fold spaces to dashes.");
-            var folded = new SyncRulesDocument { Enabled = true };
-            folded.Channels.Add(new SyncChannel { Name = "My Work", Route = new SyncRoute { Groups = new List<string> { "A" } } });
-            folded.Channels.Add(new SyncChannel { Name = "My-Work", Route = new SyncRoute { Groups = new List<string> { "B" } } });
-            Assert(SyncRuleEngine.Validate(folded) != null,
-                "Two channel names that fold to the same storage name should be rejected.");
-            Assert(SyncRuleEngine.ChannelKey("My Work") != SyncRuleEngine.ChannelKey("My-Work"),
-                "The two folded names should still be distinct channel keys.");
-        }
-
-        private static void SyncRuleRoutingFirstMatchAndAndSemantics()
-        {
-            var doc = new SyncRulesDocument { Enabled = true };
-            doc.Channels.Add(new SyncChannel { Name = "Images", Route = new SyncRoute { Kind = "RichTextImages" } });
-            doc.Channels.Add(new SyncChannel { Name = "Work", Route = new SyncRoute { Groups = new List<string> { "Work" } } });
-            doc.Channels.Add(new SyncChannel { Name = "DesktopOnly", Route = new SyncRoute { SourceDevices = new List<string> { "Desktop" } } });
-
-            var imageAndWork = new ClipEntry
-            {
-                Group = "Work",
-                RichText = new RichTextPayload { HtmlFragment = "<img src=\"data:image/png;base64,x\">" }
-            };
-            Assert(SyncRuleEngine.RouteEntry(doc, imageAndWork) == "images", "The first matching channel in list order should win.");
-
-            var workOnly = new ClipEntry { Group = "work" };
-            Assert(SyncRuleEngine.RouteEntry(doc, workOnly) == "work", "Group matching should be case-insensitive.");
-
-            var noMatch = new ClipEntry { Group = "Other", SourceMachine = "Other" };
-            Assert(SyncRuleEngine.RouteEntry(doc, noMatch) == string.Empty, "An entry matching no route should route to core.");
-
-            var disabledDoc = new SyncRulesDocument { Enabled = false };
-            disabledDoc.Channels.Add(new SyncChannel { Name = "Images", Route = new SyncRoute { Kind = "RichTextImages" } });
-            Assert(SyncRuleEngine.RouteEntry(disabledDoc, imageAndWork) == string.Empty, "A disabled rules document should route everything to core.");
-
-            var andDoc = new SyncRulesDocument { Enabled = true };
-            andDoc.Channels.Add(new SyncChannel
-            {
-                Name = "WorkDesktop",
-                Route = new SyncRoute { Groups = new List<string> { "Work" }, SourceDevices = new List<string> { "Desktop" } }
-            });
-            var workFromPhone = new ClipEntry { Group = "Work", SourceMachine = "Phone" };
-            Assert(SyncRuleEngine.RouteEntry(andDoc, workFromPhone) == string.Empty,
-                "A route with multiple conditions should require every condition to match (AND semantics).");
-        }
-
-        private static void SyncRuleSubscriptions()
-        {
-            var doc = new SyncRulesDocument { Enabled = true };
-            doc.Channels.Add(new SyncChannel { Name = "Work", Route = new SyncRoute { Groups = new List<string> { "Work" } } });
-            doc.Channels.Add(new SyncChannel { Name = "Images", Route = new SyncRoute { Kind = "RichTextImages" } });
-            doc.Devices.Add(new SyncDevice { Name = "Desktop", Channels = new List<string> { "*" } });
-            doc.Devices.Add(new SyncDevice { Name = "Jeff-iPhone", Channels = new List<string> { "Work" } });
-
-            Assert(SyncRuleEngine.SubscribedChannels(doc, "Unknown-Device") == null,
-                "A device not listed in the rules document should subscribe to everything (null).");
-
-            var everything = SyncRuleEngine.SubscribedChannels(doc, "Desktop");
-            Assert(everything != null && everything.Count == 2 && everything.Contains("work") && everything.Contains("images"),
-                "A device with \"*\" should subscribe to every channel.");
-
-            var explicitChannels = SyncRuleEngine.SubscribedChannels(doc, " jeff-iphone ");
-            Assert(explicitChannels != null && explicitChannels.Count == 1 && explicitChannels.Contains("work"),
-                "Device matching should be trimmed and case-insensitive.");
-        }
-
-        private static void SyncRulesDocumentJsonRoundTrip()
-        {
-            var doc = new SyncRulesDocument
-            {
-                Enabled = true,
-                UpdatedUnixMs = 1757200000000,
-                UpdatedBy = "Desktop"
-            };
-            doc.Channels.Add(new SyncChannel { Name = "Images", Route = new SyncRoute { Kind = "RichTextImages" } });
-            doc.Channels.Add(new SyncChannel { Name = "Work", Route = new SyncRoute { Groups = new List<string> { "Work", "Standup" } } });
-            doc.Channels.Add(new SyncChannel { Name = "Desktop only", Route = new SyncRoute { SourceDevices = new List<string> { "Desktop", "Work-PC" } } });
-            doc.Devices.Add(new SyncDevice { Name = "Desktop", Channels = new List<string> { "*" } });
-            doc.Devices.Add(new SyncDevice { Name = "Jeff-iPhone", Channels = new List<string> { "work" } });
-            doc.Devices.Add(new SyncDevice { Name = "Work-PC", Channels = new List<string> { "work", "desktop only" } });
-
-            var json = JsonUtil.SerializePretty(doc);
-            var restored = JsonUtil.Deserialize<SyncRulesDocument>(json);
-
-            Assert(restored.Clipman == "sync-rules", "The Clipman sync-rules marker did not survive a JSON round trip.");
-            Assert(restored.Version == 1, "The Version field did not survive a JSON round trip.");
-            Assert(restored.Enabled, "The Enabled field did not survive a JSON round trip.");
-            Assert(restored.UpdatedUnixMs == 1757200000000, "The UpdatedUnixMs field did not survive a JSON round trip.");
-            Assert(restored.UpdatedBy == "Desktop", "The UpdatedBy field did not survive a JSON round trip.");
-            Assert(restored.Channels.Count == 3, "Channels did not survive a JSON round trip.");
-            Assert(restored.Channels[1].Name == "Work" && restored.Channels[1].Route.Groups.Count == 2,
-                "A channel route's Groups did not survive a JSON round trip.");
-            Assert(restored.Channels[2].Route.SourceDevices.Count == 2, "A channel route's SourceDevices did not survive a JSON round trip.");
-            Assert(restored.Channels[0].Route.Kind == "RichTextImages", "A channel route's Kind did not survive a JSON round trip.");
-            Assert(restored.Devices.Count == 3, "Devices did not survive a JSON round trip.");
-            Assert(restored.Devices[2].Channels.Count == 2, "A device's Channels list did not survive a JSON round trip.");
-        }
-
-        private static void SyncRulesMergeDocumentsLastWriterWins()
-        {
-            var older = new SyncRulesDocument { UpdatedUnixMs = 1000, UpdatedBy = "Zeta" };
-            var newer = new SyncRulesDocument { UpdatedUnixMs = 2000, UpdatedBy = "Alpha" };
-            Assert(ReferenceEquals(SyncRuleEngine.MergeDocuments(older, newer), newer),
-                "The document with the greater UpdatedUnixMs should win.");
-            Assert(ReferenceEquals(SyncRuleEngine.MergeDocuments(newer, older), newer),
-                "MergeDocuments should be symmetric on UpdatedUnixMs.");
-
-            var tieLow = new SyncRulesDocument { UpdatedUnixMs = 1000, UpdatedBy = "Alpha" };
-            var tieHigh = new SyncRulesDocument { UpdatedUnixMs = 1000, UpdatedBy = "Beta" };
-            Assert(ReferenceEquals(SyncRuleEngine.MergeDocuments(tieLow, tieHigh), tieHigh),
-                "A tie on UpdatedUnixMs should be broken by the greater UpdatedBy (ordinal).");
-            Assert(ReferenceEquals(SyncRuleEngine.MergeDocuments(tieHigh, tieLow), tieHigh),
-                "MergeDocuments should be symmetric on the UpdatedBy tiebreak.");
-
-            Assert(ReferenceEquals(SyncRuleEngine.MergeDocuments(null, newer), newer), "A null local document should lose to a non-null remote document.");
-            Assert(ReferenceEquals(SyncRuleEngine.MergeDocuments(newer, null), newer), "A null remote document should lose to a non-null local document.");
-        }
-
-        private static void SyncRulesLenientParsingAndReadOnlyDocuments()
-        {
-            var future = new SyncRulesDocument { Version = 2, Enabled = true };
-            future.Channels.Add(new SyncChannel { Name = "core", Route = new SyncRoute { Kind = "FutureKind" } });
-            Assert(SyncRuleEngine.ReadOnly(future), "A document from a future version should be read-only.");
-            Assert(SyncRuleEngine.IsUsable(future), "A future-version document should be applied leniently rather than rejected.");
-            Assert(SyncRuleEngine.Validate(future) != null, "Strict validation should still reject a reserved channel name.");
-
-            var current = new SyncRulesDocument { Enabled = true };
-            current.Channels.Add(new SyncChannel { Name = "core", Route = new SyncRoute { Groups = new List<string> { "x" } } });
-            Assert(!SyncRuleEngine.ReadOnly(current), "A version-1 document should stay editable.");
-            Assert(!SyncRuleEngine.IsUsable(current), "A version-1 document must pass strict validation to be usable.");
-
-            var unknownKind = new SyncRulesDocument { Enabled = true };
-            unknownKind.Channels.Add(new SyncChannel { Name = "Future", Route = new SyncRoute { Kind = "FutureKind" } });
-            unknownKind.Channels.Add(new SyncChannel { Name = "Work", Route = new SyncRoute { Groups = new List<string> { "Work" } } });
-            Assert(SyncRuleEngine.RouteEntry(unknownKind, new ClipEntry { Group = "Work" }) == "work",
-                "An unrecognized route kind must never match, so a later rule still applies.");
-            Assert(SyncRuleEngine.RouteEntry(unknownKind, new ClipEntry { Group = "Other" }) == string.Empty,
-                "An unrecognized route kind must never match.");
-
-            var alien = new SyncRulesDocument { Clipman = "something-else" };
-            Assert(!SyncRuleEngine.IsUsable(alien), "A document with an unrecognized marker must be rejected.");
-            Assert(!SyncRuleEngine.IsUsable(null), "A missing document must be rejected.");
-        }
-
-        private static string NewRegressionDirectory()
-        {
-            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(directory);
-            return directory;
-        }
-
-        private static SyncRulesDocument WorkChannelRules(string deviceName)
-        {
-            var doc = new SyncRulesDocument { Enabled = true };
-            doc.Channels.Add(new SyncChannel { Name = "Work", Route = new SyncRoute { Groups = new List<string> { "Work" } } });
-            doc.Devices.Add(new SyncDevice { Name = deviceName, Channels = new List<string> { "*" } });
-            return doc;
-        }
-
-        private static void RulesRouteEntriesIntoChannelFilesOnSave()
-        {
-            var directory = NewRegressionDirectory();
-            try
-            {
-                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
-                var channelPath = Path.Combine(directory, "clipman-channel-work.clipdb");
-                using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
-                {
-                    Assert(store.SetSyncRules(WorkChannelRules("Desktop")) == null, "Enabling sync rules should succeed.");
-                    store.AddText("Work note", "MoveToTop", 100, 0, "Work");
-                    store.AddText("Plain note", "MoveToTop", 100, 0, string.Empty);
-
-                    Assert(File.Exists(channelPath), "A routed entry did not create its channel file.");
-                    var channel = ClipDatabaseFile.Load(channelPath, string.Empty);
-                    Assert(channel.Entries.Count == 1 && channel.Entries[0].Text == "Work note",
-                        "The work channel file did not receive exactly the routed entry.");
-
-                    var core = ClipDatabaseFile.Load(databasePath, string.Empty);
-                    Assert(core.Entries.Any(entry => entry.Text == "Plain note"), "The core file lost its unrouted entry.");
-                    Assert(!core.Entries.Any(entry => entry.Text == "Work note"), "The core file kept a routed entry.");
-
-                    var view = store.GetEntries();
-                    Assert(view.Count(entry => entry.Text == "Work note") == 1,
-                        "The merged view did not show the routed entry exactly once.");
-                    Assert(view.Count(entry => entry.Text == "Plain note") == 1, "The merged view lost the core entry.");
-                }
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
-        private static void RulesDisabledKeepsSingleDatabaseFile()
-        {
-            var directory = NewRegressionDirectory();
-            try
-            {
-                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
-                using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
-                {
-                    store.AddText("Plain note", "MoveToTop", 100, 0);
-                    store.AddText("Work note", "MoveToTop", 100, 0, "Work");
-                    Assert(store.GetSyncRules() == null, "No sync rules document should exist by default.");
-                    Assert(store.GetSyncChannelKeys().Count == 0, "No channels should exist without sync rules.");
-                    Assert(!store.SyncRulesReadOnly(), "Absent sync rules should not be reported as read-only.");
-                    Assert(store.GetEntries().Count == 2, "Disabled sync rules should keep every entry in the single view.");
-                }
-
-                var files = Directory.GetFiles(directory).Select(Path.GetFileName).OrderBy(name => name, StringComparer.Ordinal).ToList();
-                Assert(files.Count == 1 && files[0] == "clipvault-history.clipdb",
-                    "Sync rules disabled must leave exactly the legacy history file, found: " + string.Join(", ", files.ToArray()));
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
-        private static void GroupChangeRelocatesEntryBetweenChannelFiles()
-        {
-            var directory = NewRegressionDirectory();
-            try
-            {
-                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
-                var channelPath = Path.Combine(directory, "clipman-channel-work.clipdb");
-                using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
-                {
-                    Assert(store.SetSyncRules(WorkChannelRules("Desktop")) == null, "Enabling sync rules should succeed.");
-                    var entry = store.AddText("Movable note", "MoveToTop", 100, 0);
-                    Assert(entry != null, "The relocation fixture entry was not created.");
-                    Assert(ClipDatabaseFile.Load(databasePath, string.Empty).Entries.Any(item => item.Id == entry.Id),
-                        "The fixture entry did not start in the core file.");
-
-                    store.SetGroup(new[] { entry.Id }, "Work");
-
-                    var channel = ClipDatabaseFile.Load(channelPath, string.Empty);
-                    Assert(channel.Entries.Any(item => item.Id == entry.Id), "The gaining channel file did not receive the entry.");
-
-                    var core = ClipDatabaseFile.Load(databasePath, string.Empty);
-                    Assert(!core.Entries.Any(item => item.Id == entry.Id), "The losing channel file kept the relocated entry.");
-                    Assert(core.DeletedEntries.Any(marker =>
-                            marker.Id == entry.Id && string.IsNullOrEmpty(marker.TextHash)),
-                        "The losing channel file did not receive an empty-TextHash relocation marker.");
-
-                    Assert(store.GetEntries().Count(item => item.Id == entry.Id) == 1,
-                        "The view did not show the relocated entry exactly once.");
-
-                    store.Reload();
-                    Assert(store.GetEntries().Count(item => item.Id == entry.Id) == 1,
-                        "Reloading after a relocation lost or duplicated the entry.");
-                    Assert(store.GetEntries().Any(item => item.Id == entry.Id && item.Group == "Work"),
-                        "The relocated entry lost the group change that moved it.");
-
-                    // A deletion is filed against the channel the entry actually lived in, or the
-                    // channel would resurrect it on the next assembly.
-                    store.Delete(entry.Id);
-                    var channelAfterDelete = ClipDatabaseFile.Load(channelPath, string.Empty);
-                    Assert(channelAfterDelete.DeletedEntries.Any(marker =>
-                            marker.Id == entry.Id && !string.IsNullOrEmpty(marker.TextHash)),
-                        "Deleting a channel-resident entry did not leave a tombstone in that channel.");
-                    Assert(!ClipDatabaseFile.Load(databasePath, string.Empty).DeletedEntries.Any(marker =>
-                            marker.Id == entry.Id && !string.IsNullOrEmpty(marker.TextHash)),
-                        "A channel entry's deletion tombstone was misfiled into the core channel.");
-
-                    store.Reload();
-                    Assert(!store.GetEntries().Any(item => item.Id == entry.Id),
-                        "A deleted channel entry came back after a reload.");
-                }
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
-        private static string TextHashOf(string text)
-        {
-            using (var sha = System.Security.Cryptography.SHA256.Create())
-            {
-                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(text)))
-                    .Replace("-", string.Empty)
-                    .ToLowerInvariant();
-            }
-        }
-
-        private static void CrossChannelTombstonesSuppressOnlyMatchingText()
-        {
-            var directory = NewRegressionDirectory();
-            try
-            {
-                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
-                var channelPath = Path.Combine(directory, "clipman-channel-work.clipdb");
-                var rulesPath = Path.Combine(directory, "clipman-sync-rules.clipdb");
-                ClipDatabaseFile.SaveAtomic(rulesPath, WorkChannelRules("Desktop"), string.Empty);
-
-                var deletedAt = TimeUtil.NowUnixMs();
-                var core = new ClipDatabase();
-                core.DeletedEntries.Add(new DeletedClipEntry
-                {
-                    Id = "deletedelsewhereid",
-                    TextHash = TextHashOf("Shared text"),
-                    DeletedUnixMs = deletedAt,
-                    SourceMachine = "Other"
-                });
-                core.DeletedEntries.Add(new DeletedClipEntry
-                {
-                    Id = "relocatedid",
-                    TextHash = string.Empty,
-                    DeletedUnixMs = deletedAt,
-                    SourceMachine = "Other"
-                });
-                ClipDatabaseFile.SaveAtomic(databasePath, core, string.Empty);
-
-                var work = new ClipDatabase();
-                work.Entries.Add(new ClipEntry
-                {
-                    Id = "suppressedid",
-                    Text = "Shared text",
-                    Group = "Work",
-                    CreatedUnixMs = deletedAt - 1000,
-                    LastUsedUnixMs = deletedAt - 1000,
-                    ModifiedUnixMs = deletedAt - 1000
-                });
-                work.Entries.Add(new ClipEntry
-                {
-                    Id = "relocatedid",
-                    Text = "Relocated text",
-                    Group = "Work",
-                    CreatedUnixMs = deletedAt - 1000,
-                    LastUsedUnixMs = deletedAt - 1000,
-                    ModifiedUnixMs = deletedAt - 1000
-                });
-                ClipDatabaseFile.SaveAtomic(channelPath, work, string.Empty);
-
-                using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
-                {
-                    var view = store.GetEntries();
-                    Assert(!view.Any(entry => entry.Id == "suppressedid"),
-                        "A non-empty TextHash tombstone did not suppress matching text in another channel.");
-                    Assert(view.Any(entry => entry.Id == "relocatedid"),
-                        "A relocation marker must never suppress a live entry with the same id in another channel.");
-                }
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
-        private static void UnsubscribedChannelFileIsNotLoadedIntoView()
-        {
-            var directory = NewRegressionDirectory();
-            try
-            {
-                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
-                var doc = new SyncRulesDocument { Enabled = true };
-                doc.Channels.Add(new SyncChannel { Name = "Work", Route = new SyncRoute { Groups = new List<string> { "Work" } } });
-                doc.Channels.Add(new SyncChannel { Name = "Images", Route = new SyncRoute { Kind = "RichTextImages" } });
-                doc.Devices.Add(new SyncDevice { Name = "Limited-PC", Channels = new List<string> { "work" } });
-
-                using (var store = new ClipStore(databasePath, string.Empty, "Limited-PC"))
-                {
-                    Assert(store.SetSyncRules(doc) == null, "Enabling a restricted subscription should succeed.");
-                    store.AddText("Work note", "MoveToTop", 100, 0, "Work");
-
-                    var images = new ClipDatabase();
-                    images.Entries.Add(new ClipEntry
-                    {
-                        Id = "unsubscribedentryid",
-                        Text = "Image entry",
-                        CreatedUnixMs = TimeUtil.NowUnixMs(),
-                        LastUsedUnixMs = TimeUtil.NowUnixMs(),
-                        ModifiedUnixMs = TimeUtil.NowUnixMs()
-                    });
-                    ClipDatabaseFile.SaveAtomic(Path.Combine(directory, "clipman-channel-images.clipdb"), images, string.Empty);
-
-                    store.Reload();
-                    Assert(!store.GetEntries().Any(entry => entry.Text == "Image entry"),
-                        "An unsubscribed channel file leaked into the merged view.");
-                    Assert(store.GetEntries().Any(entry => entry.Text == "Work note"),
-                        "A subscribed channel file was dropped from the merged view.");
-                    Assert(store.GetSyncChannelKeys().Count == 2,
-                        "Channel keys should list every channel in the rules document.");
-                    Assert(File.Exists(Path.Combine(directory, "clipman-channel-images.clipdb")),
-                        "An unsubscribed channel file must never be removed.");
-                    var untouched = ClipDatabaseFile.Load(Path.Combine(directory, "clipman-channel-images.clipdb"), string.Empty);
-                    Assert(untouched.Entries.Count == 1, "An unsubscribed channel file must never be rewritten from the view.");
-                }
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
-        private static void DirtyHashSkipsRewritingUntouchedChannelFiles()
-        {
-            var directory = NewRegressionDirectory();
-            try
-            {
-                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
-                var channelPath = Path.Combine(directory, "clipman-channel-work.clipdb");
-                using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
-                {
-                    Assert(store.SetSyncRules(WorkChannelRules("Desktop")) == null, "Enabling sync rules should succeed.");
-                    store.AddText("Work note", "MoveToTop", 100, 0, "Work");
-                    var plain = store.AddText("Plain note", "MoveToTop", 100, 0);
-                    Assert(plain != null, "The core fixture entry was not created.");
-                    Assert(File.Exists(channelPath), "The channel file was not created before the dirty-hash check.");
-
-                    var before = File.GetLastWriteTimeUtc(channelPath);
-                    System.Threading.Thread.Sleep(60);
-                    store.SetName(plain.Id, "Renamed");
-
-                    Assert(File.GetLastWriteTimeUtc(channelPath) == before,
-                        "A channel with unchanged content was rewritten by an unrelated save.");
-                    Assert(store.LastChannelWriteOrder().Contains(string.Empty),
-                        "The core channel should still have been written by the save that changed it.");
-                    Assert(!store.LastChannelWriteOrder().Contains("work"),
-                        "An unchanged channel must not be committed.");
-                }
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
-        private static void RelocationWritesTargetFileBeforeSource()
-        {
-            var directory = NewRegressionDirectory();
-            try
-            {
-                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
-                using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
-                {
-                    Assert(store.SetSyncRules(WorkChannelRules("Desktop")) == null, "Enabling sync rules should succeed.");
-                    var entry = store.AddText("Movable note", "MoveToTop", 100, 0);
-                    store.SetGroup(new[] { entry.Id }, "Work");
-
-                    var order = store.LastChannelWriteOrder();
-                    var target = order.IndexOf("work");
-                    var source = order.LastIndexOf(string.Empty);
-                    Assert(target >= 0, "The gaining channel was not committed during a relocation.");
-                    Assert(source >= 0, "The losing channel was not rewritten during a relocation.");
-                    Assert(target < source,
-                        "A relocation must commit the gaining channel before the losing channel drops the entry.");
-                }
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
-        private static void SyncRulesRoundTripThroughStore()
-        {
-            var directory = NewRegressionDirectory();
-            try
-            {
-                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
-                var rulesPath = Path.Combine(directory, "clipman-sync-rules.clipdb");
-                using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
-                {
-                    Assert(store.SetSyncRules(WorkChannelRules("Desktop")) == null, "Enabling sync rules should succeed.");
-                    Assert(File.Exists(rulesPath), "The rules document was not persisted beside the history file.");
-
-                    var restored = store.GetSyncRules();
-                    Assert(restored != null && restored.Enabled, "The stored rules document did not round trip.");
-                    Assert(restored.Channels.Count == 1 && restored.Channels[0].Name == "Work",
-                        "The stored rules document lost its channel.");
-                    Assert(restored.UpdatedBy == "Desktop", "SetSyncRules should stamp the editing device.");
-                    Assert(!ReferenceEquals(restored, store.GetSyncRules()), "GetSyncRules should return a deep copy.");
-                    restored.Channels.Clear();
-                    Assert(store.GetSyncChannelKeys().Count == 1, "Mutating the returned copy must not affect the store.");
-                    Assert(store.GetSyncChannelKeys()[0] == "work", "Channel keys should be normalized.");
-                    Assert(!store.SyncRulesReadOnly(), "A version-1 rules document should stay editable.");
-
-                    var reserved = new SyncRulesDocument { Enabled = true };
-                    reserved.Channels.Add(new SyncChannel { Name = "core", Route = new SyncRoute { Groups = new List<string> { "x" } } });
-                    Assert(store.SetSyncRules(reserved) != null, "A reserved channel name should be rejected by the store.");
-                    Assert(store.GetSyncChannelKeys().Count == 1, "A rejected edit must not replace the stored rules.");
-                }
-
-                var future = new SyncRulesDocument { Version = 2, Enabled = true };
-                future.Channels.Add(new SyncChannel { Name = "Work", Route = new SyncRoute { Groups = new List<string> { "Work" } } });
-                ClipDatabaseFile.SaveAtomic(rulesPath, future, string.Empty);
-                using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
-                {
-                    Assert(store.SyncRulesReadOnly(), "A future-version rules document must be treated as read-only.");
-                    Assert(store.SetSyncRules(WorkChannelRules("Desktop")) != null,
-                        "A read-only rules document must not be rewritten by this client.");
-                }
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
-        private static void RouteStopsAtUnresolvableFirstMatch()
-        {
-            // Only a future-version document can carry a channel whose name yields no key, so the
-            // case is built at Version 2.
-            const string unresolvableName = "Café";
-            Assert(SyncRuleEngine.ChannelKey(unresolvableName) == string.Empty,
-                "The fixture channel name must be unresolvable or this test proves nothing.");
-
-            var doc = new SyncRulesDocument { Version = 2, Enabled = true };
-            doc.Channels.Add(new SyncChannel
-            {
-                Name = unresolvableName,
-                Route = new SyncRoute { Groups = new List<string> { "Work" } }
-            });
-            doc.Channels.Add(new SyncChannel
-            {
-                Name = "Work",
-                Route = new SyncRoute { Groups = new List<string> { "Work" } }
-            });
-
-            Assert(SyncRuleEngine.RouteEntry(doc, new ClipEntry { Group = "Work" }) == string.Empty,
-                "Routing must stop at the first matching route and fall to core when its key is unresolvable.");
-            Assert(SyncRuleEngine.RouteEntry(doc, new ClipEntry { Group = "Other" }) == string.Empty,
-                "An entry matching no route should still live in core.");
-
-            var resolvableFirst = new SyncRulesDocument { Version = 2, Enabled = true };
-            resolvableFirst.Channels.Add(new SyncChannel
-            {
-                Name = "Work",
-                Route = new SyncRoute { Groups = new List<string> { "Work" } }
-            });
-            resolvableFirst.Channels.Add(new SyncChannel
-            {
-                Name = unresolvableName,
-                Route = new SyncRoute { Groups = new List<string> { "Work" } }
-            });
-            Assert(SyncRuleEngine.RouteEntry(resolvableFirst, new ClipEntry { Group = "Work" }) == "work",
-                "A resolvable first match should still win normally.");
-        }
-
-        private static void ReadOnlyRulesNeverRelocateResidentEntries()
-        {
-            var directory = NewRegressionDirectory();
-            try
-            {
-                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
-                var workPath = Path.Combine(directory, "clipman-channel-work.clipdb");
-                var archivePath = Path.Combine(directory, "clipman-channel-archive.clipdb");
-                var rulesPath = Path.Combine(directory, "clipman-sync-rules.clipdb");
-
-                var doc = new SyncRulesDocument { Version = 2, Enabled = true };
-                doc.Channels.Add(new SyncChannel { Name = "Work", Route = new SyncRoute { Groups = new List<string> { "Work" } } });
-                doc.Channels.Add(new SyncChannel { Name = "Archive", Route = new SyncRoute { Groups = new List<string> { "Archive" } } });
-                doc.Devices.Add(new SyncDevice { Name = "Desktop", Channels = new List<string> { "*" } });
-                ClipDatabaseFile.SaveAtomic(rulesPath, doc, string.Empty);
-
-                // Resident in the work channel but grouped so the rules would route it to archive.
-                ClipDatabaseFile.SaveAtomic(
-                    workPath,
-                    SingleEntryDatabase("residentmisroutedid", "Resident note", "Archive"),
-                    string.Empty);
-
-                using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
-                {
-                    Assert(store.SyncRulesReadOnly(), "A version-2 document should be read-only.");
-                    Assert(store.GetEntries().Any(entry => entry.Id == "residentmisroutedid"),
-                        "The resident fixture entry was not loaded into the view.");
-
-                    var captured = store.AddText("New archive note", "MoveToTop", 100, 0, "Archive");
-                    Assert(captured != null, "The new capture was not created.");
-
-                    var work = ClipDatabaseFile.Load(workPath, string.Empty);
-                    Assert(work.Entries.Any(entry => entry.Id == "residentmisroutedid"),
-                        "A read-only document must leave a resident entry in the channel it already lives in.");
-                    Assert(!work.DeletedEntries.Any(marker => marker.Id == "residentmisroutedid"),
-                        "A read-only document must not write a relocation marker.");
-
-                    var archive = ClipDatabaseFile.Load(archivePath, string.Empty);
-                    Assert(!archive.Entries.Any(entry => entry.Id == "residentmisroutedid"),
-                        "A read-only document must not migrate a resident entry to its would-be target.");
-                    Assert(archive.Entries.Any(entry => entry.Id == captured.Id),
-                        "A new capture must still be routed under a read-only document.");
-
-                    Assert(store.GetEntries().Count(entry => entry.Id == "residentmisroutedid") == 1,
-                        "The view lost or duplicated the resident entry.");
-
-                    store.Reload();
-                    Assert(store.GetEntries().Count(entry => entry.Id == "residentmisroutedid") == 1,
-                        "Reloading under a read-only document lost or duplicated the resident entry.");
-                }
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
 
         private static ClipDatabase SingleEntryDatabase(string id, string text, string group)
         {
@@ -2302,320 +1384,6 @@ namespace Clipman.Tests
                 ModifiedUnixMs = now
             });
             return database;
-        }
-
-        private static void ChannelConflictCopiesAreMergedIntoTheChannelFile()
-        {
-            var directory = NewRegressionDirectory();
-            try
-            {
-                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
-                var conflictPath = Path.Combine(directory, "clipman-channel-work-OTHER-PC.clipdb");
-                using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
-                {
-                    Assert(store.SetSyncRules(WorkChannelRules("Desktop")) == null, "Enabling sync rules should succeed.");
-                    store.AddText("Work note", "MoveToTop", 100, 0, "Work");
-
-                    ClipDatabaseFile.SaveAtomic(
-                        conflictPath,
-                        SingleEntryDatabase("conflictcopyentryid", "Conflict copy note", "Work"),
-                        string.Empty);
-
-                    store.Reload();
-
-                    Assert(store.GetEntries().Any(entry => entry.Text == "Conflict copy note"),
-                        "A channel's cloud conflict copy was not merged into the channel.");
-                    Assert(store.GetEntries().Any(entry => entry.Text == "Work note"),
-                        "Merging a conflict copy lost the channel's own entry.");
-                    Assert(!File.Exists(conflictPath), "A merged channel conflict copy was not removed.");
-                }
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
-        private static void ChannelFilesAreNeverConsumedAsConflictCopies()
-        {
-            var directory = NewRegressionDirectory();
-            try
-            {
-                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
-                var workPath = Path.Combine(directory, "clipman-channel-work.clipdb");
-                var workPcPath = Path.Combine(directory, "clipman-channel-work-pc.clipdb");
-
-                var doc = new SyncRulesDocument { Enabled = true };
-                doc.Channels.Add(new SyncChannel { Name = "Work", Route = new SyncRoute { Groups = new List<string> { "Work" } } });
-                doc.Channels.Add(new SyncChannel { Name = "Work-PC", Route = new SyncRoute { Groups = new List<string> { "WorkPc" } } });
-                doc.Devices.Add(new SyncDevice { Name = "Desktop", Channels = new List<string> { "*" } });
-
-                using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
-                {
-                    Assert(store.SetSyncRules(doc) == null, "Enabling two similarly named channels should succeed.");
-
-                    ClipDatabaseFile.SaveAtomic(workPath, SingleEntryDatabase("workentryid", "Work channel note", "Work"), string.Empty);
-                    ClipDatabaseFile.SaveAtomic(workPcPath, SingleEntryDatabase("workpcentryid", "Work PC channel note", "WorkPc"), string.Empty);
-
-                    store.Reload();
-
-                    Assert(File.Exists(workPath) && File.Exists(workPcPath),
-                        "A declared channel file was consumed as another channel's conflict copy.");
-                    var view = store.GetEntries();
-                    Assert(view.Any(entry => entry.Text == "Work channel note"), "The work channel was lost.");
-                    Assert(view.Any(entry => entry.Text == "Work PC channel note"), "The work-pc channel was lost.");
-                }
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
-        private static void RemovingAChannelRelocatesItsEntries()
-        {
-            var directory = NewRegressionDirectory();
-            try
-            {
-                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
-                var channelPath = Path.Combine(directory, "clipman-channel-work.clipdb");
-                using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
-                {
-                    Assert(store.SetSyncRules(WorkChannelRules("Desktop")) == null, "Enabling sync rules should succeed.");
-                    var entry = store.AddText("Work note", "MoveToTop", 100, 0, "Work");
-                    Assert(entry != null, "The channel fixture entry was not created.");
-                    Assert(ClipDatabaseFile.Load(channelPath, string.Empty).Entries.Any(item => item.Id == entry.Id),
-                        "The fixture entry did not start in the work channel.");
-
-                    var withoutWork = new SyncRulesDocument { Enabled = true };
-                    withoutWork.Devices.Add(new SyncDevice { Name = "Desktop", Channels = new List<string> { "*" } });
-                    Assert(store.SetSyncRules(withoutWork) == null, "Removing a channel should succeed.");
-
-                    Assert(store.GetSyncChannelKeys().Count == 0, "The removed channel is still in the rules document.");
-                    Assert(ClipDatabaseFile.Load(databasePath, string.Empty).Entries.Any(item => item.Id == entry.Id),
-                        "Removing a channel did not relocate its entry back into the history file.");
-                    Assert(!ClipDatabaseFile.Load(channelPath, string.Empty).Entries.Any(item => item.Id == entry.Id),
-                        "The removed channel's file kept the entry it should have handed back.");
-                    Assert(store.GetEntries().Count(item => item.Id == entry.Id) == 1,
-                        "The view lost or duplicated an entry whose channel was removed.");
-
-                    store.Reload();
-                    Assert(store.GetEntries().Count(item => item.Id == entry.Id) == 1,
-                        "Reloading after a channel removal lost or duplicated the entry.");
-                }
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
-        private static void RemovingAChannelThisDeviceCannotSeeIsRefused()
-        {
-            var directory = NewRegressionDirectory();
-            try
-            {
-                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
-                var doc = new SyncRulesDocument { Enabled = true };
-                doc.Channels.Add(new SyncChannel { Name = "Work", Route = new SyncRoute { Groups = new List<string> { "Work" } } });
-                doc.Channels.Add(new SyncChannel { Name = "Images", Route = new SyncRoute { Kind = "RichTextImages" } });
-                doc.Devices.Add(new SyncDevice { Name = "Limited-PC", Channels = new List<string> { "work" } });
-
-                using (var store = new ClipStore(databasePath, string.Empty, "Limited-PC"))
-                {
-                    Assert(store.SetSyncRules(doc) == null, "Enabling a restricted subscription should succeed.");
-
-                    var withoutImages = new SyncRulesDocument { Enabled = true };
-                    withoutImages.Channels.Add(new SyncChannel { Name = "Work", Route = new SyncRoute { Groups = new List<string> { "Work" } } });
-                    withoutImages.Devices.Add(new SyncDevice { Name = "Limited-PC", Channels = new List<string> { "work" } });
-
-                    var error = store.SetSyncRules(withoutImages);
-                    Assert(error != null, "Removing a channel this device cannot see should be refused.");
-                    Assert(error.IndexOf("Images", StringComparison.Ordinal) >= 0,
-                        "The refusal message should name the channel this device cannot see: " + error);
-                    Assert(error.IndexOf("not subscribed", StringComparison.Ordinal) >= 0,
-                        "The refusal message should explain the device is not subscribed: " + error);
-
-                    Assert(store.GetSyncChannelKeys().Count == 2, "The refused edit must not change the rules document.");
-                    var unchanged = store.GetSyncRules();
-                    Assert(unchanged.Channels.Any(channel => channel.Name == "Images"),
-                        "The refused edit removed the channel from the stored document.");
-                }
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
-        private static void FoldedStorageNameCollisionLoadsButCannotBeSaved()
-        {
-            var directory = NewRegressionDirectory();
-            try
-            {
-                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
-                var rulesPath = Path.Combine(directory, "clipman-sync-rules.clipdb");
-
-                var doc = new SyncRulesDocument { Enabled = true };
-                doc.Channels.Add(new SyncChannel { Name = "My Work", Route = new SyncRoute { Groups = new List<string> { "Work" } } });
-                doc.Channels.Add(new SyncChannel { Name = "My-Work", Route = new SyncRoute { Groups = new List<string> { "Personal" } } });
-                doc.Devices.Add(new SyncDevice { Name = "Desktop", Channels = new List<string> { "*" } });
-                ClipDatabaseFile.SaveAtomic(rulesPath, doc, string.Empty);
-
-                Assert(SyncRuleEngine.Validate(doc) != null,
-                    "Validate must still reject a folded-storage-name collision on edit.");
-                Assert(SyncRuleEngine.IsUsable(doc),
-                    "IsUsable must tolerate a folded-storage-name collision already saved to disk.");
-
-                using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
-                {
-                    Assert(store.GetSyncChannelKeys().Count == 2,
-                        "A previously-saved colliding document should still load with both channels active.");
-
-                    var error = store.SetSyncRules(SyncRuleEngine.Copy(doc));
-                    Assert(error != null,
-                        "SetSyncRules should refuse to save a new document with a folded-storage-name collision.");
-                }
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
-        private static void SyncRuleSummaryTextIsStable()
-        {
-            var groups = new SyncRoute { Groups = new List<string> { "Work", "Standup" } };
-            Assert(SyncRuleEngine.RouteSummary(groups) == "Groups: Work, Standup",
-                "Groups routes should summarize as \"Groups: ...\".");
-
-            var images = new SyncRoute { Kind = "RichTextImages" };
-            Assert(SyncRuleEngine.RouteSummary(images) == "Images",
-                "Rich-text-image routes should summarize as \"Images\".");
-
-            var devices = new SyncRoute { SourceDevices = new List<string> { "Desktop" } };
-            Assert(SyncRuleEngine.RouteSummary(devices) == "From: Desktop",
-                "Source-device routes should summarize as \"From: ...\".");
-
-            Assert(SyncRuleEngine.SubscriptionSummary(new List<string> { "*" }) == "All channels",
-                "A wildcard subscription should summarize as \"All channels\".");
-            Assert(SyncRuleEngine.SubscriptionSummary(new List<string> { "work", "images" }) == "work, images",
-                "An explicit channel subscription should summarize as a joined list.");
-        }
-
-        private static void ServerPollSchedulingIsBounded()
-        {
-            Assert(ClipStore.CalculateServerPollDelayMilliseconds(1000, 0) == 2000,
-                "Healthy server polling should retain the normal two-second interval.");
-            Assert(ClipStore.CalculateServerPollDelayMilliseconds(1000, 2500) == 2000,
-                "A near-term retry should not create a tight polling loop.");
-            Assert(ClipStore.CalculateServerPollDelayMilliseconds(1000, 7000) == 6000,
-                "A failed server poll should sleep until its retry backoff expires.");
-        }
-
-        private static void TransientServerPollFailuresAreQuiet()
-        {
-            Assert(ClipStore.IsTransientServerFailure(new WebException("The operation has timed out", WebExceptionStatus.Timeout)),
-                "A server poll timeout should be treated as a transient network failure.");
-            Assert(ClipStore.IsTransientServerFailure(new WebException("The request was aborted: The operation has timed out.", WebExceptionStatus.RequestCanceled)),
-                "An aborted server poll should be treated as a transient network failure.");
-            Assert(ClipStore.IsTransientServerFailure(new WebException("Unable to connect", WebExceptionStatus.ConnectFailure)),
-                "A failed server connection should be treated as a transient network failure.");
-            Assert(!ClipStore.IsTransientServerFailure(new WebException("Forbidden", WebExceptionStatus.ProtocolError)),
-                "A server error response should still be reported straight away.");
-            Assert(!ClipStore.IsTransientServerFailure(new InvalidOperationException("Cannot convert payload")),
-                "A data error should still be reported straight away.");
-            Assert(!ClipStore.IsTransientServerFailure(new WebException("Invalid certificate", WebExceptionStatus.TrustFailure)),
-                "A certificate failure must not be hidden by the network grace period.");
-            Assert(!ClipStore.IsTransientServerFailure(new WebException("TLS failure", WebExceptionStatus.SecureChannelFailure)),
-                "A TLS handshake failure must not be hidden by the network grace period.");
-            Assert(ClipStore.IsTransientServerFailure(new TimeoutException()), "A raw timeout should be transient.");
-            Assert(ClipStore.IsTransientServerFailure(new System.Net.Sockets.SocketException()), "A socket error should be transient.");
-            Assert(ClipStore.IsTransientServerFailure(new IOException("Socket failure", new System.Net.Sockets.SocketException())),
-                "A wrapped socket error should be transient.");
-
-            Assert(!ClipStore.ShouldReportTransientServerFailure(0, 5000),
-                "No transient failure should mean nothing to report.");
-            Assert(!ClipStore.ShouldReportTransientServerFailure(10000, 14000),
-                "A timeout that recovers within seconds should not report storage as unavailable.");
-            Assert(ClipStore.ShouldReportTransientServerFailure(10000, 10000 + ClipStore.TransientServerFailureGraceMilliseconds),
-                "Transient failures that last through the grace period should report storage as unavailable.");
-        }
-
-        private static void HistoryStatusRespectsTransientServerGrace()
-        {
-            var directory = Path.Combine(Path.GetTempPath(), "PaxclipPollStatus-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(directory);
-            try
-            {
-                using (var store = new ClipStore(Path.Combine(directory, "history.clipdb")))
-                {
-                    var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-                    typeof(ClipStore).GetField("serverClient", flags).SetValue(store,
-                        new ServerStorageClient("http://127.0.0.1:1/", "test-token", "test-password", string.Empty, string.Empty));
-                    typeof(ClipStore).GetMethod("MarkServerSuccessLocked", flags).Invoke(store, new object[] { false });
-                    var context = (ClipmanApplicationContext)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(ClipmanApplicationContext));
-                    typeof(ClipmanApplicationContext).GetField("settings", flags).SetValue(context, new AppSettings { StorageMode = "Server", Active = true });
-                    typeof(ClipmanApplicationContext).GetField("store", flags).SetValue(context, store);
-                    var status = typeof(ClipmanApplicationContext).GetMethod("HistorySteadyStatusText", flags);
-                    var report = typeof(ClipStore).GetMethod("ReportServerPollFailureLocked", flags);
-                    var raise = typeof(ClipStore).GetMethod("RaiseStorageStateChangedIfPending", flags);
-                    var transitions = new List<bool>();
-                    store.StorageStateChanged += delegate(object sender, StorageStateChangedEventArgs args) { transitions.Add(args.Unavailable); };
-                    report.Invoke(store, new object[] { new WebException("Timeout", WebExceptionStatus.Timeout), "Timeout" });
-                    raise.Invoke(store, null);
-                    Assert(transitions.Count == 0 && string.IsNullOrEmpty(store.LastStorageError), "A brief timeout announced an outage.");
-                    Assert((string)status.Invoke(context, null) == "Ready. Server sync connected.", "The history status bypassed the transient grace period.");
-                    typeof(ClipStore).GetField("serverFirstTransientFailureUnixMs", flags).SetValue(store,
-                        TimeUtil.NowUnixMs() - ClipStore.TransientServerFailureGraceMilliseconds);
-                    report.Invoke(store, new object[] { new WebException("Timeout", WebExceptionStatus.Timeout), "Timeout" });
-                    raise.Invoke(store, null);
-                    Assert(transitions.SequenceEqual(new[] { true }), "A sustained outage was not announced once.");
-                    Assert(((string)status.Invoke(context, null)).Contains("Server unavailable"), "A sustained outage was hidden from history status.");
-                    typeof(ClipStore).GetMethod("SetStorageStateLocked", flags).Invoke(store, new object[] { false, string.Empty });
-                    typeof(ClipStore).GetMethod("MarkServerSuccessLocked", flags).Invoke(store, new object[] { false });
-                    raise.Invoke(store, null);
-                    Assert(transitions.SequenceEqual(new[] { true, false }), "Recovery did not announce one transition.");
-                    Assert((long)typeof(ClipStore).GetField("serverFirstTransientFailureUnixMs", flags).GetValue(store) == 0, "Recovery retained the grace timestamp.");
-                    report.Invoke(store, new object[] { new WebException("Forbidden", WebExceptionStatus.ProtocolError), "Forbidden" });
-                    raise.Invoke(store, null);
-                    Assert(transitions.SequenceEqual(new[] { true, false, true }), "Protocol errors were incorrectly deferred.");
-                }
-            }
-            finally { Directory.Delete(directory, true); }
-        }
-
-        private static void MetadataSuccessCannotMaskFailedDownloads()
-        {
-            var directory = Path.Combine(Path.GetTempPath(), "PaxclipPollDownload-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(directory);
-            try
-            {
-                var seedPath = Path.Combine(directory, "seed.clipdb");
-                ClipDatabaseFile.SaveAtomic(seedPath, new ClipDatabase(), "test-password");
-                using (var server = new RecoveringStorageServer(File.ReadAllBytes(seedPath)))
-                using (var store = new ClipStore(Path.Combine(directory, "history.clipdb"), "test-password"))
-                {
-                    var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-                    typeof(ClipStore).GetField("serverClient", flags).SetValue(store,
-                        new ServerStorageClient(server.Url, "test-token", "test-password", string.Empty, string.Empty));
-                    typeof(ClipStore).GetField("syncRulesNextCheckUnixMs", flags).SetValue(store, TimeUtil.NowUnixMs() + 60000);
-                    var firstFailure = TimeUtil.NowUnixMs() - ClipStore.TransientServerFailureGraceMilliseconds;
-                    typeof(ClipStore).GetField("serverFirstTransientFailureUnixMs", flags).SetValue(store, firstFailure);
-                    var poll = typeof(ClipStore).GetMethod("PollServer", flags);
-                    server.StallDownloads = true;
-                    poll.Invoke(store, new object[] { 0 });
-                    Assert(!string.IsNullOrEmpty(store.LastStorageError), "Successful metadata reset an overdue download outage.");
-                    Assert((long)typeof(ClipStore).GetField("serverFirstTransientFailureUnixMs", flags).GetValue(store) == firstFailure,
-                        "A metadata-only success restarted the grace period.");
-                    server.ResumeDownloads();
-                    typeof(ClipStore).GetField("serverNextPollUnixMs", flags).SetValue(store, 0L);
-                    poll.Invoke(store, new object[] { 0 });
-                    Assert(string.IsNullOrEmpty(store.LastStorageError) && store.GetServerSyncStatus().ConsecutiveFailures == 0,
-                        "A complete successful download did not recover storage.");
-                }
-            }
-            finally { Directory.Delete(directory, true); }
         }
 
         private static void UrlLabelsAcceptWindowsPathCharacters()
@@ -2717,22 +1485,6 @@ namespace Clipman.Tests
             }
         }
 
-        private static void EqualSyncRulesRetainDownloadedRevision()
-        {
-            var cached = new SyncRulesDocument { UpdatedUnixMs = 1000, UpdatedBy = "Desktop" };
-            var downloaded = new SyncRulesDocument { UpdatedUnixMs = 1000, UpdatedBy = "Desktop" };
-            var merged = SyncRuleEngine.MergeDocuments(cached, downloaded);
-
-            Assert(ReferenceEquals(merged, cached),
-                "The fixture must reproduce the equal-document merge choosing the cached instance.");
-            Assert(ClipStore.RevisionForMergedRules(merged, downloaded, "server-revision") == "server-revision",
-                "Semantically identical rules should retain the downloaded revision and avoid another GET on the next poll.");
-
-            downloaded.UpdatedUnixMs = 999;
-            Assert(ClipStore.RevisionForMergedRules(merged, downloaded, "stale-revision") == string.Empty,
-                "A locally newer rules document must not claim the downloaded revision.");
-        }
-
         private static void UpdaterSelectsWindowsPackageFromMixedReleaseAssets()
         {
             var serviceType = typeof(UpdateService);
@@ -2754,7 +1506,7 @@ namespace Clipman.Tests
             {
                 var asset = Activator.CreateInstance(assetType);
                 assetType.GetProperty("Name").SetValue(asset, name, null);
-                assetType.GetProperty("BrowserDownloadUrl").SetValue(asset, "https://github.com/OnjLouis/Clipman/releases/download/" + releaseType.GetProperty("TagName").GetValue(release, null) + "/" + name, null);
+                assetType.GetProperty("BrowserDownloadUrl").SetValue(asset, UpdateService.ProjectUrl + "/releases/download/" + releaseType.GetProperty("TagName").GetValue(release, null) + "/" + name, null);
                 assets.Add(asset);
             }
             releaseType.GetProperty("Assets").SetValue(release, assets, null);
@@ -2789,7 +1541,7 @@ namespace Clipman.Tests
                 {
                     var asset = Activator.CreateInstance(assetType);
                     assetType.GetProperty("Name").SetValue(asset, name, null);
-                    assetType.GetProperty("BrowserDownloadUrl").SetValue(asset, "https://github.com/OnjLouis/Clipman/releases/download/" + releaseType.GetProperty("TagName").GetValue(release, null) + "/" + name, null);
+                    assetType.GetProperty("BrowserDownloadUrl").SetValue(asset, UpdateService.ProjectUrl + "/releases/download/" + releaseType.GetProperty("TagName").GetValue(release, null) + "/" + name, null);
                     assets.Add(asset);
                 }
                 releaseType.GetProperty("Assets").SetValue(release, assets, null);
@@ -2806,7 +1558,7 @@ namespace Clipman.Tests
         {
             var package = Encoding.ASCII.GetBytes("exact package bytes");
             var version = new Version(3, 1, 15);
-            var url = "https://github.com/OnjLouis/Clipman/releases/download/v3.1.15/Paxclip-Windows-x64-3.1.15.zip";
+            var url = UpdateService.ProjectUrl + "/releases/download/v3.1.15/Paxclip-Windows-x64-3.1.15.zip";
             Assert(WindowsUpdateSignature.DownloadVersion(url) == version, "A current Windows release must resolve to its exact version.");
             foreach (var badUrl in new[]
             {
@@ -3053,47 +1805,6 @@ namespace Clipman.Tests
                 "Merging duplicate text retained more than one entry.");
             Assert(leftFirst.Entries[0].Id == "a-id" && rightFirst.Entries[0].Id == "a-id",
                 "Duplicate text selected different identities for opposite merge directions.");
-        }
-
-        private static void UnchangedServerDownloadsDoNotRewriteChannelCaches()
-        {
-            Assert(!ClipStore.DownloadedCacheNeedsWrite("same", "same", true),
-                "An unchanged downloaded channel should preserve its existing cache file.");
-            Assert(ClipStore.DownloadedCacheNeedsWrite("old", "new", true),
-                "Changed downloaded channel content must replace its cache file.");
-            Assert(ClipStore.DownloadedCacheNeedsWrite("same", "same", false),
-                "A missing downloaded channel cache must be created.");
-        }
-
-        private static void NewChannelEntriesStayAtEndOfManualOrder()
-        {
-            var directory = NewRegressionDirectory();
-            try
-            {
-                var databasePath = Path.Combine(directory, "clipvault-history.clipdb");
-                var channelPath = Path.Combine(directory, "clipman-channel-work.clipdb");
-                ClipDatabaseFile.SaveAtomic(Path.Combine(directory, "clipman-sync-rules.clipdb"), WorkChannelRules("Desktop"), string.Empty);
-
-                var core = new ClipDatabase();
-                core.Entries.Add(new ClipEntry { Id = "core-first", Text = "Core first", CreatedUnixMs = 1000, LastUsedUnixMs = 1000, ModifiedUnixMs = 1000, ManualOrder = 1 });
-                core.Entries.Add(new ClipEntry { Id = "core-second", Text = "Core second", CreatedUnixMs = 2000, LastUsedUnixMs = 2000, ModifiedUnixMs = 2000, ManualOrder = 2 });
-                ClipDatabaseFile.SaveAtomic(databasePath, core, string.Empty);
-
-                var work = new ClipDatabase();
-                work.Entries.Add(new ClipEntry { Id = "channel-new", Text = "Channel new", Group = "Work", CreatedUnixMs = 3000, LastUsedUnixMs = 3000, ModifiedUnixMs = 3000, ManualOrder = 1 });
-                ClipDatabaseFile.SaveAtomic(channelPath, work, string.Empty);
-
-                using (var store = new ClipStore(databasePath, string.Empty, "Desktop"))
-                {
-                    var ids = store.GetEntries("Manual", "All", false).Select(entry => entry.Id).ToList();
-                    Assert(ids.SequenceEqual(new[] { "core-first", "core-second", "channel-new" }),
-                        "A newly created entry in another channel jumped ahead of older manual-order entries.");
-                }
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
         }
 
         private static void HistoryWindowConstructsWithoutSelection()
@@ -3511,8 +2222,6 @@ namespace Clipman.Tests
         {
             var settings = new AppSettings();
             Assert(!settings.ClipMergeEnabled, "ClipMerge must default to off.");
-            Assert(settings.ConfirmWebsiteTitleRequests, "Manual website-title requests must ask by default.");
-            Assert(!settings.AutoNameCopiedWebsiteLinks, "Automatic website-title naming must default to off.");
             Assert(settings.ClipMergeWindowMilliseconds == 500, "ClipMerge must default to a 500 millisecond window.");
             Assert(ClipMergeDetector.NormalizeWindow(1) == 200 && ClipMergeDetector.NormalizeWindow(9999) == 2000,
                 "ClipMerge window bounds are not enforced.");
@@ -3732,181 +2441,142 @@ namespace Clipman.Tests
             throw new InvalidOperationException("Expected " + typeof(TException).Name + ".");
         }
 
-        private sealed class RecoveringStorageServer : IDisposable
+        private static void LocalNetworkPolicyEnforcesPrivateBoundary()
         {
-            private readonly ManualResetEvent downloadResume = new ManualResetEvent(false);
-            public bool StallDownloads { get; set; }
-
-            public void ResumeDownloads()
+            var allowed = new[]
             {
-                StallDownloads = false;
-                downloadResume.Set();
-            }
-            private readonly object sync = new object();
-            private readonly HttpListener listener;
-            private readonly Thread thread;
-            private byte[] data;
-            private string revision = "revision-1";
-            private bool failNextUpload;
-            private int successfulUploads;
-
-            public RecoveringStorageServer(byte[] initialData)
+                "127.0.0.1", "::1", "10.0.0.1", "172.16.0.1", "172.31.255.254",
+                "192.168.1.5", "169.254.1.1", "fe80::1", "fd12::1",
+                "100.64.0.1", "100.127.255.254", "::ffff:192.168.1.5"
+            };
+            foreach (var raw in allowed)
             {
-                data = initialData ?? new byte[0];
-                var port = FindAvailablePort();
-                Url = "http://127.0.0.1:" + port + "/";
-                listener = new HttpListener();
-                listener.Prefixes.Add(Url);
-                listener.Start();
-                thread = new Thread(Listen) { IsBackground = true, Name = "Paxclip regression HTTP server" };
-                thread.Start();
+                IPAddress ip;
+                string err;
+                Assert(LocalNetworkPolicy.IsAllowedAddress(IPAddress.Parse(raw)), "Expected allowed IP: " + raw);
+                Assert(LocalNetworkPolicy.TryResolveAllowedHost(raw, out ip, out err),
+                    "Expected TryResolveAllowedHost to allow " + raw + ": " + err);
             }
 
-            public string Url { get; private set; }
-
-            public byte[] Data
+            var blocked = new[]
             {
-                get
-                {
-                    lock (sync)
-                    {
-                        return data.ToArray();
-                    }
-                }
+                "8.8.8.8", "1.1.1.1", "100.63.255.255", "100.128.0.1",
+                "172.15.255.255", "172.32.0.1", "0.0.0.0", "224.0.0.251",
+                "2606:4700::1", "::ffff:8.8.8.8"
+            };
+            foreach (var raw in blocked)
+            {
+                IPAddress ip;
+                string err;
+                Assert(!LocalNetworkPolicy.IsAllowedAddress(IPAddress.Parse(raw)), "Expected blocked IP: " + raw);
+                Assert(!LocalNetworkPolicy.TryResolveAllowedHost(raw, out ip, out err), "Expected blocked host literal: " + raw);
             }
 
-            public int SuccessfulUploads
+            IPAddress resolved;
+            string error;
+            Assert(LocalNetworkPolicy.TryResolveAllowedHost("nas.local", out resolved, out error,
+                host => new[] { IPAddress.Parse("192.168.1.50") }) && resolved.ToString() == "192.168.1.50",
+                "Local DNS resolution should allow private IP results.");
+            Assert(!LocalNetworkPolicy.TryResolveAllowedHost("public.example", out resolved, out error,
+                host => new[] { IPAddress.Parse("93.184.216.34") }),
+                "Public DNS results must be rejected.");
+            Assert(!LocalNetworkPolicy.TryResolveAllowedHost("split.example", out resolved, out error,
+                host => new[] { IPAddress.Parse("192.168.1.50"), IPAddress.Parse("8.8.8.8") }),
+                "Mixed private+public DNS results must be rejected.");
+
+            Expect<InvalidOperationException>(() => FileTransferSession.Connect("8.8.8.8", 40000, 500));
+        }
+
+        private static void LegacyServerSettingsFallBackToLocalAndMigrateCache()
+        {
+            var directory = NewRegressionDirectory();
+            try
             {
-                get
-                {
-                    lock (sync)
-                    {
-                        return successfulUploads;
-                    }
-                }
-            }
+                var store = new SettingsStore(directory);
+                var settingsDir = store.SettingsDirectory;
+                Directory.CreateDirectory(settingsDir);
+                var configuredDb = Path.Combine(settingsDir, "clipvault-history.clipdb");
+                var legacyJson = "{" +
+                    "\"DatabasePath\":" + new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(configuredDb) + "," +
+                    "\"UseDefaultDatabasePath\":true," +
+                    "\"StorageMode\":\"Server\"," +
+                    "\"ServerUrl\":\"https://example.com\"," +
+                    "\"ServerToken\":\"legacy-token\"," +
+                    "\"FileTransferRelayEnabled\":true" +
+                    "}";
+                File.WriteAllText(store.SettingsPath, legacyJson, Encoding.UTF8);
 
-            public void FailNextUpload()
+                var loaded = store.Load();
+                Assert(loaded.MigratedFromServerStorage, "Legacy Server StorageMode must flag migration.");
+                Assert(string.Equals(store.EffectiveTextHistoryDatabasePath(loaded), configuredDb, StringComparison.OrdinalIgnoreCase),
+                    "Effective database path must fall back to local database.");
+
+                var legacyCache = Path.Combine(directory, "legacy-server-cache.clipdb");
+                var cacheDb = SingleEntryDatabase("cached-1", "Legacy cached entry", "Work");
+                ClipDatabaseFile.SaveAtomic(legacyCache, cacheDb, string.Empty);
+
+                Assert(ClipmanApplicationContext.MergeLegacyServerCache(legacyCache, configuredDb, string.Empty),
+                    "Legacy server cache merge should succeed.");
+                Assert(!File.Exists(legacyCache), "Legacy server cache file should be renamed after migration.");
+                var merged = ClipDatabaseFile.Load(configuredDb, string.Empty);
+                Assert(merged.Entries.Any(e => e.Id == "cached-1" && e.Text == "Legacy cached entry"),
+                    "Migrated local database must contain legacy server cache entries.");
+            }
+            finally
             {
-                lock (sync)
-                {
-                    failNextUpload = true;
-                }
+                Directory.Delete(directory, true);
             }
+        }
 
-            private void Listen()
+        private static void LegacyPairedDevicesJsonIgnoresRelayFields()
+        {
+            var directory = NewRegressionDirectory();
+            try
             {
-                while (listener.IsListening)
-                {
-                    try
-                    {
-                        Handle(listener.GetContext());
-                    }
-                    catch (HttpListenerException)
-                    {
-                        return;
-                    }
-                    catch (ObjectDisposedException)
-                    {
-                        return;
-                    }
-                }
-            }
+                var pin = new string('a', 64);
+                var deviceId = FileTransferIdentity.DeviceIdFor(pin);
+                var json = "{\"version\":1,\"devices\":[{\"device_id\":\"" + deviceId + "\",\"name\":\"Phone\"," +
+                    "\"certificate_pin\":\"" + pin + "\",\"address\":\"192.168.1.20\",\"port\":40123," +
+                    "\"paired_unix_ms\":1700000000000,\"last_seen_unix_ms\":1700000000000,\"preferred\":true," +
+                    "\"public_key_b64\":\"legacyRelayKey==\",\"receive_allowed\":false}]}";
+                File.WriteAllText(Path.Combine(directory, "paired-devices.json"), json, Encoding.UTF8);
 
-            private void Handle(HttpListenerContext context)
+                var trust = new FileTransferTrustStore(directory);
+                var snapshot = trust.Snapshot();
+                Assert(snapshot.Count == 1 && snapshot[0].DeviceId == deviceId && trust.IsTrusted(pin),
+                    "Legacy paired-devices.json with relay fields must load and stay trusted.");
+            }
+            finally
             {
-                try
-                {
-                    byte[] responseData;
-                    string responseRevision;
-                    lock (sync)
-                    {
-                        responseData = data.ToArray();
-                        responseRevision = revision;
-                    }
-
-                    context.Response.Headers["X-Clipman-Revision"] = responseRevision;
-                    if (string.Equals(context.Request.HttpMethod, "HEAD", StringComparison.OrdinalIgnoreCase))
-                    {
-                        context.Response.StatusCode = (int)HttpStatusCode.OK;
-                        context.Response.ContentLength64 = responseData.LongLength;
-                        return;
-                    }
-
-                    if (string.Equals(context.Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase))
-                    {
-                        if (StallDownloads)
-                        {
-                            downloadResume.WaitOne();
-                            return;
-                        }
-                        context.Response.StatusCode = (int)HttpStatusCode.OK;
-                        context.Response.ContentLength64 = responseData.LongLength;
-                        context.Response.OutputStream.Write(responseData, 0, responseData.Length);
-                        return;
-                    }
-
-                    if (string.Equals(context.Request.HttpMethod, "PUT", StringComparison.OrdinalIgnoreCase))
-                    {
-                        byte[] uploaded;
-                        using (var memory = new MemoryStream())
-                        {
-                            context.Request.InputStream.CopyTo(memory);
-                            uploaded = memory.ToArray();
-                        }
-
-                        lock (sync)
-                        {
-                            if (failNextUpload)
-                            {
-                                failNextUpload = false;
-                                context.Response.StatusCode = (int)HttpStatusCode.RequestEntityTooLarge;
-                                return;
-                            }
-
-                            data = uploaded;
-                            successfulUploads++;
-                            revision = "revision-" + (successfulUploads + 1);
-                            context.Response.Headers["X-Clipman-Revision"] = revision;
-                        }
-                        context.Response.StatusCode = (int)HttpStatusCode.OK;
-                        context.Response.ContentLength64 = 0;
-                        return;
-                    }
-
-                    context.Response.StatusCode = (int)HttpStatusCode.MethodNotAllowed;
-                }
-                finally
-                {
-                    context.Response.Close();
-                }
+                Directory.Delete(directory, true);
             }
+        }
 
-            private static int FindAvailablePort()
+        private static void UpdaterDefaultsToManualAndTargetsPaxclipRepo()
+        {
+            var settings = new AppSettings();
+            Assert(string.Equals(settings.UpdateCheckFrequency, "Never", StringComparison.OrdinalIgnoreCase),
+                "UpdateCheckFrequency must default to Never (manual-only).");
+            Assert(string.Equals(UpdateService.ProjectUrl, "https://github.com/kingscodesforyou/Paxclip", StringComparison.Ordinal),
+                "UpdateService.ProjectUrl must target kingscodesforyou/Paxclip.");
+        }
+
+        private static bool WaitUntil(Func<bool> condition, int timeoutMilliseconds)
+        {
+            var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMilliseconds);
+            while (DateTime.UtcNow < deadline)
             {
-                var socket = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
-                socket.Start();
-                try
-                {
-                    return ((System.Net.IPEndPoint)socket.LocalEndpoint).Port;
-                }
-                finally
-                {
-                    socket.Stop();
-                }
+                if (condition()) return true;
+                Thread.Sleep(25);
             }
+            return condition();
+        }
 
-            public void Dispose()
-            {
-                downloadResume.Set();
-                listener.Stop();
-                listener.Close();
-                if (!thread.Join(3000))
-                {
-                    throw new InvalidOperationException("The disposable Paxclip server did not stop.");
-                }
-                downloadResume.Dispose();
-            }
+        private static string NewRegressionDirectory()
+        {
+            var directory = Path.Combine(Path.GetTempPath(), "PaxclipWindowsRegression-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            return directory;
         }
 
         private sealed class PartialReadStream : MemoryStream

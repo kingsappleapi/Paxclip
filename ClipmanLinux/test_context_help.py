@@ -233,8 +233,8 @@ class ContextHelpTests(unittest.TestCase):
                     member.size = len(data)
                     archive.addfile(member, io.BytesIO(data))
             data = payload.getvalue()
-            candidate = update_service.UpdateCandidate("3.1.9", "https://github.com/OnjLouis/Clipman",
-                "https://github.com/OnjLouis/Clipman/update.tar.gz", "update.tar.gz",
+            candidate = update_service.UpdateCandidate("3.1.9", "https://github.com/kingscodesforyou/Paxclip",
+                "https://github.com/kingscodesforyou/Paxclip/update.tar.gz", "update.tar.gz",
                 "sha256:" + hashlib.sha256(data).hexdigest(), len(data))
             opener = lambda *_args, **_kwargs: io.BytesIO(data)
             if not include_help:

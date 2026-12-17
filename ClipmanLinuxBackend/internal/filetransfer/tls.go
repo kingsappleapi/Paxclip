@@ -22,8 +22,12 @@ func DialTLS(ctx context.Context, address string, port int, identity *Identity, 
 	if identity == nil {
 		return nil, nil, errors.New("a local identity is required")
 	}
+	targetIP, err := ResolveLocalNetworkHost(ctx, address)
+	if err != nil {
+		return nil, nil, err
+	}
 	dialer := net.Dialer{Timeout: DefaultTimeoutMilliseconds * time.Millisecond}
-	raw, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(address, strconv.Itoa(port)))
+	raw, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(targetIP.String(), strconv.Itoa(port)))
 	if err != nil {
 		return nil, nil, err
 	}
