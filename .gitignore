@@ -63,6 +63,7 @@ Test-ReleasePrivacy.ps1
 CommunitySearch.ps1
 CommunitySearch.md
 ClipmanIOS/TestFlightNotes.txt
+.loomy-skill-learned-*/
 
 # Editor and OS noise
 .DS_Store
