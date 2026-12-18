@@ -1816,6 +1816,10 @@ class ClipmanApplication(Gtk.Application):
         self.file_transfer_pairing_source = 0
         self.file_transfer_activity_timer = 0
         self.file_transfer_list = None
+        self.file_transfer_history = []
+        self.file_transfer_history_list = None
+        self.file_transfer_offer_windows = {}
+        self.file_transfer_open_folders = set()
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
@@ -1909,6 +1913,7 @@ class ClipmanApplication(Gtk.Application):
             "file-transfer-devices": self.show_file_transfer_devices,
             "file-transfer-activity": self.show_transfer_activity,
             "send-files": self.send_selected_files,
+            "send-direct": self.send_selected_files_direct,
             "open-settings": self.open_settings_folder,
             "toggle-monitoring": self.toggle_monitoring,
             "manual": self.open_manual,
@@ -2112,6 +2117,7 @@ class ClipmanApplication(Gtk.Application):
                 ("_Open location and close", "open-link"),
                 ("_View event details", "details"), ("S_elect all", "select-all"), ("_Delete selected", "delete"),
                 ("Send to other _devices", "send-files"),
+                ("Send directly to a device", "send-direct"),
                 ("Remove _unavailable events", "remove-unavailable-files"),
                 ("Clear file _history", "clear-file-history"),
             ):
@@ -4817,12 +4823,29 @@ class ClipmanApplication(Gtk.Application):
         self.file_transfer_status = result.get("status") or {}
         self._refresh_file_transfer_views()
 
+    def _refresh_file_transfer_status(self):
+        if not self.backend or not self.backend_is_ready:
+            return
+        self.backend.call("filetransfer_status", {}, self._file_transfer_status_response)
+
+    def _file_transfer_status_response(self, message):
+        if not message.get("ok"):
+            return
+        result = message.get("result") or {}
+        self.file_transfer_status = result.get("status") or self.file_transfer_status
+        devices = result.get("devices")
+        if devices is not None:
+            self.file_transfer_devices = devices
+        self._refresh_file_transfer_views()
+
     def _backend_event(self, message):
         if message.get("event") != "filetransfer":
             return False
         kind = message.get("kind")
         if kind == "publish":
             self._publish_received(message.get("publish") or {})
+        elif kind == "offer_request":
+            self._prompt_offer_request(message.get("id", ""), message.get("request") or {})
         elif kind == "pair_request":
             self._prompt_pair_request(message.get("id", ""), message.get("request") or {})
         elif kind == "devices":
@@ -4839,7 +4862,24 @@ class ClipmanApplication(Gtk.Application):
         existing = {item.get("id"): item for item in self.file_transfer_activities}
         existing[activity["id"]] = activity
         self.file_transfer_activities = sorted(existing.values(), key=lambda item: item.get("started_unix_ms", 0), reverse=True)[:50]
+        activity_id = activity["id"]
+        if activity_id in self.file_transfer_open_folders and activity.get("state") in ("COMPLETED", "FAILED", "DECLINED", "CANCELLED", "EXPIRED"):
+            self.file_transfer_open_folders.discard(activity_id)
+            if activity.get("state") == "COMPLETED":
+                paths = activity.get("paths") or []
+                if paths:
+                    self._open_received_path(paths[0])
         self._refresh_file_transfer_views()
+
+    @staticmethod
+    def _open_received_path(path):
+        target = pathlib.Path(path)
+        folder = target if target.is_dir() else target.parent
+        if folder.is_dir():
+            try:
+                Gio.AppInfo.launch_default_for_uri(folder.as_uri(), None)
+            except GLib.Error:
+                pass
 
     def _publish_received(self, event):
         transfer_id = event.get("transfer_id", "")
@@ -4925,9 +4965,10 @@ class ClipmanApplication(Gtk.Application):
         if self.file_transfer_devices_window:
             self._present(self.file_transfer_devices_window)
             self._refresh_file_transfer_devices()
+            self._refresh_file_transfer_status()
             return
         dialog = Gtk.Window(title="File Transfer Devices", transient_for=self.window, modal=True)
-        dialog.set_default_size(600, 520)
+        dialog.set_default_size(680, 540)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         box.set_margin_top(14); box.set_margin_bottom(14); box.set_margin_start(14); box.set_margin_end(14)
         dialog.set_child(box)
@@ -4948,6 +4989,7 @@ class ClipmanApplication(Gtk.Application):
             ("Pair with Code...", lambda *_: self.show_pair_with_code()),
             ("Ask Selected Device to Pair", lambda *_: self.request_selected_device_pairing()),
             ("Use Selected for Sending", lambda *_: self.prefer_selected_device()),
+            ("Send Files Directly...", lambda *_: self.send_files_to_selected_device_direct()),
             ("Forget Selected", lambda *_: self.forget_selected_device()),
             ("Refresh", lambda *_: self._refresh_file_transfer_devices()),
         ):
@@ -4963,6 +5005,7 @@ class ClipmanApplication(Gtk.Application):
         L10N.apply(dialog)
         self._present(dialog)
         self._refresh_file_transfer_devices()
+        self._refresh_file_transfer_status()
 
     def _file_transfer_devices_closed(self, dialog, *_args):
         self.file_transfer_devices_window = None
@@ -5093,6 +5136,10 @@ class ClipmanApplication(Gtk.Application):
         error = str(message.get("error") or fallback)
         if "file_transfer_disabled" in error:
             return "Enable file transfer first."
+        if "empty_selection" in error:
+            return "There was nothing to offer."
+        if "device_unreachable" in error:
+            return "The other device is not reachable right now."
         if "no paired device" in error.casefold() or "not paired" in error.casefold():
             return "Pair a device first."
         return error
@@ -5239,13 +5286,279 @@ class ClipmanApplication(Gtk.Application):
         else:
             self.set_status("Pairing request declined.", True)
 
+    # --- Direct send (file-transfer/2) ---------------------------------
+
+    def _prompt_offer_request(self, request_id, request):
+        if not request_id or not self.backend or request_id in self.file_transfer_offer_windows:
+            return
+        parent = self.window if self.window and self.window.get_visible() else None
+        dialog = (Gtk.Window(title="Paxclip Direct Send", modal=False) if parent is None
+                  else Gtk.Window(title="Paxclip Direct Send", transient_for=parent, modal=False))
+        dialog.set_default_size(560, 360)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.set_margin_top(16); box.set_margin_bottom(16); box.set_margin_start(16); box.set_margin_end(16)
+        dialog.set_child(box)
+        header = Gtk.Label(label="Incoming file send", xalign=0)
+        header.add_css_class("title-2")
+        box.append(header)
+        name = request.get("device_name") or L10N.t("Paxclip device")
+        address = request.get("address") or L10N.t("unknown address")
+        top_level = [str(item) for item in (request.get("top_level") or []) if str(item)]
+        top = ", ".join(top_level) if top_level else str(request.get("root_name") or "")
+        lines = [L10N.format("{0} ({1}) wants to send files to this device.", name, address)]
+        if top:
+            lines.append(L10N.format("Top level: {0}", top))
+        entries_estimate = request.get("entries_estimate")
+        if entries_estimate is not None:
+            lines.append(L10N.format("Items: {0}", int(entries_estimate)))
+        bytes_estimate = request.get("bytes_estimate")
+        if bytes_estimate is not None:
+            lines.append(L10N.format("Size: {0}", self._format_transfer_bytes(bytes_estimate)))
+        if not request.get("paired"):
+            lines.append(L10N.t("This device is not paired yet."))
+        previous = request.get("previous") or None
+        if previous and previous.get("root_path"):
+            lines.append(L10N.format("An earlier attempt stopped at {0}. Save there to continue, or pick another folder to start over.", previous["root_path"]))
+        details = Gtk.Label(label="\n".join(lines), wrap=True, xalign=0)
+        details.set_selectable(True)
+        box.append(details)
+        countdown = Gtk.Label(label="", xalign=0)
+        box.append(countdown)
+        state = {"answered": False, "timer": 0, "window": dialog}
+        self.file_transfer_offer_windows[request_id] = state
+        transfer_id = request.get("transfer_id") or ""
+        expires_ms = int(request.get("expires_unix_ms") or 0)
+        deadline = expires_ms / 1000.0 if expires_ms > 0 else time.time() + 60
+
+        def answer(accept, destination="", open_folder=False, reason="", message=""):
+            if state["answered"]:
+                return
+            state["answered"] = True
+            if state["timer"]:
+                GLib.source_remove(state["timer"])
+                state["timer"] = 0
+            self.file_transfer_offer_windows.pop(request_id, None)
+            payload = {"id": request_id, "accept": bool(accept), "open_folder": bool(open_folder), "destination": destination, "reason": reason, "message": message}
+            if accept and open_folder and transfer_id:
+                self.file_transfer_open_folders.add(transfer_id)
+            if self.backend:
+                self.backend.call("filetransfer_offer_decision", payload, lambda reply: self._offer_decision_answered(reply, transfer_id, accept, name))
+            dialog.destroy()
+
+        def choose_folder(open_after):
+            chooser = Gtk.FileDialog(title=L10N.t("Choose where to save the files"))
+            chooser.select_folder(parent, None, lambda file_dialog, result: folder_chosen(file_dialog, result, open_after))
+
+        def folder_chosen(file_dialog, result, open_after):
+            try:
+                folder = file_dialog.select_folder_finish(result)
+            except GLib.Error:
+                return
+            path = folder.get_path() if folder else None
+            if path:
+                answer(True, destination=path, open_folder=open_after)
+
+        decline = Gtk.Button(label="Decline")
+        decline.connect("clicked", lambda *_: answer(False, reason="user_declined"))
+        save = Gtk.Button(label="Save…")
+        save.connect("clicked", lambda *_: choose_folder(False))
+        save_open = Gtk.Button(label="Save & Open Folder")
+        save_open.connect("clicked", lambda *_: choose_folder(True))
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        buttons.append(decline); buttons.append(save); buttons.append(save_open)
+        box.append(buttons)
+
+        def tick():
+            if state["answered"]:
+                return GLib.SOURCE_REMOVE
+            remaining = int(deadline - time.time())
+            if remaining <= 0:
+                state["timer"] = 0
+                answer(False, reason="offer_timeout", message=L10N.t("Nobody answered this offer in time."))
+                return GLib.SOURCE_REMOVE
+            countdown.set_text(L10N.format("This send will be declined automatically in {0} seconds.", remaining))
+            return GLib.SOURCE_CONTINUE
+
+        def closed(_dialog, *_args):
+            answer(False, reason="user_declined")
+            return True
+
+        dialog.connect("close-request", closed)
+        L10N.apply(dialog)
+        self._present(dialog)
+        # Enter or closing the window must never save by accident: Decline holds the default focus.
+        decline.grab_focus()
+        tick()
+        if not state["answered"]:
+            state["timer"] = GLib.timeout_add_seconds(1, tick)
+
+    def _offer_decision_answered(self, message, transfer_id, accepted, device_name):
+        result = message.get("result") or {}
+        if message.get("ok") and result.get("ok"):
+            if accepted:
+                self.sounds.play("copy")
+                self.set_status(L10N.format("Offer accepted. Saving files from {0}...", device_name), True)
+            return
+        if accepted and transfer_id:
+            self.file_transfer_open_folders.discard(transfer_id)
+            self.set_status("Nobody answered this offer in time.", True)
+
+    def choose_files_to_send_direct(self):
+        if not self.backend or not self.backend_is_ready:
+            return
+        chooser = Gtk.FileDialog(title=L10N.t("Send Files Directly..."))
+        chooser.open_multiple(self.window, None, self._files_chosen_to_send_direct)
+
+    @staticmethod
+    def _chosen_file_paths(chooser, result):
+        try:
+            files = chooser.open_multiple_finish(result)
+        except GLib.Error:
+            return []
+        paths = []
+        for index in range(files.get_n_items()):
+            item = files.get_item(index)
+            path = item.get_path() if hasattr(item, "get_path") else None
+            if path:
+                paths.append(path)
+        return paths
+
+    def _files_chosen_to_send_direct(self, chooser, result):
+        paths = self._chosen_file_paths(chooser, result)
+        if paths:
+            self.show_direct_send_target(paths)
+
+    def send_selected_files_direct(self, *_args):
+        paths = [path for entry in self.selected_entries() for path in entry.get("files", []) if pathlib.Path(path).exists()]
+        if not paths:
+            self.set_status("The selected file-history event has no available files.", True)
+            return
+        self.show_direct_send_target(paths)
+
+    def send_files_to_selected_device_direct(self):
+        device = self._selected_file_transfer_device()
+        if not device or not device.get("paired"):
+            self.set_status("Select a paired device first.", True)
+            return
+        if not self.backend or not self.backend_is_ready:
+            return
+        chooser = Gtk.FileDialog(title=L10N.t("Send Files Directly..."))
+        chooser.open_multiple(self.window, None, lambda dialog, result: self._device_files_chosen_direct(dialog, result, device))
+
+    def _device_files_chosen_direct(self, chooser, result, device):
+        paths = self._chosen_file_paths(chooser, result)
+        if paths:
+            self.queue_direct_send(paths, device.get("device_id", ""), device.get("name") or "")
+
+    def show_direct_send_target(self, paths):
+        if not paths or not self.backend or not self.backend_is_ready:
+            return
+        self.backend.call("filetransfer_status", {}, lambda message: self._direct_send_target_ready(message, list(paths)))
+
+    def _direct_send_target_ready(self, message, paths):
+        if not message.get("ok"):
+            self.show_error(self._file_transfer_error(message, "The files could not be sent."))
+            return
+        result = message.get("result") or {}
+        self.file_transfer_status = result.get("status") or self.file_transfer_status
+        self.file_transfer_devices = result.get("devices") or self.file_transfer_devices
+        paired = [device for device in self.file_transfer_devices if device.get("paired")]
+        dialog = Gtk.Window(title="Paxclip Send Files", transient_for=self.window, modal=True)
+        dialog.set_default_size(560, 420)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.set_margin_top(14); box.set_margin_bottom(14); box.set_margin_start(14); box.set_margin_end(14)
+        dialog.set_child(box)
+        summary = (
+            L10N.t("Choose the device that should receive this item. It must press Save before anything is transferred.")
+            if len(paths) == 1 else
+            L10N.format("Choose the device that should receive these {0} items. It must press Save before anything is transferred.", len(paths))
+        )
+        box.append(Gtk.Label(label=summary, wrap=True, xalign=0))
+        listing = Gtk.ListBox()
+        listing.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        scroll = Gtk.ScrolledWindow(); scroll.set_vexpand(True); scroll.set_child(listing)
+        box.append(scroll)
+        status = Gtk.Label(label="", wrap=True, xalign=0)
+        box.append(status)
+        send = Gtk.Button(label="Send here")
+        send.set_sensitive(False)
+
+        def update_send(*_args):
+            send.set_sensitive(listing.get_selected_row() is not None)
+
+        listing.connect("selected-rows-changed", update_send)
+        listing.connect("row-activated", lambda *_: send.emit("clicked"))
+        preferred_row = None
+        for device in paired:
+            row = Gtk.ListBoxRow()
+            row.file_transfer_device = device
+            line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            line.set_margin_top(6); line.set_margin_bottom(6); line.set_margin_start(6); line.set_margin_end(6)
+            title = Gtk.Label(label=device.get("name") or L10N.t("Paxclip device"), xalign=0)
+            title.set_hexpand(True)
+            line.append(title)
+            if device.get("preferred"):
+                line.append(Gtk.Label(label=L10N.t("Preferred"), xalign=1))
+            address = device.get("address") or ""
+            location = f"{address}:{device.get('port') or ''}" if address else L10N.t("Not seen yet")
+            line.append(Gtk.Label(label=location, xalign=1))
+            row.set_child(line)
+            listing.append(row)
+            if device.get("preferred") and preferred_row is None:
+                preferred_row = row
+        if not paired:
+            status.set_text(L10N.t("No devices are paired yet. Pair a device in File transfer settings before sending files."))
+        else:
+            status.set_text(L10N.t("Only paired devices can receive files from this computer."))
+            target = preferred_row or listing.get_row_at_index(0)
+            if target is not None:
+                listing.select_row(target)
+
+        def send_selected(*_args):
+            row = listing.get_selected_row()
+            device = getattr(row, "file_transfer_device", None) if row is not None else None
+            if not device:
+                return
+            dialog.destroy()
+            self.queue_direct_send(paths, device.get("device_id", ""), device.get("name") or "")
+
+        send.connect("clicked", send_selected)
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        cancel = Gtk.Button(label="Cancel"); cancel.connect("clicked", lambda *_: dialog.close())
+        buttons.append(cancel); buttons.append(send)
+        box.append(buttons)
+        L10N.apply(dialog)
+        self._present(dialog)
+        update_send()
+
+    def queue_direct_send(self, paths, device_id, device_name=""):
+        if not paths or not self.backend or not self.backend_is_ready:
+            return
+        self.backend.call(
+            "filetransfer_send_direct",
+            {"paths": list(paths), "device_id": device_id},
+            lambda message: self._direct_send_started(message, len(paths), device_name),
+        )
+
+    def _direct_send_started(self, message, count, device_name):
+        if message.get("ok"):
+            target = device_name or L10N.t("the other device")
+            if count == 1:
+                text = L10N.format("Offer sent to {0}. It must press Save before anything is transferred.", target)
+            else:
+                text = L10N.format("Offer sent to {0} for {1} items. It must press Save before anything is transferred.", target, count)
+            self.set_status(text, True)
+            self._refresh_file_transfer_views()
+        else:
+            self.show_error(self._file_transfer_error(message, "The files could not be sent."))
+
     def show_transfer_activity(self, *_args):
         if self.file_transfer_window:
             self._present(self.file_transfer_window)
             self._refresh_transfer_activity()
             return
         dialog = Gtk.Window(title="File Transfer Activity", transient_for=self.window, modal=True)
-        dialog.set_default_size(640, 520)
+        dialog.set_default_size(660, 640)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         box.set_margin_top(14); box.set_margin_bottom(14); box.set_margin_start(14); box.set_margin_end(14)
         dialog.set_child(box)
@@ -5255,6 +5568,18 @@ class ClipmanApplication(Gtk.Application):
         self.file_transfer_activity_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
         scroll = Gtk.ScrolledWindow(); scroll.set_vexpand(True); scroll.set_child(self.file_transfer_activity_list)
         box.append(scroll)
+        history_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        history_title = Gtk.Label(label="Recent transfers", xalign=0)
+        history_title.set_hexpand(True)
+        history_header.append(history_title)
+        clean_parts = Gtk.Button(label="Clean up unfinished parts")
+        clean_parts.connect("clicked", lambda *_: self.clean_up_pending_parts())
+        history_header.append(clean_parts)
+        box.append(history_header)
+        self.file_transfer_history_list = Gtk.ListBox()
+        self.file_transfer_history_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        history_scroll = Gtk.ScrolledWindow(); history_scroll.set_min_content_height(140); history_scroll.set_child(self.file_transfer_history_list)
+        box.append(history_scroll)
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         actions = (
             ("Send Files...", lambda *_: self.choose_files_to_send()),
@@ -5280,6 +5605,7 @@ class ClipmanApplication(Gtk.Application):
             GLib.source_remove(self.file_transfer_activity_timer)
             self.file_transfer_activity_timer = 0
         self.file_transfer_window = None
+        self.file_transfer_history_list = None
         dialog.destroy()
         return True
 
@@ -5287,6 +5613,7 @@ class ClipmanApplication(Gtk.Application):
         if not self.backend or not self.backend_is_ready:
             return
         self.backend.call("filetransfer_activities", {}, self._activities_response)
+        self.backend.call("filetransfer_history", {}, self._history_response)
 
     def _activities_response(self, message):
         if not message.get("ok"):
@@ -5294,6 +5621,104 @@ class ClipmanApplication(Gtk.Application):
         activities = (message.get("result") or {}).get("activities") or []
         self.file_transfer_activities = activities
         self._rebuild_activity_rows()
+
+    def _history_response(self, message):
+        if not message.get("ok"):
+            return
+        self.file_transfer_history = (message.get("result") or {}).get("history") or []
+        self._rebuild_history_rows()
+
+    def _rebuild_history_rows(self):
+        listing = getattr(self, "file_transfer_history_list", None)
+        if listing is None:
+            return
+        while listing.get_row_at_index(0) is not None:
+            listing.remove(listing.get_row_at_index(0))
+        entries = self.file_transfer_history[:80]
+        if not entries:
+            row = Gtk.ListBoxRow()
+            row.set_activatable(False)
+            row.set_child(Gtk.Label(label="No file transfers yet. Copy files on a paired device to start one.", xalign=0))
+            listing.append(row)
+            return
+        state_labels = {
+            "COMPLETED": "Completed", "CLIPBOARD_READY": "Completed",
+            "FAILED": "Failed", "CANCELLED": "Cancelled", "DECLINED": "Declined", "EXPIRED": "Expired",
+            "TRANSFERRING": "Transferring", "VERIFYING": "Transferring", "ACCEPTED": "Transferring",
+            "OFFERED": "Waiting", "PAUSED": "Waiting", "CREATED": "Waiting", "MANIFEST_SENT": "Waiting",
+        }
+        for entry in entries:
+            row = Gtk.ListBoxRow()
+            row.set_activatable(False)
+            line = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            line.set_margin_top(6); line.set_margin_bottom(6); line.set_margin_start(6); line.set_margin_end(6)
+            direction = L10N.t("Sending to" if entry.get("direction") == "send" else "Receiving from")
+            title = L10N.format("{0} {1}: {2}", direction, entry.get("device_name") or L10N.t("device"), entry.get("summary") or entry.get("payload", ""))
+            line.append(Gtk.Label(label=title, xalign=0))
+            state = str(entry.get("state") or "")
+            details = [L10N.t(state_labels.get(state, state)), self.format_date(entry.get("finished_unix_ms") or entry.get("started_unix_ms"))]
+            if entry.get("bytes"):
+                details.append(L10N.format("Size: {0}", self._format_transfer_bytes(entry.get("bytes", 0))))
+            reason = entry.get("message") or entry.get("reason")
+            if reason:
+                details.append(str(reason))
+            line.append(Gtk.Label(label=" · ".join(details), xalign=0))
+            row.set_child(line)
+            listing.append(row)
+
+    def clean_up_pending_parts(self):
+        if not self.backend or not self.backend_is_ready:
+            return
+        self.backend.call("filetransfer_pending_parts", {}, self._pending_parts_response)
+
+    def _pending_parts_response(self, message):
+        if not message.get("ok"):
+            self.show_error(self._file_transfer_error(message, "Paxclip could not load the unfinished parts."))
+            return
+        records = (message.get("result") or {}).get("pending") or []
+        if not records:
+            self.set_status("There are no unfinished parts to clean up.", True)
+            return
+        files = 0
+        total_bytes = 0
+        roots = []
+        for record in records:
+            parts = record.get("parts") or []
+            files += len(parts)
+            for part in parts:
+                try:
+                    total_bytes += os.path.getsize(part)
+                except OSError:
+                    pass
+            if record.get("root_path"):
+                roots.append(str(record["root_path"]))
+        detail = L10N.format("Paxclip found {0} unfinished part files from interrupted direct sends, using {1}.", files, self._format_transfer_bytes(total_bytes))
+        detail += "\n\n" + L10N.t("Files that already arrived are never touched. Remove these parts?")
+        if roots:
+            detail = "\n".join(roots[:5]) + "\n\n" + detail
+        confirm = Gtk.AlertDialog(
+            message=L10N.t("Clean up unfinished parts"),
+            detail=detail,
+            buttons=[L10N.t("Cancel"), L10N.t("Delete")],
+        )
+        confirm.choose(self.window, None, self._pending_parts_clean_chosen)
+
+    def _pending_parts_clean_chosen(self, dialog, result):
+        try:
+            choice = dialog.choose_finish(result)
+        except GLib.Error:
+            return
+        if choice != 1:
+            return
+        self.backend.call("filetransfer_clear_pending", {}, self._pending_parts_cleared)
+
+    def _pending_parts_cleared(self, message):
+        if not message.get("ok"):
+            self.show_error(self._file_transfer_error(message, "Paxclip could not remove the unfinished parts."))
+            return
+        removed = (message.get("result") or {}).get("removed", 0)
+        self.set_status(L10N.format("Removed {0} unfinished part files.", removed), True)
+        self._refresh_file_transfer_status()
 
     def _rebuild_activity_rows(self):
         listing = getattr(self, "file_transfer_activity_list", None)

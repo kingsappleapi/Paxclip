@@ -1,5 +1,7 @@
 # Clipman 跨设备文件剪贴板 —— Phase 0 代码审计报告与增量开发计划
 
+> **历史文档说明（2026-12-18）**：本文是 Phase 0 审计时的快照（基线 `d342385`，2026-12-12），保持原样仅作历史记录。文中提到的 `ClipmanServer*`、服务端同步、`Build-ServerBundle.ps1`、Sync Rules 等均已随 `5146f3b`（仅局域网无服务端架构，见 `docs/adr/0008-local-network-only-serverless-architecture.md` 与 `docs/lan-only-migration-plan.md`）删除或改写； Relay / 中转方案也已作废。当前状态与待办以 `15-handoff-prompt.md` 为准。
+
 - 审计对象：`E:/workspace/ideaProject/clipman/Clipman`（分支 `main`，HEAD `d342385`，工作树干净）
 - 审计日期：2026-12-12
 - 阶段：Phase 0（审计阶段未修改核心代码；后续 Phase 1–3 的实现与结果见 `01`–`04` 文档）

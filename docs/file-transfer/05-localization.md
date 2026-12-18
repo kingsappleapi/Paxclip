@@ -1,5 +1,7 @@
 # 界面多语言（简体中文）
 
+> **历史记录说明（2026-12-18）**：文中 Web / CLI / 服务端（`ClipmanServerLinux`、`tools/build-{web,cli,server}-localizations.py` 等）的本地化做法已随 `5146f3b`（仅局域网无服务端架构，ADR 0008）移除，仅作历史记录。当前 `tools/check-localization.py` 与 `tools/build-*-localizations.py` 只覆盖 Windows / macOS / iOS / Android / Linux。
+
 本次为 Windows 与 Linux 客户端接入了界面本地化，并附带完整的简体中文语言包；macOS / iOS / Android / Web / CLI / 服务端复用同一语言包接入。
 
 ---

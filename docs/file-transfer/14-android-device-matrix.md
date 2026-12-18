@@ -6,6 +6,9 @@
 >
 > **M1.2-c 追加（2026-12-16，未上真机）**：手机作为发送端与 `pull` 服务端的功能已实现并产出 `dist/android/Paxclip-Android-3.1.7.apk`（`versionName=3.1.7` / `versionCode=35`），
 > 但**尚未在真机上跑链路 10**（文档选择器多选、> 20 MB 公告 + 桌面拉取、供应区状态）。上表第 10 行不得预填结论。
+>
+> **架构变更（2026-12-17，`5146f3b`）**：Paxclip 已收口为纯局域网无服务端架构（见 `docs/adr/0008-local-network-only-serverless-architecture.md`），Paxclip Server 与 Relay 中转整体删除。
+> 因此链路 9「蜂窝网络中转」与矩阵行 9 **已作废**，不再是待实测项；保留在表中仅作历史记录。
 
 ## 1. 前置条件
 
@@ -28,8 +31,7 @@
    已配对的桌面的名称/地址/端口；再关闭桌面 Paxclip → 记录该设备是否从列表消失。
 8. **pin 不符**：在桌面端重新生成身份（等同换证书）后 → 手机再次发现它 → 记录是否显示
    “Not paired with this phone.” 且不可下载（发现不得替代配对）。
-9. **中转（可选，需 M1.3 服务器）**：手机关闭 Wi-Fi 用蜂窝网络 → Windows 端「通过 Paxclip Server 发送」
-   → 手机收件箱出现条目 → 下载 → 记录耗时与结果。
+9. ~~**中转（可选，需 M1.3 服务器）**：手机关闭 Wi-Fi 用蜂窝网络 → Windows 端「通过 Paxclip Server 发送」→ 手机收件箱出现条目 → 下载 → 记录耗时与结果。~~ **已作废**：Paxclip Server / Relay 已随 `5146f3b` 移除，跨网蜂窝中转不再支持。
 10. **手机 → 电脑发送（M1.2-c，2026-12-16 新增）**：手机收件箱配对卡片点 `Send file` → 系统文档选择器**多选**两个小文件
     （≤ 20 MB）→ 记录桌面是否立刻收到一个条目；再选一个 > 20 MB 文件 → 记录是否变为「公告」路径
     （桌面显示等待下载，点下载后拉取）→ 记录 `Offered by this phone` 区的状态变化与 `Stop offering` 效果。
@@ -46,7 +48,7 @@
 | 6 | `M2101K9C` | MIUI 14 `V140` | Android 13 (SDK 33) | `8.0.69` | 6 撤销后收不到公告 | 无新条目 | **通过（未授信端拒收验证）** | 未配对身份 `WIN-RK-165257` 对 `192.168.8.107:42713` 发起 `ANNOUNCE_CLIP` 与 `SEND_FILES` 均返回 `succeeded=False, reason=pair_required`（`This device is not paired with this phone.`），手机收件箱无新增条目 |
 | 7 | `M2101K9C` | MIUI 14 `V140` | Android 13 (SDK 33) | `8.0.69` | 7 发现与入口 | 列表出现已配对桌面 | **通过（停机后依赖 TTL）** | `MainActivity` 点 `Open cross-device files` 进入收件箱；开启接收后 `FileTransferForegroundService` (`foregroundId=4201`) 启动；单卡发现 `WIN-A-165257`（`count=1`）并完成双向配对；停止 `WIN-A-165257` 并立即点 `Search again` 时，因 Windows 停机未发 mDNS goodbye 且 Android `NsdManager` 仍缓存条目（UDP TTL 为 45s），该卡片在即时重扫时短暂保留至 TTL 过期 |
 | 8 | `M2101K9C` | MIUI 14 `V140` | Android 13 (SDK 33) | `8.0.69` | 8 换证书后 pin 不符 | 显示“Not paired”，不可下载 | **通过** | 新身份 `WIN-RK-165257` 被发现后仅显示 `Not paired with this phone.` 与 `Pair`，无任何下载/发送操作，且发往手机的 `clip_meta` / `transfer` 均被 `pair_required` 拒绝 |
-| 9 |  |  |  |  | 9 蜂窝网络中转 | 可下载 | 待实测（需 M1.3 服务器） |  |
+| 9 | — | — | — | — | ~~9 蜂窝网络中转~~ | — | **已作废（功能已随 `5146f3b` 移除）** | Paxclip Server / Relay 已按 ADR 0008 删除，不再支持跨网蜂窝中转；此行仅作历史记录，不作实测 |
 | 10 |  |  |  |  | 10 手机 → 电脑多选发送 | 小文件即时到达 / 大文件公告后拉取 | 待实测（M1.2-c；本轮只做了回环与 C#↔Kotlin 跨进程自动化） | 自动化已验证：`FileTransferServeAndAnnounceTest`（回环 mTLS 7 项，含桌面真实 `FileTransferPuller` 拉取）与 `Run-CrossPlatformInteropTests.ps1` 第 9–10 步（真实 Windows `FileTransferPullClient` 从手机拉取、多文件单清单推送），但真机文档选择器与 Wi-Fi 链路未跑 |
 
 ## 4. 判定口径（避免把限制写成缺陷）

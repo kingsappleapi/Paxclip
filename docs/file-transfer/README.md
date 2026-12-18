@@ -2,19 +2,19 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| `00-phase0-audit-and-plan.md` | Phase 0 代码审计报告与增量开发计划（架构、风险、顺序、决策记录） |
+| `00-phase0-audit-and-plan.md` | Phase 0 代码审计报告与增量开发计划（**历史快照**；含已移除的 Server / Sync Rules 内容） |
 | `01-protocol.md` | `file-transfer/1` 协议：发现、身份与配对、TLS、分帧、Manifest、分块续传、状态机 |
 | `02-design-and-platforms.md` | 技术设计：模块映射、Windows 接缝、数据布局、线程模型、各平台状态、安全模型 |
 | `03-usage.md` | 构建、启用、配对、日常使用、设置项、故障排查、清理 |
-| `04-test-report.md` | 测试结果、性能数字、安全用例矩阵、已知限制、Phase 报告、变更清单 |
-| `05-localization.md` | 界面多语言：语言包格式、如何新增语言、已知约束 |
+| `04-test-report.md` | 测试结果、性能数字、安全用例矩阵、已知限制、Phase 报告、变更清单（**历史记录**；M1.3 Relay 章节已随 `5146f3b` 移除） |
+| `05-localization.md` | 界面多语言：语言包格式、如何新增语言、已知约束（**历史记录**；Web/CLI/服务端部分已移除） |
 | `06-direct-send-adr.md` | 直传（类 feiq，`file-transfer/2`）决策记录：12 条 ADR、线缆契约、实现清单、残余风险 |
 | `07-glossary.md` | 直传术语表：模式、报价、窗口化清单、滚动摘要、落点与"无人工上限"的准确说法 |
 | `08-contract-freeze.md` | `file-transfer/2` 契约冻结：冻结项、reason 表、验收向量、分支与共享面归属 |
-| `11-cross-device-file-clipboard-audit-and-design.md` | **Cross-device File Clipboard 项目审查与最小改动设计报告**（五端现状、冲突分析、架构/协议/Relay 草案与 M1 实施计划） |
+| `11-cross-device-file-clipboard-audit-and-design.md` | **Cross-device File Clipboard 项目审查与最小改动设计报告**（**历史设计**；含已作废的 Server Relay / 跨网配对方案） |
 | `12-file-transfer-3-contract-freeze.md` | **`file-transfer/3` 契约冻结（M1.0）**：帧 26–27、`pull` 会话、过滤顺序、向量与自检结论 |
-| `14-android-device-matrix.md` | **Android 真机兼容矩阵（M1.2 待实测）**：测试链路、按厂商的表格模板与判定口径 |
-| `15-handoff-prompt.md` | **交接提示词（可直接投喂其他 AI Agent）**：已完成范围（含 M1.2-b/M1.2-c/M1.2-e）、冻结契约速查、验证命令、剩余路线图、红线与验收标准 |
+| `14-android-device-matrix.md` | **Android 真机兼容矩阵（M1.2 待实测）**：测试链路、按厂商的表格模板与判定口径（行 9 已作废，行 10 待实测） |
+| `15-handoff-prompt.md` | **交接提示词（可直接投喂其他 AI Agent）**：2026-12-18 按仅局域网无服务端架构修订——已完成范围、冻结契约速查、验证命令、当前基线、剩余路线图、红线与验收标准 |
 
 > 仓库级权威术语表见 [GLOSSARY.md](../../GLOSSARY.md)，核心架构决策记录见 [docs/adr/](../adr/)。
 

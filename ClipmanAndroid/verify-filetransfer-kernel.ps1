@@ -87,6 +87,14 @@ try {
     $sources = $kernelNames | ForEach-Object { Join-Path $kernelDirectory $_ } | Where-Object {
         Test-Path -LiteralPath $_
     }
+    # Kernel classes format user-facing messages through Localization, which is also pure Kotlin
+    # (java.util.Locale only), so the offline compile needs it and its generated catalog as well.
+    $sharedSourceDirectory = Join-Path $moduleRoot 'app\src\main\java\me\onj\clipman'
+    foreach ($sharedName in @('Localization.kt', 'LocalizationCatalog.kt')) {
+        $sharedPath = Join-Path $sharedSourceDirectory $sharedName
+        if (-not (Test-Path -LiteralPath $sharedPath)) { throw "The kernel depends on $sharedName, but it is missing from $sharedSourceDirectory" }
+        $sources += $sharedPath
+    }
     $sources += Get-ChildItem -LiteralPath (Join-Path $moduleRoot 'app\src\test\java\me\onj\clipman\filetransfer') -Filter '*.kt' |
         ForEach-Object { $_.FullName }
 

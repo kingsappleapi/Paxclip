@@ -1,5 +1,7 @@
 # Paxclip 跨设备文件剪贴板（Cross-device File Clipboard）项目审查与最小改动设计报告
 
+> **历史设计说明（2026-12-18）**：本报告是 `1e767b4` 时的审查与设计快照，保持原样仅作历史记录。其中「Paxclip Server 端到端加密中转」「`/api/v2/relay/*`」「Remote Pairing 二维码」「跨网配对」以及引用的 ADR-0002/0007、`13-relay-contract.md` 均已作废并随 `5146f3b` 删除；当前架构为仅局域网无服务端（见 `docs/adr/0008-local-network-only-serverless-architecture.md`），剩余待办以 `15-handoff-prompt.md` 为准。
+
 - **审查基线**：`main` @ `1e767b4`（基于实际源码静态审计；未修改任何业务源代码）
 - **定位与前提**：本项目是在成熟多端剪贴板管理器 Paxclip（衍生自 Clipman）上的**功能增量演进**，而非重写工具
 - **权威术语表**：[GLOSSARY.md](../../GLOSSARY.md)
