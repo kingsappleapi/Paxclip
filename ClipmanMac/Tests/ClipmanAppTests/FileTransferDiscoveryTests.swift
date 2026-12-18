@@ -65,7 +65,7 @@ final class FileTransferDiscoveryTests: XCTestCase {
         XCTAssertEqual(srv.target, "mac-a-clipman.local")
 
         let txt = try XCTUnwrap(message.answers.first { $0.type == FileTransferDnsRecord.typeTxt })
-        XCTAssertEqual(txt.texts, ["v=file-transfer/1", "id=did:clipman:cert:abcdef", "name=Mac A"])
+        XCTAssertEqual(txt.texts, ["v=file-transfer/1", "id=did:clipman:cert:abcdef", "name=Mac A", "v3=1"])
 
         let a = try XCTUnwrap(message.additionals.first { $0.type == FileTransferDnsRecord.typeA })
         XCTAssertEqual(a.name, "mac-a-clipman.local")

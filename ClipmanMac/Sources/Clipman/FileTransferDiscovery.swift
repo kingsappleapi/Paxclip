@@ -12,6 +12,10 @@ public struct FileTransferDiscoveredPeer: Sendable, Equatable {
     public var proto: String
     /// Capability tokens from the TXT record (`cap=...`). Empty for peers that only speak v1.
     public var caps: [String]
+    /// Certificate pin published in `pin=...`; empty when the peer did not publish one.
+    public var certificatePin: String
+    /// True when the peer advertises `v3=1` or `v=file-transfer/3`.
+    public var supportsV3: Bool
     public var lastSeenUnixMs: Int64
 
     public init() {
@@ -22,11 +26,16 @@ public struct FileTransferDiscoveredPeer: Sendable, Equatable {
         port = 0
         proto = ""
         caps = []
+        certificatePin = ""
+        supportsV3 = false
         lastSeenUnixMs = 0
     }
 
     /// True when the peer advertises the `file-transfer/2` offer capability.
     public var supportsDirectSend: Bool { caps.contains(FileTransferProtocol.capabilityOffer) }
+
+    /// True when the peer advertises the metadata-first v3 capability.
+    public var supportsMetadataFirst: Bool { caps.contains(FileTransferProtocol.capabilityMetadataFirst) }
 }
 
 /// Finds other Paxclip devices on the LAN without a new dependency. It advertises the service name
@@ -70,7 +79,8 @@ public final class FileTransferDiscovery: @unchecked Sendable {
     private var socketFD: Int32 = -1
     private var servicePort = 0
     private var deviceID = ""
-    /// Advertised TXT capability tokens; the app sets `[offer]` when direct send is available.
+    private var certificatePin = ""
+    /// Advertised TXT capability tokens; the app sets `[offer]` plus the v3 capabilities.
     public var capabilities: [String] = []
     private var nameProvider: (@Sendable () -> String)?
     private var nextAnnounceAt = Date.distantPast
@@ -84,7 +94,12 @@ public final class FileTransferDiscovery: @unchecked Sendable {
     /// Binds the discovery socket and starts announcing and listening. Binding prefers the
     /// project-specific port, then the standard mDNS port, then an ephemeral port (unicast only);
     /// another mDNS responder on the machine keeps 5353 to itself.
-    public func start(port: Int, deviceID: String, nameProvider: @escaping @Sendable () -> String) {
+    public func start(
+        port: Int,
+        deviceID: String,
+        certificatePin: String = "",
+        nameProvider: @escaping @Sendable () -> String
+    ) {
         queue.async { [weak self] in
             guard let self, !Self.isRunningValue(for: self) else { return }
             guard port > 0 else {
@@ -93,6 +108,7 @@ public final class FileTransferDiscovery: @unchecked Sendable {
             }
             self.servicePort = port
             self.deviceID = deviceID
+            self.certificatePin = certificatePin
             self.nameProvider = nameProvider
             do {
                 try self.openSocket()
@@ -334,7 +350,8 @@ public final class FileTransferDiscovery: @unchecked Sendable {
         // appears in the device list, while a peer advertising anything else is not ours (§5.4).
         if let version = texts["v"],
            version != FileTransferProtocol.protocolID,
-           version != FileTransferProtocol.protocolIDV2 {
+           version != FileTransferProtocol.protocolIDV2,
+           version != FileTransferProtocol.protocolIDV3 {
             return false
         }
 
@@ -348,6 +365,10 @@ public final class FileTransferDiscovery: @unchecked Sendable {
         } else {
             peer.caps = []
         }
+        peer.certificatePin = texts[FileTransferProtocol.txtPinKey] ?? ""
+        peer.supportsV3 = texts[FileTransferProtocol.txtV3Key] == "1" ||
+            (texts["v"] == FileTransferProtocol.protocolIDV3) ||
+            peer.caps.contains(FileTransferProtocol.capabilityMetadataFirst)
         peer.name = texts["name"].flatMap { $0.isEmpty ? nil : $0 } ?? Self.name(fromInstance: instance)
         if let service = serviceRecords[instance] {
             peer.port = service.port
@@ -449,7 +470,8 @@ public final class FileTransferDiscovery: @unchecked Sendable {
         deviceID: String,
         name: String,
         address: String,
-        capabilities: [String] = []
+        capabilities: [String] = [],
+        certificatePin: String = ""
     ) -> Data {
         var message = FileTransferDnsMessage()
         message.id = id
@@ -483,8 +505,16 @@ public final class FileTransferDiscovery: @unchecked Sendable {
         txt.recordClass = 1
         txt.ttl = 120
         // Keep the three v1 keys first so older implementations keep decoding the record.
-        txt.texts = ["v=" + FileTransferProtocol.protocolID, "id=" + deviceID, "name=" + name]
-            + capabilities.filter { !$0.isEmpty }.map { "cap=" + $0 }
+        var texts = ["v=" + FileTransferProtocol.protocolID, "id=" + deviceID, "name=" + name]
+        let tokens = capabilities.filter { !$0.isEmpty }
+        if !tokens.isEmpty {
+            texts.append("cap=" + tokens.joined(separator: ","))
+        }
+        texts.append("v3=1")
+        if certificatePin.count == 64 {
+            texts.append("pin=" + certificatePin.lowercased())
+        }
+        txt.texts = texts
         message.answers.append(txt)
 
         if !address.isEmpty {
@@ -514,7 +544,8 @@ public final class FileTransferDiscovery: @unchecked Sendable {
             deviceID: deviceID,
             name: safe,
             address: Self.localAddress() ?? "",
-            capabilities: capabilities
+            capabilities: capabilities,
+            certificatePin: certificatePin
         )
     }
 

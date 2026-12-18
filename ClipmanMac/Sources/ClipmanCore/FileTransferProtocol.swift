@@ -8,6 +8,8 @@ public enum FileTransferProtocol {
     /// `file-transfer/2` adds the offer/streaming direct-send mode. v1 keeps its own id so
     /// existing handshakes and discovery filters are untouched.
     public static let protocolIDV2 = "file-transfer/2"
+    /// `file-transfer/3` adds metadata-first announcements and on-demand pull sessions.
+    public static let protocolIDV3 = "file-transfer/3"
     public static let defaultChunkSize = 4 * 1024 * 1024
     public static let minimumChunkSize = 64 * 1024
     public static let maximumChunkSize = 4 * 1024 * 1024
@@ -27,15 +29,30 @@ public enum FileTransferProtocol {
 
     public static let modeTransfer = "transfer"
     public static let modeOffer = "offer"
+    public static let modeClipMeta = "clip_meta"
+    public static let modePull = "pull"
     public static let capabilityOffer = "offer"
     public static let capabilityDirectSave = "direct-save"
     public static let capabilityStreamManifest = "stream-manifest"
+    public static let capabilityMetadataFirst = "metadata-first"
+    public static let capabilityOnDemandPull = "on-demand-pull"
+    public static let capabilityMultiFileClip = "multi-file-clip"
+    public static let capabilityRollingDigest = "rolling-digest"
     /// Advertised in `HELLO_ACK.capabilities`; the sender treats a missing array as v1-only.
     public static let capabilitiesV2: [String] = [
         capabilityOffer, capabilityDirectSave, capabilityStreamManifest
     ]
+    /// Advertised in `HELLO.caps` of a v3 session, in this fixed order.
+    public static let capabilitiesV3: [String] = [
+        capabilityMetadataFirst, capabilityOnDemandPull, capabilityMultiFileClip, capabilityRollingDigest
+    ]
     /// mDNS TXT key added in v2; older clients ignore unknown keys.
     public static let txtCapabilityKey = "cap"
+    /// mDNS TXT keys that advertise v3 without changing `v=file-transfer/1`.
+    public static let txtV3Key = "v3"
+    public static let txtPinKey = "pin"
+    /// At most this many chunks can be requested in one `CHUNK_REQUEST` reply.
+    public static let pullRequestMaximumChunks = 64
 
     // MARK: - file-transfer/2 limits, windows and timeouts (ADR §3.8)
 
@@ -83,6 +100,22 @@ public enum FileTransferProtocol {
         return value.utf8.allSatisfy { byte in
             (byte >= 0x30 && byte <= 0x39) || (byte >= 0x61 && byte <= 0x66)
         }
+    }
+
+    /// A clip id is 32 lower-case hex characters, never dashed.
+    public static func isClipID(_ value: String) -> Bool {
+        guard value.utf8.count == 32 else { return false }
+        return value.utf8.allSatisfy { byte in
+            (byte >= 0x30 && byte <= 0x39) || (byte >= 0x61 && byte <= 0x66)
+        }
+    }
+
+    public static func newClipID() -> String {
+        var bytes = [UInt8](repeating: 0, count: 16)
+        for index in bytes.indices {
+            bytes[index] = UInt8.random(in: 0...255)
+        }
+        return hex(bytes)
     }
 }
 

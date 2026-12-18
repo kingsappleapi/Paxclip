@@ -40,6 +40,10 @@ public final class FileTransferPairingService: @unchecked Sendable {
     /// A `file-transfer/2` offer connection (`mode=offer`). Only reached when the greeting names
     /// the v2 protocol; the transfer service applies its own admission gate before the dialog.
     public var onOffer: (@Sendable (FileTransferConnection, String, FileTransferFrame) -> Void)?
+    /// A `file-transfer/3` clip announcement (`mode=clip_meta`).
+    public var onClipMeta: (@Sendable (FileTransferConnection, String, FileTransferFrame) -> Void)?
+    /// A `file-transfer/3` pull download (`mode=pull`).
+    public var onPull: (@Sendable (FileTransferConnection, String, FileTransferFrame) -> Void)?
     public var onLog: (@Sendable (String) -> Void)?
 
     init(identity: FileTransferIdentity, trustStore: FileTransferTrustStore) {
@@ -233,6 +237,12 @@ public final class FileTransferPairingService: @unchecked Sendable {
                     // service, so the pairing layer only hands the verified connection over.
                     ownsConnection = false
                     self.onOffer?(connection, pinBox.pin, first)
+                case FileTransferProtocol.modeClipMeta:
+                    ownsConnection = false
+                    self.onClipMeta?(connection, pinBox.pin, first)
+                case FileTransferProtocol.modePull:
+                    ownsConnection = false
+                    self.onPull?(connection, pinBox.pin, first)
                 default:
                     try await self.send(FTHelloAck.refusal(
                         mode: "transfer", reason: "pair_required",

@@ -104,7 +104,7 @@ Paxclip（衍生自 Clipman）是一个成熟的五端剪贴板管理器，**已
 ### macOS（Swift Package + AppKit，主目标 `PaxclipCore` / `Paxclip`）
 
 - 源码：`ClipmanMac/Sources/ClipmanCore/FileTransfer*.swift`、`ClipmanMac/Sources/Clipman/FileTransfer*.swift`
-- 现状：v1 推送 + v2 直传（`FileTransferOffer*`、`FileTransferDirectWriter`、发送/报价窗口）已实现；**缺 v3**（公告、按需拉取、七状态跨设备文件列表）。编译与 XCTest 必须在 macOS + Xcode 环境运行，Windows 只能做静态检查。
+- 现状（2026-12-17 已接入 v3）：在 v1 推送 + v2 直传之外，已实现 v3 公告（`FileTransferMeta`/`FileTransferFilter`）、按需拉取（`FileTransferPullServerSession`/`FileTransferPullClientSession`/`FileTransferPullTarget`）、内容寻址缓存（`FileTransferBlobIndex`）、公告台账（`FileTransferClipStore`）、七状态跨设备文件列表（`FileTransferClipsWindowController`）及递归/受保护路径清理；`swift test --package-path ClipmanMac` 通过（含 v3 共享向量与两服务回环端到端）。Cut 语义（v3）已在 Core/Service 实现：`operation:"cut"`、帧 28 回执、回收站事务与 `file-cut-journal.json` 回滚。
 
 ### Linux（Python GTK GUI `ClipmanLinux/clipman.py` + Go 后端 `ClipmanLinuxBackend/`）
 
@@ -118,7 +118,7 @@ Paxclip（衍生自 Clipman）是一个成熟的五端剪贴板管理器，**已
 
 ### iOS（SwiftUI `ClipmanIOS/`）
 
-- 现状：只有 Local / Shared Folder 文本历史同步与 Share Extension；**没有任何文件传输代码**，M1.4 尚未开始。
+- 现状（2026-12-17 接收侧初版）：在 Local / Shared Folder 文本历史同步与 Share Extension 之外，新增 `ClipmanIOS/ClipmanIOS/Services/FileTransfer/`（v3 共享核心、身份/TLS/Bonjour、收件箱台账、按需拉取客户端、v1 自动缓存推送接收）与 `FileTransferCrossDeviceView`（收件箱七状态、Download/Retry、Save to Files、Share、Open、Remove、配对码与配对请求确认）。可收 v3 公告/拉取（并在 Cut 时发帧 28 回执）与 v1 推送；不伪装 `UIPasteboard` 文件粘贴。iOS 模拟器构建与 `FileTransferCrossDeviceTests` 通过（含 v3 共享向量与拉取回环）。仍未做：iOS 作为发送端、mDNS 主动查询（仅 Bonjour 广播）、完整真机验收。
 
 ### 共享测试向量（跨端唯一基准）
 
@@ -235,10 +235,10 @@ US = U+001F，行间 U+000A，摘要 = SHA-256 小写十六进制
 | --- | --- | --- | --- |
 | **M1.2-d** | 真机矩阵收尾：行 10（手机多选发送、>20 MB 公告 + 桌面拉取、`Offered by this phone` 区状态与撤回）与行 1–3 的微信内人工确认；按 `14-android-device-matrix.md` 逐格实测并裁决口径 | M1.2-c | 待做（建议最先做） |
 | ~~M2-a Linux v2 GUI 接线~~ | ~~GTK 接线 v2 直传动作~~ | 无 | **已完成（2026-12-18）**：`offer_request` 报价对话框与决策、直传设备选择器、`filetransfer_history` 历史列表、`filetransfer_pending_parts/clear_pending` 清理入口、`filetransfer_status` 刷新；仅用 `py_compile` + GTK 桩行为测试验证，**尚未在 Linux 原生 GTK 环境实机验证** |
-| **M2-b macOS / Linux v3** | 公告 + 按需拉取 + 七状态跨设备文件列表：对齐帧 26/27、`meta_digest`、`pull` 会话与原因码；Go 与 Swift 都要新增实际运行时（不能只过向量），Linux 侧还需补对应 GTK 界面 | v3 契约 | 待做 |
-| **M1.4 iOS** | 受系统限制，只做「收件箱 + 保存到 Files + 分享扩展」；`UIPasteboard` 无文件语义，**不要假装能复制文件**；网络层同样走 `LocalNetworkPolicy` | v3 契约 | 待做 |
+| **M2-b macOS / Linux v3** | 公告 + 按需拉取 + 七状态跨设备文件列表：对齐帧 26/27、`meta_digest`、`pull` 会话与原因码；Go 与 Swift 都要新增实际运行时（不能只过向量），Linux 侧还需补对应 GTK 界面 | v3 契约 | macOS 部分已完成（2026-12-17）；Linux/Go 仍待做 |
+| **M1.4 iOS** | 受系统限制，只做「收件箱 + 保存到 Files + 分享扩展」；`UIPasteboard` 无文件语义，**不要假装能复制文件**；网络层同样走 `LocalNetworkPolicy` | v3 契约 | 接收侧初版已完成（2026-12-17，模拟器构建与单测通过，真机待验） |
 | **收口项** | 手机 `pull` 严格授权名单（当前只校验已配对）；独立「供应开关」（当前必须开接收才持有监听端点）；Android 应用内阈值/过滤设置项 | M1.2-c | 待做 |
-| **M3** | Cut 语义（需可靠确认与回滚设计）；文件夹跨端一致性；虚拟文件（`CFSTR_FILEDESCRIPTORW` / 延迟渲染）；功耗与性能收敛 | M1.2/M2 完成 | 待做 |
+| **M3** | Cut 语义（需可靠确认与回滚设计）；文件夹跨端一致性；虚拟文件（`CFSTR_FILEDESCRIPTORW` / 延迟渲染）；功耗与性能收敛 | M1.2/M2 完成 | v3 Cut 已在 macOS/iOS Swift 实现（ADR-0009 + 帧 28 + 回收站日志回滚）；C#/Go/Kotlin 对齐待做 |
 | **原生环境验证** | 跨主机两台真机局域网传输与防火墙/Wi-Fi 切换；资源管理器人工 `Ctrl+V` 落盘；macOS Swift/XCTest、Linux PyGObject/GTK、`.NET SDK` 测试在对应环境补跑 | 对应平台代码完成 | 待做 |
 
 ---

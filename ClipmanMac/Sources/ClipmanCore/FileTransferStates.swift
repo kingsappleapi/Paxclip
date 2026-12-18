@@ -27,6 +27,10 @@ public enum FileTransferTaskState: String, Sendable, CaseIterable, Equatable {
     case expired = "EXPIRED"
     /// v2 only: the receiver declined the offer. Terminal; nothing was written to disk.
     case declined = "DECLINED"
+    /// v3 metadata-only clip: the receiver may download the bytes later.
+    case waitingDownload = "WAITING_DOWNLOAD"
+    /// v3 cached copy was removed by the user or by the retention sweep.
+    case cleaned = "CLEANED"
 
     public var wireValue: String { rawValue }
 
@@ -44,7 +48,7 @@ public enum FileTransferTaskState: String, Sendable, CaseIterable, Equatable {
     /// `CLIPBOARD_READY`. All failure states are terminal for both deliveries.
     public func isTerminal(delivery: FileTransferDelivery) -> Bool {
         switch self {
-        case .failed, .cancelled, .expired, .declined, .clipboardReady:
+        case .failed, .cancelled, .expired, .declined, .cleaned, .clipboardReady:
             return true
         case .completed:
             return delivery == .direct
@@ -57,22 +61,24 @@ public enum FileTransferTaskState: String, Sendable, CaseIterable, Equatable {
         if self == target { return false }
         switch self {
         case .created:
-            return [.offered, .manifestSent, .failed, .cancelled, .expired].contains(target)
+            return [.offered, .manifestSent, .waitingDownload, .failed, .cancelled, .expired].contains(target)
         case .offered:
             return [.accepted, .declined, .failed, .cancelled, .expired].contains(target)
         case .manifestSent:
-            return [.accepted, .failed, .cancelled, .expired].contains(target)
+            return [.accepted, .waitingDownload, .failed, .cancelled, .expired].contains(target)
         case .accepted:
-            return [.transferring, .paused, .failed, .cancelled, .expired].contains(target)
+            return [.transferring, .waitingDownload, .paused, .failed, .cancelled, .expired].contains(target)
+        case .waitingDownload:
+            return [.transferring, .failed, .cancelled, .expired, .cleaned].contains(target)
         case .transferring:
             return [.verifying, .paused, .failed, .cancelled, .expired].contains(target)
         case .verifying:
             return [.completed, .failed, .cancelled, .expired].contains(target)
         case .completed:
-            return [.clipboardReady, .failed].contains(target)
+            return [.clipboardReady, .cleaned, .failed].contains(target)
         case .paused:
             return [.transferring, .failed, .cancelled, .expired].contains(target)
-        case .failed, .cancelled, .expired, .declined, .clipboardReady:
+        case .failed, .cancelled, .expired, .declined, .cleaned, .clipboardReady:
             return false
         }
     }

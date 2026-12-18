@@ -36,6 +36,8 @@ public struct FTHello: Codable, Sendable, Equatable {
     public var transferID: String?
     public var eph: String?
     public var listenPort: Int?
+    /// v3 capability tokens; absent on v1/v2 greetings.
+    public var caps: [String]?
 
     private enum CodingKeys: String, CodingKey {
         case protocolID = "protocol"
@@ -45,6 +47,7 @@ public struct FTHello: Codable, Sendable, Equatable {
         case transferID = "transfer_id"
         case eph
         case listenPort = "listen_port"
+        case caps
     }
 
     public init(
@@ -54,6 +57,7 @@ public struct FTHello: Codable, Sendable, Equatable {
         transferID: String? = nil,
         eph: String? = nil,
         listenPort: Int? = nil,
+        caps: [String]? = nil,
         protocolID: String = FileTransferProtocol.protocolID
     ) {
         self.protocolID = protocolID
@@ -63,6 +67,7 @@ public struct FTHello: Codable, Sendable, Equatable {
         self.transferID = transferID
         self.eph = eph
         self.listenPort = listenPort
+        self.caps = caps
     }
 }
 

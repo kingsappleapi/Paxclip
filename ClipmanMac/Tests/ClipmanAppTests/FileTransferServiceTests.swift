@@ -233,4 +233,135 @@ final class FileTransferServiceTests: XCTestCase {
         try? await Task.sleep(nanoseconds: 400_000_000)
         XCTAssertTrue(serviceA.activities().isEmpty)
     }
+
+    func testOnDemandAnnouncementPullPublishAndRemoveBetweenTwoServices() async throws {
+        let folderA = temporaryDirectory("v3-a")
+        let folderB = temporaryDirectory("v3-b")
+        defer {
+            try? FileManager.default.removeItem(at: folderA)
+            try? FileManager.default.removeItem(at: folderB)
+        }
+        let serviceA = makeService(directory: folderA, name: "MacA")
+        let serviceB = makeService(directory: folderB, name: "MacB")
+        var rules = FileTransferFilterRules.default
+        rules.autoCacheMaxBytes = 4
+        let configuration = FileTransferServiceConfiguration(enabled: true, filterRules: rules)
+        serviceA.apply(configuration: configuration)
+        serviceB.apply(configuration: configuration)
+        let portA = try await waitForPort(serviceA)
+        let portB = try await waitForPort(serviceB)
+        XCTAssertNotEqual(portA, portB)
+
+        let code = serviceB.beginPairing()
+        let pairing = await serviceA.pairWith(address: "127.0.0.1", port: portB, code: code)
+        XCTAssertTrue(pairing.succeeded, "reason: \(pairing.reason) — \(pairing.message)")
+
+        let source = temporaryDirectory("v3-source")
+        defer { try? FileManager.default.removeItem(at: source) }
+        let fileURL = source.appendingPathComponent("big-clip.txt")
+        let content = Data("This file is larger than the four-byte auto-cache threshold.".utf8)
+        try content.write(to: fileURL)
+
+        serviceA.queueClipboardCopy(paths: [fileURL.path], operation: "Copy")
+
+        let deadline = Date().addingTimeInterval(20)
+        var announced: FileTransferClipRecord?
+        while Date() < deadline {
+            if let record = serviceB.clipRecords().first {
+                announced = record
+                break
+            }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+        let record = try XCTUnwrap(announced, "The receiving service must list the announced clip.")
+        XCTAssertEqual(record.state, FileTransferClipRecord.stateWaitingDownload)
+        XCTAssertEqual(record.totalFiles, 1)
+        XCTAssertEqual(record.totalBytes, Int64(content.count))
+        XCTAssertEqual(record.meta()?.files.first?.relativeName, "big-clip.txt")
+        XCTAssertEqual(FileTransferClipStates.displayState(for: record), FileTransferClipStates.waitingDownload)
+
+        let published = PublishedFileBox()
+        serviceB.onPublishFiles = { paths in
+            published.store(paths)
+            return true
+        }
+        let result = await serviceB.pullClip(clipID: record.clipID, publish: true)
+        XCTAssertTrue(result.succeeded, "reason: \(result.reason) — \(result.message)")
+        XCTAssertEqual(result.cachedPaths.count, 1)
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: result.cachedPaths[0])), content)
+        let publishedPaths = try await published.waitForFirst(timeout: 5)
+        XCTAssertEqual(publishedPaths, result.cachedPaths)
+        let cached = try XCTUnwrap(serviceB.clipRecords().first { $0.clipID == record.clipID })
+        XCTAssertEqual(cached.state, FileTransferTaskState.clipboardReady.wireValue)
+        XCTAssertEqual(FileTransferClipStates.displayState(for: cached), FileTransferClipStates.cached)
+        XCTAssertTrue(FileTransferClipStates.canCopy(FileTransferClipStates.displayState(for: cached)))
+
+        XCTAssertTrue(serviceB.removeCachedClip(clipID: record.clipID))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: result.cachedPaths[0]))
+        let cleaned = try XCTUnwrap(serviceB.clipRecords().first { $0.clipID == record.clipID })
+        XCTAssertEqual(cleaned.state, FileTransferClipRecord.stateCleaned)
+        XCTAssertEqual(FileTransferClipStates.displayState(for: cleaned), FileTransferClipStates.cleaned)
+    }
+
+    func testCutClipDeletesSourcesOnlyAfterReceiverConfirms() async throws {
+        let folderA = temporaryDirectory("cut-a")
+        let folderB = temporaryDirectory("cut-b")
+        defer {
+            try? FileManager.default.removeItem(at: folderA)
+            try? FileManager.default.removeItem(at: folderB)
+        }
+        let serviceA = makeService(directory: folderA, name: "MacA")
+        let serviceB = makeService(directory: folderB, name: "MacB")
+        var rules = FileTransferFilterRules.default
+        rules.autoCacheMaxBytes = 4
+        let configuration = FileTransferServiceConfiguration(enabled: true, filterRules: rules)
+        serviceA.apply(configuration: configuration)
+        serviceB.apply(configuration: configuration)
+        _ = try await waitForPort(serviceA)
+        let portB = try await waitForPort(serviceB)
+        let code = serviceB.beginPairing()
+        let pairing = await serviceA.pairWith(address: "127.0.0.1", port: portB, code: code)
+        XCTAssertTrue(pairing.succeeded, pairing.message)
+
+        let source = temporaryDirectory("cut-source")
+        defer { try? FileManager.default.removeItem(at: source) }
+        let fileURL = source.appendingPathComponent("cut-me.txt")
+        let content = Data("This cut file is larger than four bytes.".utf8)
+        try content.write(to: fileURL)
+        let trashRoot = temporaryDirectory("cut-trash")
+        defer { try? FileManager.default.removeItem(at: trashRoot) }
+        serviceA.cutTrashHandler = { url in
+            let destination = trashRoot.appendingPathComponent(url.lastPathComponent)
+            try FileManager.default.moveItem(at: url, to: destination)
+            return destination
+        }
+        serviceA.cutRestoreHandler = { trashed, original in
+            try FileManager.default.moveItem(at: trashed, to: original)
+        }
+
+        serviceA.queueClipboardCopy(paths: [fileURL.path], operation: "Cut")
+
+        var announced: FileTransferClipRecord?
+        let deadline = Date().addingTimeInterval(20)
+        while Date() < deadline {
+            if let record = serviceB.clipRecords().first { announced = record; break }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+        let record = try XCTUnwrap(announced)
+        XCTAssertEqual(record.meta()?.operation, FileTransferClipMeta.operationCut)
+        // Before the receiver confirms, the source must still be in place.
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fileURL.path))
+
+        let result = await serviceB.pullClip(clipID: record.clipID, publish: false)
+        XCTAssertTrue(result.succeeded, "\(result.reason) — \(result.message)")
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: result.cachedPaths[0])), content)
+
+        let cutDeadline = Date().addingTimeInterval(10)
+        while Date() < cutDeadline, FileManager.default.fileExists(atPath: fileURL.path) {
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path), "The confirmed cut must move the source to the Trash.")
+        let trashed = trashRoot.appendingPathComponent("cut-me.txt")
+        XCTAssertEqual(try Data(contentsOf: trashed), content)
+    }
 }

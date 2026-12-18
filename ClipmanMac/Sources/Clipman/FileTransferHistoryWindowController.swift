@@ -187,6 +187,8 @@ final class FileTransferHistoryWindowController: NSWindowController, NSTableView
         case .cancelled: return Localization.t("Cancelled")
         case .paused: return Localization.t("Interrupted")
         case .expired: return Localization.t("Expired")
+        case .waitingDownload: return Localization.t("Waiting for download")
+        case .cleaned: return Localization.t("Cleared from cache")
         case nil: return wire
         }
     }

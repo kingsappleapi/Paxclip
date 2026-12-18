@@ -29,6 +29,12 @@
     <string>1797411069293</string>
     <key>LSRequiresIPhoneOS</key>
     <true />
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Paxclip uses the local network to receive files from your paired Paxclip devices.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_clipman-file._tcp</string>
+    </array>
     <key>NSFaceIDUsageDescription</key>
     <string>Paxclip uses Face ID to protect access to clipboard history stored on this device.</string>
     <key>NSPhotoLibraryAddUsageDescription</key>

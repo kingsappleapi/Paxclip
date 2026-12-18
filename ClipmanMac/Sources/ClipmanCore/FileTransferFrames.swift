@@ -22,6 +22,11 @@ public enum FileTransferFrameType {
     public static let pairResult: UInt8 = 15
     /// The other person approved a request-to-pair; proof exchange may start.
     public static let pairAccepted: UInt8 = 16
+    /// `file-transfer/3` metadata announcement and its answer.
+    public static let clipMeta: UInt8 = 26
+    public static let clipMetaAck: UInt8 = 27
+    /// `file-transfer/3` Cut receipt: the receiver committed every file to its cache.
+    public static let clipCutConfirm: UInt8 = 28
 
     public static let chunkHeaderBytes = 44
 }

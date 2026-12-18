@@ -27,6 +27,8 @@ public final class FileTransferCache: @unchecked Sendable {
     public let rootDirectory: String
     public var maximumBytes: Int64
     public var retention: TimeInterval
+    /// Content-addressed storage inside this cache root; identical received bytes share one blob.
+    public lazy var blobs: FileTransferBlobIndex = FileTransferBlobIndex(cacheRoot: rootDirectory)
 
     private let lock = NSLock()
     private var references: [String: Date] = [:]
@@ -158,7 +160,7 @@ public final class FileTransferCache: @unchecked Sendable {
             if activeTransferIDs.contains(name) || activeTransferIDs.contains(safeActive) { continue }
             let state = FileTransferTaskStore.load(folder: folder)
             let last = state?.updatedUnixMs.dateValue ?? folderModificationDate(folder) ?? Date()
-            let finished = state?.isFinished ?? true
+            let finished = Self.isFinishedForCleanup(state)
             guard finished, last < cutoff else { continue }
             if isProtected(folder) || isProtectedByTopLevel(folder) { continue }
             do {
@@ -194,7 +196,7 @@ public final class FileTransferCache: @unchecked Sendable {
                 candidates.append(Candidate(folder: folder, updated: folderModificationDate(folder) ?? Date()))
                 continue
             }
-            guard state.isFinished else { continue }
+            guard Self.isFinishedForCleanup(state) else { continue }
             candidates.append(Candidate(folder: folder, updated: state.updatedUnixMs.dateValue))
         }
         candidates.sort { $0.updated < $1.updated }
@@ -221,7 +223,7 @@ public final class FileTransferCache: @unchecked Sendable {
             let name = (folder as NSString).lastPathComponent
             let safeActive = (try? FileTransferCache.safeTransferID(name)) ?? name
             if activeTransferIDs.contains(name) || activeTransferIDs.contains(safeActive) { continue }
-            if let state = FileTransferTaskStore.load(folder: folder), !state.isFinished { continue }
+            if let state = FileTransferTaskStore.load(folder: folder), !Self.isFinishedForCleanup(state) { continue }
             if isProtected(folder) || isProtectedByTopLevel(folder) { continue }
             do {
                 try FileManager.default.removeItem(atPath: folder)
@@ -283,6 +285,14 @@ public final class FileTransferCache: @unchecked Sendable {
     }
 
     // MARK: - Internals
+
+    /// A finished v3 pull lands at `COMPLETED` (cached, not yet on the clipboard), which is a
+    /// terminal state for cache retention even though the clipboard delivery keeps it non-terminal.
+    private static func isFinishedForCleanup(_ state: FileTransferTaskRecord?) -> Bool {
+        guard let state else { return true }
+        if state.isFinished { return true }
+        return FileTransferTaskState.parse(state.state) == .completed
+    }
 
     private func isProtectedByTopLevel(_ folder: String) -> Bool {
         topLevelPaths(of: folder).contains { isProtected($0) }

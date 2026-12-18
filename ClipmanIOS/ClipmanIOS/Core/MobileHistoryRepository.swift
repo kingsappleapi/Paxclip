@@ -275,7 +275,7 @@ actor MobileHistoryRepository: MobileHistoryRepositoryProtocol {
             )
         case .local:
             SharedFolderStorageClient(
-                bookmark: nil,
+                bookmark: Data(),
                 password: settings.historyPassword
             )
         }

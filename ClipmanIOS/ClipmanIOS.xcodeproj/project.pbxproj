@@ -7,6 +7,31 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		4EBA4F6BB3CDF09BFBC75DDF /* FileTransferCrossDeviceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89DBDB6DC9C496B1932EE1B0 /* FileTransferCrossDeviceTests.swift */; };
+		81F81A3BC36B8EB018272665 /* FileTransferPullServerSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3F0E41E59097DD1BE13AA70 /* FileTransferPullServerSession.swift */; };
+		3B6CA8CA046C8EB86A0E9F3C /* FileTransferCertificate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103876E0EE2128131085156D /* FileTransferCertificate.swift */; };
+		994D8F876BA40A8559FC148A /* FileTransferClipStates.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3BB406BE3081D8074760847 /* FileTransferClipStates.swift */; };
+		4C4CCCB56343C0AE1CE7DEDC /* FileTransferClipStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFE8294E57E4284140844CF9 /* FileTransferClipStore.swift */; };
+		488A5A7FA510BF5865509C25 /* FileTransferControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBAD71C54A5F88FA7C7AE7A6 /* FileTransferControl.swift */; };
+		CB6DFA312A566E412AF4830C /* FileTransferFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0DFCC220D8B6E3A3D79082F /* FileTransferFilter.swift */; };
+		5792E8F9C36F7AB7AEDC984B /* FileTransferFrames.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7AC734B9EDF8BCE48BE9C1C /* FileTransferFrames.swift */; };
+		7FE4EBAB1D733835F049C0E0 /* FileTransferHashing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B18ED8361CBCC39C1DF6F8AD /* FileTransferHashing.swift */; };
+		00F12BEB3F2A7E7C2B060972 /* FileTransferIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 518D16EDF659801AF1A664C4 /* FileTransferIdentity.swift */; };
+		0C282E6E44B28E2B386FFFEC /* FileTransferIosPullTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA1D856FCA8882D11DF1AD64 /* FileTransferIosPullTarget.swift */; };
+		90C3397EA9473C66178531BD /* FileTransferLocalNetworkPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C604895AA70A0E02835FF51 /* FileTransferLocalNetworkPolicy.swift */; };
+		DBD11BA19F9F4018D2A8BCAD /* FileTransferManifest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6226A8D966BF69C247492535 /* FileTransferManifest.swift */; };
+		F6B4B0188731A0B6BD0DEEE9 /* FileTransferMeta.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0BCABF08B29400B510A95AD /* FileTransferMeta.swift */; };
+		84A66410E8574AECBE3573A1 /* FileTransferPairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DD6E9BBA6D94E4B657AB10F /* FileTransferPairing.swift */; };
+		1633B567749DA72A7EF7F76C /* FileTransferPairingExchange.swift in Sources */ = {isa = PBXBuildFile; fileRef = 337A80D9697B42F395873311 /* FileTransferPairingExchange.swift */; };
+		7BD02570608FC016224AAF19 /* FileTransferPathPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAFE7E09B34BC149E760E2D6 /* FileTransferPathPolicy.swift */; };
+		621CE2788F387C3706AE424A /* FileTransferProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D983D17FADF75211AC41F8D /* FileTransferProtocol.swift */; };
+		5AA6AD559A50773F8CAA8A74 /* FileTransferPullClientSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DF498FFF88C39892B046A73 /* FileTransferPullClientSession.swift */; };
+		AEC5CC82EE8A0CD200B5BCB1 /* FileTransferReceiverService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B513351C05A82B943FF95C /* FileTransferReceiverService.swift */; };
+		CEC5B4F883191ABA51D7BE99 /* FileTransferStates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 114EEC37156B39D22EFCF845 /* FileTransferStates.swift */; };
+		3AC3BBEC91006E7FEE35FF7F /* FileTransferTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E12BA780C995C08967712162 /* FileTransferTransport.swift */; };
+		9BC03A56DFCBCC0568555112 /* FileTransferTrustStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC1C776828ABC21C0695DFC9 /* FileTransferTrustStore.swift */; };
+		6871E7832EAD8CE70C86ADD8 /* FileTransferV3Control.swift in Sources */ = {isa = PBXBuildFile; fileRef = A408F48C39F17581F149470C /* FileTransferV3Control.swift */; };
+		85151A4B567D4ABD0CA803F2 /* FileTransferCrossDeviceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED79892B8C95B36186C439B6 /* FileTransferCrossDeviceView.swift */; };
 		6347308A200E17D39E5B852F /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 3DF609C2872500D9D45C080B /* Localizable.strings */; };
 		699523FB1FA946B62EF36AF2 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E526DDA86DE401581988904 /* Localization.swift */; };
 		0185B2A16A035663AFE45D68 /* PendingSharedImageStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75CCB3D15B8FB599156B1E20 /* PendingSharedImageStore.swift */; };
@@ -130,6 +155,31 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		89DBDB6DC9C496B1932EE1B0 /* FileTransferCrossDeviceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferCrossDeviceTests.swift; sourceTree = "<group>"; };
+		F3F0E41E59097DD1BE13AA70 /* FileTransferPullServerSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferPullServerSession.swift; sourceTree = "<group>"; };
+		103876E0EE2128131085156D /* FileTransferCertificate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferCertificate.swift; sourceTree = "<group>"; };
+		E3BB406BE3081D8074760847 /* FileTransferClipStates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferClipStates.swift; sourceTree = "<group>"; };
+		CFE8294E57E4284140844CF9 /* FileTransferClipStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferClipStore.swift; sourceTree = "<group>"; };
+		CBAD71C54A5F88FA7C7AE7A6 /* FileTransferControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferControl.swift; sourceTree = "<group>"; };
+		D0DFCC220D8B6E3A3D79082F /* FileTransferFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferFilter.swift; sourceTree = "<group>"; };
+		B7AC734B9EDF8BCE48BE9C1C /* FileTransferFrames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferFrames.swift; sourceTree = "<group>"; };
+		B18ED8361CBCC39C1DF6F8AD /* FileTransferHashing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferHashing.swift; sourceTree = "<group>"; };
+		518D16EDF659801AF1A664C4 /* FileTransferIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferIdentity.swift; sourceTree = "<group>"; };
+		DA1D856FCA8882D11DF1AD64 /* FileTransferIosPullTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferIosPullTarget.swift; sourceTree = "<group>"; };
+		2C604895AA70A0E02835FF51 /* FileTransferLocalNetworkPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferLocalNetworkPolicy.swift; sourceTree = "<group>"; };
+		6226A8D966BF69C247492535 /* FileTransferManifest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferManifest.swift; sourceTree = "<group>"; };
+		A0BCABF08B29400B510A95AD /* FileTransferMeta.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferMeta.swift; sourceTree = "<group>"; };
+		7DD6E9BBA6D94E4B657AB10F /* FileTransferPairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferPairing.swift; sourceTree = "<group>"; };
+		337A80D9697B42F395873311 /* FileTransferPairingExchange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferPairingExchange.swift; sourceTree = "<group>"; };
+		CAFE7E09B34BC149E760E2D6 /* FileTransferPathPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferPathPolicy.swift; sourceTree = "<group>"; };
+		7D983D17FADF75211AC41F8D /* FileTransferProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferProtocol.swift; sourceTree = "<group>"; };
+		9DF498FFF88C39892B046A73 /* FileTransferPullClientSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferPullClientSession.swift; sourceTree = "<group>"; };
+		A1B513351C05A82B943FF95C /* FileTransferReceiverService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferReceiverService.swift; sourceTree = "<group>"; };
+		114EEC37156B39D22EFCF845 /* FileTransferStates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferStates.swift; sourceTree = "<group>"; };
+		E12BA780C995C08967712162 /* FileTransferTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferTransport.swift; sourceTree = "<group>"; };
+		EC1C776828ABC21C0695DFC9 /* FileTransferTrustStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferTrustStore.swift; sourceTree = "<group>"; };
+		A408F48C39F17581F149470C /* FileTransferV3Control.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferV3Control.swift; sourceTree = "<group>"; };
+		ED79892B8C95B36186C439B6 /* FileTransferCrossDeviceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferCrossDeviceView.swift; sourceTree = "<group>"; };
 		B18C40F2F1F8C15520E03415 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = zh-Hans; path = "Resources/zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		00F18B48633E261F19EA0703 /* ClipmanQuickActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipmanQuickActions.swift; sourceTree = "<group>"; };
 		02004FB0D767D5C8C6F4A4FB /* Paxclip.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Paxclip.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -281,6 +331,7 @@
 		5A07D528D25A269FC8FB0FB7 /* ClipmanIOSTests */ = {
 			isa = PBXGroup;
 			children = (
+				89DBDB6DC9C496B1932EE1B0 /* FileTransferCrossDeviceTests.swift */,
 				B6DA0CFB29CBE4E02F2F2C08 /* ClipDatabaseSaltTests.swift */,
 				706E33429FE88528D3BEAAE0 /* DeletionUXTests.swift */,
 				D2DD45D61DAC284441E87117 /* EmbeddedImageActionTests.swift */,
@@ -309,6 +360,7 @@
 		723A466E9097D9B3C314A8D1 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				ED79892B8C95B36186C439B6 /* FileTransferCrossDeviceView.swift */,
 				EE24A8535EA9BC2E20E5A203 /* BackupFolderPicker.swift */,
 				15C075089BD6891E606C98F3 /* EntryEditView.swift */,
 				70E9160FA444DB6E3A61314E /* EntryView.swift */,
@@ -424,6 +476,7 @@
 		E556BE6D6880FE5A8E4ED9B4 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				05C42B47A482A28135BE8194 /* FileTransfer */,
 				34DEBE1F15E6D167D47F35AE /* AuthenticationService.swift */,
 				F951FD0DBA29DB89855806B2 /* ClipDraftStore.swift */,
 				E220028AA8491B7EDB3F81D8 /* ClipmanAppIntents.swift */,
@@ -438,6 +491,36 @@
 				C98DD96F176CD3DE6A07D271 /* SoundService.swift */,
 			);
 			path = Services;
+			sourceTree = "<group>";
+		};
+		05C42B47A482A28135BE8194 /* FileTransfer */ = {
+			isa = PBXGroup;
+			children = (
+				F3F0E41E59097DD1BE13AA70 /* FileTransferPullServerSession.swift */,
+				103876E0EE2128131085156D /* FileTransferCertificate.swift */,
+				E3BB406BE3081D8074760847 /* FileTransferClipStates.swift */,
+				CFE8294E57E4284140844CF9 /* FileTransferClipStore.swift */,
+				CBAD71C54A5F88FA7C7AE7A6 /* FileTransferControl.swift */,
+				D0DFCC220D8B6E3A3D79082F /* FileTransferFilter.swift */,
+				B7AC734B9EDF8BCE48BE9C1C /* FileTransferFrames.swift */,
+				B18ED8361CBCC39C1DF6F8AD /* FileTransferHashing.swift */,
+				518D16EDF659801AF1A664C4 /* FileTransferIdentity.swift */,
+				DA1D856FCA8882D11DF1AD64 /* FileTransferIosPullTarget.swift */,
+				2C604895AA70A0E02835FF51 /* FileTransferLocalNetworkPolicy.swift */,
+				6226A8D966BF69C247492535 /* FileTransferManifest.swift */,
+				A0BCABF08B29400B510A95AD /* FileTransferMeta.swift */,
+				7DD6E9BBA6D94E4B657AB10F /* FileTransferPairing.swift */,
+				337A80D9697B42F395873311 /* FileTransferPairingExchange.swift */,
+				CAFE7E09B34BC149E760E2D6 /* FileTransferPathPolicy.swift */,
+				7D983D17FADF75211AC41F8D /* FileTransferProtocol.swift */,
+				9DF498FFF88C39892B046A73 /* FileTransferPullClientSession.swift */,
+				A1B513351C05A82B943FF95C /* FileTransferReceiverService.swift */,
+				114EEC37156B39D22EFCF845 /* FileTransferStates.swift */,
+				E12BA780C995C08967712162 /* FileTransferTransport.swift */,
+				EC1C776828ABC21C0695DFC9 /* FileTransferTrustStore.swift */,
+				A408F48C39F17581F149470C /* FileTransferV3Control.swift */,
+			);
+			path = FileTransfer;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -577,6 +660,30 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				81F81A3BC36B8EB018272665 /* FileTransferPullServerSession.swift in Sources */,
+				3B6CA8CA046C8EB86A0E9F3C /* FileTransferCertificate.swift in Sources */,
+				994D8F876BA40A8559FC148A /* FileTransferClipStates.swift in Sources */,
+				4C4CCCB56343C0AE1CE7DEDC /* FileTransferClipStore.swift in Sources */,
+				488A5A7FA510BF5865509C25 /* FileTransferControl.swift in Sources */,
+				CB6DFA312A566E412AF4830C /* FileTransferFilter.swift in Sources */,
+				5792E8F9C36F7AB7AEDC984B /* FileTransferFrames.swift in Sources */,
+				7FE4EBAB1D733835F049C0E0 /* FileTransferHashing.swift in Sources */,
+				00F12BEB3F2A7E7C2B060972 /* FileTransferIdentity.swift in Sources */,
+				0C282E6E44B28E2B386FFFEC /* FileTransferIosPullTarget.swift in Sources */,
+				90C3397EA9473C66178531BD /* FileTransferLocalNetworkPolicy.swift in Sources */,
+				DBD11BA19F9F4018D2A8BCAD /* FileTransferManifest.swift in Sources */,
+				F6B4B0188731A0B6BD0DEEE9 /* FileTransferMeta.swift in Sources */,
+				84A66410E8574AECBE3573A1 /* FileTransferPairing.swift in Sources */,
+				1633B567749DA72A7EF7F76C /* FileTransferPairingExchange.swift in Sources */,
+				7BD02570608FC016224AAF19 /* FileTransferPathPolicy.swift in Sources */,
+				621CE2788F387C3706AE424A /* FileTransferProtocol.swift in Sources */,
+				5AA6AD559A50773F8CAA8A74 /* FileTransferPullClientSession.swift in Sources */,
+				AEC5CC82EE8A0CD200B5BCB1 /* FileTransferReceiverService.swift in Sources */,
+				CEC5B4F883191ABA51D7BE99 /* FileTransferStates.swift in Sources */,
+				3AC3BBEC91006E7FEE35FF7F /* FileTransferTransport.swift in Sources */,
+				9BC03A56DFCBCC0568555112 /* FileTransferTrustStore.swift in Sources */,
+				6871E7832EAD8CE70C86ADD8 /* FileTransferV3Control.swift in Sources */,
+				85151A4B567D4ABD0CA803F2 /* FileTransferCrossDeviceView.swift in Sources */,
 				60B3DA13369B6F9C5E9EEAAF /* AuthenticationService.swift in Sources */,
 				4D1D99193BC8BC0F167B79A8 /* BackupFolderPicker.swift in Sources */,
 				CA66F823CB2FBC5F09963CC6 /* ClipDatabaseFile.swift in Sources */,
@@ -643,6 +750,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4EBA4F6BB3CDF09BFBC75DDF /* FileTransferCrossDeviceTests.swift in Sources */,
 				8E14E84367FA3025E0FF6F54 /* ClipDatabaseSaltTests.swift in Sources */,
 				3644C1291732B31AE8044E12 /* DeletionUXTests.swift in Sources */,
 				210E0E853E14D1545E4E9F9B /* EmbeddedImageActionTests.swift in Sources */,

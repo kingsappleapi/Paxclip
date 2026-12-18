@@ -30,12 +30,13 @@
 
 ---
 
-## 2. 新增帧（编号 26–27）
+## 2. 新增帧（编号 26–28）
 
 | 帧号 | 名称 | 方向 | 载荷 |
 | --- | --- | --- | --- |
 | 26 | `FILE_CLIP_META` | 发送端 → 接收端 | UTF-8 JSON，见 §3 |
 | 27 | `FILE_CLIP_META_ACK` | 接收端 → 发送端 | UTF-8 JSON，见 §4 |
+| 28 | `FILE_CLIP_CUT_CONFIRM` | 接收端 → 发送端 | UTF-8 JSON，见 §5.1（Cut 语义） |
 
 帧号 1–16（v1）与 21–25（v2）已占用，**不得重排**。帧 5 `CHUNK_REQUEST` 号不变，但在 v3 的 `pull` 会话中
 载荷是 JSON（§5）；v1 中它仍是 8 字节二进制。
@@ -52,6 +53,7 @@
   "created_unix_ms": 1790000000000,
   "expires_unix_ms": 179000864000000,
   "transfer_mode": "auto_cache" | "on_demand" | "manual",
+  "operation": "copy" | "cut",
   "total_files": 2,
   "total_bytes": 314572812,
   "chunk_size": 4194304,
@@ -84,6 +86,9 @@
   从 0 起严格递增。
 - `chunk_size`：64 KiB–4 MiB。
 - `expires_unix_ms`：`created + 保留期`；超过后接收端拒绝并清空发送端保存的源路径。
+- `operation`（v3.1 可选）：`copy` 或 `cut`，缺省为 `copy`；`copy` 时不上线该字段，`cut` 时必须显式写出。
+  该字段不参与 `meta_digest`；未知取值以 `operation_not_supported` 拒绝，校验位置在
+  `mode_unknown` 之后。`cut` 只改变发送端在收到 §5.1 回执后的源文件处理，不影响分块与校验。
 
 ### 3.1 `meta_digest` 行格式（冻结）
 
@@ -101,6 +106,7 @@ US  = U+001F，行之间用 U+000A 连接，摘要 = SHA-256(UTF-8(joined lines)
 | 1 | `protocol == "file-transfer/3"` | `wrong_protocol` |
 | 2 | `clip_id` 形态 | `clip_id_invalid` |
 | 3 | `transfer_mode` 是三者之一 | `mode_unknown` |
+| 3a | `operation` 是 `copy` / `cut`（缺省 `copy`） | `operation_not_supported` |
 | 4 | 未过期 | `clip_expired` |
 | 5 | 至少一个文件 | `files_empty` |
 | 6 | 条目数 ≤ 20000 且 ≤ 接收端 `MaximumEntries` | `too_many_files` |
@@ -165,6 +171,34 @@ TASK_STATE(COMPLETED)                          ← 发送端在最后一个文�
 `chunk_digest_mismatch`、`file_digest_mismatch`、`source_missing`、`source_changed`。
 
 ---
+
+### 5.1 `FILE_CLIP_CUT_CONFIRM` 与 Cut 语义（v3.1）
+
+```json
+{
+  "protocol": "file-transfer/3",
+  "clip_id": "0123456789abcdef0123456789abcdef",
+  "confirmed": true,
+  "entries": [
+    { "entry_index": 0, "sha256": "<64 位小写十六进制>", "size": 2048 }
+  ],
+  "reason": "…",
+  "message": "…"
+}
+```
+
+- 只有 `FILE_CLIP_META.operation == "cut"` 的 pull 会话，接收端在**所有文件都通过整文件摘要并把
+  part 改名落位到最终路径之后**，才在同一连接上发送帧 28；`entries` 必须按索引顺序列出每个文件的
+  落盘摘要与大小。发送端验证 `clip_id`、条目顺序、大小与源文件摘要（逐文件重新读取校验），任一
+  不符或未收到回执时**不得删除任何源文件**。
+- 发送端删除源文件只允许移入系统回收站/废纸篓，不得永久删除；每次移动前后写
+  `file-cut-journal.json`。若任一文件移动失败，按逆序把已移入回收站的文件移回原位；回滚也失败时
+  在日志中记录 `cut_rollback_failed` 与每个文件的精确状态，交由用户处理。
+- 接收端 `confirmed=false`（如 `commit_failed`）时发送端保留全部源文件。新增原因码：
+  `cut_not_confirmed`、`cut_entries_mismatch`、`cut_digest_mismatch`、`cut_source_changed`、
+  `cut_trash_failed`、`cut_rollback_failed`。
+- Cut 语义当前只覆盖 v3 按需拉取路径；v1 自动缓存与 v2 直传仍保持只复制。共享向量见
+  `tools/file-transfer-vectors/cut-confirm-cases.json`。
 
 ## 6. Relay Envelope 密码组合（ADR-0005，冻结）
 

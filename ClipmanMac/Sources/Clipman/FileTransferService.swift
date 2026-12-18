@@ -21,6 +21,8 @@ public struct FileTransferServiceConfiguration: Equatable, Sendable {
     /// Whether an unpaired device may ask for a direct-send confirmation. Off by default so only
     /// paired devices can send anything (ADR-008).
     public var allowUnpairedOffers: Bool
+    /// Pre-transfer filter and size policy (frozen order in ADR §3.6).
+    public var filterRules: FileTransferFilterRules
 
     public init(
         enabled: Bool = false,
@@ -33,7 +35,8 @@ public struct FileTransferServiceConfiguration: Equatable, Sendable {
         retentionHours: Int = 24,
         maxConcurrentTransfers: Int = 2,
         listenPort: Int = 0,
-        allowUnpairedOffers: Bool = false
+        allowUnpairedOffers: Bool = false,
+        filterRules: FileTransferFilterRules = .default
     ) {
         self.enabled = enabled
         self.autoReceive = autoReceive
@@ -46,6 +49,7 @@ public struct FileTransferServiceConfiguration: Equatable, Sendable {
         self.maxConcurrentTransfers = max(1, min(8, maxConcurrentTransfers))
         self.listenPort = listenPort
         self.allowUnpairedOffers = allowUnpairedOffers
+        self.filterRules = filterRules
     }
 
     public static let `default` = FileTransferServiceConfiguration()
@@ -118,6 +122,8 @@ public struct FileTransferActivitySnapshot: Equatable, Sendable {
 private enum FileTransferJob: Sendable {
     case files(transferID: String, paths: [String])
     case text(transferID: String, text: String)
+    /// v3 metadata-first announcement stored with local source paths and sent to paired targets.
+    case announce(transferID: String, paths: [String], isCut: Bool)
 }
 
 private final class ReceiverBox: @unchecked Sendable {
@@ -197,6 +203,11 @@ public final class FileTransferService: @unchecked Sendable {
     private var historyStore: FileTransferHistoryStore?
     private var pairing: FileTransferPairingService?
     private var discovery: FileTransferDiscovery?
+    /// Announced clips this device is still offering (source paths stay local).
+    private var outbox: FileTransferClipStore?
+    /// Announced clips received from other devices; the cross-device file list reads this.
+    private var inbox: FileTransferClipStore?
+    private var lastLedgerSweepUnixMs: Int64 = 0
     private var listenerPort: UInt16?
     private var pendingJobs: [FileTransferJob] = []
     private var workers: [Task<Void, Never>] = []
@@ -215,6 +226,11 @@ public final class FileTransferService: @unchecked Sendable {
     private let offerLock = NSLock()
     /// Local-only ledger of `*.clipvault-part` files left by interrupted direct sends.
     private let pendingParts: FileTransferPendingPartsStore
+    /// Durable journal of cuts after receiver confirmation; sources only move to the Trash.
+    private let cutJournal: FileTransferCutJournal
+    /// Test seam for the Trash move and restore operations (`nil` uses the system Trash).
+    var cutTrashHandler: ((URL) throws -> URL)?
+    var cutRestoreHandler: ((URL, URL) throws -> Void)?
     private var lastPendingPartsSweepUnixMs: Int64 = 0
 
     init(
@@ -230,6 +246,9 @@ public final class FileTransferService: @unchecked Sendable {
             fileURL: dataDirectory.appendingPathComponent("file-transfer-pending.json")
         )
         try? pendingParts.load()
+        self.cutJournal = FileTransferCutJournal(
+            fileURL: dataDirectory.appendingPathComponent("file-cut-journal.json")
+        )
     }
 
     public var pairedDevices: [FileTransferPairedDevice] {
@@ -415,20 +434,92 @@ public final class FileTransferService: @unchecked Sendable {
 
     // MARK: - Queueing
 
-    public func queueClipboardCopy(paths: [String], operation: String) {
+    public func queueClipboardCopy(paths: [String], operation: String, sourceApplication: String = "") {
         queue.async { [weak self] in
             guard let self else { return }
             guard self.configuration.enabled else { return }
-            guard Self.isCopyOperation(operation) else { return }
+            let isCut = Self.isCutOperation(operation)
+            guard Self.isCopyOperation(operation) || isCut else { return }
             let cleaned = Self.cleanPaths(paths)
             guard !cleaned.isEmpty else { return }
             guard !self.isOwnClipboardWriteLocked(cleaned) else { return }
-            self.pendingJobs.append(.files(
-                transferID: FileTransferManifest.newTransferID(),
-                paths: cleaned
-            ))
+            let classification = Self.classifySelection(
+                paths: cleaned,
+                sourceApplication: sourceApplication,
+                rules: self.configuration.filterRules
+            )
+            guard !classification.included.isEmpty else {
+                if !classification.skipped.isEmpty {
+                    self.setLastErrorLocked("Every item was skipped by the transfer filter (for example a folder, a hidden file or a blocked extension).")
+                }
+                return
+            }
+            if !classification.skipped.isEmpty {
+                self.log("Skipped \(classification.skipped.count) item(s) before sending: \(classification.skipped.map(\.reason).joined(separator: ", ")).")
+            }
+            if isCut && classification.mode != FileTransferClipMeta.modeOnDemand {
+                // Cut semantics currently cover the v3 metadata-first path only; small automatic
+                // copies keep the conservative "Cut stays on this computer" behaviour.
+                self.log("Cut was not sent: only on-demand v3 clips support Cut. The source files stay untouched.")
+                return
+            }
+            let transferID = FileTransferManifest.newTransferID()
+            if classification.mode == FileTransferClipMeta.modeOnDemand {
+                self.pendingJobs.append(.announce(transferID: transferID, paths: classification.included, isCut: isCut))
+            } else {
+                self.pendingJobs.append(.files(transferID: transferID, paths: classification.included))
+            }
             self.ensureWorkersLocked()
         }
+    }
+
+    /// Applies the frozen pre-transfer filter and size policy to a clipboard selection.
+    private struct SelectionClassification {
+        var included: [String]
+        var skipped: [(path: String, reason: String)]
+        var mode: String
+    }
+
+    private static func classifySelection(
+        paths: [String],
+        sourceApplication: String,
+        rules: FileTransferFilterRules
+    ) -> SelectionClassification {
+        var included: [String] = []
+        var skipped: [(path: String, reason: String)] = []
+        var requests: [FileTransferFilterRequest] = []
+        for path in paths {
+            let url = URL(fileURLWithPath: path)
+            let values = try? url.resourceValues(forKeys: [
+                .isDirectoryKey, .isSymbolicLinkKey, .isRegularFileKey, .isHiddenKey, .fileSizeKey
+            ])
+            let exists = FileManager.default.fileExists(atPath: path)
+            let isDirectory = values?.isDirectory ?? false
+            let isLink = values?.isSymbolicLink ?? FileTransferPathPolicy.isSymbolicLink(path)
+            let isRegular = values?.isRegularFile ?? (exists && !isDirectory && !isLink)
+            let isHidden = values?.isHidden ?? url.lastPathComponent.hasPrefix(".")
+            let isSystem = path.hasPrefix("/System/")
+            let size = Int64(values?.fileSize ?? 0)
+            let request = FileTransferFilterRequest(
+                path: path,
+                sourceApplication: sourceApplication,
+                isDirectory: isDirectory,
+                isReparsePoint: isLink,
+                isDevice: !exists || (!isRegular && !isDirectory && !isLink),
+                isHidden: isHidden,
+                isSystem: isSystem,
+                size: size
+            )
+            let decision = FileTransferFilter.evaluate(request: request, rules: rules)
+            if decision.skipped {
+                skipped.append((path, decision.reason))
+            } else {
+                included.append(path)
+                requests.append(request)
+            }
+        }
+        let mode = included.isEmpty ? "" : FileTransferFilter.modeForSelection(requests: requests, rules: rules)
+        return SelectionClassification(included: included, skipped: skipped, mode: mode)
     }
 
     public func queueTextCopy(_ text: String) {
@@ -455,7 +546,1003 @@ public final class FileTransferService: @unchecked Sendable {
         queue.sync { [weak self] in
             guard let self, let cache = self.cache else { return 0 }
             let active = Set(self.activitySnapshots.values.filter { !$0.isFinished }.map(\.transferID))
-            return cache.clearFinished(activeTransferIDs: active)
+            let removed = cache.clearFinished(activeTransferIDs: active)
+            for record in self.inbox?.snapshot() ?? [] where record.state == FileTransferClipRecord.stateCached {
+                let present = record.cachedPaths.contains { FileManager.default.fileExists(atPath: $0) }
+                if !present { cache.blobs.releaseClip(record.clipID) }
+            }
+            cache.blobs.verify()
+            cache.blobs.collectOrphans()
+            return removed
+        }
+    }
+
+    // MARK: - Cross-device file clips (file-transfer/3)
+
+    /// The cross-device file list: announced clips this device received, newest activity first.
+    public func clipRecords() -> [FileTransferClipRecord] {
+        queue.sync { [weak self] in
+            guard let self else { return [] }
+            self.refreshClipLedgersLocked()
+            return self.inbox?.snapshot() ?? []
+        }
+    }
+
+    /// Ages out expired announcements and drops "cached" records whose files the cache removed.
+    private func refreshClipLedgersLocked(now: Int64 = FileTransferProtocol.nowUnixMs()) {
+        if let outbox {
+            let changed = outbox.expire(nowUnixMs: now)
+            if changed > 0 { try? outbox.save() }
+        }
+        guard let inbox else { return }
+        var changed = inbox.expire(nowUnixMs: now)
+        for var record in inbox.snapshot() where record.state == FileTransferClipRecord.stateCached {
+            let present = record.cachedPaths.contains { FileManager.default.fileExists(atPath: $0) }
+            if !present {
+                record.state = FileTransferClipRecord.stateCleaned
+                record.cachedPaths = []
+                inbox.upsert(record)
+                changed += 1
+            }
+        }
+        if changed > 0 { try? inbox.save() }
+        lastLedgerSweepUnixMs = now
+    }
+
+    /// Builds an announcement from names, sizes and modified times. Nothing is read unless the
+    /// file is small enough to be cached automatically (ADR-0004).
+    static func buildClipMeta(
+        clipID: String,
+        deviceID: String,
+        paths: [String],
+        rules: FileTransferFilterRules,
+        lifetimeMilliseconds: Int64,
+        operation: String = FileTransferClipMeta.operationCopy
+    ) throws -> FileTransferClipMeta {
+        guard FileTransferProtocol.isClipID(clipID) else {
+            throw FileTransferProtocolError("clip_id_invalid")
+        }
+        let created = FileTransferProtocol.nowUnixMs()
+        var files: [FileTransferClipFile] = []
+        var names = Set<String>()
+        for path in paths {
+            let url = URL(fileURLWithPath: path)
+            let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey])
+            guard let values, values.isRegularFile == true, FileManager.default.fileExists(atPath: path) else {
+                throw FileTransferProtocolError("source_missing")
+            }
+            let name = url.lastPathComponent
+            guard !name.isEmpty, name == name.trimmingCharacters(in: .whitespacesAndNewlines) else {
+                throw FileTransferProtocolError("name_invalid")
+            }
+            guard names.insert(name.lowercased()).inserted else {
+                throw FileTransferProtocolError("duplicate_name")
+            }
+            let size = Int64(values.fileSize ?? 0)
+            var digest = ""
+            if rules.autoCacheMaxBytes > 0 && size <= rules.autoCacheMaxBytes {
+                let hashed = try FileTransferHashing.hashFileHex(url)
+                guard hashed.bytesRead == size else {
+                    throw FileTransferProtocolError("source_changed")
+                }
+                digest = hashed.digest
+            }
+            let ext = FileTransferFilter.extensionOf(name)
+            let modified = Int64(max(0, (values.contentModificationDate ?? Date(timeIntervalSince1970: 0)).timeIntervalSince1970) * 1000)
+            files.append(FileTransferClipFile(
+                relativeName: name,
+                fileExtension: ext,
+                mimeType: FileTransferMime.typeOf(ext),
+                size: size,
+                modifiedUnixMs: modified,
+                sha256: digest
+            ))
+        }
+        guard !files.isEmpty else { throw FileTransferProtocolError("files_empty") }
+        let meta = FileTransferClipMeta.fromSelection(
+            clipID: clipID,
+            sourceDeviceID: deviceID,
+            mode: FileTransferClipMeta.modeOnDemand,
+            files: files,
+            chunkSize: FileTransferProtocol.defaultChunkSize,
+            createdUnixMs: created,
+            expiresUnixMs: created + max(0, lifetimeMilliseconds),
+            operation: operation
+        )
+        if let refusal = meta.validate(limits: FileTransferLimits(), nowUnixMs: created) {
+            throw FileTransferProtocolError(refusal.reason)
+        }
+        return meta
+    }
+
+    private struct AnnounceOutcome {
+        var succeeded = false
+        var alreadyCached = false
+        var reason = ""
+        var message = ""
+    }
+
+    /// Announces an on-demand clip: only metadata leaves this Mac, and the bytes move when the
+    /// receiver asks for them over a v3 pull session.
+    private func announceClip(transferID: String, paths: [String], isCut: Bool) async {
+        let startedUnixMs = FileTransferProtocol.nowUnixMs()
+        let snapshot = queue.sync { () -> (FileTransferIdentity?, [FileTransferPairedDevice], FileTransferConfigurationSnapshot) in
+            self.bootstrapIdentityLocked()
+            let config = self.configuration
+            let targets = self.resolveTargetsLocked()
+            return (self.identity, targets, FileTransferConfigurationSnapshot(config))
+        }
+        guard let identity = snapshot.0 else {
+            updateActivityLocked(transferID) { activity in
+                activity.direction = FileTransferTaskRecord.directionSend
+                activity.state = FileTransferTaskState.failed.wireValue
+                activity.errorMessage = "The file-transfer identity is unavailable."
+            }
+            recordAnnounceHistory(transferID: transferID, meta: nil, target: snapshot.1.first, succeeded: false,
+                                  failureMessage: "The file-transfer identity is unavailable.", startedUnixMs: startedUnixMs)
+            notifyChange()
+            return
+        }
+        let targets = snapshot.1
+        let config = snapshot.2
+        let lifetime = Int64(max(1, config.retentionHours)) * 3_600_000
+        let meta: FileTransferClipMeta
+        do {
+            meta = try Self.buildClipMeta(
+                clipID: transferID,
+                deviceID: identity.deviceID,
+                paths: paths,
+                rules: config.filterRules,
+                lifetimeMilliseconds: lifetime,
+                operation: isCut ? FileTransferClipMeta.operationCut : FileTransferClipMeta.operationCopy
+            )
+        } catch {
+            let message = (error as? FileTransferProtocolError)?.reason ?? error.localizedDescription
+            updateActivityLocked(transferID) { activity in
+                activity.direction = FileTransferTaskRecord.directionSend
+                activity.state = FileTransferTaskState.failed.wireValue
+                activity.errorMessage = message
+            }
+            setLastErrorLocked(message)
+            recordAnnounceHistory(transferID: transferID, meta: nil, target: targets.first, succeeded: false,
+                                  failureMessage: message, startedUnixMs: startedUnixMs)
+            notifyChange()
+            return
+        }
+        guard !targets.isEmpty else {
+            let message = "No paired device is reachable. Pair a device in File transfer settings."
+            updateActivityLocked(transferID) { activity in
+                activity.direction = FileTransferTaskRecord.directionSend
+                activity.state = FileTransferTaskState.failed.wireValue
+                activity.errorMessage = message
+            }
+            setLastErrorLocked(message)
+            recordAnnounceHistory(transferID: transferID, meta: meta, target: nil, succeeded: false,
+                                  failureMessage: message, startedUnixMs: startedUnixMs)
+            notifyChange()
+            return
+        }
+        if let store = queue.sync(execute: { self.outbox }) {
+            var record = FileTransferClipRecord.fromMeta(meta, sourceDeviceName: identity.name, state: FileTransferClipRecord.stateWaitingDownload)
+            record.operation = meta.operation
+            for (index, path) in paths.enumerated() {
+                record.sourcePaths[index] = path
+            }
+            store.upsert(record)
+            do {
+                try store.save()
+            } catch {
+                log("Paxclip could not record an announced clip: \(error.localizedDescription)")
+            }
+        }
+        let summary = Localization.format("{0} file(s) waiting for download", meta.totalFiles)
+        updateActivityLocked(transferID) { activity in
+            activity.direction = FileTransferTaskRecord.directionSend
+            activity.peerName = targets.count == 1 ? targets[0].name : "\(targets.count) devices"
+            activity.state = FileTransferClipRecord.stateWaitingDownload
+            activity.summary = summary
+            activity.currentEntry = meta.files.first?.relativeName ?? ""
+            activity.totalBytes = meta.totalBytes
+            activity.totalEntries = meta.totalFiles
+        }
+        notifyChange()
+
+        for target in targets {
+            updateActivityLocked(transferID) { activity in
+                activity.peerName = target.name
+                activity.state = FileTransferClipRecord.stateWaitingDownload
+            }
+            do {
+                let listenPort = queue.sync { self.listenerPort.map(Int.init) }
+                let outcome = try await announce(meta: meta, to: target, identity: identity, listenPort: listenPort)
+                if outcome.succeeded {
+                    _ = try? queue.sync { try self.trustStore?.noteAddress(deviceID: target.deviceID, address: target.address, port: target.port) }
+                    updateActivityLocked(transferID) { activity in
+                        activity.state = FileTransferClipRecord.stateWaitingDownload
+                        activity.errorMessage = ""
+                    }
+                    recordAnnounceHistory(transferID: transferID, meta: meta, target: target, succeeded: true,
+                                          failureMessage: "", startedUnixMs: startedUnixMs)
+                    log("Announced \(meta.totalFiles) file(s) to \(target.name).")
+                } else {
+                    let message = outcome.message.isEmpty ? outcome.reason : outcome.message
+                    updateActivityLocked(transferID) { activity in
+                        activity.state = FileTransferTaskState.failed.wireValue
+                        activity.errorMessage = message
+                    }
+                    setLastErrorLocked(message)
+                    recordAnnounceHistory(transferID: transferID, meta: meta, target: target, succeeded: false,
+                                          failureMessage: message, startedUnixMs: startedUnixMs)
+                }
+            } catch {
+                let message = error.localizedDescription
+                updateActivityLocked(transferID) { activity in
+                    activity.state = FileTransferTaskState.failed.wireValue
+                    activity.errorMessage = message
+                }
+                setLastErrorLocked(message)
+                recordAnnounceHistory(transferID: transferID, meta: meta, target: target, succeeded: false,
+                                      failureMessage: message, startedUnixMs: startedUnixMs)
+            }
+            notifyChange()
+        }
+    }
+
+    /// Lightweight copy of the configuration fields the announce path reads off the queue.
+    private struct FileTransferConfigurationSnapshot {
+        var retentionHours: Int
+        var filterRules: FileTransferFilterRules
+
+        init(_ configuration: FileTransferServiceConfiguration) {
+            retentionHours = configuration.retentionHours
+            filterRules = configuration.filterRules
+        }
+    }
+
+    private func recordAnnounceHistory(
+        transferID: String,
+        meta: FileTransferClipMeta?,
+        target: FileTransferPairedDevice?,
+        succeeded: Bool,
+        failureMessage: String,
+        startedUnixMs: Int64
+    ) {
+        var entry = FileTransferHistoryEntry()
+        entry.id = transferID
+        entry.direction = FileTransferTaskRecord.directionSend
+        entry.peerDeviceID = target?.deviceID ?? ""
+        entry.peerName = target?.name ?? ""
+        entry.summary = meta.map { "\($0.totalFiles) file(s) waiting for download" } ?? ""
+        entry.fileCount = meta?.totalFiles ?? 0
+        entry.totalBytes = meta?.totalBytes ?? 0
+        entry.state = succeeded
+            ? FileTransferClipRecord.stateWaitingDownload
+            : FileTransferTaskState.failed.wireValue
+        entry.errorMessage = succeeded ? "" : failureMessage
+        entry.startedUnixMs = startedUnixMs
+        entry.finishedUnixMs = FileTransferProtocol.nowUnixMs()
+        entry.peakBytesPerSecond = 0
+        queue.sync { self.historyStore }?.add(entry)
+    }
+
+    /// Sends HELLO(clip_meta) and FILE_CLIP_META, then reads the receiver's answer.
+    private func announce(
+        meta: FileTransferClipMeta,
+        to target: FileTransferPairedDevice,
+        identity: FileTransferIdentity,
+        listenPort: Int?
+    ) async throws -> AnnounceOutcome {
+        guard !target.address.isEmpty, target.port > 0,
+              let port = UInt16(exactly: target.port),
+              let secIdentity = identity.secIdentity else {
+            return AnnounceOutcome(succeeded: false, reason: "peer_unavailable", message: "No paired device was reachable to announce this clip.")
+        }
+        let local = FTPairingEndpointIdentity(pin: identity.pin, name: identity.name)
+        let policy = FileTransferTLSPolicy(
+            localIdentity: secIdentity,
+            pinnedPeer: target.certificatePin,
+            requireClientCertificate: true
+        )
+        let connection = try FileTransferConnector.connect(host: target.address, port: port, policy: policy)
+        defer { connection.cancel() }
+        try await start(connection)
+
+        let hello = ftV3Hello(mode: FileTransferProtocol.modeClipMeta, local: local, transferID: meta.clipID, listenPort: listenPort)
+        try await send(try FileTransferControl.frame(type: FileTransferFrameType.hello, hello), on: connection)
+        guard let ackFrame = try await readExpectedControl(on: connection, expectedType: FileTransferFrameType.helloAck) else {
+            return AnnounceOutcome(succeeded: false, reason: "peer_closed", message: "The other device closed the connection before answering.")
+        }
+        let ack = try FileTransferControl.decode(FTHelloAck.self, from: ackFrame)
+        guard ack.ok else {
+            return AnnounceOutcome(
+                succeeded: false,
+                reason: ack.reason ?? "hello_rejected",
+                message: ack.message ?? "The other device refused the announcement."
+            )
+        }
+        if let deviceID = ack.deviceID, !deviceID.isEmpty,
+           deviceID.caseInsensitiveCompare(target.deviceID) != .orderedSame {
+            return AnnounceOutcome(succeeded: false, reason: "device_mismatch", message: "The device that answered is not the paired device Paxclip expected.")
+        }
+
+        let metaFrame = FileTransferFrame(type: FileTransferFrameType.clipMeta, payload: Data(meta.toJSON().utf8))
+        try await send(metaFrame, on: connection)
+        guard let answerFrame = try await readExpectedControl(on: connection, expectedType: FileTransferFrameType.clipMetaAck) else {
+            return AnnounceOutcome(succeeded: false, reason: "peer_closed", message: "The other device did not confirm the clip.")
+        }
+        let answer = try JSONDecoder().decode(FTClipMetaAck.self, from: answerFrame.payload)
+        if !answer.accepted {
+            return AnnounceOutcome(
+                succeeded: false,
+                alreadyCached: false,
+                reason: answer.reason ?? "meta_rejected",
+                message: answer.message ?? "The other device refused this clip."
+            )
+        }
+        return AnnounceOutcome(succeeded: true, alreadyCached: answer.alreadyCached, reason: "", message: "")
+    }
+
+    private func readExpectedControl(
+        on connection: FileTransferConnection,
+        expectedType: UInt8
+    ) async throws -> FileTransferFrame? {
+        while true {
+            guard let frame = try await read(from: connection) else { return nil }
+            if frame.type == FileTransferFrameType.ping {
+                try? await send(try FileTransferControl.frame(type: FileTransferFrameType.pong, FTEmptyPayload()), on: connection)
+                continue
+            }
+            if frame.type == FileTransferFrameType.pong || frame.type == FileTransferFrameType.taskState {
+                continue
+            }
+            if frame.type == expectedType { return frame }
+            return nil
+        }
+    }
+
+    // MARK: - Pulling announced clips (file-transfer/3)
+
+    /// Downloads an announced clip into the File Cache. With `publish` true the verified files
+    /// are also placed on the clipboard, which is what the list's explicit download action asks for.
+    @discardableResult
+    public func pullClip(clipID: String, publish: Bool) async -> FileTransferPullResult {
+        var result = FileTransferPullResult()
+        let snapshot = queue.sync { () -> (FileTransferIdentity?, FileTransferCache?, FileTransferClipStore?, FileTransferTrustStore?, FileTransferServiceConfiguration) in
+            self.bootstrapIdentityLocked()
+            return (self.identity, self.cache, self.inbox, self.trustStore, self.configuration)
+        }
+        guard let inbox = snapshot.2, var record = inbox.find(clipID) else {
+            result.reason = "clip_unknown"
+            result.message = "That clip is no longer in the list."
+            return result
+        }
+        guard let meta = record.meta() else {
+            result.reason = "clip_unreadable"
+            result.message = "The stored description of that clip could not be read."
+            return result
+        }
+        guard let identity = snapshot.0, let cache = snapshot.1 else {
+            result.reason = "not_enabled"
+            result.message = "Turn on cross-device file clipboard before downloading."
+            return result
+        }
+        guard snapshot.4.enabled else {
+            result.reason = "not_enabled"
+            result.message = "Turn on cross-device file clipboard before downloading."
+            return result
+        }
+        var target: FileTransferPairedDevice?
+        if let paired = snapshot.3?.findByID(record.sourceDeviceID), !paired.address.isEmpty, paired.port > 0 {
+            target = paired
+        } else if let discovered = queue.sync(execute: { self.discovery?.find(deviceID: record.sourceDeviceID) }),
+                  !discovered.address.isEmpty, discovered.port > 0 {
+            target = FileTransferPairedDevice(
+                deviceID: discovered.deviceID,
+                name: discovered.name.isEmpty ? record.sourceDeviceName : discovered.name,
+                certificatePin: discovered.certificatePin,
+                address: discovered.address,
+                port: discovered.port
+            )
+        }
+        guard let target, target.certificatePin.count == 64, let port = UInt16(exactly: target.port) else {
+            result.reason = "peer_unavailable"
+            result.message = "The device that offered this clip is no longer reachable."
+            return result
+        }
+
+        let pullTarget = FileTransferPullTarget(
+            cache: cache,
+            meta: meta,
+            limits: FileTransferLimits(),
+            peerDeviceID: target.deviceID,
+            peerName: target.name
+        )
+        if let refusal = pullTarget.prepare() {
+            markClipFailed(clipID: clipID, reason: refusal.reason, message: refusal.message)
+            result.reason = refusal.reason
+            result.message = refusal.message
+            return result
+        }
+        result.taskFolder = pullTarget.taskFolder
+        result.peerName = target.name
+        record.state = FileTransferClipRecord.stateTransferring
+        record.errorMessage = ""
+        inbox.upsert(record)
+        try? inbox.save()
+        updateActivityLocked(clipID) { activity in
+            activity.direction = FileTransferTaskRecord.directionReceive
+            activity.peerName = target.name
+            activity.state = FileTransferTaskState.transferring.wireValue
+            activity.totalBytes = meta.totalBytes
+            activity.totalEntries = meta.totalFiles
+            activity.summary = meta.files.first?.relativeName ?? ""
+            activity.currentEntry = meta.files.first?.relativeName ?? ""
+        }
+        notifyChange()
+
+        let local = FTPairingEndpointIdentity(pin: identity.pin, name: identity.name)
+        guard let secIdentity = identity.secIdentity else {
+            let message = "The local file-transfer identity is unavailable."
+            markClipFailed(clipID: clipID, reason: "not_enabled", message: message)
+            result.reason = "not_enabled"
+            result.message = message
+            return result
+        }
+        let policy = FileTransferTLSPolicy(
+            localIdentity: secIdentity,
+            pinnedPeer: target.certificatePin,
+            requireClientCertificate: true
+        )
+        let connection: FileTransferConnection
+        do {
+            connection = try FileTransferConnector.connect(host: target.address, port: port, policy: policy)
+        } catch {
+            let message = "Paxclip could not reach the other device: \(error.localizedDescription)"
+            markClipFailed(clipID: clipID, reason: "connection_failed", message: message)
+            result.reason = "connection_failed"
+            result.message = message
+            return result
+        }
+        defer { connection.cancel() }
+        let clientSession = FileTransferPullClientSession(
+            local: local,
+            meta: meta,
+            target: pullTarget,
+            peerName: target.name
+        ) { [weak self] progress in
+            self?.updateActivityLocked(clipID) { activity in
+                activity.state = FileTransferTaskState.transferring.wireValue
+                activity.bytesTransferred = progress.bytesReceived
+                activity.totalBytes = progress.totalBytes
+                activity.entriesCompleted = progress.entriesCompleted
+                activity.totalEntries = progress.totalEntries
+                if !progress.currentEntry.isEmpty { activity.currentEntry = progress.currentEntry }
+            }
+        }
+        do {
+            try await start(connection)
+            for frame in clientSession.start() {
+                try await send(frame, on: connection)
+            }
+            while !clientSession.isComplete {
+                guard let frame = try await read(from: connection) else {
+                    for out in clientSession.feed(nil) { try await send(out, on: connection) }
+                    break
+                }
+                for out in clientSession.feed(frame) {
+                    try await send(out, on: connection)
+                }
+            }
+            result = clientSession.result
+            result.taskFolder = pullTarget.taskFolder
+            result.peerName = target.name
+            if result.taskFolder.isEmpty {
+                result.taskFolder = pullTarget.taskFolder
+            }
+        } catch {
+            let message = "The download could not finish: \(error.localizedDescription)"
+            pullTarget.fail("connection_failed", message)
+            result.succeeded = false
+            result.reason = "connection_failed"
+            result.message = message
+            result.bytesReceived = pullTarget.bytesReceived
+            result.taskFolder = pullTarget.taskFolder
+        }
+
+        if result.succeeded {
+            record.state = FileTransferClipRecord.stateCached
+            record.cachedPaths = result.cachedPaths
+            record.errorMessage = ""
+            inbox.upsert(record)
+            try? inbox.save()
+            updateActivityLocked(clipID) { activity in
+                activity.state = FileTransferTaskState.completed.wireValue
+                activity.bytesTransferred = result.bytesReceived
+                activity.errorMessage = ""
+            }
+            log("Downloaded \(meta.totalFiles) file(s) from \(target.name).")
+            if publish {
+                let published = await publishPaths(result.cachedPaths, clipID: clipID)
+                if published {
+                    updateActivityLocked(clipID) { activity in
+                        activity.state = FileTransferTaskState.clipboardReady.wireValue
+                    }
+                }
+            }
+        } else {
+            record.state = FileTransferClipRecord.stateFailed
+            record.errorMessage = result.message.isEmpty ? result.reason : result.message
+            inbox.upsert(record)
+            try? inbox.save()
+            updateActivityLocked(clipID) { activity in
+                activity.state = result.cancelled ? FileTransferTaskState.cancelled.wireValue : FileTransferTaskState.failed.wireValue
+                activity.bytesTransferred = result.bytesReceived
+                activity.errorMessage = result.message.isEmpty ? result.reason : result.message
+            }
+            if !result.message.isEmpty { setLastErrorLocked(result.message) }
+        }
+        recordClipReceiveHistory(clipID: clipID, meta: meta, target: target, result: result)
+        notifyChange()
+        return result
+    }
+
+    private func markClipFailed(clipID: String, reason: String, message: String) {
+        queue.sync {
+            guard let inbox = self.inbox, var record = inbox.find(clipID) else { return }
+            record.state = FileTransferClipRecord.stateFailed
+            record.errorMessage = message.isEmpty ? reason : message
+            inbox.upsert(record)
+            try? inbox.save()
+        }
+        updateActivityLocked(clipID) { activity in
+            activity.state = FileTransferTaskState.failed.wireValue
+            activity.errorMessage = message.isEmpty ? reason : message
+        }
+        setLastErrorLocked(message.isEmpty ? reason : message)
+        notifyChange()
+    }
+
+    private func recordClipReceiveHistory(
+        clipID: String,
+        meta: FileTransferClipMeta,
+        target: FileTransferPairedDevice,
+        result: FileTransferPullResult
+    ) {
+        var entry = FileTransferHistoryEntry()
+        entry.id = clipID
+        entry.direction = FileTransferTaskRecord.directionReceive
+        entry.peerDeviceID = target.deviceID
+        entry.peerName = target.name
+        entry.summary = meta.files.first?.relativeName ?? ""
+        entry.fileCount = meta.totalFiles
+        entry.totalBytes = result.bytesReceived
+        entry.state = result.succeeded
+            ? FileTransferTaskState.completed.wireValue
+            : (result.cancelled ? FileTransferTaskState.cancelled.wireValue : FileTransferTaskState.failed.wireValue)
+        entry.errorMessage = result.succeeded ? "" : (result.message.isEmpty ? result.reason : result.message)
+        entry.startedUnixMs = FileTransferProtocol.nowUnixMs()
+        entry.finishedUnixMs = entry.startedUnixMs
+        entry.peakBytesPerSecond = 0
+        queue.sync { self.historyStore }?.add(entry)
+    }
+
+    /// Puts a cached clip's verified files on the clipboard. Explicit user command, so it never
+    /// waits for the Clipboard Guard.
+    @discardableResult
+    public func publishCachedClip(clipID: String) async -> Bool {
+        let snapshot = queue.sync { () -> (FileTransferClipRecord?, FileTransferCache?) in
+            (self.inbox?.find(clipID), self.cache)
+        }
+        guard let record = snapshot.0, record.state == FileTransferClipRecord.stateCached || record.state == FileTransferTaskState.clipboardReady.wireValue else {
+            return false
+        }
+        let paths = record.cachedPaths.filter { FileManager.default.fileExists(atPath: $0) }
+        guard !paths.isEmpty else { return false }
+        return await publishPaths(paths, clipID: clipID)
+    }
+
+    private func publishPaths(_ paths: [String], clipID: String) async -> Bool {
+        let existing = paths.filter { FileManager.default.fileExists(atPath: $0) }
+        guard !existing.isEmpty else { return false }
+        var published = false
+        for _ in 0..<3 where !published {
+            published = await MainActor.run { [weak self] in
+                self?.onPublishFiles?(existing) ?? false
+            }
+            if !published {
+                try? await Task.sleep(nanoseconds: 200_000_000)
+            }
+        }
+        guard published else {
+            setLastErrorLocked("The files were kept in the cache, but another program was holding the clipboard.")
+            notifyChange()
+            return false
+        }
+        notePublishedFiles(existing)
+        queue.sync {
+            self.cache?.protectAll(existing, until: Date().addingTimeInterval(self.cache?.retention ?? 3600))
+            guard let inbox = self.inbox, var record = inbox.find(clipID) else { return }
+            record.state = FileTransferTaskState.clipboardReady.wireValue
+            record.errorMessage = ""
+            inbox.upsert(record)
+            try? inbox.save()
+            if let cache = self.cache, let folder = try? cache.taskFolder(clipID),
+               var task = FileTransferTaskStore.load(folder: folder) {
+                task.state = FileTransferTaskState.clipboardReady.wireValue
+                task.publishPaths = existing
+                try? FileTransferTaskStore.save(folder: folder, record: task)
+            }
+        }
+        updateActivityLocked(clipID) { activity in
+            activity.state = FileTransferTaskState.clipboardReady.wireValue
+        }
+        notifyChange()
+        return true
+    }
+
+    /// Deletes the cached bytes of a clip and records that only its metadata is left.
+    @discardableResult
+    public func removeCachedClip(clipID: String) -> Bool {
+        let snapshot = queue.sync { () -> (FileTransferClipStore?, FileTransferCache?) in (self.inbox, self.cache) }
+        guard let inbox = snapshot.0, var record = inbox.find(clipID) else { return false }
+        if let cache = snapshot.1 {
+            if let folder = try? cache.taskFolder(clipID), FileManager.default.fileExists(atPath: folder) {
+                do {
+                    try FileManager.default.removeItem(atPath: folder)
+                } catch {
+                    setLastErrorLocked("Paxclip could not delete the cached files: \(error.localizedDescription)")
+                    notifyChange()
+                    return false
+                }
+            }
+            cache.blobs.releaseClip(clipID)
+        }
+        record.state = FileTransferClipRecord.stateCleaned
+        record.cachedPaths = []
+        inbox.upsert(record)
+        try? inbox.save()
+        notifyChange()
+        return true
+    }
+
+    // MARK: - Inbound v3 sessions
+
+    private func handleInboundClipMeta(
+        _ connection: FileTransferConnection,
+        peerPin: String,
+        hello: FileTransferFrame
+    ) {
+        Task.detached(priority: .utility) { [weak self] in
+            guard let self else { return }
+            do {
+                try await self.receiveClipMeta(connection, peerPin: peerPin, greeting: hello)
+            } catch {
+                self.log("Inbound clip announcement failed: \(error.localizedDescription)")
+                connection.cancel()
+            }
+        }
+    }
+
+    private func receiveClipMeta(
+        _ connection: FileTransferConnection,
+        peerPin: String,
+        greeting: FileTransferFrame
+    ) async throws {
+        defer { connection.cancel() }
+        let config = queue.sync { self.configuration }
+        let identity = queue.sync { self.identity }
+        let trust = queue.sync { self.trustStore }
+        let inbox = queue.sync { self.inbox }
+
+        func refuse(_ reason: String, _ message: String) async throws {
+            try await send(
+                try FileTransferControl.frame(
+                    type: FileTransferFrameType.helloAck,
+                    FTHelloAck(mode: FileTransferProtocol.modeClipMeta, ok: false, reason: reason, message: message, protocolID: FileTransferProtocol.protocolIDV3)
+                ),
+                on: connection
+            )
+        }
+
+        guard let identity else {
+            try await refuse("receive_disabled", "This device is not accepting files.")
+            return
+        }
+        guard greeting.type == FileTransferFrameType.hello else {
+            try await sendErrorFrame(on: connection, reason: "hello_missing", message: "The connecting device did not identify itself.")
+            return
+        }
+        let hello = try FileTransferControl.decode(FTHello.self, from: greeting)
+        guard hello.protocolID == FileTransferProtocol.protocolIDV3 else {
+            try await refuse("unsupported_protocol", "The connecting device used an unsupported protocol version.")
+            return
+        }
+        guard hello.mode == FileTransferProtocol.modeClipMeta else {
+            try await refuse("mode_not_supported", "This device only accepts clip announcements over file-transfer/3.")
+            return
+        }
+        guard trust?.findByPin(peerPin) != nil else {
+            try await refuse("pair_required", "This device is not paired with Paxclip here. Pair it in File transfer settings first.")
+            return
+        }
+        guard config.enabled, config.autoReceive else {
+            try await refuse("receive_disabled", "This device is not accepting files automatically. Turn on automatic receive in File transfer settings.")
+            return
+        }
+        let certificateDeviceID = FileTransferCertificate.deviceID(forPin: peerPin)
+        if !hello.deviceID.isEmpty, hello.deviceID.caseInsensitiveCompare(certificateDeviceID) != .orderedSame {
+            try await refuse("device_mismatch", "The sender's identity does not match its certificate.")
+            return
+        }
+        guard let inbox else {
+            try await refuse("clipboard_unavailable", "This device cannot store the announcement right now.")
+            return
+        }
+
+        try await start(connection)
+        let local = FTPairingEndpointIdentity(pin: identity.pin, name: identity.name)
+        try await send(try FileTransferControl.frame(type: FileTransferFrameType.helloAck, ftV3HelloAckOK(mode: FileTransferProtocol.modeClipMeta, local: local)), on: connection)
+
+        guard let frame = try await read(from: connection) else {
+            try await sendErrorFrame(on: connection, reason: "clip_meta_missing", message: "The other device did not describe the clip.")
+            return
+        }
+        guard frame.type == FileTransferFrameType.clipMeta else {
+            try await sendErrorFrame(on: connection, reason: "clip_meta_missing", message: "The other device did not describe the clip.")
+            return
+        }
+        let meta: FileTransferClipMeta
+        do {
+            meta = try FileTransferClipMeta.parse(frame.payloadText)
+        } catch {
+            let reason = (error as? FileTransferProtocolError)?.reason ?? "meta_invalid"
+            try await sendClipMetaAck(on: connection, clipID: "", accepted: false, alreadyCached: false, reason: reason, message: "The clip announcement could not be read.")
+            return
+        }
+        let now = FileTransferProtocol.nowUnixMs()
+        if let refusal = meta.validate(limits: FileTransferLimits(), nowUnixMs: now) {
+            try await sendClipMetaAck(on: connection, clipID: meta.clipID, accepted: false, alreadyCached: false, reason: refusal.reason, message: refusal.message)
+            return
+        }
+        if !meta.sourceDeviceID.isEmpty, meta.sourceDeviceID.caseInsensitiveCompare(hello.deviceID) != .orderedSame {
+            try await sendClipMetaAck(on: connection, clipID: meta.clipID, accepted: false, alreadyCached: false, reason: "device_mismatch", message: "The clip was announced by a device other than the one connected.")
+            return
+        }
+        if let existing = inbox.find(meta.clipID),
+           existing.state == FileTransferClipRecord.stateCached || existing.state == FileTransferClipRecord.stateWaitingDownload {
+            try await sendClipMetaAck(on: connection, clipID: meta.clipID, accepted: true, alreadyCached: true, reason: nil, message: nil)
+            return
+        }
+        var record = FileTransferClipRecord.fromMeta(meta, sourceDeviceName: hello.deviceName, state: FileTransferClipRecord.stateWaitingDownload)
+        if record.sourceDeviceName.isEmpty { record.sourceDeviceName = certificateDeviceID }
+        inbox.upsert(record)
+        do {
+            try inbox.save()
+        } catch {
+            try await sendClipMetaAck(on: connection, clipID: meta.clipID, accepted: false, alreadyCached: false, reason: "clipboard_unavailable", message: "This device cannot store the announcement right now.")
+            return
+        }
+        if let listenPort = hello.listenPort, listenPort > 0 {
+            _ = try? queue.sync { try self.trustStore?.noteAddress(deviceID: certificateDeviceID, address: connection.remoteAddress, port: listenPort) }
+        }
+        try await sendClipMetaAck(on: connection, clipID: meta.clipID, accepted: true, alreadyCached: false, reason: nil, message: nil)
+        let summary = Localization.format("{0} file(s) waiting for download", meta.totalFiles)
+        updateActivityLocked(meta.clipID) { activity in
+            activity.direction = FileTransferTaskRecord.directionReceive
+            activity.peerName = record.sourceDeviceName
+            activity.state = FileTransferClipRecord.stateWaitingDownload
+            activity.summary = summary
+            activity.currentEntry = meta.files.first?.relativeName ?? ""
+            activity.totalBytes = meta.totalBytes
+            activity.totalEntries = meta.totalFiles
+        }
+        log("Another device announced \(meta.totalFiles) file(s) waiting for download.")
+        notifyChange()
+    }
+
+    private func sendClipMetaAck(
+        on connection: FileTransferConnection,
+        clipID: String,
+        accepted: Bool,
+        alreadyCached: Bool,
+        reason: String?,
+        message: String?
+    ) async throws {
+        let ack = FTClipMetaAck(clipID: clipID, accepted: accepted, alreadyCached: alreadyCached, reason: reason, message: message)
+        try await send(try FileTransferV3JSON.frame(type: FileTransferFrameType.clipMetaAck, ack), on: connection)
+    }
+
+    private func handleInboundPull(
+        _ connection: FileTransferConnection,
+        peerPin: String,
+        hello: FileTransferFrame
+    ) {
+        Task.detached(priority: .utility) { [weak self] in
+            guard let self else { return }
+            do {
+                try await self.receivePull(connection, peerPin: peerPin, greeting: hello)
+            } catch {
+                self.log("Inbound pull failed: \(error.localizedDescription)")
+                connection.cancel()
+            }
+        }
+    }
+
+    private func receivePull(
+        _ connection: FileTransferConnection,
+        peerPin: String,
+        greeting: FileTransferFrame
+    ) async throws {
+        let identity = queue.sync { self.identity }
+        let trust = queue.sync { self.trustStore }
+        let outbox = queue.sync { self.outbox }
+        guard let identity else {
+            try await send(
+                try FileTransferControl.frame(
+                    type: FileTransferFrameType.helloAck,
+                    FTHelloAck(mode: FileTransferProtocol.modePull, ok: false, reason: "receive_disabled", message: "This device is not accepting files.", protocolID: FileTransferProtocol.protocolIDV3)
+                ),
+                on: connection
+            )
+            return
+        }
+        guard greeting.type == FileTransferFrameType.hello else {
+            try await sendErrorFrame(on: connection, reason: "hello_missing", message: "The connecting device did not identify itself.")
+            return
+        }
+        let hello = try FileTransferControl.decode(FTHello.self, from: greeting)
+        guard hello.protocolID == FileTransferProtocol.protocolIDV3 else {
+            try await send(
+                try FileTransferControl.frame(
+                    type: FileTransferFrameType.helloAck,
+                    FTHelloAck(mode: FileTransferProtocol.modePull, ok: false, reason: "unsupported_protocol", message: "The connecting device used an unsupported protocol version.", protocolID: FileTransferProtocol.protocolIDV3)
+                ),
+                on: connection
+            )
+            return
+        }
+        guard hello.mode == FileTransferProtocol.modePull else {
+            try await send(
+                try FileTransferControl.frame(
+                    type: FileTransferFrameType.helloAck,
+                    FTHelloAck(mode: FileTransferProtocol.modePull, ok: false, reason: "mode_not_supported", message: "This device only serves announced clips in pull mode.", protocolID: FileTransferProtocol.protocolIDV3)
+                ),
+                on: connection
+            )
+            return
+        }
+        guard trust?.findByPin(peerPin) != nil else {
+            try await send(
+                try FileTransferControl.frame(
+                    type: FileTransferFrameType.helloAck,
+                    FTHelloAck(mode: FileTransferProtocol.modePull, ok: false, reason: "pair_required", message: "This device is not paired with Paxclip here. Pair it in File transfer settings first.", protocolID: FileTransferProtocol.protocolIDV3)
+                ),
+                on: connection
+            )
+            return
+        }
+        let certificateDeviceID = FileTransferCertificate.deviceID(forPin: peerPin)
+        if !hello.deviceID.isEmpty, hello.deviceID.caseInsensitiveCompare(certificateDeviceID) != .orderedSame {
+            try await send(
+                try FileTransferControl.frame(
+                    type: FileTransferFrameType.helloAck,
+                    FTHelloAck(mode: FileTransferProtocol.modePull, ok: false, reason: "device_mismatch", message: "The requester's identity does not match its certificate.", protocolID: FileTransferProtocol.protocolIDV3)
+                ),
+                on: connection
+            )
+            return
+        }
+
+        try await start(connection)
+        let local = FTPairingEndpointIdentity(pin: identity.pin, name: identity.name)
+        try await send(try FileTransferControl.frame(type: FileTransferFrameType.helloAck, ftV3HelloAckOK(mode: FileTransferProtocol.modePull, local: local)), on: connection)
+        let session = FileTransferPullServerSession(hello: hello, outbox: outbox)
+        for frame in session.start() {
+            try await send(frame, on: connection)
+        }
+        while !session.isComplete {
+            guard let frame = try await read(from: connection) else {
+                for out in session.feed(nil) { try await send(out, on: connection) }
+                break
+            }
+            for out in session.feed(frame) {
+                try await send(out, on: connection)
+            }
+        }
+        if let result = session.result {
+            if result.succeeded {
+                log("Served \(result.entriesVerified) file(s) to \(result.peerName).")
+                if let clipID = hello.transferID, !clipID.isEmpty {
+                    try? await completeCutIfNeeded(clipID: clipID, on: connection)
+                }
+            } else if !result.reason.isEmpty && result.reason != "peer_closed" {
+                log("A pull download did not finish: \(result.reason)")
+            }
+        }
+        connection.cancel()
+    }
+
+    /// For a Cut clip the sender waits briefly for the receiver's verified receipt, then validates
+    /// the source files and moves them into the system Trash. No receipt leaves every source intact.
+    private func completeCutIfNeeded(clipID: String, on connection: FileTransferConnection) async throws {
+        let snapshot = queue.sync { () -> (FileTransferClipRecord?, FileTransferClipMeta?) in
+            let record = self.outbox?.find(clipID)
+            return (record, record?.meta())
+        }
+        guard let record = snapshot.0, let meta = snapshot.1,
+              meta.operation == FileTransferClipMeta.operationCut else { return }
+        guard let frame = try await readCutConfirmFrame(on: connection, timeoutSeconds: 10) else {
+            log("No Cut receipt arrived for \(clipID); the source files stay untouched.")
+            return
+        }
+        guard frame.type == FileTransferFrameType.clipCutConfirm else {
+            log("The Cut receipt for \(clipID) was not understood; the source files stay untouched.")
+            return
+        }
+        let confirmation: FTClipCutConfirm
+        do {
+            confirmation = try JSONDecoder().decode(FTClipCutConfirm.self, from: frame.payload)
+        } catch {
+            log("The Cut receipt for \(clipID) could not be read; the source files stay untouched.")
+            return
+        }
+        let outcome = cutJournal.performCut(
+            clipID: clipID,
+            meta: meta,
+            sources: record.sourcePaths,
+            confirmation: confirmation,
+            trash: cutTrashHandler,
+            restore: cutRestoreHandler
+        )
+        queue.sync {
+            guard let outbox = self.outbox, var updated = outbox.find(clipID) else { return }
+            if outcome.succeeded {
+                updated.state = FileTransferTaskState.completed.wireValue
+                updated.errorMessage = ""
+            } else {
+                updated.state = FileTransferClipRecord.stateFailed
+                updated.errorMessage = outcome.message.isEmpty ? outcome.reason : outcome.message
+            }
+            outbox.upsert(updated)
+            try? outbox.save()
+        }
+        if outcome.succeeded {
+            updateActivityLocked(clipID) { activity in
+                activity.state = FileTransferTaskState.completed.wireValue
+                activity.errorMessage = ""
+            }
+            log("Moved \(outcome.trashedPaths.count) cut file(s) to the Trash after receiver confirmation.")
+        } else {
+            updateActivityLocked(clipID) { activity in
+                activity.state = FileTransferTaskState.failed.wireValue
+                activity.errorMessage = outcome.message.isEmpty ? outcome.reason : outcome.message
+            }
+            setLastErrorLocked(outcome.message.isEmpty ? outcome.reason : outcome.message)
+            log("Cut did not delete the source files: \(outcome.reason) — \(outcome.message)")
+        }
+        notifyChange()
+    }
+
+    private struct CutConfirmationTimeout: Error {}
+
+    private func readCutConfirmFrame(
+        on connection: FileTransferConnection,
+        timeoutSeconds: TimeInterval
+    ) async throws -> FileTransferFrame? {
+        try await withThrowingTaskGroup(of: FileTransferFrame?.self) { group in
+            group.addTask { try await self.read(from: connection) }
+            group.addTask {
+                try await Task.sleep(nanoseconds: UInt64(max(0.1, timeoutSeconds) * 1_000_000_000))
+                throw CutConfirmationTimeout()
+            }
+            do {
+                let first = try await group.next() ?? nil
+                group.cancelAll()
+                return first
+            } catch is CutConfirmationTimeout {
+                group.cancelAll()
+                return nil
+            }
         }
     }
 
@@ -727,6 +1814,18 @@ public final class FileTransferService: @unchecked Sendable {
         if historyStore == nil {
             historyStore = FileTransferHistoryStore(directory: dataDirectory)
         }
+        if outbox == nil {
+            outbox = FileTransferClipStore(
+                filePath: dataDirectory.appendingPathComponent("file-clips-outgoing.json").path,
+                keepSourcePaths: true
+            )
+        }
+        if inbox == nil {
+            inbox = FileTransferClipStore(
+                filePath: dataDirectory.appendingPathComponent("file-clips.json").path,
+                keepSourcePaths: false
+            )
+        }
     }
 
     private func startInfrastructureLocked() {
@@ -764,6 +1863,7 @@ public final class FileTransferService: @unchecked Sendable {
         }
         sweepExpiredPendingPartsLocked()
         startOfferExpirationTimerLocked()
+        refreshClipLedgersLocked()
     }
 
     /// Deletes parts whose retention window has passed. Called at startup and then about hourly,
@@ -792,7 +1892,13 @@ public final class FileTransferService: @unchecked Sendable {
                 self.sessionGrant.revokeExpired()
                 let now = FileTransferProtocol.nowUnixMs()
                 if now - self.lastPendingPartsSweepUnixMs >= 3_600_000 {
-                    self.sweepExpiredPendingPartsLocked()
+                    self.queue.async { [weak self] in
+                        guard let self else { return }
+                        self.sweepExpiredPendingPartsLocked()
+                        self.refreshClipLedgersLocked()
+                        self.cache?.blobs.verify()
+                        self.cache?.blobs.collectOrphans()
+                    }
                 }
             }
         }
@@ -813,8 +1919,8 @@ public final class FileTransferService: @unchecked Sendable {
         bootstrapIdentityLocked()
         guard let identity else { return }
         let found = FileTransferDiscovery()
-        // Advertise the v2 capability so peers know they can ask this Mac for a direct send.
-        found.capabilities = [FileTransferProtocol.capabilityOffer]
+        // Advertise v2 direct send plus the frozen v3 capabilities; older peers ignore new keys.
+        found.capabilities = [FileTransferProtocol.capabilityOffer] + FileTransferProtocol.capabilitiesV3
         found.onChanged = { [weak self] in
             self?.notifyChange()
         }
@@ -825,6 +1931,7 @@ public final class FileTransferService: @unchecked Sendable {
         found.start(
             port: Int(port),
             deviceID: identity.deviceID,
+            certificatePin: identity.pin,
             nameProvider: { [weak self] in
                 self?.identity?.name ?? self?.deviceNameProvider() ?? "Paxclip"
             }
@@ -869,6 +1976,12 @@ public final class FileTransferService: @unchecked Sendable {
         }
         service.onOffer = { [weak self] connection, pin, hello in
             self?.handleInboundDirectSend(connection, peerPin: pin, hello: hello)
+        }
+        service.onClipMeta = { [weak self] connection, pin, hello in
+            self?.handleInboundClipMeta(connection, peerPin: pin, hello: hello)
+        }
+        service.onPull = { [weak self] connection, pin, hello in
+            self?.handleInboundPull(connection, peerPin: pin, hello: hello)
         }
         service.onLog = { [weak self] message in
             self?.log(message)
@@ -923,11 +2036,16 @@ public final class FileTransferService: @unchecked Sendable {
     // MARK: - Sending
 
     private func execute(_ job: FileTransferJob) async {
+        if case .announce(let id, let paths, let isCut) = job {
+            await announceClip(transferID: id, paths: paths, isCut: isCut)
+            return
+        }
         let transferID: String
         let isText: Bool
         switch job {
         case .files(let id, _): transferID = id; isText = false
         case .text(let id, _): transferID = id; isText = true
+        case .announce: return
         }
 
         var temporaryTextURL: URL?
@@ -951,6 +2069,8 @@ public final class FileTransferService: @unchecked Sendable {
                 try Data(text.utf8).write(to: url, options: [.atomic])
                 temporaryTextURL = url
                 scanResult = try FileTransferScanner.scan(paths: [url], limits: limits)
+            case .announce:
+                return
             }
             guard var manifest = scanResult?.manifest else {
                 throw FileTransferProtocolError("no_selection")
@@ -1850,6 +2970,11 @@ public final class FileTransferService: @unchecked Sendable {
     }
 
     // MARK: - Utilities
+
+    private static func isCutOperation(_ operation: String) -> Bool {
+        let value = operation.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return value.contains("cut") || value.contains("move")
+    }
 
     private static func isCopyOperation(_ operation: String) -> Bool {
         let value = operation.trimmingCharacters(in: .whitespacesAndNewlines)

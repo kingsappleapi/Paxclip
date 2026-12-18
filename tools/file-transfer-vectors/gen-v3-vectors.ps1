@@ -3,7 +3,7 @@
 输出得到相同结论；本脚本是这些数字的唯一来源，向量文件不允许手改。
 
 用法：powershell -File gen-v3-vectors.ps1
-输出：v3-meta-cases.json、filter-cases.json、pair-proof-cases.json（与本脚本同目录）
+输出：v3-meta-cases.json、filter-cases.json、pair-proof-cases.json、cut-confirm-cases.json（与本脚本同目录）
 
 冻结内容见 docs/file-transfer/12-file-transfer-3-contract-freeze.md：
 * FILE_CLIP_META（帧 26）字段、meta-digest 行格式与拒绝原因；
@@ -372,3 +372,45 @@ Write-TextFile (Join-Path $outDir 'pair-proof-cases.json') ($pairProofDoc | Conv
 Write-Output 'wrote filter-cases.json'
 Write-Output 'wrote v3-meta-cases.json'
 Write-Output 'wrote pair-proof-cases.json'
+
+# Cut 确认向量（cut-confirm-cases.json）：FILE_CLIP_META 的可选 operation 与帧 28 回执。
+$cutFiles = @(
+    @{ entry_index = 0; relative_name = 'report.pdf'; extension = '.pdf'; mime_type = 'application/pdf'; size = 2048; modified_unix_ms = 1765000000000; sha256 = '' },
+    @{ entry_index = 1; relative_name = 'archive.zip'; extension = '.zip'; mime_type = 'application/zip'; size = 4096; modified_unix_ms = 1765000001000; sha256 = '' }
+)
+$cutLines = @()
+for ($i = 0; $i -lt $cutFiles.Count; $i++) {
+    $f = $cutFiles[$i]
+    $cutLines += ("$i" + $US + $f.relative_name + $US + $f.extension + $US + $f.mime_type + $US + $f.size + $US + $f.modified_unix_ms + $US + $f.sha256)
+}
+$cutDigest = Get-Sha256Hex ([System.Text.Encoding]::UTF8.GetBytes(($cutLines -join $LF)))
+$cutMeta = [ordered]@{
+    protocol = 'file-transfer/3'; clip_id = '0123456789abcdef0123456789abcdef'
+    source_device_id = 'did:clipman:cert:0123456789abcdef0123456789abcdef'
+    created_unix_ms = 1790000000000; expires_unix_ms = 179000864000000
+    transfer_mode = 'on_demand'; operation = 'cut'; total_files = 2; total_bytes = 6144
+    chunk_size = 4194304; files = $cutFiles; meta_digest = $cutDigest
+}
+$cutDoc = [ordered]@{
+    protocol = 'file-transfer/3'; frame = 'FILE_CLIP_CUT_CONFIRM (type 28)'
+    meta_operation = [ordered]@{ field = 'operation'; allowed = @('copy', 'cut'); default_when_absent = 'copy'; omitted_for = 'copy'; validation_step_after = 'transfer_mode'; refusal_reason = 'operation_not_supported' }
+    confirmation = [ordered]@{ protocol = 'file-transfer/3'; clip_id = $cutMeta.clip_id; confirmed = $true; entries = @(
+        [ordered]@{ entry_index = 0; sha256 = ('a' * 64); size = 2048 },
+        [ordered]@{ entry_index = 1; sha256 = ('b' * 64); size = 4096 }
+    ) }
+    rules = @(
+        'The receiver sends FILE_CLIP_CUT_CONFIRM only after every announced file passed its whole-file digest and was committed to the cache.',
+        'The sender verifies clip_id, entry order, sizes, and source digests before moving any source file to the system Trash.',
+        'A missing, rejected, or mismatched receipt leaves every source file untouched.',
+        'Trash moves are journalled; a failure restores already-trashed files or records that rollback failed.'
+    )
+    reason_codes = @('operation_not_supported','cut_not_confirmed','cut_entries_mismatch','cut_digest_mismatch','cut_source_changed','cut_trash_failed','cut_rollback_failed')
+    cases = @(
+        [ordered]@{ name = 'other-device-manifest-keeps-cut'; meta = $cutMeta; expect = [ordered]@{ ok = $true; reason = ''; digest = $cutDigest } },
+        [ordered]@{ name = 'refuse-unknown-operation'; meta = $cutMeta; expect = [ordered]@{ ok = $false; reason = 'operation_not_supported' } },
+        [ordered]@{ name = 'refuse-entries-mismatch'; confirmation = [ordered]@{ protocol = 'file-transfer/3'; clip_id = $cutMeta.clip_id; confirmed = $true; entries = @([ordered]@{ entry_index = 0; sha256 = ('a' * 64); size = 2048 }) }; expected_conflict = 'cut_entries_mismatch' },
+        [ordered]@{ name = 'refuse-unconfirmed-receipt'; confirmation = [ordered]@{ protocol = 'file-transfer/3'; clip_id = $cutMeta.clip_id; confirmed = $false; entries = @(); reason = 'commit_failed' }; expected_conflict = 'cut_not_confirmed' }
+    )
+}
+Write-TextFile (Join-Path $outDir 'cut-confirm-cases.json') ($cutDoc | ConvertTo-Json -Depth 12)
+Write-Output 'wrote cut-confirm-cases.json'

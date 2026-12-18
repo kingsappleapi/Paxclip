@@ -35,6 +35,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 	private var fileTransferPairingWindow: FileTransferPairingWindowController?
 	private var fileTransferDevicesWindow: FileTransferDevicesWindowController?
 	private var fileTransferHistoryWindow: FileTransferHistoryWindowController?
+	private var fileTransferClipsWindow: FileTransferClipsWindowController?
 	private var fileTransferSendWindow: FileTransferSendWindowController?
 	/// Live receiver-side direct-send dialogs keyed by transfer id, plus the one-shot unpaired
 	/// guidance panel (ADR-012.1).
@@ -317,9 +318,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         fileTransfer?.queueTextCopy(text)
     }
 
-    private func queueFileTransferFiles(_ files: [String], operation: String) {
+    private func queueFileTransferFiles(_ files: [String], operation: String, sourceApplication: String = "") {
         guard settings.fileTransferEnabled, !files.isEmpty else { return }
-        fileTransfer?.queueClipboardCopy(paths: files, operation: operation)
+        fileTransfer?.queueClipboardCopy(paths: files, operation: operation, sourceApplication: sourceApplication)
     }
 
     private func fileTransferStatusText() -> String {
@@ -373,6 +374,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         }
         presentManagedWindow(fileTransferDevicesWindow?.window) {
             self.fileTransferDevicesWindow?.showWindow(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+
+    @objc private func showFileTransferClips(_ sender: Any?) {
+        let service = ensureFileTransferService()
+        if fileTransferClipsWindow == nil {
+            fileTransferClipsWindow = FileTransferClipsWindowController(service: service)
+        }
+        presentManagedWindow(fileTransferClipsWindow?.window) {
+            self.fileTransferClipsWindow?.showWindow(nil)
             NSApp.activate(ignoringOtherApps: true)
         }
     }
@@ -448,6 +460,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         menu.addItem(mainMenuItem(Localization.t("Pair a Device..."), action: #selector(showFileTransferPairing(_:))))
         menu.addItem(mainMenuItem(Localization.t("Send Files to Device..."), action: #selector(showFileTransferSend(_:))))
         menu.addItem(mainMenuItem(Localization.t("Manage Devices..."), action: #selector(showFileTransferDevices(_:))))
+        menu.addItem(mainMenuItem(Localization.t("Cross-device Files..."), action: #selector(showFileTransferClips(_:))))
         menu.addItem(mainMenuItem(Localization.t("Transfer History..."), action: #selector(showFileTransferHistory(_:))))
         menu.addItem(.separator())
         menu.addItem(mainMenuItem(Localization.t("Open File Transfer Preferences"), action: #selector(showPreferences(_:))))
@@ -530,6 +543,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 		fileTransferPairingWindow?.window,
 		fileTransferDevicesWindow?.window,
 		fileTransferHistoryWindow?.window,
+		fileTransferClipsWindow?.window,
 		fileTransferSendWindow?.window
 	].compactMap { $0 }
 	}
@@ -1348,7 +1362,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
                     return
                 }
                 self.monitor.writeInternalFiles(mergedFiles, includeText: true)
-                self.queueFileTransferFiles(mergedFiles, operation: normalizedOperation)
+                self.queueFileTransferFiles(mergedFiles, operation: normalizedOperation, sourceApplication: sourceApplication)
                 let mergedSignature = normalizedOperation.uppercased() + "\n" + mergedFiles.map { $0.uppercased() }.sorted().joined(separator: "\n")
 self.clipMergeDetector.completeMerge(
                     ClipMergeObservation(kind: .files, signature: mergedSignature, sourceApplication: sourceApplication, operation: normalizedOperation, values: mergedFiles),
@@ -1365,7 +1379,7 @@ self.clipMergeDetector.completeMerge(
                 self.clipMergeDetector.setCurrentHistoryID(self.fileStore.eventID(files: files), matching: signature)
                 self.rememberReceivedHistoryTab(HistoryTabID.files)
                 self.sounds.play(.copy)
-                self.queueFileTransferFiles(files, operation: normalizedOperation)
+                self.queueFileTransferFiles(files, operation: normalizedOperation, sourceApplication: sourceApplication)
             } else if self.storageUnavailableReason.isEmpty {
                 self.sounds.play(.skip)
             }

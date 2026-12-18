@@ -1,0 +1,157 @@
+{
+  "protocol": "file-transfer/3",
+  "frame": "FILE_CLIP_CUT_CONFIRM (type 28)",
+  "meta_operation": {
+    "field": "operation",
+    "allowed": [
+      "copy",
+      "cut"
+    ],
+    "default_when_absent": "copy",
+    "omitted_for": "copy",
+    "validation_step_after": "transfer_mode",
+    "refusal_reason": "operation_not_supported"
+  },
+  "confirmation": {
+    "protocol": "file-transfer/3",
+    "clip_id": "0123456789abcdef0123456789abcdef",
+    "confirmed": true,
+    "entries": [
+      {
+        "entry_index": 0,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "size": 2048
+      },
+      {
+        "entry_index": 1,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "size": 4096
+      }
+    ]
+  },
+  "rules": [
+    "The receiver sends FILE_CLIP_CUT_CONFIRM only after every announced file passed its whole-file digest and was committed to the cache.",
+    "The sender verifies clip_id, entry order, sizes, and source digests before moving any source file to the system Trash.",
+    "A missing, rejected, or mismatched receipt leaves every source file untouched.",
+    "Trash moves are journalled; a failure restores already-trashed files or records that rollback failed."
+  ],
+  "reason_codes": [
+    "operation_not_supported",
+    "cut_not_confirmed",
+    "cut_entries_mismatch",
+    "cut_digest_mismatch",
+    "cut_source_changed",
+    "cut_trash_failed",
+    "cut_rollback_failed"
+  ],
+  "cases": [
+    {
+      "name": "other-device-manifest-keeps-cut",
+      "meta": {
+        "protocol": "file-transfer/3",
+        "clip_id": "0123456789abcdef0123456789abcdef",
+        "source_device_id": "did:clipman:cert:0123456789abcdef0123456789abcdef",
+        "created_unix_ms": 1790000000000,
+        "expires_unix_ms": 179000864000000,
+        "transfer_mode": "on_demand",
+        "operation": "cut",
+        "total_files": 2,
+        "total_bytes": 6144,
+        "chunk_size": 4194304,
+        "files": [
+          {
+            "entry_index": 0,
+            "relative_name": "report.pdf",
+            "extension": ".pdf",
+            "mime_type": "application/pdf",
+            "size": 2048,
+            "modified_unix_ms": 1765000000000,
+            "sha256": ""
+          },
+          {
+            "entry_index": 1,
+            "relative_name": "archive.zip",
+            "extension": ".zip",
+            "mime_type": "application/zip",
+            "size": 4096,
+            "modified_unix_ms": 1765000001000,
+            "sha256": ""
+          }
+        ],
+        "meta_digest": "0ae8e651ad0371ac0f03d8a2e23d4305860eebb7d030be28e3b58d1aba58c7e9"
+      },
+      "expect": {
+        "ok": true,
+        "reason": "",
+        "digest": "0ae8e651ad0371ac0f03d8a2e23d4305860eebb7d030be28e3b58d1aba58c7e9"
+      }
+    },
+    {
+      "name": "refuse-unknown-operation",
+      "meta": {
+        "protocol": "file-transfer/3",
+        "clip_id": "0123456789abcdef0123456789abcdef",
+        "source_device_id": "did:clipman:cert:0123456789abcdef0123456789abcdef",
+        "created_unix_ms": 1790000000000,
+        "expires_unix_ms": 179000864000000,
+        "transfer_mode": "on_demand",
+        "operation": "move",
+        "total_files": 2,
+        "total_bytes": 6144,
+        "chunk_size": 4194304,
+        "files": [
+          {
+            "entry_index": 0,
+            "relative_name": "report.pdf",
+            "extension": ".pdf",
+            "mime_type": "application/pdf",
+            "size": 2048,
+            "modified_unix_ms": 1765000000000,
+            "sha256": ""
+          },
+          {
+            "entry_index": 1,
+            "relative_name": "archive.zip",
+            "extension": ".zip",
+            "mime_type": "application/zip",
+            "size": 4096,
+            "modified_unix_ms": 1765000001000,
+            "sha256": ""
+          }
+        ],
+        "meta_digest": "0ae8e651ad0371ac0f03d8a2e23d4305860eebb7d030be28e3b58d1aba58c7e9"
+      },
+      "expect": {
+        "ok": false,
+        "reason": "operation_not_supported"
+      }
+    },
+    {
+      "name": "refuse-entries-mismatch",
+      "confirmation": {
+        "protocol": "file-transfer/3",
+        "clip_id": "0123456789abcdef0123456789abcdef",
+        "confirmed": true,
+        "entries": [
+          {
+            "entry_index": 0,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 2048
+          }
+        ]
+      },
+      "expected_conflict": "cut_entries_mismatch"
+    },
+    {
+      "name": "refuse-unconfirmed-receipt",
+      "confirmation": {
+        "protocol": "file-transfer/3",
+        "clip_id": "0123456789abcdef0123456789abcdef",
+        "confirmed": false,
+        "entries": [],
+        "reason": "commit_failed"
+      },
+      "expected_conflict": "cut_not_confirmed"
+    }
+  ]
+}
