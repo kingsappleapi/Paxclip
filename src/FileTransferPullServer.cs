@@ -17,6 +17,12 @@ namespace Clipman
         public static FileTransferSessionResult Serve(Stream stream, FileTransferHello hello,
             FileTransferClipStore outbox, Action<string, Exception> log)
         {
+            return Serve(stream, hello, outbox, null, log);
+        }
+
+        public static FileTransferSessionResult Serve(Stream stream, FileTransferHello hello,
+            FileTransferClipStore outbox, FileTransferCutJournal cutJournal, Action<string, Exception> log)
+        {
             var result = new FileTransferSessionResult();
             result.PeerDeviceId = hello == null ? string.Empty : hello.DeviceId;
             result.PeerName = hello == null ? string.Empty : hello.DeviceName;
@@ -157,6 +163,10 @@ namespace Clipman
                             result.Succeeded = true;
                             result.State = FileTransferTaskState.Completed;
                             WriteState(stream, meta.ClipId, FileTransferTaskState.Completed, string.Empty, string.Empty);
+                            if (meta.IsCut)
+                            {
+                                CompleteCut(stream, meta, record, outbox, cutJournal, log, result);
+                            }
                             return result;
                         }
                         continue;
@@ -343,6 +353,132 @@ namespace Clipman
             var epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
             var announced = epoch.AddMilliseconds(announcedUnixMs);
             return Math.Abs((writeTimeUtc - announced).TotalSeconds) > 2;
+        }
+
+        /// <summary>
+        /// Waits briefly for the receiver's FILE_CLIP_CUT_CONFIRM receipt (frame 28) on the same
+        /// connection, verifies it, and only then moves the sources to the Recycle Bin (ADR-0009).
+        /// A missing or refused receipt leaves every source file untouched.
+        /// </summary>
+        private static void CompleteCut(Stream stream, FileTransferClipMeta meta, FileTransferClipRecord record,
+            FileTransferClipStore outbox, FileTransferCutJournal journal, Action<string, Exception> log,
+            FileTransferSessionResult result)
+        {
+            var frame = ReadCutReceipt(stream, 10000);
+            if (frame == null || frame.Type != FileTransferFrames.FileClipCutConfirm)
+            {
+                FailCut(stream, meta, record, outbox, result, "cut_not_confirmed",
+                    Localization.T("The receiver did not confirm this Cut, so the source files were kept."), log);
+                return;
+            }
+            string error;
+            var confirmation = FileTransferCutConfirm.FromJson(frame.PayloadText, out error);
+            if (confirmation == null)
+            {
+                FailCut(stream, meta, record, outbox, result, "cut_not_confirmed",
+                    Localization.T("The Cut receipt could not be read, so the source files were kept."), log);
+                return;
+            }
+            if (journal == null)
+            {
+                FailCut(stream, meta, record, outbox, result, "cut_not_confirmed",
+                    Localization.T("Paxclip could not verify the Cut receipt, so the source files were kept."), log);
+                return;
+            }
+            var outcome = journal.PerformCut(meta.ClipId, meta, record.SourcePaths, confirmation);
+            if (outbox != null)
+            {
+                var stored = outbox.Find(meta.ClipId);
+                if (stored != null)
+                {
+                    stored.State = outcome.Succeeded ? FileTransferClipRecord.StateCleaned : FileTransferClipRecord.StateFailed;
+                    stored.ErrorMessage = outcome.Succeeded ? string.Empty : outcome.Message;
+                    if (outcome.Succeeded) stored.SourcePaths.Clear();
+                    try { outbox.Save(); }
+                    catch (Exception ex)
+                    {
+                        if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                        if (log != null) log("Paxclip could not save the Cut outcome of a clip.", ex);
+                    }
+                }
+            }
+            if (outcome.Succeeded) return;
+            result.Succeeded = false;
+            result.State = FileTransferTaskState.Failed;
+            result.Reason = outcome.Reason;
+            result.Message = outcome.Message;
+            WriteState(stream, meta.ClipId, FileTransferTaskState.Failed, outcome.Reason, outcome.Message);
+            if (log != null) log("Cut did not delete the source files: " + outcome.Reason + " — " + outcome.Message, null);
+        }
+
+        private static void FailCut(Stream stream, FileTransferClipMeta meta, FileTransferClipRecord record,
+            FileTransferClipStore outbox, FileTransferSessionResult result, string reason, string message,
+            Action<string, Exception> log)
+        {
+            result.Succeeded = false;
+            result.State = FileTransferTaskState.Failed;
+            result.Reason = reason;
+            result.Message = message;
+            WriteState(stream, meta.ClipId, FileTransferTaskState.Failed, reason, message);
+            if (outbox != null)
+            {
+                var stored = outbox.Find(meta.ClipId);
+                if (stored != null)
+                {
+                    stored.State = FileTransferClipRecord.StateFailed;
+                    stored.ErrorMessage = message;
+                    try { outbox.Save(); }
+                    catch (Exception ex)
+                    {
+                        if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                    }
+                }
+            }
+            if (log != null) log("Cut kept the source files: " + reason + " — " + message, null);
+        }
+
+        private static FileTransferFrame ReadCutReceipt(Stream stream, int timeoutMilliseconds)
+        {
+            var previous = 0;
+            var restoreTimeout = false;
+            try
+            {
+                if (stream.CanTimeout)
+                {
+                    previous = stream.ReadTimeout;
+                    stream.ReadTimeout = timeoutMilliseconds;
+                    restoreTimeout = true;
+                }
+                while (true)
+                {
+                    var frame = FileTransferFrames.Read(stream);
+                    if (frame == null) return null;
+                    if (frame.Type == FileTransferFrames.Ping)
+                    {
+                        FileTransferFrames.WriteJson(stream, FileTransferFrames.Pong, "{}");
+                        continue;
+                    }
+                    if (frame.Type == FileTransferFrames.TaskStateUpdate) continue;
+                    return frame;
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is EndOfStreamException || ex is InvalidDataException ||
+                      ex is ObjectDisposedException || ex is InvalidOperationException ||
+                      ex is System.Net.Sockets.SocketException))
+                {
+                    throw;
+                }
+                return null;
+            }
+            finally
+            {
+                if (restoreTimeout)
+                {
+                    try { stream.ReadTimeout = previous; } catch { }
+                }
+            }
         }
 
         private static void WriteState(Stream stream, string clipId, FileTransferTaskState state, string reason, string message)

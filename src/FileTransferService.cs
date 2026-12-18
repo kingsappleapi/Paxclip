@@ -94,6 +94,8 @@ namespace Clipman
         public List<FileTransferFilteredItem> Filtered;
         /// <summary>Set for a direct send: the device the user picked in the save dialog.</summary>
         public string DirectDeviceId;
+        /// <summary>The clipboard operation was Cut; only the on-demand path carries it (ADR-0009).</summary>
+        public bool IsCut;
 
         public FileTransferJob()
         {
@@ -149,6 +151,7 @@ namespace Clipman
         private FileTransferPendingPartsStore pendingParts;
         private FileTransferClipStore outbox;
         private FileTransferClipStore inbox;
+        private FileTransferCutJournal cutJournal;
         private FileTransferEndpoint endpoint;
         private FileTransferDiscovery discovery;
         private readonly FileTransferClipboardGuard clipboardGuard = new FileTransferClipboardGuard();
@@ -464,7 +467,8 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
         {
             if (!settings.FileTransferEnabled) return;
             if (paths == null || paths.Count == 0) return;
-            if (!IsCopyOperation(operation)) return;
+            var isCut = IsCutOperation(operation);
+            if (!IsCopyOperation(operation) && !isCut) return;
             if (IsOwnClipboardWrite(paths)) return;
 
             var copy = paths.Where(path => !string.IsNullOrWhiteSpace(path)).Select(path => path.Trim())
@@ -506,6 +510,14 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
             }
 
             var mode = FileTransferFilter.ModeForSelection(requests, rules);
+            if (isCut && !string.Equals(mode, FileTransferClipMeta.ModeOnDemand, StringComparison.Ordinal))
+            {
+                // Cut semantics cover the v3 metadata-first path only; small automatic copies stay
+                // copy-only so the source files are never touched by a push.
+                LastError = Localization.T("Cut is only shared for files that need an on-demand download. The source files stay on this device.");
+                OnChanged();
+                return;
+            }
             lock (sync)
             {
                 pending.Enqueue(new FileTransferJob
@@ -513,7 +525,8 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
                     TransferId = FileTransferManifest.NewTransferId(),
                     Paths = kept,
                     Mode = mode,
-                    Filtered = filtered
+                    Filtered = filtered,
+                    IsCut = isCut
                 });
                 Monitor.PulseAll(sync);
                 EnsureWorkerLocked();
@@ -640,6 +653,16 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
             if (value.Length == 0) return true;
             if (value.IndexOf("Move", StringComparison.OrdinalIgnoreCase) >= 0) return false;
             return value.IndexOf("Copy", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        public static bool IsCutOperation(string operation)
+        {
+            var value = (operation ?? string.Empty).Trim();
+            if (value.Length == 0) return false;
+            if (value.IndexOf("Cut", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            // "Copy or Move" is ambiguous and stays on this device, exactly like IsCopyOperation.
+            if (value.IndexOf("Copy", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+            return value.IndexOf("Move", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         public bool IsOwnClipboardWrite(IList<string> paths)
@@ -1267,6 +1290,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
             if (history == null) history = new FileTransferHistoryStore(dataDirectory);
             if (outbox == null) outbox = new FileTransferClipStore(Path.Combine(dataDirectory, "file-clips-outgoing.json"), true);
             if (inbox == null) inbox = new FileTransferClipStore(Path.Combine(dataDirectory, "file-clips.json"), false);
+            if (cutJournal == null) cutJournal = new FileTransferCutJournal(Path.Combine(dataDirectory, "file-cut-journal.json"));
         }
 
         /// <summary>
@@ -1277,6 +1301,7 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
         {
             local.Outbox = outbox;
             local.Inbox = inbox;
+            local.CutJournal = cutJournal;
             local.CaptureClipboardToken = delegate { return FileTransferClipboardGuard.CaptureToken(); };
             local.ClipAnnounced += EndpointClipAnnounced;
         }
@@ -1575,7 +1600,8 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
             var local = identity;
             string error;
             var meta = BuildClipMeta(job.TransferId, local == null ? string.Empty : local.DeviceId, paths,
-                rules, lifetime, out error);
+                rules, lifetime, out error,
+                job.IsCut ? FileTransferProtocol.OperationCut : FileTransferProtocol.OperationCopy);
             if (meta == null)
             {
                 activity.State = FileTransferStates.Failed;
@@ -1646,7 +1672,8 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
         /// the file is small enough to be cached, which is the ADR-0004 rule for digests.
         /// </summary>
         internal static FileTransferClipMeta BuildClipMeta(string clipId, string deviceId, IList<string> paths,
-            FileTransferFilterRules rules, long lifetimeMilliseconds, out string error)
+            FileTransferFilterRules rules, long lifetimeMilliseconds, out string error,
+            string operation = FileTransferProtocol.OperationCopy)
         {
             error = string.Empty;
             rules = rules ?? FileTransferFilterRules.Default();
@@ -1713,7 +1740,8 @@ public void QueueClipboardCopy(IList<string> paths, string operation)
                 return null;
             }
             var meta = FileTransferClipMeta.FromSelection(clipId, deviceId, FileTransferClipMeta.ModeOnDemand,
-                files, FileTransferProtocol.DefaultChunkSize, created, created + Math.Max(0, lifetimeMilliseconds));
+                files, FileTransferProtocol.DefaultChunkSize, created, created + Math.Max(0, lifetimeMilliseconds),
+                operation);
             string reason;
             string message;
             if (!meta.TryValidate(FileTransferLimits.Default(), created, out reason, out message))

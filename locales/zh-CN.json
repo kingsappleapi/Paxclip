@@ -3405,5 +3405,10 @@
   "Remove from Cache?": "要从缓存中移除吗？",
   "Save to Files": "存储到“文件”",
   "Starting the local-network listener…": "正在启动局域网监听器…",
-  "{0} at {1} wants to pair with this iPhone. Certificate pin: {2}…": "位于 {1} 的 {0} 想要与此 iPhone 配对。证书固定值：{2}…"
+  "{0} at {1} wants to pair with this iPhone. Certificate pin: {2}…": "位于 {1} 的 {0} 想要与此 iPhone 配对。证书固定值：{2}…",
+  "Cut is only shared for files that need an on-demand download. The source files stay on this device.": "剪切仅对需要按需下载的文件共享。源文件会保留在本设备上。",
+  "Paxclip could not verify the Cut receipt, so the source files were kept.": "Paxclip 无法校验剪切回执，因此已保留源文件。",
+  "The Cut receipt could not be read, so the source files were kept.": "无法读取剪切回执，因此已保留源文件。",
+  "The receiver did not confirm this Cut, so the source files were kept.": "接收方未确认此次剪切，因此已保留源文件。",
+  "The sending device used a file operation this version does not know.": "发送设备使用了此版本无法识别的文件操作。"
 }

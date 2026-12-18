@@ -43,6 +43,7 @@ namespace Clipman.Tests
             FileTransferV3VectorTests.RunAll(run);
             FileTransferBlobTests.RunAll(run);
             FileTransferPullTests.RunAll(run);
+            FileTransferCutTests.RunAll(run);
             FileTransferDirectSendTests.RunAll(run);
         }
 

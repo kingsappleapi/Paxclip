@@ -11,7 +11,7 @@
 - 仓库根：`E:/workspace/ideaProject/clipman/Clipman`（Windows 开发机，Git Bash + PowerShell）
 - 交接版本：Windows 3.1.17、Android 3.1.7（versionCode 35）、Linux 3.1.16
 - 交接时测试基线（2026-12-18 在本机复核）：
-  - Windows 回归 `tests/Run-WindowsRegressionTests.ps1`：**177 项通过 / 0 失败**（比迁移前的 219 项少，是因为 `5146f3b` 删除了 Relay 与 Server 相关测试）
+  - Windows 回归 `tests/Run-WindowsRegressionTests.ps1`：**187 项通过 / 0 失败**（比迁移前的 219 项少，是因为 `5146f3b` 删除了 Relay 与 Server 相关测试；含 10 项 Cut 测试，其中真实回收站往返为可选测试 `PAXCLIP_TEST_REAL_RECYCLE=1`）
 - 界面本地化 `python -X utf8 tools/check-localization.py --strict`：退出码 0，`Missing translations: 0`（3,371 条译文）
   - Android 离线内核脚本 `ClipmanAndroid/verify-filetransfer-kernel.ps1`：**46 项通过**（2026-12-18 修复：把内核依赖的 `Localization.kt` / `LocalizationCatalog.kt` 加入离线编译源）
   - Android `:app:testDebugUnitTest`（迁移前记录 244 项通过，迁移后未在本机复跑，需在 Android 构建环境复核）
@@ -71,6 +71,10 @@ Paxclip（衍生自 Clipman）是一个成熟的五端剪贴板管理器，**已
   （测试源在 `tests/*.cs`，**新增测试文件后必须同时改这个脚本的 `$sources` 列表**）
 - 版本号：`src/AssemblyInfo.cs`
 - 多语言：英文原文即 key，`locales/zh-CN.json` 是唯一翻译源；校验 `python -X utf8 tools/check-localization.py --strict`
+- 现状（2026-12-18 已补齐 Cut 对齐）：`FileTransferMeta` 支持 `operation`（`copy`/`cut`，`copy` 不上线），
+  `FileTransferCutJournal` 实现帧 28 校验、源文件复核、移入 Windows 回收站、`file-cut-journal.json` 落盘与逆序回滚；
+  接收端 `FileTransferPullClient` 在整文件摘要通过且落盘后发帧 28；仅 on-demand 路径支持 Cut，小文件自动路径保持只复制。
+  自动化测试见 `tests/FileTransferCutTests.cs`（共享向量、回执拒绝、回滚、端到端 TLS 拉取）。
 
 ### Android（Kotlin / Compose / minSdk 26 / targetSdk 35）
 
@@ -238,7 +242,7 @@ US = U+001F，行间 U+000A，摘要 = SHA-256 小写十六进制
 | **M2-b macOS / Linux v3** | 公告 + 按需拉取 + 七状态跨设备文件列表：对齐帧 26/27、`meta_digest`、`pull` 会话与原因码；Go 与 Swift 都要新增实际运行时（不能只过向量），Linux 侧还需补对应 GTK 界面 | v3 契约 | macOS 部分已完成（2026-12-17）；Linux/Go 仍待做 |
 | **M1.4 iOS** | 受系统限制，只做「收件箱 + 保存到 Files + 分享扩展」；`UIPasteboard` 无文件语义，**不要假装能复制文件**；网络层同样走 `LocalNetworkPolicy` | v3 契约 | 接收侧初版已完成（2026-12-17，模拟器构建与单测通过，真机待验） |
 | **收口项** | 手机 `pull` 严格授权名单（当前只校验已配对）；独立「供应开关」（当前必须开接收才持有监听端点）；Android 应用内阈值/过滤设置项 | M1.2-c | 待做 |
-| **M3** | Cut 语义（需可靠确认与回滚设计）；文件夹跨端一致性；虚拟文件（`CFSTR_FILEDESCRIPTORW` / 延迟渲染）；功耗与性能收敛 | M1.2/M2 完成 | v3 Cut 已在 macOS/iOS Swift 实现（ADR-0009 + 帧 28 + 回收站日志回滚）；C#/Go/Kotlin 对齐待做 |
+| **M3** | Cut 语义（需可靠确认与回滚设计）；文件夹跨端一致性；虚拟文件（`CFSTR_FILEDESCRIPTORW` / 延迟渲染）；功耗与性能收敛 | M1.2/M2 完成 | v3 Cut 已在 macOS/iOS Swift 实现（ADR-0009 + 帧 28 + 回收站日志回滚）；Windows C# 已于 2026-12-18 对齐（`FileTransferCutJournal.cs` + 187 项回归通过）；Go/Kotlin 对齐待做 |
 | **原生环境验证** | 跨主机两台真机局域网传输与防火墙/Wi-Fi 切换；资源管理器人工 `Ctrl+V` 落盘；macOS Swift/XCTest、Linux PyGObject/GTK、`.NET SDK` 测试在对应环境补跑 | 对应平台代码完成 | 待做 |
 
 ---
@@ -276,7 +280,7 @@ US = U+001F，行间 U+000A，摘要 = SHA-256 小写十六进制
 ```bash
 cd E:/workspace/ideaProject/clipman/Clipman
 
-# 1. Windows 回归基线（2026-12-18：177 PASS / 0 FAIL）
+# 1. Windows 回归基线（2026-12-18：187 PASS / 0 FAIL）
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/Run-WindowsRegressionTests.ps1
 
 # 2. 多语言基线（期望 0 缺失）

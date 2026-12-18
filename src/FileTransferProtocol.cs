@@ -34,6 +34,7 @@ namespace Clipman
         public const int MaximumControlBytes = 1024 * 1024;
         public const int MaximumFrameBytes = MaximumChunkSize + 64 * 1024;
         public const string OperationCopy = "copy";
+        public const string OperationCut = "cut";
         public const string LayoutSingleRoot = "single_root";
         public const string LayoutFlat = "flat";
         public const string EntryFile = "file";

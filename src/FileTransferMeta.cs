@@ -89,6 +89,8 @@ namespace Clipman
         public long CreatedUnixMs { get; set; }
         public long ExpiresUnixMs { get; set; }
         public string TransferMode { get; set; }
+        /// <summary>Optional since v3.1: "copy" (default when absent) or "cut" (ADR-0009).</summary>
+        public string Operation { get; set; }
         public int TotalFiles { get; set; }
         public long TotalBytes { get; set; }
         public int ChunkSize { get; set; }
@@ -100,6 +102,7 @@ namespace Clipman
             ClipId = string.Empty;
             SourceDeviceId = string.Empty;
             TransferMode = ModeOnDemand;
+            Operation = FileTransferProtocol.OperationCopy;
             Files = new List<FileTransferClipFile>();
             ChunkSize = FileTransferProtocol.DefaultChunkSize;
         }
@@ -109,6 +112,17 @@ namespace Clipman
             return string.Equals(mode, ModeAutoCache, StringComparison.Ordinal) ||
                    string.Equals(mode, ModeOnDemand, StringComparison.Ordinal) ||
                    string.Equals(mode, ModeManual, StringComparison.Ordinal);
+        }
+
+        public static bool IsKnownOperation(string operation)
+        {
+            return string.Equals(operation, FileTransferProtocol.OperationCopy, StringComparison.Ordinal) ||
+                   string.Equals(operation, FileTransferProtocol.OperationCut, StringComparison.Ordinal);
+        }
+
+        public bool IsCut
+        {
+            get { return string.Equals(Operation, FileTransferProtocol.OperationCut, StringComparison.Ordinal); }
         }
 
         public bool IsExpired(long nowUnixMs)
@@ -147,6 +161,10 @@ namespace Clipman
             map["created_unix_ms"] = CreatedUnixMs;
             map["expires_unix_ms"] = ExpiresUnixMs;
             map["transfer_mode"] = TransferMode;
+            if (!string.Equals(Operation, FileTransferProtocol.OperationCopy, StringComparison.Ordinal))
+            {
+                map["operation"] = Operation;
+            }
             map["total_files"] = TotalFiles;
             map["total_bytes"] = TotalBytes;
             map["chunk_size"] = ChunkSize;
@@ -178,6 +196,7 @@ namespace Clipman
                 meta.CreatedUnixMs = FileTransferJson.GetLong(source, "created_unix_ms", 0);
                 meta.ExpiresUnixMs = FileTransferJson.GetLong(source, "expires_unix_ms", 0);
                 meta.TransferMode = FileTransferJson.GetString(source, "transfer_mode", string.Empty);
+                meta.Operation = FileTransferJson.GetString(source, "operation", FileTransferProtocol.OperationCopy);
                 meta.TotalFiles = FileTransferJson.GetInt(source, "total_files", -1);
                 meta.TotalBytes = FileTransferJson.GetLong(source, "total_bytes", -1);
                 meta.ChunkSize = FileTransferJson.GetInt(source, "chunk_size", FileTransferProtocol.DefaultChunkSize);
@@ -241,6 +260,12 @@ namespace Clipman
             {
                 reason = "mode_unknown";
                 message = Localization.T("The sending device used a transfer mode this version does not know.");
+                return false;
+            }
+            if (!IsKnownOperation(Operation))
+            {
+                reason = "operation_not_supported";
+                message = Localization.T("The sending device used a file operation this version does not know.");
                 return false;
             }
             if (ExpiresUnixMs > 0 && nowUnixMs >= ExpiresUnixMs)
@@ -400,12 +425,16 @@ namespace Clipman
 
         /// <summary>Builds the announcement for a selection the policy classified as on-demand.</summary>
         public static FileTransferClipMeta FromSelection(string clipId, string sourceDeviceId, string mode,
-            IList<FileTransferClipFile> files, int chunkSize, long createdUnixMs, long expiresUnixMs)
+            IList<FileTransferClipFile> files, int chunkSize, long createdUnixMs, long expiresUnixMs,
+            string operation = FileTransferProtocol.OperationCopy)
         {
             var meta = new FileTransferClipMeta();
             meta.ClipId = clipId ?? string.Empty;
             meta.SourceDeviceId = sourceDeviceId ?? string.Empty;
             meta.TransferMode = IsKnownMode(mode) ? mode : ModeOnDemand;
+            meta.Operation = string.Equals(operation, FileTransferProtocol.OperationCut, StringComparison.Ordinal)
+                ? FileTransferProtocol.OperationCut
+                : FileTransferProtocol.OperationCopy;
             meta.ChunkSize = chunkSize <= 0 ? FileTransferProtocol.DefaultChunkSize : chunkSize;
             meta.CreatedUnixMs = createdUnixMs;
             meta.ExpiresUnixMs = expiresUnixMs;

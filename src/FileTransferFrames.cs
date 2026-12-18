@@ -62,6 +62,8 @@ namespace Clipman
         public const byte FileClipMeta = 26;
         /// <summary>The receiver's answer to FILE_CLIP_META: accepted (and whether it is cached) or a reason.</summary>
         public const byte FileClipMetaAck = 27;
+        /// <summary>A receiver's verified receipt that every file of a Cut clip is stored (ADR-0009).</summary>
+        public const byte FileClipCutConfirm = 28;
 
         public const int ChunkHeaderBytes = 44;
 

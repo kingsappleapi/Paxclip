@@ -225,6 +225,7 @@ namespace Clipman
                 result.CachedPaths = cached;
                 result.BytesReceived = target.BytesReceived;
                 result.Succeeded = true;
+                if (meta.IsCut) SendCutReceipt(ssl, meta, cached);
                 return result;
             }
             catch (Exception ex)
@@ -245,6 +246,69 @@ namespace Clipman
             {
                 if (ssl != null) try { ssl.Dispose(); } catch { }
                 if (client != null) try { client.Close(); } catch { }
+            }
+        }
+
+        /// <summary>
+        /// Sends FILE_CLIP_CUT_CONFIRM (frame 28) only after every file of a Cut clip is committed:
+        /// the entries carry the digests of the stored copies the sender will match against its sources.
+        /// </summary>
+        private static void SendCutReceipt(Stream stream, FileTransferClipMeta meta, List<string> cachedPaths)
+        {
+            var confirmation = new FileTransferCutConfirm();
+            confirmation.Protocol = FileTransferProtocol.ProtocolIdV3;
+            confirmation.ClipId = meta.ClipId;
+            var confirmed = cachedPaths != null && cachedPaths.Count == meta.Files.Count;
+            if (confirmed)
+            {
+                for (var index = 0; index < meta.Files.Count; index++)
+                {
+                    try
+                    {
+                        long bytesRead;
+                        var digest = FileTransferHashing.HashFileHex(cachedPaths[index], out bytesRead);
+                        if (bytesRead != meta.Files[index].Size)
+                        {
+                            confirmed = false;
+                            break;
+                        }
+                        var entry = new FileTransferCutConfirmEntry();
+                        entry.EntryIndex = index;
+                        entry.Sha256 = digest;
+                        entry.Size = bytesRead;
+                        confirmation.Entries.Add(entry);
+                    }
+                    catch (Exception ex)
+                    {
+                        if (!(ex is IOException || ex is UnauthorizedAccessException ||
+                              ex is ArgumentException || ex is NotSupportedException ||
+                              ex is System.Security.SecurityException))
+                        {
+                            throw;
+                        }
+                        confirmed = false;
+                        break;
+                    }
+                }
+            }
+            confirmation.Confirmed = confirmed;
+            if (!confirmed)
+            {
+                confirmation.Entries.Clear();
+                confirmation.Reason = "commit_failed";
+                confirmation.Message = "Paxclip could not verify the stored file for the Cut receipt.";
+            }
+            try
+            {
+                FileTransferFrames.WriteJson(stream, FileTransferFrames.FileClipCutConfirm, confirmation.ToJson());
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is ObjectDisposedException || ex is InvalidOperationException ||
+                      ex is System.Net.Sockets.SocketException))
+                {
+                    throw;
+                }
             }
         }
 

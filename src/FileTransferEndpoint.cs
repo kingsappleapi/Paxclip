@@ -112,6 +112,9 @@ namespace Clipman
         /// <summary>Announced clips this device is still offering, with the local files behind them.</summary>
         public FileTransferClipStore Outbox { get; set; }
 
+        /// <summary>Cut receipt journal: sources are only moved to the Recycle Bin through it (ADR-0009).</summary>
+        public FileTransferCutJournal CutJournal { get; set; }
+
         /// <summary>
         /// Reads the clipboard sequence number before a transfer starts, so a file that arrives while
         /// the user copied something else is cached instead of replacing it (ADR-0006).
@@ -469,7 +472,7 @@ namespace Clipman
                 pullAck["device_name"] = identity.Name;
                 FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck, FileTransferJson.Write(pullAck));
 
-                var pulled = FileTransferPullServer.Serve(ssl, hello, Outbox, log);
+                var pulled = FileTransferPullServer.Serve(ssl, hello, Outbox, CutJournal, log);
                 var served = ClipAnnounced;
                 if (pulled.Succeeded && served != null)
                 {
