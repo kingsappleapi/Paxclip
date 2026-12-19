@@ -514,6 +514,7 @@ private fun ClipmanApp(
             }
         )
     }
+    var showLegacyShell by remember { mutableStateOf(false) }
     var copyRemoteToClipboard by remember { mutableStateOf(settings.copyRemoteToClipboard) }
     var addClipboardOnLaunch by remember { mutableStateOf(settings.addClipboardOnLaunch) }
     var copyLinkNamesByDefault by remember { mutableStateOf(settings.copyLinkNamesByDefault) }
@@ -760,6 +761,10 @@ private fun ClipmanApp(
 
     BackHandler(enabled = showConnectionSettings && !isSavingSettings) {
         discardSettingsChanges()
+    }
+
+    BackHandler(enabled = showLegacyShell && !showConnectionSettings) {
+        showLegacyShell = false
     }
 
     fun saveSettings(snapshot: MobileSettingsSnapshot) {
@@ -1462,6 +1467,15 @@ private fun ClipmanApp(
         )
     }
 
+    if (!showLegacyShell) {
+        PaxclipMobileApp(
+            settings = settings,
+            appIsForeground = appIsForeground,
+            onOpenLegacy = { showLegacyShell = true }
+        )
+        return
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1514,16 +1528,8 @@ private fun ClipmanApp(
                     }
                 },
                 onOpenCrossDeviceFiles = {
-                    runCatching {
-                        launchTrustedExternalActivity {
-                            context.startActivity(
-                                Intent(context, FileTransferInboxActivity::class.java)
-                            )
-                        }
-                    }.onFailure {
-                        status = Localization.t("Could not open cross-device files.")
-                        announce(view, status)
-                    }
+                    discardSettingsChanges()
+                    showLegacyShell = false
                 },
                 onCancel = { if (!isSavingSettings) discardSettingsChanges() },
                 onSave = saveSettings@{
@@ -1613,6 +1619,9 @@ private fun ClipmanApp(
                 }
             )
             return@Column
+        }
+        TextButton(onClick = { showLegacyShell = false }) {
+            Text("← " + Localization.t("Back to home"))
         }
         Text(
             text = "Paxclip",

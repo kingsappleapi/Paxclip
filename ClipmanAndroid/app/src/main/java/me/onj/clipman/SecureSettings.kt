@@ -95,6 +95,21 @@ class AndroidSettings(context: Context) {
         get() = preferences.getString("sharedFolderLocationName", "") ?: ""
         set(value) = preferences.edit().putString("sharedFolderLocationName", value.trim()).apply()
 
+    /** Master switch for the cross-device file transfer feature. */
+    var fileTransferEnabled: Boolean
+        get() = preferences.getBoolean("fileTransferEnabled", true)
+        set(value) = preferences.edit().putBoolean("fileTransferEnabled", value).apply()
+
+    /** Keep the LAN receiver running in the foreground service while the app is in the background. */
+    var backgroundReceive: Boolean
+        get() = preferences.getBoolean("backgroundReceive", true)
+        set(value) = preferences.edit().putBoolean("backgroundReceive", value).apply()
+
+    /** The paired computer the send page picks first while it is online. */
+    var preferredFilePeerId: String
+        get() = preferences.getString("preferredFilePeerId", "") ?: ""
+        set(value) = preferences.edit().putString("preferredFilePeerId", value.trim()).apply()
+
     private fun getString(key: String): String {
         val value = preferences.getString(key, "") ?: ""
         if (value.isBlank()) return ""

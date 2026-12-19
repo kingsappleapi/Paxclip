@@ -16,12 +16,13 @@ final class FileTransferViewModel: ObservableObject {
     @Published var busyClipID: String?
     @Published var message = ""
     @Published var progressBytes: [String: Int64] = [:]
+    @Published var cacheBytes: Int64 = 0
 
     let service: FileTransferReceiverService
 
     init(deviceName: String) {
         let defaults = UserDefaults.standard
-        let savedEnabled = defaults.object(forKey: "fileTransferEnabled") as? Bool ?? false
+        let savedEnabled = defaults.object(forKey: "fileTransferEnabled") as? Bool ?? true
         let savedAutoReceive = defaults.object(forKey: "fileTransferAutoReceive") as? Bool ?? true
         enabled = savedEnabled
         autoReceive = savedAutoReceive
@@ -116,6 +117,33 @@ final class FileTransferViewModel: ObservableObject {
 
     func remove(_ record: FileTransferClipRecord) {
         _ = service.removeClip(clipID: record.clipID)
+        reload()
+    }
+
+    /// Deletes the clip's cached files and removes its record from the inbox.
+    func removeClip(_ record: FileTransferClipRecord) {
+        _ = service.removeRecord(clipID: record.clipID)
+        message = Localization.t("Removed from the inbox.")
+        reload()
+        refreshCacheUsage()
+    }
+
+    func refreshCacheUsage() {
+        cacheBytes = service.cacheBytes()
+    }
+
+    func cleanExpiredCache() {
+        let before = service.cacheBytes()
+        service.pruneExpiredCache()
+        let after = service.cacheBytes()
+        cacheBytes = after
+        let freed = max(0, before - after)
+        message = freed > 0
+            ? Localization.format(
+                "Cleaned expired files and freed {0}.",
+                FileTransferClipStates.formatSize(freed, localize: { Localization.t($0) })
+            )
+            : Localization.t("Nothing expired to clean.")
         reload()
     }
 
@@ -291,7 +319,7 @@ struct FileTransferCrossDeviceView: View {
     }
 }
 
-private struct FileTransferSharePayload: Identifiable {
+struct FileTransferSharePayload: Identifiable {
     let id = UUID()
     let urls: [URL]
 }
@@ -368,7 +396,7 @@ private struct FileTransferClipRow: View {
     }
 }
 
-private struct FileTransferActivitySheet: UIViewControllerRepresentable {
+struct FileTransferActivitySheet: UIViewControllerRepresentable {
     let urls: [URL]
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
@@ -378,7 +406,7 @@ private struct FileTransferActivitySheet: UIViewControllerRepresentable {
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
 
-private struct FileTransferExportPicker: UIViewControllerRepresentable {
+struct FileTransferExportPicker: UIViewControllerRepresentable {
     let urls: [URL]
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
@@ -388,7 +416,7 @@ private struct FileTransferExportPicker: UIViewControllerRepresentable {
     func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
 }
 
-private struct FileTransferQuickLook: UIViewControllerRepresentable {
+struct FileTransferQuickLook: UIViewControllerRepresentable {
     let url: URL
 
     func makeCoordinator() -> Coordinator { Coordinator(url: url) }

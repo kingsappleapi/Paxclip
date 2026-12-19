@@ -884,4 +884,62 @@ final class FileTransferReceiverService: @unchecked Sendable {
         notifyChange()
         return true
     }
+
+    /// Total bytes of files currently in the received-files cache.
+    func cacheBytes() -> Int64 {
+        let url = cacheRoot
+        guard let enumerator = FileManager.default.enumerator(
+            at: url,
+            includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
+            options: [.skipsHiddenFiles]
+        ) else { return 0 }
+        var total: Int64 = 0
+        for case let fileURL as URL in enumerator {
+            let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            if values?.isRegularFile == true {
+                total += Int64(values?.fileSize ?? 0)
+            }
+        }
+        return total
+    }
+
+    /// Clears cached files behind expired or cleaned records and leftover partial downloads.
+    func pruneExpiredCache() {
+        let inbox = queue.sync { self.inbox }
+        guard let inbox else { return }
+        queue.sync { self.refreshLedgersLocked() }
+        for record in inbox.snapshot() where record.state == FileTransferClipRecord.stateExpired || record.state == FileTransferClipRecord.stateCleaned {
+            for path in record.cachedPaths {
+                try? FileManager.default.removeItem(atPath: path)
+            }
+            let safeID = Self.safeTransferID(record.clipID)
+            let folder = cacheRoot.appendingPathComponent("clips", isDirectory: true).appendingPathComponent(safeID)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let incoming = cacheRoot.appendingPathComponent("incoming", isDirectory: true)
+        if let items = try? FileManager.default.contentsOfDirectory(at: incoming, includingPropertiesForKeys: nil) {
+            for item in items {
+                try? FileManager.default.removeItem(at: item)
+            }
+        }
+        notifyChange()
+    }
+
+    /// Removes a clip's cached files and deletes its record from the inbox ledger.
+    @discardableResult
+    func removeRecord(clipID: String) -> Bool {
+        let inbox = queue.sync { self.inbox }
+        guard let inbox, let record = inbox.find(clipID) else { return false }
+        for path in record.cachedPaths {
+            try? FileManager.default.removeItem(atPath: path)
+        }
+        let safeID = Self.safeTransferID(clipID)
+        try? FileManager.default.removeItem(at: cacheRoot.appendingPathComponent("clips", isDirectory: true).appendingPathComponent(safeID))
+        queue.sync {
+            _ = inbox.remove(clipID)
+            try? inbox.save()
+        }
+        notifyChange()
+        return true
+    }
 }

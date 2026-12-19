@@ -92,7 +92,7 @@ namespace Clipman
                 Height = 515,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right | AnchorStyles.Bottom,
                 AccessibleName = "Preference sections",
-                AccessibleDescription = "Preference sections. Press Control 1 through Control 7 to switch tabs."
+                AccessibleDescription = "Preference sections. Press Control 1 through Control 6 to switch tabs."
             };
 
             var general = new TabPage("General");
@@ -362,21 +362,12 @@ namespace Clipman
             AddFullRow(sensitiveLayout, NewNote("Built-in presets are deliberately off by default. Credit card detection uses a Luhn check to reduce false positives. International phone numbers include compact E.164-style numbers such as +447890123456 and common spaced, dashed, dotted, or bracketed variants."));
             sensitiveData.Controls.Add(sensitiveLayout);
 
-            if (fileTransfer != null)
-            {
-                fileTransferPage = new FileTransferPreferencesPage(settings, fileTransfer);
-            }
-
             preferencesTabs.TabPages.Add(general);
             preferencesTabs.TabPages.Add(fileHistory);
             preferencesTabs.TabPages.Add(hotkeys);
             preferencesTabs.TabPages.Add(storage);
             preferencesTabs.TabPages.Add(integration);
             preferencesTabs.TabPages.Add(sensitiveData);
-            if (fileTransferPage != null)
-            {
-                preferencesTabs.TabPages.Add(fileTransferPage.Page);
-            }
             preferencesTabs.SelectedIndex = Clamp(settings.LastPreferencesTab, 0, preferencesTabs.TabPages.Count - 1);
             preferencesTabs.SelectedIndexChanged += (s, e) => ApplyNow();
             Controls.Add(preferencesTabs);

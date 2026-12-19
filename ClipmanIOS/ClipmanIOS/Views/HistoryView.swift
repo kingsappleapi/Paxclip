@@ -3,6 +3,8 @@ import UIKit
 
 struct HistoryView: View {
     @EnvironmentObject private var app: ClipmanAppModel
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
     @State private var pendingDeleteEntry: ClipEntry?
     @State private var imageShareFile: EmbeddedImageShareFile?
     @State private var showingHistoryFilter = false
@@ -30,6 +32,12 @@ struct HistoryView: View {
             }
             .navigationTitle("Paxclip")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    if isPresented {
+                        Button(Localization.t("Done")) { dismiss() }
+                            .accessibilityLabel(Localization.t("Back to home"))
+                    }
+                }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     PasteButton(payloadType: MobileClipboardPayload.self) { values in
                         app.addPastedClipboardPayload(values.first)

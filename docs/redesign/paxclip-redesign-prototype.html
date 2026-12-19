@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Paxclip 客户端重设计 · 交互原型</title>
+<style>
+/* ============================================================
+   设计变量：低饱和暖灰底 + 苔绿强调色，安静、可长时间注视
+   ============================================================ */
+:root {
+  --bg: #f2f4f1;
+  --surface: #ffffff;
+  --surface-2: #f7f9f6;
+  --ink: #1d2723;
+  --ink-2: #55615b;
+  --ink-3: #8a948e;
+  --line: #e3e8e3;
+  --line-soft: #eef1ee;
+  --accent: #3f6f5f;
+  --accent-strong: #335c4e;
+  --accent-soft: #e6f0ec;
+  --warn: #9a6418;
+  --warn-soft: #faf1e1;
+  --danger: #a4493d;
+  --danger-soft: #f8eae7;
+  --radius: 16px;
+  --shadow: 0 1px 2px rgba(20, 30, 25, .04), 0 8px 24px -18px rgba(20, 30, 25, .18);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select { font: inherit; color: inherit; }
+h1, h2, h3, p { margin: 0; }
+[hidden] { display: none !important; }
+
+/* ============================================================
+   顶栏：吸顶（sticky），一级导航 4 项 + 设计说明
+   ============================================================ */
+.topbar {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; align-items: center; gap: 22px;
+  height: 58px; padding: 0 24px;
+  background: rgba(247, 249, 246, .9);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 9px; flex: none; }
+.brand-mark {
+  width: 30px; height: 30px; border-radius: 9px;
+  display: grid; place-items: center;
+  background: var(--accent); color: #fff;
+  font-weight: 700; font-size: 15px; letter-spacing: -.02em;
+}
+.brand-name { font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
+.nav { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; }
+.nav-item {
+  position: relative; flex: none;
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 0; background: transparent; cursor: pointer;
+  padding: 8px 15px; border-radius: 10px;
+  color: var(--ink-2); font-weight: 500; white-space: nowrap;
+  transition: background .15s, color .15s;
+}
+.nav-item:hover { background: #ebefeb; color: var(--ink); }
+.nav-item.active { background: var(--accent-soft); color: var(--accent-strong); font-weight: 700; }
+.nav-item.nav-ghost { color: var(--ink-3); }
+.nav-item.nav-ghost.active { color: var(--accent-strong); }
+.nav-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--warn); display: inline-block;
+}
+.local-pill {
+  flex: none; display: flex; align-items: center; gap: 7px;
+  padding: 6px 12px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--line);
+  font-size: 12.5px; color: var(--ink-2); white-space: nowrap;
+}
+.pulse { width: 7px; height: 7px; border-radius: 50%; background: #3f9a6a; box-shadow: 0 0 0 3px rgba(63,154,106,.16); }
+
+/* ============================================================
+   主体与通用组件
+   ============================================================ */
+.wrap { max-width: 1060px; margin: 0 auto; padding: 30px 24px 90px; }
+.page-head { margin-bottom: 20px; }
+.page-head h1 { font-size: 24px; font-weight: 700; letter-spacing: -.015em; }
+.page-head p { margin-top: 6px; color: var(--ink-2); max-width: 640px; }
+.head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.head-row .page-head { margin-bottom: 0; }
+.section-label {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12.5px; font-weight: 700; color: var(--ink-2);
+  letter-spacing: .04em; margin: 26px 0 10px;
+}
+.section-label .count { font-weight: 500; color: var(--ink-3); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px 14px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface);
+  cursor: pointer; font-weight: 500; white-space: nowrap;
+  transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
+}
+.btn:hover { border-color: #c8d3cc; background: #fbfcfb; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+.btn.ghost:hover { background: #ebefeb; color: var(--ink); }
+.btn.danger { color: var(--danger); }
+.btn.danger:hover { border-color: #e3c4be; background: var(--danger-soft); }
+.btn.small { padding: 5px 11px; font-size: 12.5px; border-radius: 8px; }
+.btn:disabled { opacity: .5; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.card {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.stack { display: flex; flex-direction: column; gap: 12px; }
+
+/* 分段控件 */
+.segmented {
+  display: inline-flex; padding: 3px; gap: 2px;
+  background: #e7ece8; border-radius: 11px;
+}
+.segmented button {
+  border: 0; background: transparent; cursor: pointer;
+  padding: 6px 15px; border-radius: 8px; color: var(--ink-2);
+  font-weight: 500; white-space: nowrap;
+}
+.segmented button.active { background: var(--surface); color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px rgba(20,30,25,.1); }
+.segmented .seg-count { font-weight: 500; color: var(--ink-3); margin-left: 4px; }
+
+/* 状态标签 */
+.chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 9px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.chip.ok { background: var(--accent-soft); color: var(--accent-strong); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
+.chip.muted { background: #edf0ed; color: var(--ink-3); }
+.chip.err { background: var(--danger-soft); color: var(--danger); }
+.badge { padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: var(--accent-soft); color: var(--accent-strong); white-space: nowrap; }
+
+/* ============================================================
+   视图：剪贴板（简化示意）
+   ============================================================ */
+.clip-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.search {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 0 12px; min-width: 240px; color: var(--ink-3);
+}
+.search input { border: 0; outline: 0; background: transparent; padding: 9px 0; flex: 1; color: var(--ink); }
+.clip-item { display: flex; gap: 14px; padding: 15px 18px; align-items: flex-start; }
+.clip-item + .clip-item { border-top: 1px solid var(--line-soft); }
+.clip-kind { flex: none; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.kind-text { background: #eef1f7; color: #4a5f86; }
+.kind-link { background: var(--accent-soft); color: var(--accent-strong); }
+.kind-image { background: #f5eef4; color: #8a5680; }
+.kind-file { background: var(--warn-soft); color: var(--warn); }
+.clip-body { flex: 1; min-width: 0; }
+.clip-text { font-size: 13.5px; word-break: break-word; }
+.clip-meta { font-size: 12px; color: var(--ink-3); margin-top: 4px; }
+.clip-actions { display: flex; gap: 6px; flex: none; }
+.note-line { font-size: 12.5px; color: var(--ink-3); margin-top: 12px; }
+
+/* ============================================================
+   视图：设备（一级页面）
+   ============================================================ */
+.devices-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(292px, 1fr)); gap: 14px; }
+.dev-card { padding: 18px; display: flex; flex-direction: column; gap: 15px; transition: border-color .15s, background .15s, transform .15s; }
+.dev-card.drag-over { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-1px); }
+.dev-card.offline { background: #fbfcfb; box-shadow: none; }
+.dev-card.offline .dev-avatar { opacity: .55; }
+.dev-top { display: flex; align-items: center; gap: 12px; }
+.dev-avatar {
+  flex: none; width: 42px; height: 42px; border-radius: 12px;
+  background: var(--surface-2); border: 1px solid var(--line-soft);
+  display: grid; place-items: center; color: var(--accent-strong);
+}
+.dev-avatar svg { width: 22px; height: 22px; }
+.dev-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.dev-name { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dev-meta { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.dot.online { background: #3f9a6a; }
+.dot.offline { background: #b9c1bc; }
+.dev-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dev-actions .spacer { flex: 1; }
+.drop-hint { font-size: 12.5px; color: var(--ink-3); margin-top: 12px; display: flex; align-items: center; gap: 6px; }
+.empty-pair {
+  padding: 34px 24px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.empty-pair h3 { font-size: 17px; }
+.empty-pair p { color: var(--ink-2); max-width: 460px; }
+
+/* ============================================================
+   视图：传输（收件箱 / 进行中 / 历史）
+   ============================================================ */
+.transfer-item { display: flex; gap: 14px; padding: 16px 18px; align-items: flex-start; }
+.transfer-item + .transfer-item { border-top: 1px solid var(--line-soft); }
+.file-ico {
+  flex: none; width: 42px; height: 42px; border-radius: 12px;
+  display: grid; place-items: center; font-size: 11.5px; font-weight: 700; letter-spacing: .02em;
+}
+
+.file-ico.png { background: #eaf2fb; color: #3c6596; }
+.file-ico.mp4 { background: #f5eef4; color: #8a5680; }
+.file-ico.zip { background: var(--warn-soft); color: var(--warn); }
+.file-ico.dir { background: var(--accent-soft); color: var(--accent-strong); }
+.item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.item-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.item-title { font-weight: 700; font-size: 14.5px; }
+.item-meta { font-size: 12.5px; color: var(--ink-2); }
+.item-note { font-size: 12.5px; color: var(--ink-3); }
+.item-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 6px; }
+.progress { height: 6px; border-radius: 999px; background: #e6eae7; overflow: hidden; margin-top: 4px; }
+.progress .bar { height: 100%; border-radius: 999px; background: var(--accent); transition: width .3s ease; }
+.progress-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--ink-2); margin-top: 4px; }
+.history-row { display: grid; grid-template-columns: 64px 1fr 150px 110px 90px; gap: 12px; padding: 12px 18px; align-items: center; font-size: 13px; }
+.history-row + .history-row { border-top: 1px solid var(--line-soft); }
+.history-head { font-size: 12px; color: var(--ink-3); font-weight: 600; background: var(--surface-2); border-radius: 12px 12px 0 0; border-bottom: 1px solid var(--line-soft); }
+.dir-tag { font-weight: 600; font-size: 12.5px; }
+.dir-out { color: var(--accent-strong); }
+.dir-in { color: #4a5f86; }
+
+/* ============================================================
+   视图：设置（明面 5 项 + 高级设置）
+   ============================================================ */
+.settings-card { padding: 4px 20px; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 0; }
+.setting-row + .setting-row { border-top: 1px solid var(--line-soft); }
+.setting-text { flex: 1; min-width: 0; }
+.setting-title { font-weight: 600; display: block; }
+.setting-desc { display: block; font-size: 12.5px; color: var(--ink-2); margin-top: 2px; max-width: 560px; }
+.setting-control { flex: none; display: flex; align-items: center; gap: 10px; }
+.choice-group { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.choice {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.choice:hover { border-color: #c8d3cc; }
+.choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.choice input { margin-top: 3px; accent-color: var(--accent); width: 15px; height: 15px; flex: none; }
+.choice-text { display: flex; flex-direction: column; gap: 1px; }
+.choice-title { font-weight: 600; }
+.choice-desc { font-size: 12.5px; color: var(--ink-2); }
+.card-disabled { opacity: .52; pointer-events: none; }
+.off-banner {
+  display: flex; align-items: center; gap: 10px; padding: 12px 16px;
+  background: var(--warn-soft); color: var(--warn); border-radius: 12px; font-size: 13px; margin-bottom: 14px;
+}
+.advanced-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; }
+.advanced-row .setting-desc { max-width: 600px; }
+
+/* 开关 */
+.switch { position: relative; display: inline-flex; flex: none; cursor: pointer; }
+.switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.switch .track {
+  width: 42px; height: 24px; border-radius: 999px; background: #cfd7d2;
+  display: inline-block; position: relative; transition: background .18s;
+}
+.switch .track::after {
+  content: ""; position: absolute; top: 3px; left: 3px;
+  width: 18px; height: 18px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgba(0,0,0,.18); transition: transform .18s;
+}
+.switch input:checked + .track { background: var(--accent); }
+.switch input:checked + .track::after { transform: translateX(18px); }
+.switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ============================================================
+   弹窗
+   ============================================================ */
+.backdrop {
+  position: fixed; inset: 0; z-index: 100; padding: 24px;
+  background: rgba(18, 28, 23, .38);
+  display: grid; place-items: center;
+}
+.modal {
+  width: 100%; max-width: 640px; max-height: 88vh;
+  background: var(--surface); border-radius: 18px;
+  box-shadow: 0 24px 70px -20px rgba(15, 25, 20, .45);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.modal-head { padding: 20px 22px 10px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.modal-head h2 { font-size: 18px; font-weight: 700; }
+.modal-head p { font-size: 12.5px; color: var(--ink-2); margin-top: 3px; }
+.modal-body { padding: 8px 22px 18px; overflow-y: auto; }
+.modal-foot { padding: 14px 22px; border-top: 1px solid var(--line-soft); display: flex; justify-content: flex-end; gap: 10px; background: var(--surface-2); }
+.icon-btn { border: 0; background: transparent; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--ink-2); font-size: 18px; }
+.icon-btn:hover { background: #ebefeb; }
+.discover-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border: 1px solid var(--line); border-radius: 13px; margin-top: 10px;
+}
+.discover-item.pending { border-color: #d9c9a8; background: #fdf9f1; flex-wrap: wrap; }
+.discover-hint { font-size: 12.5px; color: var(--ink-2); }
+.pending-box { width: 100%; display: flex; align-items: center; gap: 10px; justify-content: space-between; flex-wrap: wrap; padding-top: 2px; }
+.pending-text { font-size: 12.5px; color: var(--warn); display: flex; align-items: center; gap: 7px; }
+.spinner {
+  width: 13px; height: 13px; border-radius: 50%;
+  border: 2px solid #e4d5b6; border-top-color: var(--warn);
+  animation: spin 1s linear infinite; display: inline-block; flex: none;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+details.manual { margin-top: 16px; border-top: 1px solid var(--line-soft); padding-top: 12px; }
+details.manual summary { cursor: pointer; font-size: 13px; color: var(--ink-2); font-weight: 600; }
+.manual-row { display: flex; gap: 8px; margin-top: 10px; }
+.text-input {
+  flex: 1; min-width: 0; padding: 8px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+}
+.adv-group { margin-top: 16px; }
+.adv-group:first-child { margin-top: 4px; }
+.adv-title { font-size: 12px; font-weight: 700; letter-spacing: .05em; color: var(--ink-2); margin-bottom: 6px; }
+.adv-card { border: 1px solid var(--line); border-radius: 13px; padding: 2px 15px; }
+.adv-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 11px 0; }
+.adv-row + .adv-row { border-top: 1px solid var(--line-soft); }
+.adv-label { display: flex; flex-direction: column; gap: 1px; }
+.adv-label .t { font-weight: 500; }
+.adv-label .d { font-size: 12px; color: var(--ink-3); }
+.adv-ctrl { flex: none; display: flex; align-items: center; gap: 8px; }
+.adv-ctrl .unit { font-size: 12.5px; color: var(--ink-2); }
+.select, .num {
+  padding: 6px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface);
+}
+.num { width: 78px; text-align: right; }
+
+/* ============================================================
+   视图：设计说明
+   ============================================================ */
+.notes-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 8px; }
+.note-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
+.note-num { font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: .06em; }
+.note-card h3 { font-size: 15.5px; }
+.note-card p { font-size: 13px; color: var(--ink-2); }
+.flow {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 16px 18px; font-size: 13px;
+}
+.flow .step { padding: 6px 12px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--line); white-space: nowrap; }
+.flow .step.good { background: var(--accent-soft); border-color: #c5dccf; color: var(--accent-strong); font-weight: 600; }
+.flow .step.bad { background: #f2f4f1; color: var(--ink-3); }
+.flow .arrow { color: var(--ink-3); }
+.table-card { overflow: hidden; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 12.5px; font-weight: 600; color: var(--ink-2); padding: 11px 16px; background: var(--surface-2); border-bottom: 1px solid var(--line-soft); }
+td { padding: 11px 16px; border-bottom: 1px solid var(--line-soft); vertical-align: top; font-size: 13.5px; }
+tr:last-child td { border-bottom: 0; }
+td strong { font-weight: 600; }
+.notes-list { padding: 6px 20px 14px; }
+.notes-list li { margin: 8px 0; color: var(--ink-2); }
+.notes-list li strong { color: var(--ink); }
+.notes-h2 { font-size: 17px; font-weight: 700; margin: 26px 0 10px; letter-spacing: -.01em; }
+
+/* 通知条 */
+.toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 14px);
+  background: #22302a; color: #fff; padding: 10px 18px; border-radius: 999px;
+  font-size: 13px; box-shadow: 0 10px 30px -10px rgba(0,0,0,.45);
+  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 200; white-space: nowrap; max-width: 90vw;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 760px) {
+  .topbar { gap: 12px; padding: 0 14px; }
+  .local-pill { display: none; }
+  .notes-grid { grid-template-columns: 1fr; }
+  .history-row { grid-template-columns: 52px 1fr 90px; }
+  .history-row > :nth-child(3), .history-row > :nth-child(4) { display: none; }
+  .setting-row { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     顶栏：一级导航
+     ============================================================ -->
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">P</span>
+    <span class="brand-name">Paxclip</span>
+  </div>
+  <nav class="nav" aria-label="主导航">
+    <button class="nav-item" type="button" data-view="clipboard"><span>剪贴板</span></button>
+    <button class="nav-item active" type="button" data-view="devices"><span>设备</span></button>
+    <button class="nav-item" type="button" data-view="transfers"><span>传输</span><span class="nav-dot" id="navDot" aria-label="有等待下载的文件"></span></button>
+    <button class="nav-item" type="button" data-view="settings"><span>设置</span></button>
+    <button class="nav-item nav-ghost" type="button" data-view="notes"><span>设计说明</span></button>
+  </nav>
+  <div class="local-pill">
+    <span class="pulse" aria-hidden="true"></span>
+    <span>本机 · DESKTOP-KING · 可被发现</span>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ============================================================
+       视图 1：剪贴板
+       ============================================================ -->
+  <section id="view-clipboard" class="view" hidden>
+    <div class="page-head">
+      <h1>剪贴板</h1>
+      <p>本机复制过的文本、链接、图片和文件记录。跨设备收到的文件请到「传输」查看。</p>
+    </div>
+    <div class="clip-toolbar">
+      <div class="segmented" role="group" aria-label="筛选历史类型">
+        <button type="button" class="active" onclick="clipFilter(this)"><span>全部</span></button>
+        <button type="button" onclick="clipFilter(this)"><span>文本</span></button>
+        <button type="button" onclick="clipFilter(this)"><span>链接</span></button>
+        <button type="button" onclick="clipFilter(this)"><span>图片</span></button>
+        <button type="button" onclick="clipFilter(this)"><span>文件</span></button>
+      </div>
+      <label class="search">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" placeholder="搜索剪贴板历史" aria-label="搜索剪贴板历史">
+      </label>
+    </div>
+    <div class="card">
+      <div class="clip-item">
+        <span class="clip-kind kind-text">TXT</span>
+        <div class="clip-body">
+          <div class="clip-text">周五 15:00 产品评审，重点过一遍跨设备传文件的收件箱流程。</div>
+          <div class="clip-meta">今天 14:32 · 来自 VS Code</div>
+        </div>
+        <div class="clip-actions"><button class="btn small" type="button" onclick="toast('已复制回剪贴板')">粘贴</button></div>
+      </div>
+      <div class="clip-item">
+        <span class="clip-kind kind-link">URL</span>
+        <div class="clip-body">
+          <div class="clip-text">https://github.com/kingscodesforyou/Paxclip/releases</div>
+          <div class="clip-meta">今天 11:08 · 来自浏览器</div>
+        </div>
+        <div class="clip-actions"><button class="btn small" type="button" onclick="toast('已复制回剪贴板')">粘贴</button></div>
+      </div>
+      <div class="clip-item">
+        <span class="clip-kind kind-image">IMG</span>
+        <div class="clip-body">
+          <div class="clip-text">设计评审截图 · 1440 × 900</div>
+          <div class="clip-meta">昨天 18:40 · 来自截图工具</div>
+        </div>
+        <div class="clip-actions"><button class="btn small" type="button" onclick="toast('已复制回剪贴板')">粘贴</button></div>
+      </div>
+      <div class="clip-item">
+        <span class="clip-kind kind-file">FILE</span>
+        <div class="clip-body">
+          <div class="clip-text">报价单.xlsx · 发票.pdf · 共 2 个文件</div>
+          <div class="clip-meta">今天 10:15 · 本机文件历史（只在这台电脑上）</div>
+        </div>
+        <div class="clip-actions">
+          <button class="btn small" type="button" onclick="toast('已复制到剪贴板')">复制</button>
+          <button class="btn small" type="button" onclick="go('transfers')">去「传输」看跨设备文件</button>
+        </div>
+      </div>
+    </div>
+    <p class="note-line">文本、链接、图片仍按原方式保存在剪贴板历史中；本机文件路径记录不上传、不同步。</p>
+  </section>
+
+  <!-- ============================================================
+       视图 2：设备（一级入口）
+       ============================================================ -->
+  <section id="view-devices" class="view">
+    <div class="head-row">
+      <div class="page-head">
+        <h1>设备</h1>
+        <p>同一 Wi‑Fi 下已配对的设备。复制文件会自动同步，也可以把文件发到指定设备。</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn primary" type="button" id="addDeviceBtn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>添加设备</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="devicesSection">
+      <div class="section-label"><span>已配对设备</span><span class="count" id="deviceCount"></span></div>
+      <div class="devices-grid" id="devicesGrid"></div>
+      <p class="drop-hint">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        <span>把文件拖到某台设备卡片上即可直传；对方点「保存」后才会开始传输，不经过缓存和剪贴板。</span>
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       视图 3：传输（收件箱 / 进行中 / 历史）
+       ============================================================ -->
+  <section id="view-transfers" class="view" hidden>
+    <div class="head-row">
+      <div class="page-head">
+        <h1>传输</h1>
+        <p>其他设备发来的文件都在这里：小文件会自动收好，大文件点一下才下载。</p>
+      </div>
+      <div class="segmented" role="tablist" aria-label="传输分类">
+        <button type="button" role="tab" class="active" data-ttab="inbox" id="ttabInbox"><span>收件箱</span></button>
+        <button type="button" role="tab" data-ttab="active"><span>进行中</span></button>
+        <button type="button" role="tab" data-ttab="history"><span>历史</span></button>
+      </div>
+    </div>
+
+    <!-- 收件箱 -->
+    <div id="ttab-inbox">
+      <div class="card" id="inboxCard"></div>
+      <p class="note-line">「已缓存」的文件可以复制到剪贴板后直接粘贴；过期或清理后的记录仍会保留名称，方便再让对方发一次。</p>
+    </div>
+
+    <!-- 进行中 -->
+    <div id="ttab-active" hidden>
+      <div class="card">
+        <div class="transfer-item">
+          <span class="file-ico dir">DIR</span>
+          <div class="item-main">
+            <div class="item-title-row">
+              <span class="item-title">项目资料</span>
+              <span class="chip ok" id="ongoingChip">发送中</span>
+            </div>
+            <span class="item-meta">文件夹 · 12 个文件 · 86 MB → MacBook Pro M4</span>
+            <div class="progress"><div class="bar" id="ongoingBar" style="width:62%"></div></div>
+            <div class="progress-row"><span id="ongoingPct">62% · 约 8 秒后完成</span><span>4.6 MB/s</span></div>
+            <div class="item-actions">
+              <button class="btn small danger" type="button" id="cancelOngoing">取消发送</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 历史 -->
+    <div id="ttab-history" hidden>
+      <div class="card table-card">
+        <div class="history-row history-head"><span>方向</span><span>内容</span><span>设备</span><span>大小</span><span>结果</span></div>
+        <div class="history-row"><span class="dir-tag dir-out">发送</span><span>项目截图.png</span><span>MacBook Pro M4</span><span>4.2 MB</span><span><span class="chip ok">已完成</span></span></div>
+        <div class="history-row"><span class="dir-tag dir-in">接收</span><span>产品演示.mp4</span><span>MacBook Pro M4</span><span>680 MB</span><span><span class="chip ok">已完成</span></span></div>
+        <div class="history-row"><span class="dir-tag dir-out">直传</span><span>合同扫描件.pdf</span><span>Pixel 9</span><span>2.1 MB</span><span><span class="chip ok">已保存</span></span></div>
+        <div class="history-row"><span class="dir-tag dir-in">接收</span><span>设计稿打包.zip</span><span>Pixel 9</span><span>1.2 GB</span><span><span class="chip muted">已过期</span></span></div>
+      </div>
+      <p class="note-line">历史只记录传输信息，不保存文件内容；需要清理未完成的分片时，可在高级设置 → 传输策略中处理。</p>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       视图 4：设置（明面 5 项）
+       ============================================================ -->
+  <section id="view-settings" class="view" hidden>
+    <div class="page-head">
+      <h1>设置</h1>
+      <p>只保留日常会用到的选项。其余参数保持默认即可，需要时再打开高级设置。</p>
+    </div>
+
+    <div class="off-banner" id="offBanner" hidden>
+      <strong>跨设备传送已关闭。</strong><span>打开下面的开关后，这台电脑才能被发现、配对其他设备并收发文件。</span>
+    </div>
+
+    <div class="card settings-card">
+      <div class="setting-row">
+        <div class="setting-text">
+          <span class="setting-title">跨设备传送</span>
+          <span class="setting-desc">在同一 Wi‑Fi 下，与已配对设备互传文件。总开关关闭时不会监听端口，也不会发送或接收任何内容。</span>
+        </div>
+        <div class="setting-control">
+          <label class="switch"><input type="checkbox" id="s-enabled" checked aria-label="跨设备传送"><span class="track"></span></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label"><span>接收与粘贴</span></div>
+    <div class="card settings-card" id="receiveCard">
+      <div class="setting-row">
+        <div class="setting-text">
+          <span class="setting-title">收到文件后</span>
+          <span class="setting-desc">大部分时候「先收进收件箱」最稳妥：不会打断你正在复制的内容。</span>
+        </div>
+        <div class="choice-group" role="radiogroup" aria-label="收到文件后">
+          <label class="choice">
+            <input type="radio" name="delivery" value="inbox" checked>
+            <span class="choice-text"><span class="choice-title">先收进「收件箱」，由我决定何时粘贴</span><span class="choice-desc">文件校验通过后安静地待命，在「传输」里点「复制到剪贴板」即可粘贴。</span></span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="delivery" value="clipboard">
+            <span class="choice-text"><span class="choice-title">直接放进剪贴板</span><span class="choice-desc">文件到达时若你没有复制别的内容，就自动替换剪贴板；否则仍留在收件箱。</span></span>
+          </label>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-text">
+          <span class="setting-title">自动接收已配对设备发来的文件</span>
+          <span class="setting-desc">关闭后，对方发来的文件会被拒收，需要你手动在收件箱中下载。</span>
+        </div>
+        <div class="setting-control">
+          <label class="switch"><input type="checkbox" id="s-autoreceive" checked aria-label="自动接收已配对设备发来的文件"><span class="track"></span></label>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-text">
+          <span class="setting-title">同时同步复制的文本</span>
+          <span class="setting-desc">你复制的文字会直接进入对方剪贴板，不落成文件；像密码、密钥这类敏感文本始终不会发送。</span>
+        </div>
+        <div class="setting-control">
+          <label class="switch"><input type="checkbox" id="s-synctext" checked aria-label="同时同步复制的文本"><span class="track"></span></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label"><span>发送范围</span></div>
+    <div class="card settings-card" id="scopeCard">
+      <div class="setting-row">
+        <div class="setting-text">
+          <span class="setting-title">复制文件时发给谁</span>
+          <span class="setting-desc">只配了一台设备时，两种方式效果相同。</span>
+        </div>
+        <div class="choice-group" role="radiogroup" aria-label="复制文件时发给谁">
+          <label class="choice">
+            <input type="radio" name="scope" value="preferred" checked>
+            <span class="choice-text"><span class="choice-title">只发给首选设备</span><span class="choice-desc">省流量、省磁盘。可在「设备」页把任意一台设为首选。</span></span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="scope" value="all">
+            <span class="choice-text"><span class="choice-title">发给所有在线的已配对设备</span><span class="choice-desc">适合多台设备同时跟着用的情况。</span></span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label"><span>更多</span></div>
+    <div class="card advanced-row">
+      <div class="setting-text">
+        <span class="setting-title">高级设置</span>
+        <span class="setting-desc">小文件自动缓存阈值、发送过滤规则、缓存位置与容量、保留时长、并发数、局域网发现等 15 项。日常使用保持默认即可。</span>
+      </div>
+      <button class="btn" type="button" id="openAdvanced"><span>打开高级设置</span></button>
+    </div>
+    <p class="note-line">旧版「File transfer」一页有 21 个控件，现在明面只保留 5 个决定，其他全部收进高级设置。</p>
+  </section>
+
+  <!-- ============================================================
+       视图 5：设计说明（给评审用）
+       ============================================================ -->
+  <section id="view-notes" class="view" hidden>
+    <div class="page-head">
+      <h1>重设计说明</h1>
+      <p>一句话：把「跨设备传文件」从首选项里搬出来，变成和剪贴板并列的一级能力；设置只留 5 个普通用户会做的决定。</p>
+    </div>
+
+    <div class="notes-grid">
+      <div class="card note-card">
+        <span class="note-num">问题 01</span>
+        <h3>设备列表藏得太深</h3>
+        <p>现在要 4 步才能看到设备：打开窗口 → 首选项 → File transfer → 管理设备。收件箱、传输历史同样是设置页里的按钮。</p>
+      </div>
+      <div class="card note-card">
+        <span class="note-num">问题 02</span>
+        <h3>设置项像一堵墙</h3>
+        <p>单「File transfer」一页就有 21 个控件，其中隐藏文件、系统文件、排除目录、监听端口等属于调优参数，普通用户不需要理解。</p>
+      </div>
+      <div class="card note-card">
+        <span class="note-num">问题 03</span>
+        <h3>收到文件后不知道去哪找</h3>
+        <p>默认不写剪贴板，文件静静躺在缓存里，但界面上没有告诉用户「去收件箱复制」，也没有统一的通知入口。</p>
+      </div>
+    </div>
+
+    <h2 class="notes-h2">一、设备入口：从 4 步到 1 步</h2>
+    <div class="card flow">
+      <span class="step bad">托盘 / 历史窗口</span><span class="arrow">→</span>
+      <span class="step bad">首选项</span><span class="arrow">→</span>
+      <span class="step bad">File transfer 页</span><span class="arrow">→</span>
+      <span class="step bad">管理设备…</span>
+    </div>
+    <div class="card flow" style="margin-top:10px;">
+      <span class="step good">主窗口「设备」页签（Ctrl+2）</span>
+      <span class="arrow">或</span>
+      <span class="step good">托盘菜单 →「设备与传输」</span>
+    </div>
+    <ul class="notes-list">
+      <li><strong>设备卡片即操作入口：</strong>每张卡片直接带「发送文件」「设为首选」「移除」，文件可拖到卡片上直传，不再需要先进二级窗口。</li>
+      <li><strong>添加设备留在原地：</strong>点「添加设备」弹出附近设备列表 → 点「请求配对」→ 对方点同意，全程不离开设备页；手动输地址收进折叠项。</li>
+      <li><strong>托盘一级项：</strong>新增「打开设备与传输」，收到文件或需要发文件时一步直达。</li>
+    </ul>
+
+    <h2 class="notes-h2">二、信息架构：4 个一级目的地</h2>
+    <div class="card table-card">
+      <table>
+        <thead><tr><th style="width:22%">一级入口</th><th style="width:39%">装什么</th><th>取代了原来的什么</th></tr></thead>
+        <tbody>
+          <tr><td><strong>剪贴板</strong></td><td>文本 / 链接 / 图片 / 本机文件历史（原 4 个页签合并为类型筛选）</td><td>原「文本历史 / 链接历史 / 富文本历史 / 文件历史」四个页签</td></tr>
+          <tr><td><strong>设备</strong></td><td>已配对设备列表、在线状态、首选标记、发送文件、添加与移除设备</td><td>首选项里的「管理设备…」「配对设备…」；托盘里的「发送文件到设备」二级菜单</td></tr>
+          <tr><td><strong>传输</strong></td><td>收件箱（7 种状态收成 4 种用户语言）、进行中任务、历史记录</td><td>首选项里的「跨设备文件…」「传输历史…」「清空缓存」</td></tr>
+          <tr><td><strong>设置</strong></td><td>5 个日常选项 + 一个「高级设置」入口</td><td>原来 7 个设置页里的「File transfer」整页</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 class="notes-h2">三、设置减负：21 项 → 明面 5 项</h2>
+    <div class="card table-card">
+      <table>
+        <thead><tr><th style="width:50%">留在明面（普通用户会做决定的）</th><th>收进「高级设置」（保持默认即可）</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>
+              <strong>1.</strong> 跨设备传送 总开关<br>
+              <strong>2.</strong> 收到文件后：先收进收件箱 / 直接放进剪贴板<br>
+              <strong>3.</strong> 自动接收已配对设备发来的文件<br>
+              <strong>4.</strong> 同时同步复制的文本<br>
+              <strong>5.</strong> 复制文件时发给：首选设备 / 所有在线设备
+            </td>
+            <td>
+              <strong>传输策略：</strong>小文件自动缓存模式、20 MB 阈值、并发数、缓存上限 1 GB、保留 7 天、缓存文件夹、清空缓存、清理未完成分片<br>
+              <strong>安全与隐私：</strong>不发送隐藏文件、不发送系统文件、永不发送的扩展名（.key / .pem 等）、排除的文件夹、允许未配对设备发来文件<br>
+              <strong>网络与发现：</strong>局域网查找其他设备、监听端口（自动，仅展示）
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="notes-list">
+      <li><strong>不改默认行为：</strong>高级设置里的默认值与当前版本代码一致（1 GB / 7 天 / 20 MB / 并发 2 / 默认不自动写剪贴板）。</li>
+      <li><strong>危险项降级：</strong>「允许未配对设备发来文件」从明面移入高级设置的安全分组，并保留每次仍需人工点「保存」的确认。</li>
+      <li><strong>状态与说明就近给：</strong>需要解释的术语（「按需下载」「剪贴板守卫」）写成一句话放在对应控件下方，而不是另开帮助页。</li>
+    </ul>
+
+    <h2 class="notes-h2">四、收件箱：把 7 个内部状态翻译成人话</h2>
+    <div class="card table-card">
+      <table>
+        <thead><tr><th style="width:34%">代码里的状态</th><th style="width:26%">界面文案</th><th>用户看到后能做什么</th></tr></thead>
+        <tbody>
+          <tr><td>waiting_transfer / transferring</td><td>等待发送 / 发送中</td><td>在「进行中」看进度、可取消</td></tr>
+          <tr><td>waiting_download</td><td>等待下载</td><td>主按钮「下载」；下方说明大文件需要主动拉取</td></tr>
+          <tr><td>cached</td><td>已缓存 · 可粘贴</td><td>主按钮「复制到剪贴板」，另有打开文件夹 / 另存为 / 移除</td></tr>
+          <tr><td>failed</td><td>失败</td><td>主按钮「重试」+ 一句失败原因</td></tr>
+          <tr><td>expired / cleaned</td><td>已过期 / 已清理</td><td>仅保留记录与「移除」，提示让对方重新复制一次</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 class="notes-h2">五、交互与无障碍底线</h2>
+    <ul class="notes-list">
+      <li><strong>键盘可达：</strong>一级入口 Ctrl+1 剪贴板、Ctrl+2 设备、Ctrl+3 传输、Ctrl+4 设置；所有操作使用原生 button / checkbox / radio。</li>
+      <li><strong>不靠颜色单独传意：</strong>在线状态、缓存状态均同时提供文字（在线 / 离线、等待下载 / 已缓存）。</li>
+      <li><strong>焦点可见、弹窗可 Esc 关闭：</strong>配对请求默认焦点仍落在「拒绝」，60 秒超时自动拒绝（沿用现有安全设计）。</li>
+      <li><strong>兼容移动端：</strong>Android / iOS 只保留「传输（收件箱）」一级页签与精简设置，不强行塞入桌面端的设备管理。</li>
+    </ul>
+  </section>
+</main>
+
+<!-- ============================================================
+     弹窗：添加设备
+     ============================================================ -->
+<div class="backdrop" id="pairModal" hidden role="dialog" aria-modal="true" aria-labelledby="pairTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h2 id="pairTitle">添加设备</h2>
+        <p>已自动搜索同一 Wi‑Fi 下运行 Paxclip 的设备，不需要输入配对码。</p>
+      </div>
+      <button class="icon-btn" type="button" aria-label="关闭" data-close="pairModal">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="discoveredList"></div>
+      <details class="manual">
+        <summary>手动输入地址和端口</summary>
+        <div class="manual-row">
+          <input class="text-input" id="manualAddr" type="text" placeholder="例如 192.168.1.20:47653" aria-label="对方设备地址和端口">
+          <button class="btn" type="button" id="manualSend"><span>发送配对请求</span></button>
+        </div>
+      </details>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" type="button" data-close="pairModal"><span>关闭</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     弹窗：高级设置
+     ============================================================ -->
+<div class="backdrop" id="advModal" hidden role="dialog" aria-modal="true" aria-labelledby="advTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h2 id="advTitle">高级设置</h2>
+        <p>以下选项保持默认即可；改动会影响跨设备传送的细节行为，默认值与当前版本一致。</p>
+      </div>
+      <button class="icon-btn" type="button" aria-label="关闭" data-close="advModal">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="adv-group">
+        <div class="adv-title">传输策略</div>
+        <div class="adv-card">
+          <div class="adv-row">
+            <div class="adv-label"><span class="t">复制的文件何时立即传送</span><span class="d">超出规则的文件只先发送文件信息，对方点「下载」才拉取内容</span></div>
+            <div class="adv-ctrl">
+              <select class="select" aria-label="复制的文件何时立即传送">
+                <option selected>仅小文件（默认）</option>
+                <option>仅选定类型的文件</option>
+                <option>都不立即传送</option>
+              </select>
+            </div>
+          </div>
+          <div class="adv-row">
+            <div class="adv-label"><span class="t">小文件上限</span><span class="d">单个文件与整批选择都不超过该大小时自动传送</span></div>
+            <div class="adv-ctrl"><input class="num" type="number" value="20" min="1" max="4096" aria-label="小文件上限"><span class="unit">MB</span></div>
+          </div>
+          <div class="adv-row">
+            <div class="adv-label"><span class="t">同时传输数量</span><span class="d">同时进行的发送任务上限（1–4）</span></div>
+            <div class="adv-ctrl"><input class="num" type="number" value="2" min="1" max="4" aria-label="同时传输数量"></div>
+          </div>
+          <div class="adv-row">
+            <div class="adv-label"><span class="t">缓存上限</span><span class="d">收到的文件最多占用多少磁盘；超出时最旧的先清理</span></div>
+            <div class="adv-ctrl"><input class="num" type="number" value="1" min="1" max="1024" aria-label="缓存上限"><span class="unit">GB</span></div>
+          </div>
+          <div class="adv-row">
+            <div class="adv-label"><span class="t">保留时长</span><span class="d">超过时长且不再被剪贴板引用的文件才可能被清理</span></div>
+            <div class="adv-ctrl"><input class="num" type="number" value="7" min="1" max="8760" aria-label="保留时长"><span class="unit">天</span></div>
+          </div>
+          <div class="adv-row">
+            <div class="adv-label"><span class="t">缓存文件夹</span><span class="d">收到文件暂存在这里，不会写进你自己的文件夹</span></div>
+            <div class="adv-ctrl">
+              <input class="text-input" style="width:230px;" type="text" value="…\Paxclip\FileTransferCache" readonly aria-label="缓存文件夹">
+              <button class="btn small" type="button" onclick="toast('原型：打开文件夹选择器')"><span>更改…</span></button>
+            </div>
+          </div>
+          <div class="adv-row">
+            <div class="adv-label"><span class="t">清理缓存</span><span class="d">删除不再被剪贴板引用的已收文件；正在传输和还能粘贴的文件会保留</span></div>
+            <div class="adv-ctrl"><button class="btn small" type="button" onclick="toast('已清理 120 MB 的旧缓存（演示）')"><span>清理…</span></button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="adv-group">
+        <div class="adv-title">安全与隐私</div>
+        <div class="adv-card">
+          <div class="adv-row">
+            <div class="adv-label"><span class="t">不发送隐藏文件</span></div>
+            <div class="adv-ctrl"><label class="switch"><input type="checkbox" checked aria-label="不发送隐藏文件"><span class="track"></span></label></div>
+          </div>
+          <div class="adv-row">
+            <div class="adv-label"><span class="t">不发送系统文件</span></div>
+            <div class="adv-ctrl"><label class="switch"><input type="checkbox" checked aria-label="不发送系统文件"><span class="track"></span></label></div>
+          </div>
+          <div class="adv-row">
+            <div class="adv-label"><span class="t">永不发送的扩展名</span><span class="d">每行一个，例如 .key / .pem；命中的文件留在本机</span></div>
+            <div class="adv-ctrl"><input class="text-input" style="width:230px;" type="text" value=".key .pem .p12 .pfx" aria-label="永不发送的扩展名"></div>
+          </div>
+          <div class="adv-row">
+            <div class="adv-label"><span class="t">永不发送的文件夹</span><span class="d">每行一个；列表为空表示不限制</span></div>
+            <div class="adv-ctrl"><input class="text-input" style="width:230px;" type="text" placeholder="（未设置）" aria-label="永不发送的文件夹"></div>
+          </div>
+          <div class="adv-row">
+            <div class="adv-label"><span class="t">允许未配对设备发来文件</span><span class="d">每次仍需本机点「保存」授权，且不会因此变为已配对设备</span></div>
+            <div class="adv-ctrl"><label class="switch"><input type="checkbox" aria-label="允许未配对设备发来文件"><span class="track"></span></label></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="adv-group">
+        <div class="adv-title">网络与发现</div>
+        <div class="adv-card">
+          <div class="adv-row">
+            <div class="adv-label"><span class="t">在局域网中查找其他 Paxclip 设备</span><span class="d">用于自动发现与配对；关闭后仍可手动输入地址</span></div>
+            <div class="adv-ctrl"><label class="switch"><input type="checkbox" checked aria-label="在局域网中查找其他 Paxclip 设备"><span class="track"></span></label></div>
+          </div>
+          <div class="adv-row">
+            <div class="adv-label"><span class="t">本机监听端口</span><span class="d">自动选择；仅在排查防火墙问题时需要查看</span></div>
+            <div class="adv-ctrl"><span class="chip ok">自动 · 运行中</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn primary" type="button" data-close="advModal"><span>完成</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ============================================================
+   状态
+   ============================================================ */
+var state = {
+  view: 'devices',
+  devices: [
+    { id: 'mac',   name: 'MacBook Pro M4', type: 'laptop',  online: true,  preferred: true,  seen: '在线 · 刚刚' },
+    { id: 'pixel', name: 'Pixel 9',        type: 'phone',   online: true,  preferred: false, seen: '在线 · 2 分钟前用过' },
+    { id: 'imac',  name: '办公室 iMac',     type: 'desktop', online: false, preferred: false, seen: '昨天 18:20 在线' }
+  ],
+  discovered: [
+    { id: 'ipad',   name: 'iPad Pro',  type: 'tablet', pending: false, seconds: 0, timer: null },
+    { id: 'iphone', name: 'iPhone 15', type: 'phone',  pending: false, seconds: 0, timer: null }
+  ],
+  inbox: [
+    { id: 'i1', name: '项目截图.png',   ext: 'PNG', kind: 'png', from: 'MacBook Pro M4', meta: '1 个文件 · 4.2 MB · 来自 MacBook Pro M4', state: 'cached',  note: '已校验 · 保存在 Paxclip 缓存中', pct: 0 },
+    { id: 'i2', name: '产品演示.mp4',   ext: 'MP4', kind: 'mp4', from: 'MacBook Pro M4', meta: '1 个文件 · 680 MB · 来自 MacBook Pro M4', state: 'waiting', note: '大文件只先同步了文件信息，点「下载」后才占用网络和磁盘', pct: 0 },
+    { id: 'i3', name: '设计稿打包.zip', ext: 'ZIP', kind: 'zip', from: 'Pixel 9', meta: '1 个文件 · 1.2 GB · 来自 Pixel 9', state: 'expired', note: '对方已不在提供这份文件，可以让对方重新复制一次', pct: 0 }
+  ],
+  inboxTab: 'inbox'
+};
+
+/* ============================================================
+   工具
+   ============================================================ */
+var toastTimer = null;
+function toast(message) {
+  var el = document.getElementById('toast');
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+}
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+  });
+}
+var ICONS = {
+  laptop:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg>',
+  phone:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg>',
+  tablet:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M11 18h2"/></svg>',
+  desktop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'
+};
+
+/* ============================================================
+   一级导航
+   ============================================================ */
+function go(view) {
+  state.view = view;
+  var views = document.querySelectorAll('.view');
+  for (var i = 0; i < views.length; i++) views[i].hidden = (views[i].id !== 'view-' + view);
+  var navs = document.querySelectorAll('.nav-item');
+  for (var j = 0; j < navs.length; j++) {
+    var on = navs[j].getAttribute('data-view') === view;
+    navs[j].classList.toggle('active', on);
+    if (on) navs[j].setAttribute('aria-current', 'page'); else navs[j].removeAttribute('aria-current');
+  }
+  window.scrollTo(0, 0);
+}
+(function bindNav() {
+  var navs = document.querySelectorAll('.nav-item');
+  for (var i = 0; i < navs.length; i++) {
+    navs[i].addEventListener('click', function () { go(this.getAttribute('data-view')); });
+  }
+})();
+function clipFilter(btn) {
+  var group = btn.parentNode.querySelectorAll('button');
+  for (var i = 0; i < group.length; i++) group[i].classList.remove('active');
+  btn.classList.add('active');
+}
+
+/* ============================================================
+   设备页
+   ============================================================ */
+function renderDevices() {
+  var grid = document.getElementById('devicesGrid');
+  var section = document.getElementById('devicesSection');
+  document.getElementById('deviceCount').textContent = '· ' + state.devices.length + ' 台';
+
+  if (state.devices.length === 0) {
+    section.hidden = true;
+    if (!document.getElementById('emptyPair')) {
+      var empty = document.createElement('div');
+      empty.id = 'emptyPair';
+      empty.className = 'card empty-pair';
+      empty.innerHTML = '<h3>还没有配对的设备</h3><p>在同一 Wi‑Fi 下打开另一台设备的 Paxclip，点右上角「添加设备」就能找到它。</p><button class="btn primary" type="button" onclick="openPairModal()"><span>添加设备</span></button>';
+      section.parentNode.appendChild(empty);
+    }
+    return;
+  }
+  section.hidden = false;
+  var empty = document.getElementById('emptyPair');
+  if (empty) empty.remove();
+
+  var html = '';
+  for (var i = 0; i < state.devices.length; i++) {
+    var d = state.devices[i];
+    var dotCls = d.online ? 'online' : 'offline';
+    var stateWord = d.online ? '在线' : '离线';
+    html += '<article class="card dev-card' + (d.online ? '' : ' offline') + '" data-id="' + d.id + '" tabindex="-1">' +
+      '<div class="dev-top">' +
+        '<span class="dev-avatar">' + (ICONS[d.type] || ICONS.laptop) + '</span>' +
+        '<div class="dev-info">' +
+          '<span class="dev-name">' + esc(d.name) + '</span>' +
+          '<span class="dev-meta"><span class="dot ' + dotCls + '"></span><span>' + esc(d.seen) + '（' + stateWord + '）</span></span>' +
+        '</div>' +
+        (d.preferred ? '<span class="badge">首选</span>' : '') +
+      '</div>' +
+      '<div class="dev-actions">' +
+        '<button class="btn small' + (d.online ? ' primary' : '') + '" type="button" data-act="send" ' + (d.online ? '' : 'disabled') + '><span>发送文件…</span></button>' +
+        (d.preferred
+          ? '<button class="btn small" type="button" disabled><span>当前首选</span></button>'
+          : '<button class="btn small" type="button" data-act="prefer"><span>设为首选</span></button>') +
+        '<span class="spacer"></span>' +
+        '<button class="btn small ghost danger" type="button" data-act="remove"><span>移除</span></button>' +
+      '</div>' +
+    '</article>';
+  }
+  grid.innerHTML = html;
+
+  var cards = grid.querySelectorAll('.dev-card');
+  for (var k = 0; k < cards.length; k++) {
+    (function (card) {
+      card.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-act]');
+        if (!btn) return;
+        var id = card.getAttribute('data-id');
+        var dev = null;
+        for (var n = 0; n < state.devices.length; n++) if (state.devices[n].id === id) dev = state.devices[n];
+        if (!dev) return;
+        var act = btn.getAttribute('data-act');
+        if (act === 'send') {
+          toast('正在选择要发给 ' + dev.name + ' 的文件…（原型演示）');
+        } else if (act === 'prefer') {
+          for (var m = 0; m < state.devices.length; m++) state.devices[m].preferred = (state.devices[m].id === id);
+          renderDevices();
+          toast(dev.name + ' 已设为首选设备');
+        } else if (act === 'remove') {
+          state.devices = state.devices.filter(function (x) { return x.id !== id; });
+          renderDevices();
+          toast('已移除 ' + dev.name + '，对方需要重新配对');
+        }
+      });
+      card.addEventListener('dragover', function (e) { e.preventDefault(); card.classList.add('drag-over'); });
+      card.addEventListener('dragleave', function () { card.classList.remove('drag-over'); });
+      card.addEventListener('drop', function (e) {
+        e.preventDefault();
+        card.classList.remove('drag-over');
+        var devId = card.getAttribute('data-id');
+        var target = state.devices.filter(function (x) { return x.id === devId; })[0];
+        if (target) toast('已向 ' + target.name + ' 发起直传，等待对方点「保存」');
+      });
+    })(cards[k]);
+  }
+}
+
+/* ============================================================
+   添加设备弹窗
+   ============================================================ */
+function openPairModal() {
+  renderDiscovered();
+  document.getElementById('pairModal').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+function renderDiscovered() {
+  var list = document.getElementById('discoveredList');
+  if (state.discovered.length === 0) {
+    list.innerHTML = '<p style="color:var(--ink-2); font-size:13px;">附近暂时没有发现新的 Paxclip 设备。请确认对方已打开 Paxclip 并与本机在同一 Wi‑Fi，或在下方手动输入地址。</p>';
+    return;
+  }
+  var html = '';
+  for (var i = 0; i < state.discovered.length; i++) {
+    var d = state.discovered[i];
+    html += '<div class="discover-item' + (d.pending ? ' pending' : '') + '" data-did="' + d.id + '">' +
+      '<span class="dev-avatar">' + (ICONS[d.type] || ICONS.laptop) + '</span>' +
+      '<div class="dev-info"><span class="dev-name">' + esc(d.name) + '</span><span class="discover-hint">同一 Wi‑Fi · 未配对</span></div>';
+    if (!d.pending) {
+      html += '<button class="btn primary small" type="button" data-pair="' + d.id + '"><span>请求配对</span></button>';
+    } else {
+      html += '<div class="pending-box">' +
+        '<span class="pending-text"><span class="spinner"></span><span>已发送请求，等待对方在「' + esc(d.name) + '」上点「同意」… ' + d.seconds + ' 秒</span></span>' +
+        '<button class="btn primary small" type="button" data-approve="' + d.id + '"><span>演示：对方点了同意</span></button>' +
+      '</div>';
+    }
+    html += '</div>';
+  }
+  list.innerHTML = html;
+}
+document.getElementById('discoveredList').addEventListener('click', function (e) {
+  var pairBtn = e.target.closest('[data-pair]');
+  var approveBtn = e.target.closest('[data-approve]');
+  if (pairBtn) {
+    var id = pairBtn.getAttribute('data-pair');
+    var dev = state.discovered.filter(function (x) { return x.id === id; })[0];
+    if (!dev) return;
+    dev.pending = true;
+    dev.seconds = 45;
+    renderDiscovered();
+    clearInterval(dev.timer);
+    dev.timer = setInterval(function () {
+      dev.seconds -= 1;
+      if (dev.seconds <= 0) {
+        clearInterval(dev.timer);
+        dev.pending = false;
+        renderDiscovered();
+        toast('对方没有在 45 秒内处理请求，已自动取消');
+        return;
+      }
+      var el = document.querySelector('[data-did="' + id + '"] .pending-text');
+      if (el) el.querySelector('span:last-child').textContent = '已发送请求，等待对方在「' + dev.name + '」上点「同意」… ' + dev.seconds + ' 秒';
+    }, 1000);
+  }
+  if (approveBtn) {
+    var aid = approveBtn.getAttribute('data-approve');
+    var target = state.discovered.filter(function (x) { return x.id === aid; })[0];
+    if (!target) return;
+    clearInterval(target.timer);
+    state.discovered = state.discovered.filter(function (x) { return x.id !== aid; });
+    state.devices.push({ id: target.id, name: target.name, type: target.type, online: true, preferred: state.devices.filter(function (x) { return x.preferred; }).length === 0, seen: '在线 · 刚刚配对' });
+    renderDevices();
+    renderDiscovered();
+    toast('已与 ' + target.name + ' 配对，现在可以互传文件了');
+  }
+});
+document.getElementById('manualSend').addEventListener('click', function () {
+  var v = document.getElementById('manualAddr').value.trim();
+  if (!v) { toast('先输入对方的地址和端口'); return; }
+  toast('已向 ' + v + ' 发送配对请求，等待对方确认（演示）');
+});
+
+/* ============================================================
+   弹窗开关
+   ============================================================ */
+function closeModal(id) {
+  document.getElementById(id).hidden = true;
+  document.body.style.overflow = '';
+  if (id === 'pairModal') {
+    for (var i = 0; i < state.discovered.length; i++) {
+      var d = state.discovered[i];
+      if (d.pending) { clearInterval(d.timer); d.pending = false; }
+    }
+  }
+}
+document.getElementById('addDeviceBtn').addEventListener('click', openPairModal);
+document.getElementById('openAdvanced').addEventListener('click', function () {
+  document.getElementById('advModal').hidden = false;
+  document.body.style.overflow = 'hidden';
+});
+document.addEventListener('click', function (e) {
+  var closer = e.target.closest('[data-close]');
+  if (closer) closeModal(closer.getAttribute('data-close'));
+  if (e.target.classList && e.target.classList.contains('backdrop')) closeModal(e.target.id);
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') {
+    if (!document.getElementById('advModal').hidden) closeModal('advModal');
+    if (!document.getElementById('pairModal').hidden) closeModal('pairModal');
+  }
+});
+
+/* ============================================================
+   传输页
+   ============================================================ */
+(function bindTabs() {
+  var tabs = document.querySelectorAll('[data-ttab]');
+  for (var i = 0; i < tabs.length; i++) {
+    tabs[i].addEventListener('click', function () {
+      var name = this.getAttribute('data-ttab');
+      state.inboxTab = name;
+      for (var j = 0; j < tabs.length; j++) tabs[j].classList.toggle('active', tabs[j] === this);
+      var panels = ['inbox', 'active', 'history'];
+      for (var k = 0; k < panels.length; k++) {
+        document.getElementById('ttab-' + panels[k]).hidden = (panels[k] !== name);
+      }
+    });
+  }
+})();
+
+function chipFor(item) {
+  if (item.state === 'cached') return '<span class="chip ok">已缓存 · 可粘贴</span>';
+  if (item.state === 'waiting') return '<span class="chip warn">等待下载</span>';
+  if (item.state === 'downloading') return '<span class="chip ok">下载中</span>';
+  if (item.state === 'failed') return '<span class="chip err">下载失败</span>';
+  return '<span class="chip muted">已过期</span>';
+}
+function renderInbox() {
+  var card = document.getElementById('inboxCard');
+  var waiting = 0;
+  for (var w = 0; w < state.inbox.length; w++) if (state.inbox[w].state === 'waiting') waiting++;
+  document.getElementById('ttabInbox').innerHTML = '<span>收件箱</span><span class="seg-count">' + state.inbox.length + '</span>';
+  document.getElementById('navDot').hidden = (waiting === 0);
+
+  if (state.inbox.length === 0) {
+    card.innerHTML = '<div class="empty-pair"><h3>收件箱是空的</h3><p>在已配对的设备上复制文件，或让对方从「设备」页直接发给你，文件就会出现在这里。</p></div>';
+    return;
+  }
+  var html = '';
+  for (var i = 0; i < state.inbox.length; i++) {
+    var it = state.inbox[i];
+    html += '<div class="transfer-item" data-iid="' + it.id + '">' +
+      '<span class="file-ico ' + it.kind + '">' + it.ext + '</span>' +
+      '<div class="item-main">' +
+        '<div class="item-title-row"><span class="item-title">' + esc(it.name) + '</span>' + chipFor(it) + '</div>' +
+        '<span class="item-meta">' + esc(it.meta) + '</span>';
+    if (it.state === 'downloading') {
+      html += '<div class="progress"><div class="bar" style="width:' + it.pct + '%"></div></div>' +
+              '<div class="progress-row"><span>正在从 ' + esc(it.from) + ' 拉取并校验…</span><span>' + it.pct + '%</span></div>';
+    } else {
+      html += '<span class="item-note">' + esc(it.note) + '</span>';
+    }
+    html += '<div class="item-actions">';
+    if (it.state === 'cached') {
+      html += '<button class="btn primary small" type="button" data-iact="copy"><span>复制到剪贴板</span></button>' +
+              '<button class="btn small" type="button" data-iact="open"><span>打开所在文件夹</span></button>' +
+              '<button class="btn small" type="button" data-iact="save"><span>另存为…</span></button>' +
+              '<button class="btn small ghost danger" type="button" data-iact="remove"><span>移除</span></button>';
+    } else if (it.state === 'waiting') {
+      html += '<button class="btn primary small" type="button" data-iact="download"><span>下载</span></button>' +
+              '<button class="btn small ghost danger" type="button" data-iact="remove"><span>移除</span></button>';
+    } else if (it.state === 'failed') {
+      html += '<button class="btn primary small" type="button" data-iact="download"><span>重试</span></button>' +
+              '<button class="btn small ghost danger" type="button" data-iact="remove"><span>移除</span></button>';
+    } else if (it.state === 'expired') {
+      html += '<button class="btn small ghost danger" type="button" data-iact="remove"><span>移除记录</span></button>';
+    }
+    html += '</div></div></div>';
+  }
+  card.innerHTML = html;
+}
+document.getElementById('inboxCard').addEventListener('click', function (e) {
+  var btn = e.target.closest('[data-iact]');
+  if (!btn) return;
+  var row = btn.closest('[data-iid]');
+  var id = row.getAttribute('data-iid');
+  var it = state.inbox.filter(function (x) { return x.id === id; })[0];
+  if (!it) return;
+  var act = btn.getAttribute('data-iact');
+  if (act === 'copy') {
+    toast('已把「' + it.name + '」放到剪贴板，去资源管理器按 Ctrl+V 粘贴吧');
+  } else if (act === 'open') {
+    toast('已在资源管理器中定位「' + it.name + '」（原型演示）');
+  } else if (act === 'save') {
+    toast('选择保存位置后会把副本存到那里，缓存中的文件保留（原型演示）');
+  } else if (act === 'remove') {
+    state.inbox = state.inbox.filter(function (x) { return x.id !== id; });
+    renderInbox();
+    toast('已从收件箱移除，不影响发送方');
+  } else if (act === 'download') {
+    startDownload(it);
+  }
+});
+function startDownload(it) {
+  it.state = 'downloading';
+  it.pct = 8;
+  renderInbox();
+  var timer = setInterval(function () {
+    it.pct += 11 + Math.floor(Math.random() * 9);
+    if (it.pct >= 100) {
+      clearInterval(timer);
+      it.pct = 100;
+      it.state = 'cached';
+      it.note = '已校验 · 保存在 Paxclip 缓存中';
+      renderInbox();
+      toast('「' + it.name + '」下载完成并校验通过，可以复制粘贴了');
+      return;
+    }
+    renderInbox();
+  }, 320);
+}
+
+/* 进行中：取消 */
+document.getElementById('cancelOngoing').addEventListener('click', function () {
+  document.getElementById('ongoingChip').className = 'chip muted';
+  document.getElementById('ongoingChip').textContent = '已取消';
+  document.getElementById('ongoingBar').style.width = '0%';
+  document.getElementById('ongoingPct').textContent = '已取消发送，对方不会收到不完整的文件';
+  this.disabled = true;
+  toast('已取消发送「项目资料」');
+});
+
+/* ============================================================
+   设置页：明面 5 项联动
+   ============================================================ */
+function applySettingsUi() {
+  var on = document.getElementById('s-enabled').checked;
+  document.getElementById('offBanner').hidden = on;
+  document.getElementById('receiveCard').classList.toggle('card-disabled', !on);
+  document.getElementById('scopeCard').classList.toggle('card-disabled', !on);
+  var controls = document.querySelectorAll('#receiveCard input, #scopeCard input');
+  for (var i = 0; i < controls.length; i++) controls[i].disabled = !on;
+}
+document.getElementById('s-enabled').addEventListener('change', function () {
+  applySettingsUi();
+  toast(this.checked ? '跨设备传送已开启，附近设备现在可以找到这台电脑' : '跨设备传送已关闭');
+});
+document.getElementById('s-autoreceive').addEventListener('change', function () {
+  toast(this.checked ? '将自动接收已配对设备发来的文件' : '已关闭自动接收，对方发来的文件会被拒收');
+});
+document.getElementById('s-synctext').addEventListener('change', function () {
+  toast(this.checked ? '复制的文本会同步到已配对设备' : '不再同步复制的文本');
+});
+var deliveryRadios = document.querySelectorAll('input[name="delivery"]');
+for (var di = 0; di < deliveryRadios.length; di++) {
+  deliveryRadios[di].addEventListener('change', function () {
+    toast(this.value === 'inbox' ? '收到文件后先放进收件箱，等你决定何时粘贴' : '收到文件后会直接放进剪贴板（不会覆盖期间你复制的新内容）');
+  });
+}
+var scopeRadios = document.querySelectorAll('input[name="scope"]');
+for (var si = 0; si < scopeRadios.length; si++) {
+  scopeRadios[si].addEventListener('change', function () {
+    toast(this.value === 'preferred' ? '复制的文件只发给首选设备' : '复制的文件会发给所有在线的已配对设备');
+  });
+}
+
+/* ============================================================
+   初始化
+   ============================================================ */
+renderDevices();
+renderInbox();
+applySettingsUi();
+go('devices');
+</script>
+</body>
+</html>

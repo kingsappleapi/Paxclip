@@ -222,7 +222,16 @@ namespace Clipman
             historyForm.FocusHistoryList(created);
         }
 
-        public void ShowQuickClip()
+        private void ShowDevicesFromTray()
+{
+    ShowHistory();
+    if (historyForm != null && !historyForm.IsDisposed)
+    {
+        historyForm.ShowSection("devices");
+    }
+}
+
+public void ShowQuickClip()
         {
             if (historyForm != null && !historyForm.IsDisposed && historyForm.ToggleQuickClip()) return;
             var historyWasVisible = historyForm != null && !historyForm.IsDisposed && historyForm.Visible;
@@ -1500,6 +1509,7 @@ namespace Clipman
             }
 
             menu.Items.Add(Localization.T("&Show or hide history") + "\t" + settings.ShowHistoryHotkey, null, (s, e) => ToggleHistoryWindow());
+            menu.Items.Add(Localization.T("&Devices and transfers"), null, (s, e) => ShowDevicesFromTray());
             menu.Items.Add((settings.Active ? Localization.T("Turn &off") : Localization.T("Turn &on")) + "\t" + settings.ToggleActiveHotkey, null, (s, e) => ToggleActive());
             var saveClipboardText = Localization.T("Save current &clipboard to history");
             if (!string.IsNullOrWhiteSpace(settings.SaveCurrentClipboardHotkey))

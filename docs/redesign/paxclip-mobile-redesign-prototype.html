@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Paxclip 移动端重设计 · 交互原型</title>
+<style>
+/* ============================================================
+   设计变量：延续桌面端重设计，低饱和暖灰底 + 苔绿强调色
+   ============================================================ */
+:root {
+  --bg: #f2f4f1;
+  --surface: #ffffff;
+  --surface-2: #f7f9f6;
+  --ink: #1d2723;
+  --ink-2: #55615b;
+  --ink-3: #8a948e;
+  --line: #e3e8e3;
+  --line-soft: #eef1ee;
+  --accent: #3f6f5f;
+  --accent-strong: #335c4e;
+  --accent-soft: #e6f0ec;
+  --warn: #9a6418;
+  --warn-soft: #faf1e1;
+  --danger: #a4493d;
+  --danger-soft: #f8eae7;
+  --shadow: 0 1px 2px rgba(20, 30, 25, .04), 0 8px 24px -18px rgba(20, 30, 25, .18);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+h1, h2, h3, p { margin: 0; }
+[hidden] { display: none !important; }
+
+/* ============================================================
+   页面顶栏：sticky
+   ============================================================ */
+.topbar {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; align-items: center; gap: 18px;
+  min-height: 58px; padding: 8px 24px;
+  background: rgba(247, 249, 246, .92);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.brand { display: flex; align-items: center; gap: 9px; flex: none; }
+.brand-mark {
+  width: 30px; height: 30px; border-radius: 9px;
+  display: grid; place-items: center;
+  background: var(--accent); color: #fff;
+  font-weight: 700; font-size: 15px; letter-spacing: -.02em;
+}
+.brand-name { font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
+.brand-tag { font-size: 12px; color: var(--ink-3); padding-left: 8px; border-left: 1px solid var(--line); }
+.nav { display: flex; align-items: center; gap: 2px; margin-left: 6px; }
+.nav-item {
+  border: 0; background: transparent; padding: 8px 15px; border-radius: 10px;
+  color: var(--ink-2); font-weight: 500; white-space: nowrap;
+  transition: background .15s, color .15s;
+}
+.nav-item:hover { background: #ebefeb; color: var(--ink); }
+.nav-item.active { background: var(--accent-soft); color: var(--accent-strong); font-weight: 700; }
+.topbar-spacer { flex: 1; }
+.seg {
+  display: inline-flex; padding: 3px; border-radius: 12px;
+  background: #e6ebe7; gap: 2px; flex: none;
+}
+.seg button {
+  border: 0; background: transparent; padding: 6px 13px; border-radius: 9px;
+  font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+.seg button.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(20,30,25,.12); }
+.pill-muted {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 12px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--line);
+  font-size: 12px; color: var(--ink-2); white-space: nowrap; flex: none;
+}
+.pulse { width: 7px; height: 7px; border-radius: 50%; background: #c9a15a; box-shadow: 0 0 0 3px rgba(201,161,90,.16); }
+
+/* ============================================================
+   原型舞台：手机 + 右侧说明面板
+   ============================================================ */
+.stage {
+  max-width: 1120px; margin: 0 auto; padding: 30px 24px 70px;
+  display: flex; align-items: flex-start; justify-content: center; gap: 40px;
+}
+.phone-col { flex: none; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.phone {
+  width: 404px; padding: 11px; border-radius: 54px;
+  background: linear-gradient(160deg, #222d28, #131b17);
+  box-shadow: 0 2px 4px rgba(20,30,25,.2), 0 30px 60px -26px rgba(20,30,25,.45);
+}
+.phone-screen {
+  position: relative; width: 382px; height: 812px; border-radius: 44px; overflow: hidden;
+  background: var(--bg); display: flex; flex-direction: column;
+}
+.statusbar {
+  height: 38px; flex: none; display: flex; align-items: center; justify-content: space-between;
+  padding: 4px 24px 0; font-size: 12.5px; font-weight: 700; letter-spacing: .01em; color: var(--ink);
+}
+.statusbar .sb-right { display: flex; align-items: center; gap: 6px; }
+.punch {
+  position: absolute; top: 11px; left: 50%; transform: translateX(-50%);
+  width: 12px; height: 12px; border-radius: 50%; background: #0f1613; z-index: 6;
+}
+.screen {
+  flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 16px 20px;
+  scrollbar-width: thin; scrollbar-color: #d3dbd5 transparent;
+}
+.screen::-webkit-scrollbar { width: 5px; }
+.screen::-webkit-scrollbar-thumb { background: #d3dbd5; border-radius: 999px; }
+.phone-caption { font-size: 12px; color: var(--ink-3); text-align: center; }
+
+/* 手机内通用组件 */
+.page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 8px 2px 14px; }
+.page-head h1 { font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+.page-sub { margin-top: 5px; font-size: 12.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: #b9c1bc; display: inline-block; flex: none; }
+.dot.online { background: #3f9a6a; box-shadow: 0 0 0 3px rgba(63,154,106,.15); }
+.dot.warn { background: #c98a2e; }
+.section-title {
+  display: flex; align-items: center; justify-content: space-between;
+  margin: 18px 4px 8px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); letter-spacing: .03em;
+}
+.section-title .count { font-weight: 500; color: var(--ink-3); }
+.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+  padding: 14px; box-shadow: var(--shadow); margin-bottom: 10px;
+}
+.card.flat { box-shadow: none; }
+.m-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 40px; padding: 0 14px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--surface);
+  font-size: 13.5px; font-weight: 600; color: var(--ink); white-space: nowrap;
+  transition: background .15s, border-color .15s, transform .08s;
+}
+.m-btn:active { transform: scale(.97); }
+.m-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.m-btn.primary:hover { background: var(--accent-strong); }
+.m-btn.soft { background: var(--accent-soft); border-color: transparent; color: var(--accent-strong); }
+.m-btn.ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
+.m-btn.ghost:hover { background: #ebefeb; }
+.m-btn.danger { color: var(--danger); }
+.m-btn.danger.solid { background: var(--danger); border-color: var(--danger); color: #fff; }
+.m-btn.small { min-height: 34px; padding: 0 12px; font-size: 12.5px; border-radius: 10px; }
+.m-btn.block { width: 100%; }
+.m-btn:disabled { opacity: .4; pointer-events: none; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.5;
+}
+.chip.ready { background: var(--accent-soft); color: var(--accent-strong); }
+.chip.waiting { background: var(--warn-soft); color: var(--warn); }
+.chip.dl { background: #e7eff7; color: #35618a; }
+.chip.expired { background: #eceeec; color: var(--ink-3); }
+.chip.neutral { background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line); }
+
+/* 收件箱文件卡 */
+.file-top { display: flex; align-items: flex-start; gap: 11px; }
+.file-ico {
+  width: 42px; height: 42px; border-radius: 12px; flex: none;
+  display: grid; place-items: center; font-size: 10.5px; font-weight: 800; letter-spacing: .02em;
+}
+.ext-pdf { background: var(--danger-soft); color: var(--danger); }
+.ext-doc { background: #e8eef7; color: #3a5f8f; }
+.ext-zip { background: var(--warn-soft); color: var(--warn); }
+.ext-img { background: var(--accent-soft); color: var(--accent-strong); }
+.ext-video { background: #efe9f6; color: #63508c; }
+.file-main { flex: 1; min-width: 0; }
+.file-name { font-size: 14.5px; font-weight: 700; line-height: 1.35; word-break: break-all; }
+.file-meta { margin-top: 3px; font-size: 12px; color: var(--ink-3); }
+.file-note { margin: 9px 0 0; font-size: 12px; color: var(--ink-2); line-height: 1.5; }
+.file-note.warn { color: var(--warn); }
+.file-actions { display: flex; align-items: center; gap: 6px; margin-top: 11px; flex-wrap: wrap; }
+.file-actions .spacer { flex: 1; }
+.icon-more {
+  width: 36px; min-height: 36px; padding: 0; border-radius: 10px;
+  border: 0; background: transparent; color: var(--ink-3);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.icon-more:hover { background: #ebefeb; color: var(--ink); }
+.bar { height: 6px; border-radius: 999px; background: #e7ede9; overflow: hidden; margin-top: 11px; }
+.bar > i { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width .16s linear; }
+.bar-caption { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11.5px; color: var(--ink-2); }
+
+/* 提示条 / 空状态 */
+.banner {
+  display: flex; align-items: center; gap: 9px; margin-bottom: 10px;
+  padding: 11px 12px; border-radius: 14px; font-size: 12.5px; line-height: 1.45;
+  background: var(--warn-soft); border: 1px solid #ecdcbd; color: var(--warn);
+}
+.banner.info { background: var(--accent-soft); border-color: #cfe3da; color: var(--accent-strong); }
+.banner .grow { flex: 1; min-width: 0; }
+.banner button {
+  border: 0; background: rgba(255,255,255,.65); border-radius: 8px; padding: 5px 9px;
+  font-size: 12px; font-weight: 700; color: inherit; flex: none;
+}
+.empty {
+  text-align: center; padding: 54px 24px 30px;
+}
+.empty-ico {
+  width: 72px; height: 72px; border-radius: 24px; margin: 0 auto 16px;
+  display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line);
+  color: var(--accent); box-shadow: var(--shadow);
+}
+.empty h3 { font-size: 16px; font-weight: 700; }
+.empty p { margin: 6px auto 16px; font-size: 12.5px; color: var(--ink-2); max-width: 250px; }
+
+/* 底部页签 */
+.tabbar {
+  flex: none; display: flex; align-items: stretch;
+  padding: 6px 6px 14px; background: rgba(255, 255, 255, .96);
+  border-top: 1px solid var(--line);
+  position: relative; z-index: 5;
+}
+.tabbtn {
+  flex: 1; border: 0; background: transparent; padding: 5px 0 2px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  color: var(--ink-3); font-size: 10.5px; font-weight: 600; position: relative;
+}
+.tabbtn svg { width: 23px; height: 23px; }
+.tabbtn.active { color: var(--accent-strong); }
+.tabbtn.active::before {
+  content: ""; position: absolute; top: -6px; width: 22px; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent);
+}
+.tab-badge {
+  position: absolute; top: 2px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 999px; background: var(--warn); color: #fff; font-size: 10px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+
+/* 发送页 */
+.recipient-row { display: flex; align-items: center; gap: 11px; }
+.recipient-ico {
+  width: 40px; height: 40px; border-radius: 12px; flex: none;
+  display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-strong);
+}
+.recipient-main { flex: 1; min-width: 0; }
+.recipient-lbl { font-size: 11.5px; color: var(--ink-3); font-weight: 600; }
+.recipient-val { font-size: 15px; font-weight: 700; }
+.pick-area {
+  width: 100%; border: 1.5px dashed #cdd7d0; border-radius: 18px; background: rgba(255,255,255,.55);
+  padding: 18px 14px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  color: var(--ink-2); font-size: 13px; font-weight: 600; margin-bottom: 10px;
+}
+.pick-area:hover { background: var(--surface); border-color: #b5c4bc; }
+.pick-area .pick-ico {
+  width: 40px; height: 40px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-strong);
+  display: grid; place-items: center;
+}
+.picked-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 4px;
+  border-top: 1px solid var(--line-soft);
+}
+.picked-item:first-child { border-top: 0; }
+.picked-main { flex: 1; min-width: 0; }
+.picked-name { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picked-meta { font-size: 11.5px; color: var(--ink-3); }
+.hint-card {
+  padding: 11px 13px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line-soft);
+  font-size: 12px; color: var(--ink-2); line-height: 1.55;
+}
+
+/* 设备页 */
+.me-card { display: flex; align-items: center; gap: 11px; background: var(--surface-2); box-shadow: none; }
+.dev-card .device-head { display: flex; align-items: flex-start; gap: 11px; }
+.dev-ico {
+  width: 44px; height: 44px; border-radius: 13px; flex: none;
+  display: grid; place-items: center; background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line-soft);
+}
+.dev-ico.on { background: var(--accent-soft); color: var(--accent-strong); border-color: transparent; }
+.dev-name { font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.dev-meta { margin-top: 3px; font-size: 12px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+.dev-actions { display: flex; align-items: center; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+
+/* 设置页 */
+.group-label { margin: 18px 4px 7px; font-size: 12px; font-weight: 700; color: var(--ink-2); letter-spacing: .04em; }
+.set-card { padding: 0 14px; }
+.set-row { display: flex; align-items: flex-start; gap: 12px; padding: 13px 0; border-top: 1px solid var(--line-soft); }
+.set-row:first-child { border-top: 0; }
+.set-txt { flex: 1; min-width: 0; }
+.set-title { font-size: 14px; font-weight: 600; }
+.set-desc { margin-top: 3px; font-size: 12px; color: var(--ink-2); line-height: 1.5; }
+.set-row.disabled .set-txt { opacity: .45; }
+.switch {
+  flex: none; width: 46px; height: 27px; border-radius: 999px; border: 0; padding: 0;
+  background: #cfd7d2; position: relative; transition: background .18s; margin-top: 1px;
+}
+.switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 21px; height: 21px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(20,30,25,.22); transition: transform .18s;
+}
+.switch.on { background: var(--accent); }
+.switch.on::after { transform: translateX(19px); }
+.switch:disabled { opacity: .4; pointer-events: none; }
+.link-row {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 0;
+  border: 0; border-top: 1px solid var(--line-soft); background: transparent; text-align: left;
+}
+.link-row:first-child { border-top: 0; }
+.link-row .set-txt { flex: 1; }
+.link-val { font-size: 12.5px; color: var(--ink-3); white-space: nowrap; }
+.chev { color: var(--ink-3); flex: none; }
+
+/* 底部弹层（手机内） */
+.sheet-backdrop {
+  position: absolute; inset: 0; z-index: 20; display: flex; align-items: flex-end;
+  background: rgba(15, 23, 20, .42); animation: fadeIn .16s ease;
+}
+.sheet {
+  width: 100%; max-height: 86%; overflow-y: auto;
+  background: var(--surface); border-radius: 26px 26px 0 0; padding: 10px 16px 26px;
+  box-shadow: 0 -14px 40px -18px rgba(15,23,20,.4); animation: sheetUp .22s cubic-bezier(.2,.8,.2,1);
+}
+.sheet-grip { width: 38px; height: 4px; border-radius: 999px; background: #d6ddd8; margin: 0 auto 12px; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.sheet-head h3 { font-size: 17px; font-weight: 700; }
+.sheet-close {
+  width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--surface-2);
+  display: grid; place-items: center; color: var(--ink-2); flex: none;
+}
+.sheet-desc { font-size: 12.5px; color: var(--ink-2); line-height: 1.55; margin: 4px 0 12px; }
+.sheet-actions { display: flex; gap: 8px; margin-top: 14px; }
+.sheet-actions .m-btn { flex: 1; }
+.action-row {
+  display: flex; align-items: center; gap: 11px; width: 100%; padding: 13px 2px;
+  border: 0; border-top: 1px solid var(--line-soft); background: transparent; text-align: left; font-size: 14px; font-weight: 600;
+}
+.action-row:first-of-type { border-top: 0; }
+.action-row .act-ico {
+  width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none;
+  background: var(--surface-2); color: var(--ink-2);
+}
+.action-row.danger { color: var(--danger); }
+.action-row.danger .act-ico { background: var(--danger-soft); color: var(--danger); }
+.action-row small { display: block; font-size: 11.5px; font-weight: 400; color: var(--ink-3); margin-top: 1px; }
+.share-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 8px 0 2px; }
+.share-app {
+  border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  font-size: 11.5px; color: var(--ink-2); padding: 6px 0;
+}
+.share-app i {
+  width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center;
+  font-style: normal; font-weight: 700; font-size: 14px; background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line-soft);
+}
+.share-app.wechat i { background: #e6f4ea; color: #2f7d4f; border-color: transparent; }
+.share-app.files i { background: #e8eff8; color: #3a66a0; border-color: transparent; }
+.share-app.mail i { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+
+/* 配对码 */
+.code-box {
+  display: flex; justify-content: center; gap: 8px; margin: 14px 0 10px;
+}
+.code-box span {
+  width: 40px; height: 50px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line);
+  display: grid; place-items: center; font-size: 24px; font-weight: 800; letter-spacing: 0; color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.code-meta { text-align: center; font-size: 12px; color: var(--ink-2); }
+.code-meta button { border: 0; background: transparent; color: var(--accent-strong); font-weight: 700; padding: 0 2px; text-decoration: underline; }
+.nearby-item { display: flex; align-items: center; gap: 11px; padding: 11px 0; border-top: 1px solid var(--line-soft); }
+.nearby-item:first-child { border-top: 0; }
+.nearby-main { flex: 1; min-width: 0; }
+.nearby-name { font-size: 14px; font-weight: 600; }
+.nearby-meta { font-size: 11.5px; color: var(--ink-3); }
+
+/* 文件选择器 */
+.pick-row { display: flex; align-items: center; gap: 11px; padding: 11px 2px; border-top: 1px solid var(--line-soft); width: 100%; border-left: 0; border-right: 0; border-bottom: 0; background: transparent; text-align: left; }
+.pick-row:first-of-type { border-top: 0; }
+.pick-check {
+  width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid #c3cfc8; flex: none;
+  display: grid; place-items: center; color: transparent; background: #fff;
+}
+.pick-row.sel .pick-check { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* 手机内 toast */
+.toast {
+  position: absolute; top: 48px; left: 14px; right: 14px; z-index: 40;
+  background: #1d2723; color: #fff; padding: 11px 14px; border-radius: 14px;
+  font-size: 12.5px; line-height: 1.45; box-shadow: 0 12px 30px -12px rgba(0,0,0,.45);
+  animation: toastIn .2s ease;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheetUp { from { transform: translateY(40px); opacity: .6; } to { transform: translateY(0); opacity: 1; } }
+@keyframes toastIn { from { transform: translateY(-8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+/* ============================================================
+   右侧说明面板
+   ============================================================ */
+.side { width: 340px; flex: none; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 84px; }
+.side-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px 18px 16px; box-shadow: var(--shadow); }
+.side-kicker { font-size: 11px; font-weight: 800; letter-spacing: .08em; color: var(--accent); text-transform: uppercase; }
+.side-card h2 { margin-top: 5px; font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+.side-card p { margin-top: 7px; font-size: 12.5px; color: var(--ink-2); line-height: 1.65; }
+.side-points { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 9px; }
+.side-points li { display: flex; gap: 9px; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+.side-points .num {
+  flex: none; width: 20px; height: 20px; border-radius: 7px; background: var(--accent-soft); color: var(--accent-strong);
+  font-size: 11px; font-weight: 800; display: grid; place-items: center; margin-top: 1px;
+}
+.side-points strong { color: var(--ink); font-weight: 700; }
+.tool-btns { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.tool-btn {
+  border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 7px 11px;
+  font-size: 12px; font-weight: 600; color: var(--ink-2);
+}
+.tool-btn:hover { background: #ebefeb; color: var(--ink); }
+.tool-note { margin-top: 10px; font-size: 11.5px; color: var(--ink-3); line-height: 1.6; }
+
+/* ============================================================
+   设计说明页
+   ============================================================ */
+.notes { max-width: 1040px; margin: 0 auto; padding: 34px 24px 96px; }
+.notes-hero { margin-bottom: 26px; }
+.notes-hero .eyebrow { font-size: 12px; font-weight: 800; letter-spacing: .1em; color: var(--accent); }
+.notes-hero h1 { margin-top: 8px; font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
+.notes-hero p { margin-top: 10px; max-width: 700px; color: var(--ink-2); font-size: 14px; line-height: 1.75; }
+.principles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 22px; }
+.principle { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px; box-shadow: var(--shadow); }
+.principle .p-ico { width: 36px; height: 36px; border-radius: 11px; background: var(--accent-soft); color: var(--accent-strong); display: grid; place-items: center; margin-bottom: 11px; }
+.principle h3 { font-size: 15px; font-weight: 700; }
+.principle p { margin-top: 5px; font-size: 12.5px; color: var(--ink-2); line-height: 1.65; }
+.notes-block { margin-top: 34px; }
+.notes-block h2 { font-size: 20px; font-weight: 700; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
+.notes-block h2 .n {
+  width: 26px; height: 26px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 700;
+  display: inline-grid; place-items: center; flex: none;
+}
+.notes-block > p.lead { margin-top: 8px; color: var(--ink-2); font-size: 13.5px; line-height: 1.75; max-width: 780px; }
+.note-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 14px; }
+.note-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; box-shadow: var(--shadow); }
+.note-card h3 { font-size: 14.5px; font-weight: 700; }
+.note-card p { margin-top: 5px; font-size: 12.5px; color: var(--ink-2); line-height: 1.7; }
+.note-card ul { margin: 7px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--ink-2); line-height: 1.75; }
+.ia-strip { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+.ia-pill { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; flex: 1; min-width: 150px; box-shadow: var(--shadow); }
+.ia-pill .ia-name { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 7px; }
+.ia-pill .ia-desc { margin-top: 4px; font-size: 12px; color: var(--ink-2); line-height: 1.55; }
+.ia-pill.primary { border-color: #bcd3c8; background: var(--accent-soft); }
+.tbl-wrap { margin-top: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: auto; box-shadow: var(--shadow); }
+table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 620px; }
+table.tbl th { text-align: left; padding: 11px 14px; background: var(--surface-2); color: var(--ink-2); font-size: 12px; font-weight: 700; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.tbl td { padding: 11px 14px; border-bottom: 1px solid var(--line-soft); vertical-align: top; color: var(--ink-2); line-height: 1.6; }
+table.tbl tr:last-child td { border-bottom: 0; }
+table.tbl td strong { color: var(--ink); }
+table.tbl td:first-child { white-space: nowrap; color: var(--ink); font-weight: 600; }
+.yes { color: var(--accent-strong); font-weight: 700; }
+.no { color: var(--ink-3); }
+.callout { margin-top: 14px; display: flex; gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--warn-soft); border: 1px solid #ecdcbd; color: var(--warn); font-size: 12.5px; line-height: 1.7; }
+.callout strong { color: #7a4f12; }
+.foot-note { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-3); line-height: 1.7; }
+
+@media (max-width: 1020px) {
+  .stage { flex-direction: column; align-items: center; }
+  .side { width: 100%; max-width: 520px; position: static; }
+  .principles { grid-template-columns: 1fr; }
+  .note-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .topbar { padding: 10px 14px; gap: 10px; }
+  .brand-tag, .pill-muted { display: none; }
+  .phone { width: 100%; max-width: 404px; padding: 8px; border-radius: 46px; }
+  .phone-screen { width: 100%; height: 760px; border-radius: 38px; }
+  .stage { padding: 18px 12px 50px; }
+  .notes { padding: 24px 16px 70px; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">P</div>
+    <div class="brand-name">Paxclip</div>
+    <div class="brand-tag">移动端重设计</div>
+  </div>
+  <nav class="nav" aria-label="原型页签">
+    <button type="button" class="nav-item active" id="topProto" onclick="switchTop('proto')">交互原型</button>
+    <button type="button" class="nav-item" id="topNotes" onclick="switchTop('notes')">设计说明</button>
+  </nav>
+  <div class="topbar-spacer"></div>
+  <div class="seg" role="group" aria-label="切换平台版本">
+    <button type="button" id="platAndroid" class="active" onclick="setPlatform('android')"><span>Android</span></button>
+    <button type="button" id="platIos" onclick="setPlatform('ios')"><span>iPhone</span></button>
+  </div>
+  <div class="pill-muted"><span class="pulse"></span><span>原型演示 · 非真实传输</span></div>
+</header>
+
+<!-- ===== 视图：交互原型 ===== -->
+<main id="viewProto">
+  <div class="stage">
+    <div class="phone-col">
+      <div class="phone">
+        <div class="phone-screen" id="phoneScreen"></div>
+      </div>
+      <div class="phone-caption" id="phoneCaption">Paxclip for Android · 可直接点按体验</div>
+    </div>
+    <aside class="side">
+      <div class="side-card" id="sideInfo"></div>
+      <div class="side-card">
+        <div class="side-kicker">演示工具</div>
+        <h2>试几个真实场景</h2>
+        <p>这些按钮在手机外面，用来模拟「电脑那边做了什么」。</p>
+        <div class="tool-btns">
+          <button type="button" class="tool-btn" onclick="simulateArrival()">模拟电脑发来新文件</button>
+          <button type="button" class="tool-btn" onclick="clearInbox()">清空收件箱</button>
+          <button type="button" class="tool-btn" onclick="resetDemo()">重置演示</button>
+        </div>
+        <p class="tool-note">提示：在「发送」里选一个 20 MB 以上的文件（演示视频.mp4），发送后会自动模拟电脑开始拉取；在收件箱点「下载」也能看到大文件的下载过程。</p>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- ===== 视图：设计说明 ===== -->
+<section id="viewNotes" class="notes" hidden>
+  <div class="notes-hero">
+    <div class="eyebrow">PAXCLIP MOBILE · PRODUCT REDESIGN</div>
+    <h1>手机不是桌面的缩小版</h1>
+    <p>桌面端解决的是「在电脑之间搬文件和剪贴板」，手机端最常见的场景只有两件事：<strong>接住电脑发来的文件，马上分享给聊天软件</strong>；以及偶尔把手机里的照片、文档<strong>送一台回电脑</strong>。所以移动端沿用桌面新设计的视觉语言和「设备一级」原则，但信息架构、按钮主次和设置数量都按手机重新取舍。</p>
+    <div class="principles">
+      <div class="principle">
+        <div class="p-ico"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg></div>
+        <h3>一屏一件事</h3>
+        <p>底部四个页签：收件箱、发送、设备、设置。打开 App 第一眼就是收件箱，文件卡上只有一个主动作。</p>
+      </div>
+      <div class="principle">
+        <div class="p-ico"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/></svg></div>
+        <h3>融入系统，而不是替代系统</h3>
+        <p>分享、打开、另存为全部走系统能力；大文件点击才下载；配对用 6 位码，不要求用户理解 IP 和端口。</p>
+      </div>
+      <div class="principle">
+        <div class="p-ico"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 7.9 7.5 9.5 4.4-1.6 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg></div>
+        <h3>和桌面端同一套语言</h3>
+        <p>同一组色板、同一套状态用词（等待下载 / 下载中 / 已缓存 / 已过期）、同样的「5 项明面设置 + 高级设置」。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes-block">
+    <h2><span class="n">1</span>信息架构：设备与收件箱都在一级</h2>
+    <p class="lead">Android 版保留四个一级页签；iPhone 版因为只能接收，隐藏「发送」，只留三个页签。配对、在线状态、取消配对全部收在「设备」页，不需要进设置里翻。</p>
+    <div class="ia-strip">
+      <div class="ia-pill primary">
+        <div class="ia-name"><span>收件箱</span><span class="chip ready">首页</span></div>
+        <div class="ia-desc">收到的文件按状态展示，主动作随状态变化：下载 → 分享或存储到「文件」。</div>
+      </div>
+      <div class="ia-pill">
+        <div class="ia-name"><span>发送</span><span class="chip neutral">仅 Android</span></div>
+        <div class="ia-desc">选文件 → 发给在线的已配对电脑；大文件变成「正在提供」，等电脑自己来取。</div>
+      </div>
+      <div class="ia-pill">
+        <div class="ia-name"><span>设备</span></div>
+        <div class="ia-desc">这台手机、已配对电脑（在线/离线/首选）、6 位配对码和附近的未配对设备。</div>
+      </div>
+      <div class="ia-pill">
+        <div class="ia-name"><span>设置</span></div>
+        <div class="ia-desc">明面只留 4–5 项决定，占用空间和保留天数一眼可见，其余全部收进高级设置。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes-block">
+    <h2><span class="n">2</span>收件箱：把内部状态翻译成四种用户语言</h2>
+    <p class="lead">桌面端把 7 个内部状态收成了 4 种说法，移动端直接沿用，并且每个状态只给一个主动作。手机上文件最高频的去向是聊天软件，所以「已缓存」时把「分享」做成主按钮（iPhone 没有文件剪贴板，主按钮换成「存储到「文件」」）。</p>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>用户看到的状态</th><th>卡片上显示什么</th><th>主动作</th><th>次要操作</th></tr></thead>
+        <tbody>
+          <tr><td>等待下载</td><td>文件大小 + 「大于 20 MB，需要时再下载，不会偷跑流量」</td><td><strong>下载</strong></td><td>移除</td></tr>
+          <tr><td>下载中</td><td>进度条 + 百分比（局域网内通常几秒完成）</td><td><strong>下载中…</strong>（只读）</td><td>—</td></tr>
+          <tr><td>已缓存</td><td>「来自 书房台式机 · 2 分钟前 · 8.4 MB」</td><td>Android：<strong>分享</strong>；iPhone：<strong>存储到「文件」</strong></td><td>打开、另存为、更多（Android 有「复制为文件」，并提示需在前台操作）</td></tr>
+          <tr><td>已过期</td><td>「已超过 7 天保留期」</td><td>—</td><td>移除记录</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note-grid">
+      <div class="note-card">
+        <h3>新文件到达时</h3>
+        <p>小文件且开启了「自动接收」：后台悄悄收完，收件箱顶部出现一条绿色提示，不弹全屏打断。小文件但关闭了自动接收、或文件大于 20 MB：安静地躺在收件箱里等你点「下载」。系统通知同样只在收完后提示一次。</p>
+      </div>
+      <div class="note-card">
+        <h3>不做手机剪贴板历史</h3>
+        <p>手机系统不允许可靠地后台读剪贴板，手机上也没有「粘贴历史」的需求。所以移动端只保留「复制为文件」这一个和剪贴板有关的动作，历史记录仍是电脑端的事。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes-block">
+    <h2><span class="n">3</span>发送与大文件：先公告，再拉取</h2>
+    <p class="lead">手机流量和电量都宝贵。发送页只在「已配对且在线」的电脑之间选目标，默认发给当前首选设备；只有小文件会直接推送，大文件先变成一张「正在提供」的卡片，电脑端确认后才开始传输，手机上随时可以「停止提供」。</p>
+    <div class="note-grid">
+      <div class="note-card">
+        <h3>小于等于 20 MB</h3>
+        <p>直接推送，桌面端立刻收到；面向微信等聊天软件的分享在接收侧完成。</p>
+      </div>
+      <div class="note-card">
+        <h3>大于 20 MB</h3>
+        <p>发布公告，桌面端显示「等待下载」，点下载时才从手机拉取；这期间手机停在「正在提供」卡片上，显示传输进度，可随时停止。</p>
+      </div>
+      <div class="note-card">
+        <h3>只在局域网内</h3>
+        <p>和电脑端一样，纯局域网直连，不经过服务器或中转。手机和电脑必须在同一个 Wi‑Fi 下，页面上也用一句人话直接说明，而不是让用户猜为什么连不上。</p>
+      </div>
+      <div class="note-card">
+        <h3>后台接收的边界</h3>
+        <p>Android 需要一条常驻通知才能离开 App 后继续接收，设置里单独放一项「后台保持接收」，并说明部分厂商省电策略会终止它、需要允许后台运行。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes-block">
+    <h2><span class="n">4</span>设置：明面只留 4–5 项</h2>
+    <p class="lead">移动端设置页按「接收 / 发送 / 存储 / 更多」分组，不再出现端口、并发、黑名单这些词。用户最关心的存储占用和保留天数直接写在入口上，点进去就能清理。</p>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>分组</th><th>明面项</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>接收</td><td>跨设备传送（总开关）</td><td>关闭后不接收、不发送，也不会被发现</td></tr>
+          <tr><td>接收</td><td>自动接收小文件</td><td>20 MB 以下自动收进收件箱；更大的等你点「下载」</td></tr>
+          <tr><td>接收</td><td>后台保持接收（仅 Android）</td><td>离开 App 后继续接收，系统会显示常驻通知</td></tr>
+          <tr><td>发送</td><td>同时同步我复制的文本（仅 Android）</td><td>密码、验证码类内容不参与同步</td></tr>
+          <tr><td>存储</td><td>收件箱与缓存 → 弹层</td><td>已用空间、保留 7 天、清理过期缓存</td></tr>
+          <tr><td>更多</td><td>高级设置 → 弹层</td><td>自动缓存范围、并发、扩展名黑名单、排除文件夹、发现开关、监听端口（只读）、版本</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="notes-block">
+    <h2><span class="n">5</span>平台差异：Android 与 iPhone 各做多少</h2>
+    <p class="lead">同一套界面和导航，按平台能力做减法，而不是做一个「什么都有但都不能用」的超集。</p>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>能力</th><th>Android</th><th>iPhone</th></tr></thead>
+        <tbody>
+          <tr><td>接收文件、大文件按需下载</td><td><span class="yes">支持</span></td><td><span class="yes">支持</span></td></tr>
+          <tr><td>收件箱操作</td><td><span class="yes">分享、打开、另存为、复制为文件</span></td><td><span class="yes">存储到「文件」、分享、打开</span></td></tr>
+          <tr><td>手机 → 电脑发送</td><td><span class="yes">支持（多选文件，大文件公告后拉取）</span></td><td><span class="no">不支持，隐藏「发送」页签</span></td></tr>
+          <tr><td>复制文本同步到电脑</td><td><span class="yes">支持（前台/分享触发）</span></td><td><span class="no">不支持，设置里不显示该项</span></td></tr>
+          <tr><td>后台接收</td><td><span class="yes">前台服务 + 常驻通知</span></td><td><span class="no">仅 App 在前台时接收</span></td></tr>
+          <tr><td>配对方式</td><td><span class="yes">6 位配对码 / 附近设备</span></td><td><span class="yes">6 位配对码 / 附近设备</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <span><strong>关于实现的说明：</strong>以上是产品设计稿。Android 现有的收件箱、配对与文件传送服务能力可以直接复用，新增的是统一底部导航、独立的「发送」页、精简后的设置页与底部弹层；iPhone 版只调整导航和文案，能力仍保持「仅接收」。其中 Android「手机 → 电脑发送」已实现但大文件真机链路尚待验收，本设计不涉及任何协议或传输层改动。</span>
+    </div>
+  </div>
+
+  <div class="foot-note">Paxclip 移动端重设计原型 · 与桌面端重设计共用色板、圆角与文案风格 · 页面内所有文件、设备、进度均为演示数据。</div>
+</section>
+
+<script>
+/* ============================================================
+   图标（内联 SVG，不依赖外部资源）
+   ============================================================ */
+var I = {
+  inbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13.5 5.8 5.6A2 2 0 0 1 7.7 4h8.6a2 2 0 0 1 2 1.6L20 13.5"/><path d="M4 13.5v4A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-4h-4.6l-1.1 2h-4.6l-1.1-2H4Z"/></svg>',
+  send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 3.5 3.8 10.2l6.2 2.4 2.4 6.2 8.1-15.3Z"/><path d="m10 12.6 4.4-4.4"/></svg>',
+  devices: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="13.5" height="10" rx="2"/><path d="M6.5 18h6"/><path d="M9.5 14v4"/><rect x="15.5" y="9" width="6" height="11" rx="1.8"/></svg>',
+  settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h9"/><path d="M17 6h3"/><circle cx="15" cy="6" r="2"/><path d="M4 12h3"/><path d="M11 12h9"/><circle cx="9" cy="12" r="2"/><path d="M4 18h9"/><path d="M17 18h3"/><circle cx="15" cy="18" r="2"/></svg>',
+  laptop: '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="10.5" rx="2"/><path d="M2.5 18.5h19"/></svg>',
+  phone: '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg>',
+  down: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg>',
+  share: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="m7.5 7.5 4.5-4.5 4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
+  plus: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  more: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>',
+  chev: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>',
+  close: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  folder: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7A2 2 0 0 1 5.5 5h4l2 2.2h7A2 2 0 0 1 20.5 9v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7Z"/></svg>',
+  copy: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>',
+  trash: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.8 12.2A2 2 0 0 0 9.3 21h5.4a2 2 0 0 0 2-1.8L17.5 7"/><path d="M10 11v5.5M14 11v5.5"/></svg>',
+  wifi: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.2a13 13 0 0 1 17 0"/><path d="M6.8 12.6a8.3 8.3 0 0 1 10.4 0"/><path d="M10 16a3.6 3.6 0 0 1 4 0"/><circle cx="12" cy="19" r="1.1" fill="currentColor" stroke="none"/></svg>',
+  file: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3h7l4 4v12.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 5.5 19.5V4.5A1.5 1.5 0 0 1 7 3Z"/><path d="M13.5 3v4.2h4"/></svg>'
+};
+
+/* ============================================================
+   演示数据与状态
+   ============================================================ */
+var SEND_CATALOG = [
+  { id: 'p1', name: 'IMG_2048.HEIC', kind: '照片', ext: 'img', sizeLabel: '3.2 MB', mb: 3.2 },
+  { id: 'p2', name: '演示视频.mp4', kind: '视频', ext: 'video', sizeLabel: '86 MB', mb: 86 },
+  { id: 'p3', name: '报销单.pdf', kind: '文档', ext: 'pdf', sizeLabel: '540 KB', mb: 0.54 }
+];
+var ARRIVALS = [
+  { name: '会议纪要-终稿.docx', ext: 'doc', sizeLabel: '1.2 MB', mb: 1.2 },
+  { name: '产品截图-2026-12-19.zip', ext: 'zip', sizeLabel: '18.6 MB', mb: 18.6 },
+  { name: '录屏演示.mp4', ext: 'video', sizeLabel: '64.0 MB', mb: 64 }
+];
+var EXT_LABEL = { pdf: 'PDF', doc: 'DOC', zip: 'ZIP', img: 'IMG', video: 'MP4' };
+
+function freshState() {
+  return {
+    platform: 'android',
+    tab: 'inbox',
+    sheet: null,
+    activeItem: null,
+    unpairTarget: null,
+    tempPick: [],
+    picked: [],
+    toast: null,
+    bannerText: null,
+    usageMB: 128,
+    pairSeconds: 161,
+    pairCode: '482916',
+    arrivalIndex: 0,
+    settings: { transfer: true, autoReceive: true, background: true, textSync: true },
+    inbox: [
+      { id: 'f1', name: '设计评审-终稿.pdf', ext: 'pdf', sizeLabel: '8.4 MB', from: '书房台式机', time: '2 分钟前', state: 'ready', progress: 100 },
+      { id: 'f2', name: '旅行照片打包.zip', ext: 'zip', sizeLabel: '24.6 MB', from: 'Mac mini', time: '1 小时前', state: 'waiting', progress: 0 },
+      { id: 'f3', name: '会议纪要.md', ext: 'doc', sizeLabel: '12 KB', from: '书房台式机', time: '昨天 18:20', state: 'ready', progress: 100 },
+      { id: 'f4', name: '合同扫描件.pdf', ext: 'pdf', sizeLabel: '3.1 MB', from: '书房台式机', time: '8 天前', state: 'expired', progress: 100 }
+    ],
+    paired: [
+      { id: 'd1', name: '书房台式机', os: 'Windows', online: true, preferred: true },
+      { id: 'd2', name: 'Mac mini', os: 'macOS', online: false, lastSeen: '2 小时前' }
+    ],
+    nearby: [
+      { id: 'n1', name: '客厅笔记本', os: 'Windows' }
+    ],
+    outgoing: null,
+    history: [
+      { name: '周报-第50周.docx', ext: 'doc', size: '2.1 MB', time: '昨天 22:14', to: '书房台式机' },
+      { name: '周末聚会合影.jpg', ext: 'img', size: '4.8 MB', time: '12 月 14 日', to: '书房台式机' }
+    ],
+    seq: 10
+  };
+}
+
+var state = freshState();
+var timers = [];
+var toastTimer = null;
+
+function track(id) { timers.push(id); return id; }
+function clearTimers() {
+  for (var i = 0; i < timers.length; i++) { clearInterval(timers[i]); clearTimeout(timers[i]); }
+  timers = [];
+  if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+}
+
+/* ============================================================
+   小工具
+   ============================================================ */
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function byId(id) { return document.getElementById(id); }
+function onlineDevices() {
+  var list = [];
+  for (var i = 0; i < state.paired.length; i++) if (state.paired[i].online) list.push(state.paired[i]);
+  return list;
+}
+function targetDevice() {
+  var on = onlineDevices();
+  for (var i = 0; i < on.length; i++) if (on[i].preferred) return on[i];
+  return on.length ? on[0] : null;
+}
+function findInbox(id) {
+  for (var i = 0; i < state.inbox.length; i++) if (state.inbox[i].id === id) return state.inbox[i];
+  return null;
+}
+function findDevice(id) {
+  for (var i = 0; i < state.paired.length; i++) if (state.paired[i].id === id) return state.paired[i];
+  return null;
+}
+
+/* ============================================================
+   渲染：状态栏、页签、弹层
+   ============================================================ */
+function statusBarHTML() {
+  return '<div class="punch"></div>' +
+    '<div class="statusbar"><span>9:41</span>' +
+    '<span class="sb-right">' +
+    '<svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.3" y="6" width="3" height="6" rx="1"/><rect x="8.6" y="3.5" width="3" height="8.5" rx="1"/><rect x="12.9" y="1" width="3" height="11" rx="1"/></svg>' +
+    '<svg width="16" height="12" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2.5 6.5a13.5 13.5 0 0 1 19 0"/><path d="M6.5 10.6a8 8 0 0 1 11 0"/><circle cx="12" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>' +
+    '<svg width="25" height="12" viewBox="0 0 25 12"><rect x=".6" y=".6" width="21" height="10.8" rx="3.2" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".4"/><rect x="2.4" y="2.4" width="15.5" height="7.2" rx="1.8" fill="currentColor"/><path d="M23.2 4v4a1.6 1.6 0 0 0 0-4Z" fill="currentColor" opacity=".5"/></svg>' +
+    '</span></div>';
+}
+
+function tabbarHTML() {
+  var tabs = state.platform === 'ios'
+    ? [['inbox', '收件箱', I.inbox], ['devices', '设备', I.devices], ['settings', '设置', I.settings]]
+    : [['inbox', '收件箱', I.inbox], ['send', '发送', I.send], ['devices', '设备', I.devices], ['settings', '设置', I.settings]];
+  var waiting = 0;
+  for (var i = 0; i < state.inbox.length; i++) if (state.inbox[i].state === 'ready' || state.inbox[i].state === 'waiting') waiting++;
+  var html = '<div class="tabbar" role="tablist">';
+  for (var t = 0; t < tabs.length; t++) {
+    var active = state.tab === tabs[t][0];
+    html += '<button type="button" class="tabbtn' + (active ? ' active' : '') + '" role="tab" aria-selected="' + active + '" onclick="go(\'' + tabs[t][0] + '\')">' +
+      tabs[t][2] + '<span>' + tabs[t][1] + '</span>' +
+      (tabs[t][0] === 'inbox' && waiting > 0 ? '<span class="tab-badge">' + waiting + '</span>' : '') +
+      '</button>';
+  }
+  html += '</div>';
+  return html;
+}
+
+/* ---------- 收件箱 ---------- */
+function inboxSubtitle() {
+  if (!state.settings.transfer) return '<span class="dot"></span><span>跨设备传送已关闭</span>';
+  if (!onlineDevices().length) return '<span class="dot warn"></span><span>未发现在线设备 · 请确认在同一 Wi‑Fi</span>';
+  var t = targetDevice();
+  return '<span class="dot online"></span><span>已连接 · ' + esc(t.name) + (onlineDevices().length > 1 ? ' 等 ' + onlineDevices().length + ' 台' : '') + '</span>';
+}
+
+function inboxTabHTML() {
+  var html = '<div class="page-head"><div><h1>收件箱</h1><div class="page-sub">' + inboxSubtitle() + '</div></div></div>';
+  if (!state.settings.transfer) {
+    html += '<div class="banner"><span class="grow">跨设备传送已关闭，打开后才能接收或发送文件。</span><button type="button" onclick="enableTransfer()">去开启</button></div>';
+  } else if (!state.settings.background && state.platform === 'android') {
+    html += '<div class="banner"><span class="grow">后台保持接收已关闭，离开 Paxclip 后将收不到新文件。</span><button type="button" onclick="go(\'settings\')">设置</button></div>';
+  }
+  if (state.bannerText) {
+    html += '<div class="banner info"><span class="grow">' + esc(state.bannerText) + '</span><button type="button" onclick="dismissBanner()">知道了</button></div>';
+  }
+  if (!state.inbox.length) {
+    html += '<div class="empty"><div class="empty-ico">' + I.inbox + '</div><h3>还没有收到文件</h3><p>在已配对的电脑上复制或发送文件，它会自动出现在这里。</p>' +
+      '<button type="button" class="m-btn soft" onclick="go(\'devices\')">去「设备」看看</button></div>';
+    return html;
+  }
+  html += '<div class="section-title"><span>收到的文件</span><span class="count">' + state.inbox.length + ' 个</span></div>';
+  for (var i = 0; i < state.inbox.length; i++) html += fileCardHTML(state.inbox[i]);
+  return html;
+}
+
+function fileCardHTML(item) {
+  var isIos = state.platform === 'ios';
+  var chip = '', note = '', progress = '', actions = '';
+  if (item.state === 'ready') chip = '<span class="chip ready">已缓存</span>';
+  else if (item.state === 'waiting') chip = '<span class="chip waiting">等待下载</span>';
+  else if (item.state === 'downloading') chip = '<span class="chip dl">下载中</span>';
+  else chip = '<span class="chip expired">已过期</span>';
+
+  if (item.state === 'waiting') {
+    note = '<p class="file-note">' + (Number(item.sizeLabel.replace(/[^0-9.]/g, '')) > 20 ? '大于 20 MB，需要时再下载，不会偷跑流量。' : '自动接收已关闭，点「下载」获取文件。') + '</p>';
+    actions = '<button type="button" class="m-btn primary small" onclick="downloadItem(\'' + item.id + '\')">' + I.down + '<span>下载</span></button>' +
+      '<button type="button" class="m-btn ghost small danger" onclick="removeItem(\'' + item.id + '\')">移除</button>';
+  } else if (item.state === 'downloading') {
+    progress = '<div class="bar"><i style="width:' + Math.round(item.progress) + '%"></i></div>' +
+      '<div class="bar-caption"><span>正在下载 · 局域网直连</span><span>' + Math.round(item.progress) + '%</span></div>';
+  } else if (item.state === 'ready') {
+    if (isIos) {
+      actions = '<button type="button" class="m-btn primary small" onclick="saveItem(\'' + item.id + '\')">' + I.folder + '<span>存储到「文件」</span></button>' +
+        '<button type="button" class="m-btn ghost small" onclick="shareItem(\'' + item.id + '\')">分享</button>' +
+        '<span class="spacer"></span>' +
+        '<button type="button" class="icon-more" aria-label="更多" onclick="openMore(\'' + item.id + '\')">' + I.more + '</button>';
+    } else {
+      actions = '<button type="button" class="m-btn primary small" onclick="shareItem(\'' + item.id + '\')">' + I.share + '<span>分享</span></button>' +
+        '<button type="button" class="m-btn ghost small" onclick="openItem(\'' + item.id + '\')">打开</button>' +
+        '<button type="button" class="m-btn ghost small" onclick="saveItem(\'' + item.id + '\')">另存为</button>' +
+        '<span class="spacer"></span>' +
+        '<button type="button" class="icon-more" aria-label="更多" onclick="openMore(\'' + item.id + '\')">' + I.more + '</button>';
+    }
+  } else {
+    note = '<p class="file-note">已超过 7 天保留期，文件已从缓存清理。</p>';
+    actions = '<button type="button" class="m-btn ghost small danger" onclick="removeItem(\'' + item.id + '\')">移除记录</button>';
+  }
+
+  return '<article class="card file-card">' +
+    '<div class="file-top">' +
+      '<div class="file-ico ext-' + item.ext + '">' + (EXT_LABEL[item.ext] || 'FILE') + '</div>' +
+      '<div class="file-main"><div class="file-name">' + esc(item.name) + '</div>' +
+        '<div class="file-meta">来自 ' + esc(item.from) + ' · ' + esc(item.time) + ' · ' + esc(item.sizeLabel) + '</div></div>' +
+      chip +
+    '</div>' + note + progress +
+    (actions ? '<div class="file-actions">' + actions + '</div>' : '') +
+  '</article>';
+}
+
+/* ---------- 发送 ---------- */
+function sendTabHTML() {
+  var ios = state.platform === 'ios';
+  if (ios) return '';
+  var html = '<div class="page-head"><div><h1>发送</h1><div class="page-sub"><span>把手机里的文件直接送到已配对的电脑</span></div></div></div>';
+  if (!state.settings.transfer) {
+    html += '<div class="banner"><span class="grow">跨设备传送已关闭，暂时不能发送文件。</span><button type="button" onclick="enableTransfer()">去开启</button></div>';
+  }
+  var target = targetDevice();
+  if (!target) {
+    html += '<div class="empty"><div class="empty-ico">' + I.laptop + '</div><h3>没有在线的已配对电脑</h3><p>请让电脑和手机连到同一个 Wi‑Fi，并打开电脑端 Paxclip；还没配对的话先去「设备」页配对。</p>' +
+      '<button type="button" class="m-btn soft" onclick="go(\'devices\')">去「设备」</button></div>';
+    return html;
+  }
+  html += '<div class="card flat recipient">' +
+    '<div class="recipient-row"><div class="recipient-ico">' + I.laptop + '</div>' +
+    '<div class="recipient-main"><div class="recipient-lbl">发送到</div><div class="recipient-val">' + esc(target.name) + '</div></div>' +
+    '<span class="chip ready">在线</span></div></div>';
+
+  html += '<div class="section-title"><span>选择文件</span><span class="count">可多选</span></div>';
+  html += '<button type="button" class="pick-area" onclick="openPick()"><span class="pick-ico">' + I.plus + '</span><span>' + (state.picked.length ? '继续添加文件' : '选择照片或文件') + '</span><span style="font-size:11.5px;color:var(--ink-3);font-weight:400">调用系统文件选择器</span></button>';
+
+  if (state.picked.length) {
+    html += '<div class="card" style="padding:4px 14px">';
+    for (var i = 0; i < state.picked.length; i++) {
+      var f = getCatalogFile(state.picked[i]);
+      html += '<div class="picked-item"><div class="file-ico ext-' + f.ext + '" style="width:34px;height:34px;border-radius:10px;font-size:9.5px">' + (EXT_LABEL[f.ext] || 'FILE') + '</div>' +
+        '<div class="picked-main"><div class="picked-name">' + esc(f.name) + '</div><div class="picked-meta">' + esc(f.kind) + ' · ' + esc(f.sizeLabel) + '</div></div>' +
+        '<button type="button" class="icon-more" aria-label="移除" onclick="unpick(\'' + f.id + '\')">' + I.close + '</button></div>';
+    }
+    html += '</div>';
+  }
+
+  var totalMB = 0;
+  for (var p = 0; p < state.picked.length; p++) totalMB += getCatalogFile(state.picked[p]).mb;
+  var hasBig = totalMB > 20;
+  var btnLabel = state.picked.length === 0 ? '先选择文件' : '发送 ' + state.picked.length + ' 个文件，共 ' + (totalMB >= 1 ? totalMB.toFixed(1) + ' MB' : '540 KB');
+  html += '<button type="button" class="m-btn primary block" style="min-height:46px;margin-top:2px" ' +
+    (state.picked.length === 0 || !state.settings.transfer ? 'disabled' : '') + ' onclick="sendPicked()">' + btnLabel + '</button>';
+  if (hasBig) html += '<p class="file-note" style="margin:8px 4px 0">包含大于 20 MB 的文件：发送后会先「提供」给电脑，等电脑确认下载时才开始传输。</p>';
+
+  if (state.outgoing) {
+    var o = state.outgoing;
+    html += '<div class="section-title"><span>正在提供</span><span class="count">等电脑来取</span></div>';
+    html += '<div class="card"><div class="file-top"><div class="file-ico ext-' + o.ext + '">' + (EXT_LABEL[o.ext] || 'FILE') + '</div>' +
+      '<div class="file-main"><div class="file-name">' + esc(o.name) + '</div><div class="file-meta">' + esc(o.sizeLabel) + ' · 发给 ' + esc(o.to) + '</div></div>' +
+      (o.state === 'offering' ? '<span class="chip waiting">等待下载</span>' : '<span class="chip dl">传输中</span>') + '</div>' +
+      (o.state === 'offering'
+        ? '<p class="file-note">大文件不会立刻占用网络：电脑端确认接收后才会开始传输。</p>'
+        : '<div class="bar"><i style="width:' + Math.round(o.progress) + '%"></i></div><div class="bar-caption"><span>' + esc(o.to) + ' 正在下载</span><span>' + Math.round(o.progress) + '%</span></div>') +
+      '<div class="file-actions"><button type="button" class="m-btn ghost small danger" onclick="stopOffering()">停止提供</button></div></div>';
+  }
+
+  html += '<div class="section-title"><span>最近发送</span><span class="count">' + state.history.length + ' 条</span></div>';
+  for (var h = 0; h < state.history.length; h++) {
+    var it = state.history[h];
+    html += '<div class="card flat" style="padding:11px 13px;margin-bottom:8px"><div class="file-top" style="align-items:center">' +
+      '<div class="file-ico ext-' + it.ext + '" style="width:34px;height:34px;border-radius:10px;font-size:9.5px">' + (EXT_LABEL[it.ext] || 'FILE') + '</div>' +
+      '<div class="file-main"><div class="file-name" style="font-size:13.5px">' + esc(it.name) + '</div><div class="file-meta">' + esc(it.time) + ' · 已送到 ' + esc(it.to) + ' · ' + esc(it.size) + '</div></div>' +
+      '<span class="chip ready">已送达</span></div></div>';
+  }
+  return html;
+}
+
+function getCatalogFile(id) {
+  for (var i = 0; i < SEND_CATALOG.length; i++) if (SEND_CATALOG[i].id === id) return SEND_CATALOG[i];
+  return SEND_CATALOG[0];
+}
+
+/* ---------- 设备 ---------- */
+function devicesTabHTML() {
+  var isIos = state.platform === 'ios';
+  var html = '<div class="page-head"><div><h1>设备</h1><div class="page-sub"><span>同一 Wi‑Fi 下互相可见，文件只在局域网内传输</span></div></div></div>';
+  html += '<div class="card flat me-card"><div class="dev-ico on">' + I.phone + '</div>' +
+    '<div class="file-main"><div class="dev-name">' + (isIos ? 'iPhone 15' : '小米 13') + ' <span class="chip neutral">这台手机</span></div>' +
+    '<div class="file-meta">' + (isIos ? 'iOS 18 · 仅接收文件' : 'Android 14 · Paxclip 3.2.0') + '</div></div>' +
+    '<span class="dot ' + (state.settings.transfer ? 'online' : '') + '"></span></div>';
+
+  html += '<div class="section-title"><span>已配对的电脑</span><span class="count">' + state.paired.length + ' 台</span></div>';
+  for (var i = 0; i < state.paired.length; i++) html += deviceCardHTML(state.paired[i], isIos);
+
+  html += '<button type="button" class="m-btn block" style="min-height:46px;margin-top:4px" onclick="openPairing()">' + I.plus + '<span>配对电脑</span></button>';
+  html += '<p class="hint-card" style="margin-top:12px">两台设备需要连接到同一个 Wi‑Fi。文件在设备之间直接传输，不经过云端或中转服务器。</p>';
+  return html;
+}
+
+function deviceCardHTML(d, isIos) {
+  var status = d.online
+    ? '<span class="dot online"></span><span>在线</span>'
+    : '<span class="dot"></span><span>离线' + (d.lastSeen ? ' · ' + esc(d.lastSeen) + ' 在线' : '') + '</span>';
+  var actions = '';
+  if (d.online && !isIos) {
+    actions = '<button type="button" class="m-btn soft small" onclick="sendTo(\'' + d.id + '\')">' + I.send.replace('viewBox', 'width="15" height="15" viewBox') + '<span>发文件</span></button>';
+  }
+  if (d.online && !d.preferred && !isIos) {
+    actions += '<button type="button" class="m-btn ghost small" onclick="setPreferred(\'' + d.id + '\')">设为首选</button>';
+  }
+  actions += '<span class="spacer" style="flex:1"></span>';
+  actions += '<button type="button" class="m-btn ghost small danger" onclick="askUnpair(\'' + d.id + '\')">取消配对</button>';
+  return '<article class="card dev-card">' +
+    '<div class="device-head"><div class="dev-ico' + (d.online ? ' on' : '') + '">' + I.laptop + '</div>' +
+    '<div class="file-main"><div class="dev-name">' + esc(d.name) + (d.preferred ? ' <span class="chip ready">当前首选</span>' : '') + '</div>' +
+    '<div class="dev-meta">' + esc(d.os) + ' · ' + status + '</div></div></div>' +
+    '<div class="dev-actions">' + actions + '</div></article>';
+}
+
+/* ---------- 设置 ---------- */
+function devicesCountLabel() {
+  var n = state.paired.length;
+  return n ? '已配对 ' + n + ' 台' : '还没有配对设备';
+}
+
+function settingsTabHTML() {
+  var isIos = state.platform === 'ios';
+  var s = state.settings;
+  var html = '<div class="page-head"><div><h1>设置</h1><div class="page-sub"><span>只保留日常会用到的选择，其余收在高级设置里</span></div></div></div>';
+  if (isIos) {
+    html += '<div class="banner info"><span class="grow">iPhone 版仅接收来自已配对设备的文件，不能由手机向外发送。</span></div>';
+  }
+  html += '<div class="group-label">接收</div><div class="card set-card">';
+  html += setSwitchRow('transfer', '跨设备传送', '总开关。关闭后本机不接收、不发送文件，也不会被发现。', !s.transfer ? false : false);
+  html += setSwitchRow('autoReceive', '自动接收小文件', '20 MB 以下的文件自动下载到收件箱；更大的文件等你点「下载」。', !s.transfer);
+  if (!isIos) html += setSwitchRow('background', '后台保持接收', '离开 Paxclip 后继续接收，系统会显示一条常驻通知。部分手机的省电策略可能会终止它，需要在系统设置里允许后台运行。', !s.transfer);
+  html += '</div>';
+
+  if (!isIos) {
+    html += '<div class="group-label">发送</div><div class="card set-card">';
+    html += setSwitchRow('textSync', '同时同步我复制的文本', '在手机上复制的文本会直接出现在电脑剪贴板里；密码、验证码类内容不会发送。', !s.transfer);
+    html += '</div>';
+  }
+
+  html += '<div class="group-label">存储</div><div class="card set-card">';
+  html += '<button type="button" class="link-row" onclick="openSheet(\'storage\')"><div class="set-txt"><div class="set-title">收件箱与缓存</div><div class="set-desc">最多保留 7 天，过期自动清理</div></div>' +
+    '<span class="link-val">已用 ' + state.usageMB + ' MB</span><span class="chev">' + I.chev + '</span></button>';
+  html += '</div>';
+
+  html += '<div class="group-label">更多</div><div class="card set-card">';
+  html += '<button type="button" class="link-row" onclick="openSheet(\'advanced\')"><div class="set-txt"><div class="set-title">高级设置</div><div class="set-desc">自动缓存范围、并发、过滤规则、网络发现、端口</div></div><span class="chev">' + I.chev + '</span></button>';
+  html += '</div>';
+  html += '<p style="text-align:center;font-size:11.5px;color:var(--ink-3);margin-top:18px">Paxclip for ' + (isIos ? 'iPhone' : 'Android') + ' · 3.2.0 · 设计原型</p>';
+  return html;
+}
+
+function setSwitchRow(key, title, desc, disabled) {
+  var on = state.settings[key];
+  return '<div class="set-row' + (disabled ? ' disabled' : '') + '">' +
+    '<div class="set-txt"><div class="set-title">' + esc(title) + '</div><div class="set-desc">' + esc(desc) + '</div></div>' +
+    '<button type="button" class="switch' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" aria-label="' + esc(title) + '" ' + (disabled ? 'disabled' : '') + ' onclick="toggleSetting(\'' + key + '\')"></button></div>';
+}
+
+/* ============================================================
+   渲染：底部弹层
+   ============================================================ */
+function sheetHTML() {
+  if (!state.sheet) return '';
+  var inner = '';
+  var s = state.sheet;
+  if (s === 'more') {
+    var item = findInbox(state.activeItem);
+    if (!item) return '';
+    inner = '<div class="sheet-head"><h3>' + esc(item.name) + '</h3><button type="button" class="sheet-close" aria-label="关闭" onclick="closeSheet()">' + I.close + '</button></div>' +
+      '<p class="sheet-desc">' + esc(item.sizeLabel) + ' · 来自 ' + esc(item.from) + '</p>';
+    if (state.platform === 'android') {
+      inner += '<button type="button" class="action-row" onclick="copyFile(\'' + item.id + '\')"><span class="act-ico">' + I.copy + '</span><span>复制为文件<small>Android 10 及以上需要 Paxclip 在前台时才能复制</small></span></button>';
+    } else {
+      inner += '<div class="hint-card" style="margin-bottom:10px">iPhone 不支持把文件放进系统剪贴板，可以用「存储到「文件」」或「分享」。</div>';
+    }
+    inner += '<button type="button" class="action-row danger" onclick="removeFromSheet(\'' + item.id + '\')"><span class="act-ico">' + I.trash + '</span><span>移除记录<small>只清除手机上的记录，不影响发送方</small></span></button>';
+  } else if (s === 'share') {
+    inner = '<div class="sheet-head"><h3>分享到</h3><button type="button" class="sheet-close" aria-label="关闭" onclick="closeSheet()">' + I.close + '</button></div>' +
+      '<p class="sheet-desc">调用系统分享面板（原型演示）。</p>' +
+      '<div class="share-grid">' +
+        '<button type="button" class="share-app wechat" onclick="shareTo(\'微信\')"><i>微</i><span>微信</span></button>' +
+        '<button type="button" class="share-app files" onclick="shareTo(\'文件\')"><i>文</i><span>存储到文件</span></button>' +
+        '<button type="button" class="share-app mail" onclick="shareTo(\'邮件\')"><i>邮</i><span>邮件</span></button>' +
+        '<button type="button" class="share-app" onclick="shareTo(\'更多应用\')"><i>···</i><span>更多</span></button>' +
+      '</div>';
+  } else if (s === 'pick') {
+    inner = '<div class="sheet-head"><h3>选择文件</h3><button type="button" class="sheet-close" aria-label="关闭" onclick="closeSheet()">' + I.close + '</button></div>' +
+      '<p class="sheet-desc">系统文件选择器 · 演示数据，可多选</p>';
+    for (var i = 0; i < SEND_CATALOG.length; i++) {
+      var f = SEND_CATALOG[i];
+      var sel = state.tempPick.indexOf(f.id) >= 0;
+      inner += '<button type="button" class="pick-row' + (sel ? ' sel' : '') + '" onclick="togglePick(\'' + f.id + '\')">' +
+        '<span class="pick-check">' + I.check + '</span>' +
+        '<span class="file-ico ext-' + f.ext + '" style="width:36px;height:36px;border-radius:10px;font-size:9.5px">' + (EXT_LABEL[f.ext] || 'FILE') + '</span>' +
+        '<span class="picked-main"><span class="picked-name" style="display:block">' + esc(f.name) + '</span><span class="picked-meta">' + esc(f.kind) + ' · ' + esc(f.sizeLabel) + (f.mb > 20 ? ' · 大文件' : '') + '</span></span>' +
+      '</button>';
+    }
+    inner += '<div class="sheet-actions"><button type="button" class="m-btn" onclick="closeSheet()">取消</button>' +
+      '<button type="button" class="m-btn primary" onclick="confirmPick()">完成' + (state.tempPick.length ? '（' + state.tempPick.length + '）' : '') + '</button></div>';
+  } else if (s === 'pair') {
+    var digits = state.pairCode.split('');
+    inner = '<div class="sheet-head"><h3>配对电脑</h3><button type="button" class="sheet-close" aria-label="关闭" onclick="closeSheet()">' + I.close + '</button></div>' +
+      '<p class="sheet-desc">在电脑端打开 Paxclip →「设备」→「添加设备」，输入下面这组配对码。</p>' +
+      '<div class="code-box">';
+    for (var c = 0; c < digits.length; c++) inner += '<span>' + digits[c] + '</span>';
+    inner += '</div><div class="code-meta">配对码 3 分钟内有效 · <span id="pairCountdown">' + formatCountdown(state.pairSeconds) + '</span> · <button type="button" onclick="refreshCode()">换一个</button></div>';
+    inner += '<div class="section-title" style="margin-top:18px"><span>附近的设备</span><span class="count">同一 Wi‑Fi</span></div>';
+    if (state.nearby.length) {
+      for (var n = 0; n < state.nearby.length; n++) {
+        var nd = state.nearby[n];
+        inner += '<div class="nearby-item"><div class="dev-ico" style="width:38px;height:38px">' + I.laptop + '</div>' +
+          '<div class="nearby-main"><div class="nearby-name">' + esc(nd.name) + '</div><div class="nearby-meta">' + esc(nd.os) + ' · 未配对</div></div>' +
+          '<button type="button" class="m-btn soft small" onclick="pairNearby(\'' + nd.id + '\')">配对</button></div>';
+      }
+    } else {
+      inner += '<p class="hint-card">暂时没有发现其他未配对的电脑。确认电脑和手机在同一 Wi‑Fi，并且电脑端 Paxclip 已打开。</p>';
+    }
+    inner += '<p class="sheet-desc" style="margin-top:12px">没看到你的电脑？请确认两台设备连接的是同一个 Wi‑Fi，且电脑端没有关闭「跨设备传送」。</p>';
+  } else if (s === 'unpair') {
+    var d = findDevice(state.unpairTarget);
+    if (!d) return '';
+    inner = '<div class="sheet-head"><h3>取消与「' + esc(d.name) + '」的配对？</h3></div>' +
+      '<p class="sheet-desc">取消后，这台设备不能再向手机发送文件，需要重新配对才能恢复。已经收到的文件不会被删除。</p>' +
+      '<div class="sheet-actions"><button type="button" class="m-btn" onclick="closeSheet()">保留</button>' +
+      '<button type="button" class="m-btn danger solid" onclick="confirmUnpair()">取消配对</button></div>';
+  } else if (s === 'storage') {
+    var pct = Math.min(100, Math.round(state.usageMB / 1024 * 100));
+    inner = '<div class="sheet-head"><h3>收件箱与缓存</h3><button type="button" class="sheet-close" aria-label="关闭" onclick="closeSheet()">' + I.close + '</button></div>' +
+      '<p class="sheet-desc">收到的文件先存在这里，超过保留期会自动清理。仍能粘贴或分享的文件不会被清理掉。</p>' +
+      '<div class="card flat" style="background:var(--surface-2);padding:13px 14px">' +
+        '<div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700"><span>已用 ' + state.usageMB + ' MB</span><span style="color:var(--ink-3);font-weight:500">上限 1 GB</span></div>' +
+        '<div class="bar" style="margin-top:9px;background:#dfe7e2"><i style="width:' + Math.max(4, pct) + '%"></i></div>' +
+      '</div>' +
+      '<button type="button" class="action-row" onclick="cleanCache()"><span class="act-ico">' + I.trash + '</span><span>清理过期和不再需要的缓存<small>不会中断正在进行的传输</small></span></button>' +
+      '<div class="action-row" style="cursor:default"><span class="act-ico">' + I.file + '</span><span>保留时间<small>已收到的文件最多保留 7 天</small></span><span class="link-val">7 天</span></div>';
+  } else if (s === 'advanced') {
+    var rows = [
+      ['传输', '立即传送文件的范围', '20 MB 以下的小文件'],
+      ['传输', '最大的自动传送文件', '20 MB'],
+      ['传输', '同时进行的传输数', '2'],
+      ['传输', '保留已收到的时间', '7 天'],
+      ['过滤', '从不发送的扩展名', '.key  .pem  .p12'],
+      ['过滤', '从不发送的文件夹', '无'],
+      ['过滤', '隐藏文件与系统文件', '不发送'],
+      ['网络', '查找附近的 Paxclip 设备', state.settings.transfer ? '已开启' : '随总开关关闭'],
+      ['网络', '监听端口', '自动分配（只读）']
+    ];
+    inner = '<div class="sheet-head"><h3>高级设置</h3><button type="button" class="sheet-close" aria-label="关闭" onclick="closeSheet()">' + I.close + '</button></div>' +
+      '<p class="sheet-desc">和电脑端共用同一套默认值，大多数人保持默认即可。这里只做只读展示。</p>';
+    var lastGroup = '';
+    for (var r = 0; r < rows.length; r++) {
+      if (rows[r][0] !== lastGroup) {
+        lastGroup = rows[r][0];
+        inner += '<div class="group-label" style="margin:12px 2px 4px">' + lastGroup + '</div>';
+      }
+      inner += '<div class="action-row" style="cursor:default;border-top:1px solid var(--line-soft);padding:11px 2px"><span style="flex:1;font-size:13.5px">' + rows[r][1] + '</span><span class="link-val">' + rows[r][2] + '</span></div>';
+    }
+    inner += '<div class="sheet-actions"><button type="button" class="m-btn primary block" onclick="closeSheet()">知道了</button></div>';
+  }
+  return '<div class="sheet-backdrop" onclick="backdropClick(event)"><div class="sheet" role="dialog" aria-modal="true"><div class="sheet-grip"></div>' + inner + '</div></div>';
+}
+
+function formatCountdown(sec) {
+  if (sec < 0) sec = 0;
+  var m = Math.floor(sec / 60), s = sec % 60;
+  return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+/* ============================================================
+   总渲染
+   ============================================================ */
+function renderPhone(resetScroll, keepToast) {
+  var host = byId('phoneScreen');
+  var prev = byId('appScroll');
+  var st = prev ? prev.scrollTop : 0;
+  var content = '';
+  if (state.tab === 'inbox') content = inboxTabHTML();
+  else if (state.tab === 'send') content = sendTabHTML();
+  else if (state.tab === 'devices') content = devicesTabHTML();
+  else content = settingsTabHTML();
+  host.innerHTML = statusBarHTML() +
+    '<div class="screen" id="appScroll">' + content + '</div>' +
+    tabbarHTML() + sheetHTML() +
+    (state.toast ? '<div class="toast">' + esc(state.toast) + '</div>' : '');
+  var now = byId('appScroll');
+  if (now) now.scrollTop = resetScroll ? 0 : st;
+
+  // 页签样式、平台切换高亮
+  byId('platAndroid').className = state.platform === 'android' ? 'active' : '';
+  byId('platIos').className = state.platform === 'ios' ? 'active' : '';
+  byId('phoneCaption').textContent = state.platform === 'ios'
+    ? 'Paxclip for iPhone · 仅接收（可直接点按体验）'
+    : 'Paxclip for Android · 可直接点按体验';
+  renderSide();
+}
+
+function renderSide() {
+  var android = state.platform === 'android';
+  var info = {};
+  if (state.tab === 'inbox') {
+    info = {
+      kicker: '一级页签 · 收件箱',
+      title: '打开就看到文件，一个主动作',
+      desc: '收件箱是移动端的首页。卡片上的主按钮跟着状态走，用户不需要理解底层七种状态。',
+      points: [
+        '<strong>等待下载</strong>：大于 20 MB 的文件不会自动下载，点「下载」才传输，并写明原因。',
+        '<strong>已缓存</strong>：' + (android ? '主按钮是「分享」——手机上文件最常见的去向是聊天软件；打开、另存为放旁边。' : 'iPhone 不能把文件放进剪贴板，主按钮换成「存储到「文件」」，分享放旁边。'),
+        '<strong>已过期</strong>：只剩一句「超过 7 天保留期」和「移除记录」，不提供无法兑现的操作。',
+        '<strong>更多</strong>：' + (android ? '「复制为文件」收进更多菜单，并提前提示 Android 10+ 需要 App 在前台。' : 'iOS 没有文件剪贴板，「更多」里只保留移除记录。')
+      ]
+    };
+  } else if (state.tab === 'send') {
+    info = {
+      kicker: '一级页签 · 发送（仅 Android）',
+      title: '选文件 → 发给在线的电脑',
+      desc: '发送页只服务一个目标：把手机里的东西送到已配对的电脑。',
+      points: [
+        '<strong>只列出在线设备</strong>：默认发给当前首选电脑；没有在线电脑时直接引导去「设备」页。',
+        '<strong>小文件直接送达</strong>：20 MB 以内发送后桌面端立刻收到。',
+        '<strong>大文件先公告</strong>：出现「正在提供」卡片并实时显示电脑拉取进度，随时可以「停止提供」。',
+        '<strong>照片、文档可多选</strong>：调用系统文件选择器，不在 App 内自建相册。'
+      ]
+    };
+  } else if (state.tab === 'devices') {
+    info = {
+      kicker: '一级页签 · 设备',
+      title: '配对不再藏在设置深处',
+      desc: '和桌面新设计保持一致：设备是一级入口，在线状态、首选设备和配对码都在这一页完成。',
+      points: [
+        '<strong>本机卡片</strong>：显示这台手机的系统版本与在线状态。',
+        '<strong>已配对电脑</strong>：在线 / 离线 + 上次在线时间；在线设备可以直接「发文件」或「设为首选」。',
+        '<strong>6 位配对码</strong>：点「配对电脑」弹出大字配对码和倒计时，附上附近未配对设备的「配对」按钮。',
+        '<strong>取消配对有确认弹层</strong>：写清楚对方将无法再发文件、已收到的文件不受影响。'
+      ]
+    };
+  } else {
+    info = {
+      kicker: '一级页签 · 设置',
+      title: '只有每天会碰的开关',
+      desc: '移动端不再出现端口、并发、黑名单这些词；明面只留 ' + (android ? '5' : '3') + ' 项，其余收进高级设置。',
+      points: [
+        '<strong>接收</strong>：总开关、自动接收小文件' + (android ? '、后台保持接收' : '') + '；总开关关闭时其余项自动置灰。',
+        '<strong>' + (android ? '发送</strong>：同时同步我复制的文本（密码、验证码不发送）。' : 'iPhone 只做接收</strong>：发送分组直接不出现，页顶一句话说明。'),
+        '<strong>存储</strong>：入口上直接写「已用 128 MB · 最多保留 7 天」，点进去可以清理过期缓存。',
+        '<strong>高级设置</strong>：只读列出自动缓存范围、并发、过滤规则、发现开关与端口，默认值写明白。'
+      ]
+    };
+  }
+  var html = '<div class="side-kicker">' + info.kicker + '</div><h2>' + info.title + '</h2><p>' + info.desc + '</p><ul class="side-points">';
+  for (var i = 0; i < info.points.length; i++) html += '<li><span class="num">' + (i + 1) + '</span><span>' + info.points[i] + '</span></li>';
+  html += '</ul>';
+  byId('sideInfo').innerHTML = html;
+}
+
+/* ============================================================
+   交互动作
+   ============================================================ */
+function switchTop(which) {
+  byId('viewProto').hidden = which !== 'proto';
+  byId('viewNotes').hidden = which !== 'notes';
+  byId('topProto').className = 'nav-item' + (which === 'proto' ? ' active' : '');
+  byId('topNotes').className = 'nav-item' + (which === 'notes' ? ' active' : '');
+  window.scrollTo(0, 0);
+}
+
+function setPlatform(p) {
+  if (state.platform === p) return;
+  state.platform = p;
+  state.sheet = null;
+  if (p === 'ios' && state.tab === 'send') state.tab = 'inbox';
+  if (p === 'ios') state.outgoing = null;
+  renderPhone(true);
+  showToast(p === 'ios' ? '已切换到 iPhone 版：仅接收，隐藏「发送」' : '已切换到 Android 版：可接收也可发送');
+}
+
+function go(tab) {
+  if (state.platform === 'ios' && tab === 'send') return;
+  if (state.tab === tab && !state.sheet) return;
+  state.tab = tab;
+  state.sheet = null;
+  renderPhone(true);
+}
+
+function showToast(msg) {
+  state.toast = msg;
+  if (toastTimer) clearTimeout(toastTimer);
+  renderPhone(false);
+  var t = document.querySelector('.toast');
+  toastTimer = setTimeout(function () {
+    state.toast = null;
+    if (t && t.parentNode) t.parentNode.removeChild(t);
+    toastTimer = null;
+  }, 2800);
+}
+
+function dismissBanner() { state.bannerText = null; renderPhone(false); }
+
+function enableTransfer() {
+  state.settings.transfer = true;
+  renderPhone(false);
+  showToast('已开启跨设备传送');
+}
+
+/* ---------- 收件箱动作 ---------- */
+function downloadItem(id) {
+  var item = findInbox(id);
+  if (!item) return;
+  if (!state.settings.transfer) { showToast('跨设备传送已关闭，请先到设置里开启'); return; }
+  if (item.state !== 'waiting') return;
+  item.state = 'downloading';
+  item.progress = 0;
+  renderPhone(false);
+  var h = track(setInterval(function () {
+    item.progress = Math.min(100, item.progress + 9 + Math.random() * 7);
+    if (item.progress >= 100) {
+      item.progress = 100;
+      item.state = 'ready';
+      clearInterval(h);
+      renderPhone(false);
+      showToast('已下载「' + item.name + '」，可以分享或打开了');
+      return;
+    }
+    renderPhone(false);
+  }, 170));
+}
+
+function shareItem(id) {
+  var item = findInbox(id);
+  if (!item) return;
+  state.activeItem = id;
+  state.sheet = 'share';
+  renderPhone(false);
+}
+function shareTo(appName) {
+  state.sheet = null;
+  renderPhone(false);
+  showToast('已调起系统分享：' + appName + '（原型演示）');
+}
+function openItem(id) {
+  var item = findInbox(id);
+  if (!item) return;
+  showToast('已用系统默认应用打开「' + item.name + '」（原型演示）');
+}
+function saveItem(id) {
+  var item = findInbox(id);
+  if (!item) return;
+  if (state.platform === 'ios') showToast('已存储到「文件」App（原型演示）');
+  else showToast('已打开系统保存位置，保存完成（原型演示）');
+}
+function openMore(id) {
+  state.activeItem = id;
+  state.sheet = 'more';
+  renderPhone(false);
+}
+function copyFile(id) {
+  state.sheet = null;
+  renderPhone(false);
+  showToast('已复制为文件，切到微信等应用长按即可粘贴');
+}
+function removeFromSheet(id) {
+  state.sheet = null;
+  removeItem(id);
+}
+function removeItem(id) {
+  var next = [];
+  for (var i = 0; i < state.inbox.length; i++) if (state.inbox[i].id !== id) next.push(state.inbox[i]);
+  state.inbox = next;
+  renderPhone(false);
+  showToast('已移除这条记录');
+}
+function clearInbox() {
+  state.inbox = [];
+  state.bannerText = null;
+  state.sheet = null;
+  renderPhone(false);
+  showToast('收件箱已清空（演示工具）');
+}
+
+function simulateArrival() {
+  if (!state.settings.transfer) { showToast('跨设备传送已关闭，先在设置里打开'); return; }
+  var a = ARRIVALS[state.arrivalIndex % ARRIVALS.length];
+  state.arrivalIndex++;
+  var item = {
+    id: 'f' + (state.seq++), name: a.name, ext: a.ext, sizeLabel: a.sizeLabel,
+    from: targetDevice() ? targetDevice().name : '书房台式机', time: '刚刚',
+    state: 'waiting', progress: 0
+  };
+  state.inbox.unshift(item);
+  state.tab = 'inbox';
+  var auto = state.settings.autoReceive && a.mb <= 20;
+  renderPhone(true);
+  if (auto) {
+    item.state = 'downloading';
+    state.bannerText = '收到新文件：' + item.name + '，正在自动接收';
+    renderPhone(false);
+    var h = track(setInterval(function () {
+      item.progress = Math.min(100, item.progress + 14 + Math.random() * 8);
+      if (item.progress >= 100) {
+        item.progress = 100;
+        item.state = 'ready';
+        clearInterval(h);
+        state.bannerText = '新文件已收到：' + item.name;
+        renderPhone(false);
+        showToast('「' + item.name + '」已收好，可以分享或另存为');
+        return;
+      }
+      renderPhone(false);
+    }, 150));
+  } else {
+    state.bannerText = a.mb > 20 ? '收到一个大文件：' + item.name + '（点「下载」时才传输）' : '收到新文件：' + item.name;
+    renderPhone(false);
+    showToast(a.mb > 20 ? '大文件已到收件箱，等你点「下载」' : '自动接收已关闭，点「下载」获取文件');
+  }
+}
+
+/* ---------- 发送动作 ---------- */
+function openPick() {
+  if (!targetDevice()) { showToast('没有在线的已配对电脑'); return; }
+  state.tempPick = state.picked.slice();
+  state.sheet = 'pick';
+  renderPhone(false);
+}
+function togglePick(id) {
+  var idx = state.tempPick.indexOf(id);
+  if (idx >= 0) state.tempPick.splice(idx, 1);
+  else state.tempPick.push(id);
+  renderPhone(false);
+}
+function confirmPick() {
+  state.picked = state.tempPick.slice();
+  state.sheet = null;
+  renderPhone(false);
+}
+function unpick(id) {
+  var idx = state.picked.indexOf(id);
+  if (idx >= 0) state.picked.splice(idx, 1);
+  renderPhone(false);
+}
+function sendPicked() {
+  if (!state.picked.length) return;
+  if (!state.settings.transfer) { showToast('跨设备传送已关闭'); return; }
+  var d = targetDevice();
+  if (!d) { showToast('没有在线的已配对电脑'); return; }
+  var files = [], total = 0, big = false;
+  for (var i = 0; i < state.picked.length; i++) {
+    var f = getCatalogFile(state.picked[i]);
+    files.push(f);
+    total += f.mb;
+    if (f.mb > 20) big = true;
+  }
+  var main = files[0];
+  var displayName = files.length > 1 ? (main.name + ' 等 ' + files.length + ' 个文件') : main.name;
+  var sizeText = total >= 1 ? total.toFixed(1) + ' MB' : main.sizeLabel;
+  state.picked = [];
+  if (!big) {
+    state.history.unshift({ name: displayName, ext: main.ext, size: sizeText, time: '刚刚', to: d.name });
+    renderPhone(false);
+    showToast('已发送到 ' + d.name);
+    return;
+  }
+  state.outgoing = { name: displayName, ext: main.ext, sizeLabel: sizeText, to: d.name, state: 'offering', progress: 0 };
+  renderPhone(false);
+  showToast('已提供文件，等待 ' + d.name + ' 下载');
+  var gen = state.outgoing;
+  var offerTimer = track(setTimeout(function () {
+    if (state.outgoing !== gen) return;
+    gen.state = 'pulling';
+    gen.progress = 0;
+    renderPhone(false);
+    var h = track(setInterval(function () {
+      if (state.outgoing !== gen) { clearInterval(h); return; }
+      gen.progress = Math.min(100, gen.progress + 10 + Math.random() * 8);
+      if (gen.progress >= 100) {
+        clearInterval(h);
+        state.outgoing = null;
+        state.history.unshift({ name: gen.name, ext: gen.ext, size: gen.sizeLabel, time: '刚刚', to: gen.to });
+        renderPhone(false);
+        showToast(gen.to + ' 已收到文件');
+        return;
+      }
+      renderPhone(false);
+    }, 160));
+  }, 1400));
+}
+function stopOffering() {
+  if (!state.outgoing) return;
+  state.outgoing = null;
+  renderPhone(false);
+  showToast('已停止提供，电脑端将不再收到这个文件');
+}
+
+/* ---------- 设备动作 ---------- */
+function setPreferred(id) {
+  for (var i = 0; i < state.paired.length; i++) state.paired[i].preferred = state.paired[i].id === id;
+  renderPhone(false);
+  var d = findDevice(id);
+  showToast('已将「' + (d ? d.name : '') + '」设为首选设备');
+}
+function sendTo(id) {
+  var d = findDevice(id);
+  if (!d || !d.online) { showToast('这台设备当前离线'); return; }
+  for (var i = 0; i < state.paired.length; i++) state.paired[i].preferred = state.paired[i].id === id;
+  state.tab = 'send';
+  state.sheet = null;
+  renderPhone(true);
+}
+function askUnpair(id) {
+  state.unpairTarget = id;
+  state.sheet = 'unpair';
+  renderPhone(false);
+}
+function confirmUnpair() {
+  var d = findDevice(state.unpairTarget);
+  var id = state.unpairTarget;
+  var next = [];
+  for (var i = 0; i < state.paired.length; i++) if (state.paired[i].id !== id) next.push(state.paired[i]);
+  state.paired = next;
+  if (state.outgoing && d && state.outgoing.to === d.name) state.outgoing = null;
+  state.sheet = null;
+  state.unpairTarget = null;
+  renderPhone(false);
+  showToast(d ? '已取消与「' + d.name + '」的配对' : '已取消配对');
+}
+
+function openPairing() {
+  state.sheet = 'pair';
+  state.pairSeconds = 161;
+  renderPhone(false);
+  var h = track(setInterval(function () {
+    if (state.sheet !== 'pair') { clearInterval(h); return; }
+    state.pairSeconds--;
+    if (state.pairSeconds <= 0) {
+      refreshCode();
+      return;
+    }
+    var el = byId('pairCountdown');
+    if (el) el.textContent = formatCountdown(state.pairSeconds);
+  }, 1000));
+}
+function refreshCode() {
+  var code = '';
+  for (var i = 0; i < 6; i++) code += Math.floor(Math.random() * 10);
+  state.pairCode = code;
+  state.pairSeconds = 180;
+  renderPhone(false);
+  showToast('已生成新的配对码');
+}
+function pairNearby(id) {
+  var target = null, rest = [];
+  for (var i = 0; i < state.nearby.length; i++) {
+    if (state.nearby[i].id === id) target = state.nearby[i]; else rest.push(state.nearby[i]);
+  }
+  if (!target) return;
+  state.nearby = rest;
+  state.paired.push({ id: target.id, name: target.name, os: target.os, online: true, preferred: false });
+  state.sheet = null;
+  renderPhone(false);
+  showToast('已与「' + target.name + '」配对');
+}
+
+/* ---------- 设置动作 ---------- */
+function toggleSetting(key) {
+  if (key !== 'transfer' && !state.settings.transfer) return;
+  state.settings[key] = !state.settings[key];
+  renderPhone(false);
+  if (key === 'transfer') {
+    if (state.settings.transfer) showToast('已开启跨设备传送');
+    else { state.outgoing = null; showToast('已关闭跨设备传送，不再接收或发送文件'); }
+  } else if (key === 'autoReceive') {
+    showToast(state.settings.autoReceive ? '20 MB 以下的文件会自动收进收件箱' : '关闭后，所有新文件都需要手动点「下载」');
+  } else if (key === 'background') {
+    showToast(state.settings.background ? '会在通知栏显示常驻通知以保持接收' : '离开 Paxclip 后将暂停接收新文件');
+  } else if (key === 'textSync') {
+    showToast(state.settings.textSync ? '手机复制的文本会同步到电脑剪贴板' : '已关闭文本同步');
+  }
+}
+
+function openSheet(name) {
+  state.sheet = name;
+  renderPhone(false);
+}
+function closeSheet() {
+  state.sheet = null;
+  state.activeItem = null;
+  state.unpairTarget = null;
+  renderPhone(false);
+}
+function backdropClick(e) {
+  if (e.target && e.target.className && String(e.target.className).indexOf('sheet-backdrop') === 0) closeSheet();
+}
+function cleanCache() {
+  if (state.usageMB > 40) {
+    state.usageMB = 24;
+    renderPhone(false);
+    showToast('已清理过期缓存，释放了 104 MB');
+  } else {
+    showToast('没有需要清理的过期缓存');
+  }
+}
+
+function resetDemo() {
+  clearTimers();
+  state = freshState();
+  renderPhone(true);
+  showToast('演示已重置');
+}
+
+/* ============================================================
+   启动
+   ============================================================ */
+renderPhone(true);
+</script>
+</body>
+</html>

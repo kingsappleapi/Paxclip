@@ -37,6 +37,16 @@ namespace Clipman
         private readonly Func<string> diagnosticsText;
         private readonly Func<string> steadyStatusText;
         private readonly FileTransferService fileTransfer;
+        private readonly Panel primaryNav;
+        private Button navClipboard;
+        private Button navDevices;
+        private Button navTransfers;
+        private Button navSettings;
+        private readonly Panel sectionHost;
+        private Control devicesSectionView;
+        private Control transfersSectionView;
+        private Control settingsSectionView;
+        private string activeSection = "clipboard";
         private readonly TabControl tabs;
         private readonly TabPage textTab;
         private readonly TabPage linksTab;
@@ -123,7 +133,7 @@ namespace Clipman
 
             var menu = BuildMenu();
             MainMenuStrip = menu;
-            Controls.Add(menu);
+            primaryNav = BuildPrimaryNav();
 
             tabs = new TabControl
             {
@@ -271,7 +281,11 @@ namespace Clipman
                     FocusHistoryTabControlNow();
                 }
             };
-            Controls.Add(tabs);
+            sectionHost = new Panel { Dock = DockStyle.Fill, BackColor = BackColor };
+            sectionHost.Controls.Add(tabs);
+            Controls.Add(sectionHost);
+            Controls.Add(primaryNav);
+            Controls.Add(menu);
 
             statusText = new ToolStripStatusLabel("Ready");
             statusResetTimer = new Timer { Interval = 8000 };
@@ -640,6 +654,194 @@ namespace Clipman
             if (settings.SaveListPosition) return;
             if (IsFileClipboardTabActive()) return;
             SelectDefaultHistoryIndex();
+        }
+
+        private static readonly Font PrimaryNavFont = new Font("Microsoft YaHei UI", 9f, FontStyle.Regular);
+        private static readonly Font PrimaryNavFontBold = new Font("Microsoft YaHei UI", 9f, FontStyle.Bold);
+
+        private Panel BuildPrimaryNav()
+        {
+            var barColor = Color.FromArgb(247, 249, 246);
+            var bar = new Panel { Dock = DockStyle.Top, Height = 46, BackColor = barColor };
+            bar.Paint += delegate(object s, PaintEventArgs e)
+            {
+                using (var pen = new Pen(Color.FromArgb(227, 232, 227)))
+                {
+                    e.Graphics.DrawLine(pen, 0, bar.Height - 1, bar.Width, bar.Height - 1);
+                }
+            };
+            navClipboard = CreatePrimaryNavButton("&Clipboard", "Clipboard section", barColor);
+            navDevices = CreatePrimaryNavButton("&Devices", "Devices section", barColor);
+            navTransfers = CreatePrimaryNavButton("&Transfers", "Transfers section", barColor);
+            navSettings = CreatePrimaryNavButton("&Settings", "Settings section", barColor);
+            navClipboard.Click += delegate { ShowSection("clipboard"); };
+            navDevices.Click += delegate { ShowSection("devices"); };
+            navTransfers.Click += delegate { ShowSection("transfers"); };
+            navSettings.Click += delegate { ShowSection("settings"); };
+
+            var flow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                BackColor = barColor,
+                Padding = new Padding(8, 6, 0, 0)
+            };
+            flow.Controls.Add(navClipboard);
+            flow.Controls.Add(navDevices);
+            flow.Controls.Add(navTransfers);
+            flow.Controls.Add(navSettings);
+            bar.Controls.Add(flow);
+            UpdatePrimaryNavStyles();
+            return bar;
+        }
+
+        private static Button CreatePrimaryNavButton(string englishText, string accessibleName, Color barColor)
+        {
+            var button = new Button
+            {
+                Text = Localization.T(englishText),
+                AccessibleName = Localization.T(accessibleName),
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                MinimumSize = new Size(0, 32),
+                Padding = new Padding(10, 3, 10, 3),
+                Margin = new Padding(0, 0, 4, 0),
+                FlatStyle = FlatStyle.Flat,
+                UseVisualStyleBackColor = false,
+                BackColor = barColor,
+                ForeColor = Color.FromArgb(85, 97, 91),
+                Cursor = Cursors.Hand,
+                Font = PrimaryNavFont
+            };
+            button.FlatAppearance.BorderSize = 0;
+            button.FlatAppearance.MouseOverBackColor = Color.FromArgb(235, 239, 235);
+            return button;
+        }
+
+        private void UpdatePrimaryNavStyles()
+        {
+            StylePrimaryNavButton(navClipboard, activeSection == "clipboard");
+            StylePrimaryNavButton(navDevices, activeSection == "devices");
+            StylePrimaryNavButton(navTransfers, activeSection == "transfers");
+            StylePrimaryNavButton(navSettings, activeSection == "settings");
+        }
+
+        private static void StylePrimaryNavButton(Button button, bool selected)
+        {
+            if (button == null) return;
+            button.BackColor = selected ? Color.FromArgb(230, 240, 236) : Color.FromArgb(247, 249, 246);
+            button.ForeColor = selected ? Color.FromArgb(51, 92, 78) : Color.FromArgb(85, 97, 91);
+            button.Font = selected ? PrimaryNavFontBold : PrimaryNavFont;
+        }
+
+        /// <summary>Switches the main window between Clipboard, Devices, Transfers and Settings.</summary>
+        public void ShowSection(string section)
+        {
+            if (IsDisposed) return;
+            var target = string.IsNullOrEmpty(section) ? "clipboard" : section.Trim().ToLowerInvariant();
+            if (target != "clipboard" && target != "devices" && target != "transfers" && target != "settings") target = "clipboard";
+
+            Control view = null;
+            if (target == "devices") view = EnsureDevicesSectionView();
+            else if (target == "transfers") view = EnsureTransfersSectionView();
+            else if (target == "settings") view = EnsureSettingsSectionView();
+
+            sectionHost.SuspendLayout();
+            try
+            {
+                tabs.Visible = target == "clipboard";
+                if (devicesSectionView != null) devicesSectionView.Visible = target == "devices";
+                if (transfersSectionView != null) transfersSectionView.Visible = target == "transfers";
+                if (settingsSectionView != null) settingsSectionView.Visible = target == "settings";
+            }
+            finally
+            {
+                sectionHost.ResumeLayout(true);
+            }
+            activeSection = target;
+            UpdatePrimaryNavStyles();
+            if (target == "clipboard")
+            {
+                if (Visible) AttachTextControlsToActiveTextTab();
+            }
+            else if (Visible && view != null && view.CanFocus)
+            {
+                view.Focus();
+            }
+        }
+
+        public void ShowDevicesSection()
+        {
+            ShowSection("devices");
+        }
+
+        public void ShowTransfersSection()
+        {
+            ShowSection("transfers");
+        }
+
+        public string ActiveSection
+        {
+            get { return activeSection; }
+        }
+
+        private Control EnsureDevicesSectionView()
+        {
+            if (devicesSectionView == null || devicesSectionView.IsDisposed)
+            {
+                var view = new FileTransferDevicesView(fileTransfer) { Dock = DockStyle.Fill };
+                sectionHost.Controls.Add(view);
+                view.BringToFront();
+                devicesSectionView = view;
+            }
+            return devicesSectionView;
+        }
+
+        private Control EnsureTransfersSectionView()
+        {
+            if (transfersSectionView == null || transfersSectionView.IsDisposed)
+            {
+                if (fileTransfer == null)
+                {
+                    var notice = new FileTransferTransfersView(null) { Dock = DockStyle.Fill };
+                    sectionHost.Controls.Add(notice);
+                    notice.BringToFront();
+                    transfersSectionView = notice;
+                }
+                else
+                {
+                    var view = new FileTransferTransfersView(fileTransfer) { Dock = DockStyle.Fill };
+                    sectionHost.Controls.Add(view);
+                    view.BringToFront();
+                    transfersSectionView = view;
+                }
+            }
+            return transfersSectionView;
+        }
+
+        private Control EnsureSettingsSectionView()
+        {
+            if (settingsSectionView == null || settingsSectionView.IsDisposed)
+            {
+                Action persist = delegate
+                {
+                    try
+                    {
+                        if (saveSettings != null) saveSettings();
+                        if (fileTransfer != null) fileTransfer.ApplySettings();
+                    }
+                    catch (Exception ex)
+                    {
+                        Program.WriteRuntimeLog("Paxclip could not apply file-transfer settings.", ex);
+                    }
+                };
+                var view = new FileTransferSettingsView(settings, fileTransfer, persist, showPreferences) { Dock = DockStyle.Fill };
+                sectionHost.Controls.Add(view);
+                view.BringToFront();
+                settingsSectionView = view;
+            }
+            return settingsSectionView;
         }
 
         private MenuStrip BuildMenu()
@@ -1341,6 +1543,29 @@ namespace Clipman
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
+            if (activeSection != "clipboard")
+            {
+                if (e.KeyCode == Keys.Escape)
+                {
+                    CloseHistoryWindow();
+                    e.Handled = true;
+                    return;
+                }
+                if (e.KeyCode == Keys.F1)
+                {
+                    ContextHelp.Show(this);
+                    e.Handled = true;
+                    return;
+                }
+                if (e.Control && e.KeyCode == Keys.Oemcomma)
+                {
+                    showPreferences();
+                    e.Handled = true;
+                    return;
+                }
+                base.OnKeyDown(e);
+                return;
+            }
             if (e.KeyCode == Keys.Apps || (e.Shift && e.KeyCode == Keys.F10))
             {
                 if (IsFileClipboardTabActive())
@@ -1465,6 +1690,25 @@ namespace Clipman
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (activeSection != "clipboard")
+            {
+                if (keyData == (Keys.Control | Keys.N))
+                {
+                    ShowQuickClip();
+                    return true;
+                }
+                if (keyData == (Keys.Control | Keys.Oemcomma))
+                {
+                    showPreferences();
+                    return true;
+                }
+                if ((keyData & Keys.Modifiers) == Keys.Alt && (keyData & Keys.KeyCode) == Keys.F4)
+                {
+                    CloseHistoryWindow();
+                    return true;
+                }
+                return base.ProcessCmdKey(ref msg, keyData);
+            }
             if (keyData == (Keys.Control | Keys.N))
             {
                 ShowQuickClip();

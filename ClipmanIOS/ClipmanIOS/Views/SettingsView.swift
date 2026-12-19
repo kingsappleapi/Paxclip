@@ -7,7 +7,6 @@ struct SettingsView: View {
     @State private var showSharedFolderPicker = false
     @State private var folderPickerError = ""
     @State private var settingsValidationError = ""
-    @State private var showingCrossDeviceFiles = false
 
     private var baseForm: some View {
         NavigationStack {
@@ -63,8 +62,7 @@ struct SettingsView: View {
                 }
 
                 Section("Cross-device files") {
-                    Button("Cross-device Files...") { showingCrossDeviceFiles = true }
-                    Text("Receive files announced or pushed by paired Paxclip devices on this local network, then save or share them from the inbox.")
+                    Text(Localization.t("Manage cross-device files from the Inbox and Devices tabs on the home screen."))
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }
@@ -99,9 +97,6 @@ struct SettingsView: View {
         AnyView(baseForm)
             .onAppear {
                 draft = app.settings
-            }
-            .sheet(isPresented: $showingCrossDeviceFiles) {
-                FileTransferCrossDeviceView(deviceName: app.settings.deviceName)
             }
             .sheet(isPresented: $showSharedFolderPicker) {
                 BackupFolderPicker(
