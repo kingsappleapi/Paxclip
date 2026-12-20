@@ -37,13 +37,16 @@ public enum ClipDatabaseError: Error, LocalizedError, Equatable {
 public enum ClipDatabaseFile {
     public static let compressedMagic = Data("CLIPDB1".utf8)
     public static let encryptedMagic = Data("CLIPDB2".utf8)
+    public static let encryptedMagicV3 = Data("CLIPDB3".utf8)
+    private static let legacyIterations: UInt32 = 150_000
+    private static let currentIterations: UInt32 = 600_000
     public static let maximumStoredDatabaseBytes = 272 * 1024 * 1024
     public static let maximumEncodedJSONBytes = Gzip.maximumDecompressedBytes
     private static let readChunkBytes = 1024 * 1024
 
     public static func isEncryptedFile(_ url: URL) -> Bool {
-        guard let prefix = try? readPrefix(url, count: encryptedMagic.count) else { return false }
-        return prefix == encryptedMagic
+        guard let prefix = try? readPrefix(url, count: encryptedMagicV3.count) else { return false }
+        return prefix == encryptedMagicV3 || prefix == encryptedMagic
     }
 
     public static func load(_ url: URL, password: String = "") throws -> ClipDatabase {
@@ -82,7 +85,7 @@ public enum ClipDatabaseFile {
     }
 
     private static func plainPayload(_ data: Data, url: URL, password: String) throws -> Data {
-        if data.starts(with: encryptedMagic) {
+        if data.starts(with: encryptedMagicV3) || data.starts(with: encryptedMagic) {
             return try readEncrypted(data, password: password)
         }
         if url.pathExtension.lowercased() == "clipdb" {
@@ -127,7 +130,8 @@ public enum ClipDatabaseFile {
         }
 
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let temp = url.appendingPathExtension("tmp")
+        let temp = url.deletingLastPathComponent().appendingPathComponent("\(url.lastPathComponent).\(UUID().uuidString).tmp")
+        defer { try? FileManager.default.removeItem(at: temp) }
         try data.write(to: temp, options: [.atomic])
         if FileManager.default.fileExists(atPath: url.path) {
             _ = try FileManager.default.replaceItemAt(url, withItemAt: temp)
@@ -149,10 +153,21 @@ public enum ClipDatabaseFile {
 
     private static func readEncrypted(_ data: Data, password: String) throws -> Data {
         guard !password.isEmpty else { throw ClipDatabaseError.passwordRequired }
-        guard data.count >= encryptedMagic.count + 1 + 16 + 16 + 32 else {
+        let magic: Data
+        let useSHA256: Bool
+        if data.starts(with: encryptedMagicV3) {
+            magic = encryptedMagicV3
+            useSHA256 = true
+        } else if data.starts(with: encryptedMagic) {
+            magic = encryptedMagic
+            useSHA256 = false
+        } else {
+            throw ClipDatabaseError.unsupportedFormat("Unsupported encrypted database format.")
+        }
+        guard data.count >= magic.count + 1 + 16 + 16 + 32 else {
             throw ClipDatabaseError.incompleteEncryptedDatabase
         }
-        var offset = encryptedMagic.count
+        var offset = magic.count
         let version = data[offset]
         offset += 1
         guard version == 1 else { throw ClipDatabaseError.unsupportedEncryptedVersion(version) }
@@ -164,7 +179,7 @@ public enum ClipDatabaseFile {
         let cipher = Array(data[offset..<cipherEnd])
         let expectedMac = Array(data[cipherEnd..<data.count])
         let signed = Array(data[0..<cipherEnd])
-        let keys = try deriveKeys(password: password, salt: salt)
+        let keys = try deriveKeys(password: password, salt: salt, useSHA256: useSHA256)
         let actualMac = hmacSHA256(key: keys.macKey, data: signed)
         guard constantTimeEqual(actualMac, expectedMac) else {
             throw ClipDatabaseError.incorrectPassword
@@ -177,11 +192,11 @@ public enum ClipDatabaseFile {
         let requested = (requestedSalt?.count == 16) ? requestedSalt : nil
         let salt = existingEncryptedSalt(url) ?? requested ?? randomBytes(count: 16)
         let iv = randomBytes(count: 16)
-        let keys = try deriveKeys(password: password, salt: salt)
+        let keys = try deriveKeys(password: password, salt: salt, useSHA256: true)
         let compressed = Array(try Gzip.compress(json))
         let cipher = try aesCBC(data: compressed, key: keys.encryptionKey, iv: iv, operation: CCOperation(kCCEncrypt))
         var signed = Data()
-        signed.append(encryptedMagic)
+        signed.append(encryptedMagicV3)
         signed.append(1)
         signed.append(contentsOf: salt)
         signed.append(contentsOf: iv)
@@ -192,12 +207,12 @@ public enum ClipDatabaseFile {
     }
 
     private static func existingEncryptedSalt(_ url: URL) -> [UInt8]? {
-        guard let data = try? readPrefix(url, count: encryptedMagic.count + 1 + 16),
-              data.starts(with: encryptedMagic),
-              data.count >= encryptedMagic.count + 1 + 16 else {
+        guard let data = try? readPrefix(url, count: encryptedMagicV3.count + 1 + 16),
+              (data.starts(with: encryptedMagicV3) || data.starts(with: encryptedMagic)),
+              data.count >= encryptedMagicV3.count + 1 + 16 else {
             return nil
         }
-        let start = encryptedMagic.count + 1
+        let start = encryptedMagicV3.count + 1
         return Array(data[start..<start + 16])
     }
 
@@ -231,7 +246,7 @@ public enum ClipDatabaseFile {
 
         let magicCount = max(compressedMagic.count, encryptedMagic.count)
         let prefix = try readPrefix(handle, count: magicCount)
-        let isContainer = url.pathExtension.lowercased() == "clipdb" || prefix.starts(with: encryptedMagic)
+        let isContainer = url.pathExtension.lowercased() == "clipdb" || prefix.starts(with: encryptedMagicV3) || prefix.starts(with: encryptedMagic)
         let maximumBytes = isContainer ? maximumStoredDatabaseBytes : maximumEncodedJSONBytes
         let totalBytes = try handle.seekToEnd()
         if isContainer {
@@ -269,8 +284,10 @@ public enum ClipDatabaseFile {
         return result
     }
 
-    private static func deriveKeys(password: String, salt: [UInt8]) throws -> (encryptionKey: [UInt8], macKey: [UInt8]) {
+    private static func deriveKeys(password: String, salt: [UInt8], useSHA256: Bool) throws -> (encryptionKey: [UInt8], macKey: [UInt8]) {
         var derived = [UInt8](repeating: 0, count: 64)
+        let prf = CCPseudoRandomAlgorithm(useSHA256 ? kCCPRFHmacAlgSHA256 : kCCPRFHmacAlgSHA1)
+        let rounds = useSHA256 ? currentIterations : legacyIterations
         let status = password.withCString { passwordPointer in
             CCKeyDerivationPBKDF(
                 CCPBKDFAlgorithm(kCCPBKDF2),
@@ -278,8 +295,8 @@ public enum ClipDatabaseFile {
                 strlen(passwordPointer),
                 salt,
                 salt.count,
-                CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA1),
-                150_000,
+                prf,
+                rounds,
                 &derived,
                 derived.count
             )

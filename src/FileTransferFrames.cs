@@ -106,11 +106,12 @@ namespace Clipman
                 throw new InvalidDataException("A transfer frame declared an invalid length.");
             }
             var type = ReadExactly(stream, 1, false)[0];
-            var payload = length == 1 ? new byte[0] : ReadExactly(stream, length - 1, false);
-            if (type != ChunkData && payload.Length > FileTransferProtocol.MaximumControlBytes)
+            var payloadLength = length - 1;
+            if (type != ChunkData && payloadLength > FileTransferProtocol.MaximumControlBytes)
             {
                 throw new InvalidDataException("A control message exceeded the 1 MiB limit.");
             }
+            var payload = payloadLength == 0 ? new byte[0] : ReadExactly(stream, payloadLength, false);
             return new FileTransferFrame { Type = type, Payload = payload };
         }
 

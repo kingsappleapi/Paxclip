@@ -55,6 +55,13 @@ namespace Clipman
     /// </summary>
     internal sealed class FileTransferEndpoint : IDisposable
     {
+        private const int MaximumGlobalInboundConnections = 16;
+        private const int MaximumInboundConnectionsPerIp = 4;
+        private const int MaximumPairRequestsPerWindow = 3;
+        private const int PreAuthTimeoutMilliseconds = 10000;
+        private static readonly TimeSpan PairRequestWindow = TimeSpan.FromSeconds(60);
+        private static readonly TimeSpan PairDeclineCooldown = TimeSpan.FromMinutes(5);
+
         private readonly object sync = new object();
         private readonly FileTransferIdentity identity;
         private readonly FileTransferTrustStore trust;
@@ -63,6 +70,9 @@ namespace Clipman
         private readonly Func<bool> acceptIncoming;
         private readonly Action<string, Exception> log;
         private readonly List<SslStream> sessions = new List<SslStream>();
+        private readonly Dictionary<string, int> inboundByIp = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, List<DateTime>> pairRequestsByKey = new Dictionary<string, List<DateTime>>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, DateTime> pairDeclineCooldowns = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
 
         private TcpListener listener;
         private Thread acceptThread;
@@ -70,11 +80,14 @@ namespace Clipman
         private string pairingCode;
         private DateTime pairingUntilUtc;
         private int pairingAttempts;
-        private int activeSessions;
+        private int activeGlobalConnections;
+        private int activePairedSessions;
+        private int activeUnpairedSessions;
         private int pairRequestActive;
 
         public int Port { get; private set; }
         public int MaximumInboundSessions { get; set; }
+        public int MaximumUnpairedInboundSessions { get; set; }
 
         /// <summary>
         /// Asked when an unknown device requests pairing. Without it, unknown devices are refused
@@ -140,6 +153,7 @@ namespace Clipman
             this.acceptIncoming = acceptIncoming;
             this.log = log;
             MaximumInboundSessions = 2;
+            MaximumUnpairedInboundSessions = 2;
             pairingCode = string.Empty;
             pairingUntilUtc = DateTime.MinValue;
             OfferQueue = new FileTransferOfferQueue();
@@ -283,13 +297,17 @@ namespace Clipman
         private void Handle(TcpClient client)
         {
             var peerAddress = string.Empty;
+            var ipSlotHeld = false;
+            var globalSlotHeld = false;
+            var pairedSlotHeld = false;
+            var unpairedSlotHeld = false;
             SslStream ssl = null;
             var trustedToken = 0u;
             try
             {
                 client.NoDelay = true;
-                client.ReceiveTimeout = FileTransferSession.DefaultTimeoutMilliseconds;
-                client.SendTimeout = FileTransferSession.DefaultTimeoutMilliseconds;
+                client.ReceiveTimeout = PreAuthTimeoutMilliseconds;
+                client.SendTimeout = PreAuthTimeoutMilliseconds;
                 var remote = client.Client.RemoteEndPoint as IPEndPoint;
                 if (remote == null || !LocalNetworkPolicy.IsAllowedAddress(remote.Address))
                 {
@@ -298,11 +316,25 @@ namespace Clipman
                 }
                 peerAddress = remote.Address.ToString();
 
-                if (Interlocked.Increment(ref activeSessions) > MaximumInboundSessions)
+                if (Interlocked.Increment(ref activeGlobalConnections) > MaximumGlobalInboundConnections)
                 {
-                    Interlocked.Decrement(ref activeSessions);
+                    Interlocked.Decrement(ref activeGlobalConnections);
                     client.Close();
                     return;
+                }
+                globalSlotHeld = true;
+
+                lock (sync)
+                {
+                    int ipCount;
+                    inboundByIp.TryGetValue(peerAddress, out ipCount);
+                    if (ipCount >= MaximumInboundConnectionsPerIp)
+                    {
+                        client.Close();
+                        return;
+                    }
+                    inboundByIp[peerAddress] = ipCount + 1;
+                    ipSlotHeld = true;
                 }
 
                 try
@@ -317,6 +349,34 @@ namespace Clipman
                     if (log != null) log("Paxclip refused a file-transfer connection from " + peerAddress + ".", ex);
                     return;
                 }
+
+                var peerCertificate = ssl.RemoteCertificate == null ? null : new X509Certificate2(ssl.RemoteCertificate);
+                if (peerCertificate == null) return;
+                var peerPin = FileTransferIdentity.PinOf(peerCertificate);
+                var isPairedPeer = trust.IsTrusted(peerPin);
+
+                // Isolate paired and unpaired session pools so unknown LAN hosts cannot starve paired devices.
+                if (isPairedPeer)
+                {
+                    if (Interlocked.Increment(ref activePairedSessions) > MaximumInboundSessions)
+                    {
+                        Interlocked.Decrement(ref activePairedSessions);
+                        return;
+                    }
+                    pairedSlotHeld = true;
+                }
+                else
+                {
+                    if (Interlocked.Increment(ref activeUnpairedSessions) > MaximumUnpairedInboundSessions)
+                    {
+                        Interlocked.Decrement(ref activeUnpairedSessions);
+                        return;
+                    }
+                    unpairedSlotHeld = true;
+                }
+
+                client.ReceiveTimeout = FileTransferSession.DefaultTimeoutMilliseconds;
+                client.SendTimeout = FileTransferSession.DefaultTimeoutMilliseconds;
 
                 lock (sync)
                 {
@@ -336,10 +396,6 @@ namespace Clipman
                     FileTransferSession.WriteError(ssl, "hello_invalid", "The connecting device sent an unusable greeting.");
                     return;
                 }
-
-                var peerCertificate = ssl.RemoteCertificate == null ? null : new X509Certificate2(ssl.RemoteCertificate);
-                if (peerCertificate == null) return;
-                var peerPin = FileTransferIdentity.PinOf(peerCertificate);
 
                 if (string.Equals(hello.Protocol, FileTransferProtocol.ProtocolIdV2, StringComparison.Ordinal))
                 {
@@ -437,10 +493,21 @@ namespace Clipman
                 lock (sync)
                 {
                     if (ssl != null) sessions.Remove(ssl);
+                    if (ipSlotHeld)
+                    {
+                        int ipCount;
+                        if (inboundByIp.TryGetValue(peerAddress, out ipCount))
+                        {
+                            if (ipCount <= 1) inboundByIp.Remove(peerAddress);
+                            else inboundByIp[peerAddress] = ipCount - 1;
+                        }
+                    }
                 }
                 if (ssl != null) try { ssl.Dispose(); } catch { }
                 try { client.Close(); } catch { }
-                Interlocked.Decrement(ref activeSessions);
+                if (pairedSlotHeld) Interlocked.Decrement(ref activePairedSessions);
+                if (unpairedSlotHeld) Interlocked.Decrement(ref activeUnpairedSessions);
+                if (globalSlotHeld) Interlocked.Decrement(ref activeGlobalConnections);
             }
         }
 
@@ -634,9 +701,10 @@ namespace Clipman
                 return;
             }
 
-            // ADR-011: the greeting may not claim an identity its certificate does not back.
-            if (!string.IsNullOrEmpty(hello.DeviceId) &&
-                !string.Equals(FileTransferIdentity.DeviceIdFor(peerPin), hello.DeviceId, StringComparison.OrdinalIgnoreCase))
+            // ADR-011: the greeting must declare the exact identity its certificate backs.
+            var derivedDeviceId = FileTransferIdentity.DeviceIdFor(peerPin);
+            if (string.IsNullOrEmpty(hello.DeviceId) ||
+                !string.Equals(derivedDeviceId, hello.DeviceId, StringComparison.OrdinalIgnoreCase))
             {
                 FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck,
                     RefusalJson("device_id_mismatch", Localization.T("The device claimed an identity its certificate does not back.")));
@@ -646,7 +714,7 @@ namespace Clipman
 
             string queueReason;
             string queueMessage;
-            if (!OfferQueue.TryBegin(hello.DeviceId, FileTransferProtocol.NowUnixMs(), out queueReason, out queueMessage))
+            if (!OfferQueue.TryBegin(derivedDeviceId, FileTransferProtocol.NowUnixMs(), out queueReason, out queueMessage))
             {
                 FileTransferFrames.WriteJson(ssl, FileTransferFrames.HelloAck, RefusalJson(queueReason, queueMessage));
                 return;
@@ -663,7 +731,7 @@ namespace Clipman
                     // certificate pin is never written to paired-devices.json.
                     if (paired == null) SessionGrants.Grant(peerPin, FileTransferProtocol.NowUnixMs(),
                         FileTransferProtocol.OfferTtlMilliseconds);
-                    trust.NoteAddress(hello.DeviceId, peerAddress, Port);
+                    else if (hello.ListenPort > 0) trust.NoteAddress(paired.DeviceId, peerAddress, hello.ListenPort);
                 }
 
                 var handler = Completed;
@@ -805,6 +873,13 @@ namespace Clipman
                     "This device is not accepting pairing requests right now.");
                 return;
             }
+            if (!TryAdmitPairRequest(peerPin, peerAddress))
+            {
+                RefusePairRequest(ssl, "pairing_rate_limited",
+                    "Too many pairing requests from this device recently. Please wait and try again later.");
+                return;
+            }
+
             if (Interlocked.CompareExchange(ref pairRequestActive, 1, 0) != 0)
             {
                 RefusePairRequest(ssl, "pairing_busy",
@@ -817,6 +892,10 @@ namespace Clipman
                     peerAddress, approver);
                 if (!result.Succeeded)
                 {
+                    if (string.Equals(result.Reason, "pairing_declined", StringComparison.Ordinal))
+                    {
+                        RecordPairDecline(peerPin, peerAddress);
+                    }
                     if (log != null)
                     {
                         log("Paxclip did not pair with " + peerAddress + ": " + result.Message, null);
@@ -843,6 +922,77 @@ namespace Clipman
             {
                 Interlocked.Exchange(ref pairRequestActive, 0);
             }
+        }
+
+        private bool TryAdmitPairRequest(string peerPin, string peerAddress)
+        {
+            var now = DateTime.UtcNow;
+            var ipKey = "ip:" + (peerAddress ?? string.Empty);
+            var pinKey = "pin:" + (peerPin ?? string.Empty);
+            lock (sync)
+            {
+                PrunePairThrottleLocked(now);
+                DateTime cooldownUntil;
+                if ((pairDeclineCooldowns.TryGetValue(pinKey, out cooldownUntil) && now < cooldownUntil) ||
+                    (pairDeclineCooldowns.TryGetValue(ipKey, out cooldownUntil) && now < cooldownUntil))
+                {
+                    return false;
+                }
+                if (!CanRecordPairAttemptLocked(pinKey, now) || !CanRecordPairAttemptLocked(ipKey, now))
+                {
+                    return false;
+                }
+                AddPairAttemptLocked(pinKey, now);
+                AddPairAttemptLocked(ipKey, now);
+                return true;
+            }
+        }
+
+        private void RecordPairDecline(string peerPin, string peerAddress)
+        {
+            var expires = DateTime.UtcNow.Add(PairDeclineCooldown);
+            lock (sync)
+            {
+                if (!string.IsNullOrEmpty(peerPin)) pairDeclineCooldowns["pin:" + peerPin] = expires;
+                if (!string.IsNullOrEmpty(peerAddress)) pairDeclineCooldowns["ip:" + peerAddress] = expires;
+            }
+        }
+
+        private bool CanRecordPairAttemptLocked(string key, DateTime now)
+        {
+            List<DateTime> attempts;
+            if (!pairRequestsByKey.TryGetValue(key, out attempts)) return true;
+            attempts.RemoveAll(t => now - t > PairRequestWindow);
+            return attempts.Count < MaximumPairRequestsPerWindow;
+        }
+
+        private void AddPairAttemptLocked(string key, DateTime now)
+        {
+            List<DateTime> attempts;
+            if (!pairRequestsByKey.TryGetValue(key, out attempts))
+            {
+                attempts = new List<DateTime>();
+                pairRequestsByKey[key] = attempts;
+            }
+            attempts.Add(now);
+        }
+
+        private void PrunePairThrottleLocked(DateTime now)
+        {
+            var expiredCooldowns = new List<string>();
+            foreach (var pair in pairDeclineCooldowns)
+            {
+                if (now >= pair.Value) expiredCooldowns.Add(pair.Key);
+            }
+            foreach (var key in expiredCooldowns) pairDeclineCooldowns.Remove(key);
+
+            var expiredAttempts = new List<string>();
+            foreach (var pair in pairRequestsByKey)
+            {
+                pair.Value.RemoveAll(t => now - t > PairRequestWindow);
+                if (pair.Value.Count == 0) expiredAttempts.Add(pair.Key);
+            }
+            foreach (var key in expiredAttempts) pairRequestsByKey.Remove(key);
         }
 
         private static void RefusePairRequest(SslStream ssl, string reason, string message)

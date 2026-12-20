@@ -24,7 +24,7 @@ func TestSecretsStayEncryptedAndRequireHistoryPasswordForListing(t *testing.T) {
 	}
 	id := value.(map[string]any)["id"].(string)
 	blob, err := os.ReadFile(s.secretPath())
-	if err != nil || !bytes.HasPrefix(blob, []byte("CLIPDB2")) || bytes.Contains(blob, []byte("not-for-history")) {
+	if err != nil || !bytes.HasPrefix(blob, []byte("CLIPDB3")) || bytes.Contains(blob, []byte("not-for-history")) {
 		t.Fatalf("secret file was not encrypted safely: %v", err)
 	}
 	wrong, _ := json.Marshal(map[string]string{"password": "wrong"})

@@ -126,6 +126,9 @@ enum ClipDatabaseFile {
 
     static let compressedMagic = Data("CLIPDB1".utf8)
     static let encryptedMagic = Data("CLIPDB2".utf8)
+    static let encryptedMagicV3 = Data("CLIPDB3".utf8)
+    private static let legacyIterations: UInt32 = 150_000
+    private static let currentIterations: UInt32 = 600_000
     static let maximumFileBytes = 272 * 1024 * 1024
     static let maximumEncodedJSONBytes = Gzip.maximumDecompressedBytes
     private static let encryptedEnvelopeBytes = encryptedMagic.count + 1 + 16 + 16 + 32
@@ -144,7 +147,7 @@ enum ClipDatabaseFile {
         if data.isEmpty { return Data() }
         try validateFileSize(data.count)
 
-        if data.starts(with: encryptedMagic) {
+        if data.starts(with: encryptedMagicV3) || data.starts(with: encryptedMagic) {
             return try readEncrypted(data, password: password)
         }
         let payload = data.starts(with: compressedMagic) ? data.dropFirst(compressedMagic.count) : data[...]
@@ -224,10 +227,17 @@ enum ClipDatabaseFile {
     }
 
     static func encryptedSalt(from data: Data) -> [UInt8]? {
-        let saltOffset = encryptedMagic.count + 1
-        guard data.starts(with: encryptedMagic),
-              data.count >= saltOffset + 16,
-              data[encryptedMagic.count] == 1 else {
+        let magic: Data
+        if data.starts(with: encryptedMagicV3) {
+            magic = encryptedMagicV3
+        } else if data.starts(with: encryptedMagic) {
+            magic = encryptedMagic
+        } else {
+            return nil
+        }
+        let saltOffset = magic.count + 1
+        guard data.count >= saltOffset + 16,
+              data[magic.count] == 1 else {
             return nil
         }
         return Array(data[saltOffset..<saltOffset + 16])
@@ -235,10 +245,21 @@ enum ClipDatabaseFile {
 
     private static func readEncrypted(_ data: Data, password: String) throws -> Data {
         guard !password.isEmpty else { throw ClipDatabaseError.passwordRequired }
-        guard data.count >= encryptedMagic.count + 1 + 16 + 16 + 32 else {
+        let magic: Data
+        let useSHA256: Bool
+        if data.starts(with: encryptedMagicV3) {
+            magic = encryptedMagicV3
+            useSHA256 = true
+        } else if data.starts(with: encryptedMagic) {
+            magic = encryptedMagic
+            useSHA256 = false
+        } else {
+            throw ClipDatabaseError.unsupportedFormat("Unsupported encrypted database format.")
+        }
+        guard data.count >= magic.count + 1 + 16 + 16 + 32 else {
             throw ClipDatabaseError.incompleteEncryptedDatabase
         }
-        var offset = encryptedMagic.count
+        var offset = magic.count
         let version = data[offset]
         offset += 1
         guard version == 1 else { throw ClipDatabaseError.unsupportedEncryptedVersion(version) }
@@ -250,7 +271,7 @@ enum ClipDatabaseFile {
         let cipher = Array(data[offset..<cipherEnd])
         let expectedMac = Array(data[cipherEnd..<data.count])
         let signed = Array(data[0..<cipherEnd])
-        let keys = try deriveKeys(password: password, salt: salt)
+        let keys = try deriveKeys(password: password, salt: salt, useSHA256: useSHA256)
         let actualMac = hmacSHA256(key: keys.macKey, data: signed)
         guard constantTimeEqual(actualMac, expectedMac) else {
             throw ClipDatabaseError.incorrectPassword
@@ -262,7 +283,7 @@ enum ClipDatabaseFile {
     private static func writeEncrypted(json: Data, password: String, preferredSalt: [UInt8]?) throws -> Data {
         let salt = preferredSalt.flatMap { $0.count == 16 ? $0 : nil } ?? randomBytes(count: 16)
         let iv = randomBytes(count: 16)
-        let keys = try deriveKeys(password: password, salt: salt)
+        let keys = try deriveKeys(password: password, salt: salt, useSHA256: true)
         let maximumCompressedBytes = maximumFileBytes - encryptedEnvelopeBytes - kCCBlockSizeAES128
         let compressed: [UInt8]
         do {
@@ -272,7 +293,7 @@ enum ClipDatabaseFile {
         }
         let cipher = try aesCBC(data: compressed, key: keys.encryptionKey, iv: iv, operation: CCOperation(kCCEncrypt))
         var signed = Data()
-        signed.append(encryptedMagic)
+        signed.append(encryptedMagicV3)
         signed.append(1)
         signed.append(contentsOf: salt)
         signed.append(contentsOf: iv)
@@ -282,12 +303,14 @@ enum ClipDatabaseFile {
         return signed
     }
 
-    private static func deriveKeys(password: String, salt: [UInt8]) throws -> DerivedKeys {
-        let cacheID = derivedKeyCacheID(password: password, salt: salt)
+    private static func deriveKeys(password: String, salt: [UInt8], useSHA256: Bool) throws -> DerivedKeys {
+        let cacheID = derivedKeyCacheID(password: password, salt: salt, useSHA256: useSHA256)
         if let cached = derivedKeyCache.value(for: cacheID) {
             return cached
         }
         var derived = [UInt8](repeating: 0, count: 64)
+        let prf = CCPseudoRandomAlgorithm(useSHA256 ? kCCPRFHmacAlgSHA256 : kCCPRFHmacAlgSHA1)
+        let rounds = useSHA256 ? currentIterations : legacyIterations
         let status = password.withCString { passwordPointer in
             CCKeyDerivationPBKDF(
                 CCPBKDFAlgorithm(kCCPBKDF2),
@@ -295,8 +318,8 @@ enum ClipDatabaseFile {
                 strlen(passwordPointer),
                 salt,
                 salt.count,
-                CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA1),
-                150_000,
+                prf,
+                rounds,
                 &derived,
                 derived.count
             )
@@ -309,8 +332,10 @@ enum ClipDatabaseFile {
         return keys
     }
 
-    private static func derivedKeyCacheID(password: String, salt: [UInt8]) -> Data {
-        var material = Data(password.utf8)
+    private static func derivedKeyCacheID(password: String, salt: [UInt8], useSHA256: Bool) -> Data {
+        var material = Data((useSHA256 ? "v3-sha256" : "v2-sha1").utf8)
+        material.append(0)
+        material.append(contentsOf: password.utf8)
         material.append(0)
         material.append(contentsOf: salt)
         var digest = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))

@@ -43,7 +43,7 @@ jobs:
         if: steps.version.outputs.build_windows == 'true'
         shell: pwsh
         run: |
-          $output = Join-Path $env:RUNNER_TEMP 'Clipman/clipman.exe'
+          $output = Join-Path $env:RUNNER_TEMP 'Clipman/clipvault.exe'
           ./Build.ps1 -OutputPath $output -DesktopOnly
 
       - name: Verify and package candidate
@@ -51,9 +51,9 @@ jobs:
         shell: pwsh
         run: |
           $stage = Join-Path $env:RUNNER_TEMP 'Clipman'
-          $exe = Join-Path $stage 'clipman.exe'
+          $exe = Join-Path $stage 'clipvault.exe'
           if (-not (Test-Path -LiteralPath $exe)) {
-            throw 'The Windows build did not produce clipman.exe.'
+            throw 'The Windows build did not produce clipvault.exe.'
           }
           $actual = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductVersion
           $expected = '${{ steps.version.outputs.value }}'

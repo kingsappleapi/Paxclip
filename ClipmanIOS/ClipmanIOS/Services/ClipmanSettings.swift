@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 enum MobileStorageMode: String, CaseIterable, Identifiable, Sendable {
     case local
@@ -231,7 +232,10 @@ enum SettingsStore {
         UserDefaults.standard.set(settings.sharedFolderBookmark, forKey: Keys.sharedFolderBookmark)
         UserDefaults.standard.set(settings.sharedFolderName, forKey: Keys.sharedFolderName)
         UserDefaults.standard.set(settings.deviceName.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Keys.deviceName)
-        KeychainStore.set(settings.historyPassword, for: Keys.historyPassword)
+        let keychainStatus = KeychainStore.set(settings.historyPassword, for: Keys.historyPassword)
+        if keychainStatus != errSecSuccess {
+            NSLog("Paxclip: failed to save history password to Keychain (OSStatus %d)", keychainStatus)
+        }
         publishShareSettings(settings)
     }
 

@@ -17,10 +17,14 @@ namespace Clipman
         private static readonly HashSet<string> DangerousExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             ".exe", ".bat", ".cmd", ".com", ".scr", ".pif", ".lnk", ".url",
-            ".msi", ".msp", ".mst", ".ps1", ".psm1", ".psd1", ".vbs", ".vbe",
+            ".msi", ".msp", ".mst", ".msix", ".msixbundle", ".appx", ".appxbundle",
+            ".ps1", ".psm1", ".psd1", ".vbs", ".vbe",
             ".js", ".jse", ".wsf", ".wsh", ".hta", ".cpl", ".reg", ".msc",
-            ".jar", ".scf", ".iso", ".img", ".vhd", ".vhdx", ".appref-ms",
-            ".inf", ".sct", ".chm", ".gadget", ".sh"
+            ".jar", ".jnlp", ".scf", ".iso", ".img", ".vhd", ".vhdx", ".appref-ms",
+            ".inf", ".sct", ".chm", ".gadget", ".sh",
+            ".docm", ".xlsm", ".pptm", ".dotm", ".xltm", ".potm", ".xll", ".xlam",
+            ".settingcontent-ms", ".library-ms", ".searchConnector-ms", ".diagcab",
+            ".py", ".pyw"
         };
 
         [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]

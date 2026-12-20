@@ -65,9 +65,33 @@ namespace Clipman
         public static SensitiveDataMatch FindMatch(string text, AppSettings settings)
         {
             if (string.IsNullOrEmpty(text) || !IsEnabled(settings)) return null;
-            if (IsFullHttpUrl(text)) return null;
             var enabled = new HashSet<string>(settings.SensitiveDataPresetIds, StringComparer.OrdinalIgnoreCase);
-            foreach (var preset in BuiltInPresets.Where(p => enabled.Contains(p.Id)))
+            var activePresets = BuiltInPresets.Where(p => enabled.Contains(p.Id)).ToList();
+
+            Uri url;
+            if (TryParseHttpUrl(text, out url))
+            {
+                // Do not exempt full HTTP/HTTPS URLs outright: inspect UserInfo, query parameters,
+                // and fragments so tokens, credentials, and presigned URLs are still caught while
+                // ordinary scheme/host/path text does not cause false positives.
+                if (HasEmbeddedCredentials(url.UserInfo))
+                {
+                    return new SensitiveDataMatch("Embedded URL credentials");
+                }
+                foreach (var component in ExtractSensitiveUrlComponents(url))
+                {
+                    foreach (var preset in activePresets)
+                    {
+                        if (MatchesPreset(component, preset))
+                        {
+                            return new SensitiveDataMatch(preset.Name);
+                        }
+                    }
+                }
+                return null;
+            }
+
+            foreach (var preset in activePresets)
             {
                 if (MatchesPreset(text, preset))
                 {
@@ -112,14 +136,74 @@ namespace Clipman
             return false;
         }
 
-        private static bool IsFullHttpUrl(string text)
+        private static bool TryParseHttpUrl(string text, out Uri uri)
         {
+            uri = null;
             var trimmed = (text ?? string.Empty).Trim();
             if (trimmed.Length == 0 || trimmed.Any(char.IsWhiteSpace)) return false;
-            Uri uri;
             return Uri.TryCreate(trimmed, UriKind.Absolute, out uri) &&
                 (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
                  string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static bool HasEmbeddedCredentials(string userInfo)
+        {
+            if (string.IsNullOrEmpty(userInfo)) return false;
+            var separator = userInfo.IndexOf(':');
+            return separator > 0 && separator < userInfo.Length - 1;
+        }
+
+        private static IEnumerable<string> ExtractSensitiveUrlComponents(Uri uri)
+        {
+            if (!string.IsNullOrEmpty(uri.UserInfo))
+            {
+                yield return SafeUnescape(uri.UserInfo);
+            }
+            var query = uri.Query;
+            if (!string.IsNullOrEmpty(query))
+            {
+                var raw = query.TrimStart('?');
+                yield return raw;
+                foreach (var pair in raw.Split('&'))
+                {
+                    if (string.IsNullOrEmpty(pair)) continue;
+                    var eq = pair.IndexOf('=');
+                    var value = eq >= 0 ? pair.Substring(eq + 1) : pair;
+                    if (!string.IsNullOrEmpty(value))
+                    {
+                        yield return SafeUnescape(value);
+                    }
+                }
+            }
+            var fragment = uri.Fragment;
+            if (!string.IsNullOrEmpty(fragment))
+            {
+                var rawFragment = fragment.TrimStart('#');
+                yield return rawFragment;
+                yield return SafeUnescape(rawFragment);
+                foreach (var pair in rawFragment.Split('&'))
+                {
+                    if (string.IsNullOrEmpty(pair)) continue;
+                    var eq = pair.IndexOf('=');
+                    var value = eq >= 0 ? pair.Substring(eq + 1) : pair;
+                    if (!string.IsNullOrEmpty(value))
+                    {
+                        yield return SafeUnescape(value);
+                    }
+                }
+            }
+        }
+
+        private static string SafeUnescape(string value)
+        {
+            try
+            {
+                return Uri.UnescapeDataString(value ?? string.Empty);
+            }
+            catch
+            {
+                return value ?? string.Empty;
+            }
         }
 
         private static bool MatchesInternationalPhone(string text)

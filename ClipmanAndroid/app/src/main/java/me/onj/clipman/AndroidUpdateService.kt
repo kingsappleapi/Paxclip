@@ -25,6 +25,7 @@ internal data class AndroidUpdateCandidate(
 internal object AndroidUpdateService {
     internal const val RELEASES_API = "https://api.github.com/repos/kingscodesforyou/Paxclip/releases?per_page=30"
     private const val MAX_APK_BYTES = 250L * 1024L * 1024L
+    private const val MAX_JSON_BYTES = 4 * 1024 * 1024
     private const val MAX_REDIRECTS = 5
     private val sha256DigestPattern = Regex("^sha256:[0-9a-fA-F]{64}$")
     private val json = Json { ignoreUnknownKeys = true }
@@ -162,7 +163,26 @@ internal object AndroidUpdateService {
     private inline fun <reified T> readJson(url: String): T {
         val connection = open(url, allowApiHost = true)
         try {
-            return connection.inputStream.bufferedReader().use { json.decodeFromString(it.readText()) }
+            val contentLength = connection.contentLengthLong
+            require(contentLength in -1..MAX_JSON_BYTES.toLong()) {
+                Localization.t("The update service response exceeded the allowed size limit.")
+            }
+            val bytes = connection.inputStream.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= MAX_JSON_BYTES) {
+                        Localization.t("The update service response exceeded the allowed size limit.")
+                    }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+            return json.decodeFromString(bytes.toString(Charsets.UTF_8))
         } finally {
             connection.disconnect()
         }
@@ -201,18 +221,30 @@ internal object AndroidUpdateService {
     @Suppress("DEPRECATION")
     private fun validatePackage(context: Context, apk: File, expectedVersion: String) {
         val manager = context.packageManager
-        val archive = if (Build.VERSION.SDK_INT >= 33) {
-            manager.getPackageArchiveInfo(apk.path, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
-        } else {
-            manager.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES)
+        val archive = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
+                manager.getPackageArchiveInfo(apk.path, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> {
+                manager.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES)
+            }
+            else -> {
+                manager.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNATURES)
+            }
         } ?: error(Localization.t("Android could not read the downloaded update package."))
         require(archive.packageName == context.packageName) { Localization.t("The downloaded update is not Paxclip.") }
         require(archive.versionName == expectedVersion) { Localization.t("The downloaded update has the wrong version.") }
 
-        val installed = if (Build.VERSION.SDK_INT >= 33) {
-            manager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
-        } else {
-            manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        val installed = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
+                manager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> {
+                manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            }
+            else -> {
+                manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+            }
         }
         fun signerDigests(info: android.content.pm.PackageInfo): Set<String> {
             val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

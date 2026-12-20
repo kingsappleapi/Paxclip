@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"time"
 	"unicode/utf8"
@@ -21,7 +22,8 @@ import (
 )
 
 var compressedMagic = []byte("CLIPDB1")
-var encryptedMagic = []byte("CLIPDB2")
+var encryptedMagicV2 = []byte("CLIPDB2")
+var encryptedMagicV3 = []byte("CLIPDB3")
 
 const (
 	DefaultMaxBlobBytes = 272 << 20
@@ -29,14 +31,17 @@ const (
 	DefaultMaxEntries   = 100000
 	DefaultMaxTextBytes = 64 << 20
 	DefaultMaxJSONDepth = 100
-	iterations          = 150000
+	legacyIterations    = 150000
+	currentIterations   = 600000
 )
 
 var ErrPasswordRequired = errors.New("history password required")
 var ErrPasswordOrData = errors.New("history password is incorrect or the database is damaged")
 
-// IsEncrypted reports whether blob begins with the CLIPDB2 encrypted header.
-func IsEncrypted(blob []byte) bool { return bytes.HasPrefix(blob, encryptedMagic) }
+// IsEncrypted reports whether blob begins with the CLIPDB2 or CLIPDB3 encrypted header.
+func IsEncrypted(blob []byte) bool {
+	return bytes.HasPrefix(blob, encryptedMagicV3) || bytes.HasPrefix(blob, encryptedMagicV2)
+}
 
 type Limits struct {
 	MaxBlobBytes int64
@@ -132,7 +137,7 @@ func decodeContainer(blob []byte, password string, limits Limits) (payload []byt
 	}
 	var compressed []byte
 	switch {
-	case bytes.HasPrefix(blob, encryptedMagic):
+	case IsEncrypted(blob):
 		if password == "" {
 			return nil, nil, ErrPasswordRequired
 		}
@@ -199,13 +204,17 @@ func encodeJSONWithLimits(value any, password string, existing []byte, limits Li
 	return encodeContainer(compressed, password, extractSalt(existing), limits)
 }
 
-// extractSalt returns the 16-byte salt embedded in an existing CLIPDB2
-// container, or nil if existing is not a valid encrypted container. It is
-// used to reuse a database's salt when re-encoding it, so PBKDF2 derivation
-// (and the derived-key caches built on it) stay stable across saves.
+// extractSalt returns the 16-byte salt embedded in an existing CLIPDB2 or
+// CLIPDB3 container, or nil if existing is not a valid encrypted container.
 func extractSalt(existing []byte) []byte {
-	if len(existing) >= len(encryptedMagic)+1+16 && bytes.HasPrefix(existing, encryptedMagic) && existing[len(encryptedMagic)] == 1 {
-		return append([]byte(nil), existing[len(encryptedMagic)+1:len(encryptedMagic)+1+16]...)
+	magic := encryptedMagicV2
+	if bytes.HasPrefix(existing, encryptedMagicV3) {
+		magic = encryptedMagicV3
+	} else if !bytes.HasPrefix(existing, encryptedMagicV2) {
+		return nil
+	}
+	if len(existing) >= len(magic)+1+16 && existing[len(magic)] == 1 {
+		return append([]byte(nil), existing[len(magic)+1:len(magic)+1+16]...)
 	}
 	return nil
 }
@@ -236,7 +245,7 @@ func encodeContainer(compressed []byte, password string, preferredSalt []byte, l
 	if _, err := io.ReadFull(rand.Reader, iv); err != nil {
 		return nil, err
 	}
-	encKey, macKey := derive([]byte(password), salt)
+	encKey, macKey := deriveSHA256([]byte(password), salt)
 	block, err := aes.NewCipher(encKey)
 	if err != nil {
 		return nil, err
@@ -247,8 +256,8 @@ func encodeContainer(compressed []byte, password string, preferredSalt []byte, l
 	}
 	cipherText := make([]byte, len(padded))
 	cipher.NewCBCEncrypter(block, iv).CryptBlocks(cipherText, padded)
-	out := make([]byte, 0, len(encryptedMagic)+1+16+16+len(cipherText)+32)
-	out = append(out, encryptedMagic...)
+	out := make([]byte, 0, len(encryptedMagicV3)+1+16+16+len(cipherText)+32)
+	out = append(out, encryptedMagicV3...)
 	out = append(out, 1)
 	out = append(out, salt...)
 	out = append(out, iv...)
@@ -256,6 +265,8 @@ func encodeContainer(compressed []byte, password string, preferredSalt []byte, l
 	mac := hmac.New(sha256.New, macKey)
 	_, _ = mac.Write(out)
 	out = append(out, mac.Sum(nil)...)
+	clear(encKey)
+	clear(macKey)
 	if int64(len(out)) > limits.MaxBlobBytes {
 		return nil, fmt.Errorf("database exceeds %d-byte limit", limits.MaxBlobBytes)
 	}
@@ -296,11 +307,22 @@ func normalizedLimits(limits Limits) Limits {
 }
 
 func decrypt(blob []byte, password string) ([]byte, error) {
-	minimum := len(encryptedMagic) + 1 + 16 + 16 + aes.BlockSize + 32
+	var magic []byte
+	useSHA256 := false
+	switch {
+	case bytes.HasPrefix(blob, encryptedMagicV3):
+		magic = encryptedMagicV3
+		useSHA256 = true
+	case bytes.HasPrefix(blob, encryptedMagicV2):
+		magic = encryptedMagicV2
+	default:
+		return nil, ErrPasswordOrData
+	}
+	minimum := len(magic) + 1 + 16 + 16 + aes.BlockSize + 32
 	if len(blob) < minimum {
 		return nil, ErrPasswordOrData
 	}
-	offset := len(encryptedMagic)
+	offset := len(magic)
 	if blob[offset] != 1 {
 		return nil, fmt.Errorf("unsupported encrypted database version %d", blob[offset])
 	}
@@ -314,7 +336,16 @@ func decrypt(blob []byte, password string) ([]byte, error) {
 	if len(cipherText) == 0 || len(cipherText)%aes.BlockSize != 0 {
 		return nil, ErrPasswordOrData
 	}
-	encKey, macKey := derive([]byte(password), salt)
+	var encKey, macKey []byte
+	if useSHA256 {
+		encKey, macKey = deriveSHA256([]byte(password), salt)
+	} else {
+		encKey, macKey = derive([]byte(password), salt)
+	}
+	defer func() {
+		clear(encKey)
+		clear(macKey)
+	}()
 	mac := hmac.New(sha256.New, macKey)
 	_, _ = mac.Write(blob[:cipherEnd])
 	if !hmac.Equal(mac.Sum(nil), blob[cipherEnd:]) {
@@ -330,15 +361,20 @@ func decrypt(blob []byte, password string) ([]byte, error) {
 }
 
 func derive(password, salt []byte) ([]byte, []byte) {
-	dk := pbkdf2(password, salt, iterations, 64)
+	dk := pbkdf2(password, salt, legacyIterations, 64, sha1.New, sha1.Size)
 	return dk[:32], dk[32:]
 }
-func pbkdf2(password, salt []byte, count, length int) []byte {
-	hLen := sha1.Size
+
+func deriveSHA256(password, salt []byte) ([]byte, []byte) {
+	dk := pbkdf2(password, salt, currentIterations, 64, sha256.New, sha256.Size)
+	return dk[:32], dk[32:]
+}
+
+func pbkdf2(password, salt []byte, count, length int, hashFunc func() hash.Hash, hLen int) []byte {
 	numBlocks := (length + hLen - 1) / hLen
 	out := make([]byte, 0, numBlocks*hLen)
 	for block := 1; block <= numBlocks; block++ {
-		mac := hmac.New(sha1.New, password)
+		mac := hmac.New(hashFunc, password)
 		_, _ = mac.Write(salt)
 		var counter [4]byte
 		binary.BigEndian.PutUint32(counter[:], uint32(block))
@@ -346,9 +382,9 @@ func pbkdf2(password, salt []byte, count, length int) []byte {
 		u := mac.Sum(nil)
 		t := append([]byte(nil), u...)
 		for i := 1; i < count; i++ {
-			mac = hmac.New(sha1.New, password)
+			mac.Reset()
 			_, _ = mac.Write(u)
-			u = mac.Sum(nil)
+			u = mac.Sum(u[:0])
 			for j := range t {
 				t[j] ^= u[j]
 			}

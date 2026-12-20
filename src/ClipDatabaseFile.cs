@@ -17,10 +17,15 @@ namespace Clipman
         internal const int MaximumDecompressedDatabaseBytes = 256 * 1024 * 1024;
         internal const long MaximumLocalDatabaseFileBytes = 272L * 1024L * 1024L;
         private static readonly byte[] CompressedMagic = Encoding.ASCII.GetBytes("CLIPDB1");
-        private static readonly byte[] EncryptedMagic = Encoding.ASCII.GetBytes("CLIPDB2");
+        private static readonly byte[] EncryptedMagicV2 = Encoding.ASCII.GetBytes("CLIPDB2");
+        private static readonly byte[] EncryptedMagicV3 = Encoding.ASCII.GetBytes("CLIPDB3");
+        internal const int LegacyPbkdf2Iterations = 150000;
+        internal const int CurrentPbkdf2Iterations = 600000;
+        private static readonly TimeSpan KeyCacheTtl = TimeSpan.FromMinutes(5);
         private static readonly object KeyCacheLock = new object();
         private static string cachedKeyId;
         private static KeyPair cachedKeys;
+        private static DateTime cachedKeysExpiresUtc;
 
         public static ClipDatabase Load(string path)
         {
@@ -90,7 +95,43 @@ namespace Clipman
 
         public static bool IsEncryptedFile(string path)
         {
-            return HasMagic(path, EncryptedMagic);
+            return HasMagic(path, EncryptedMagicV3) || HasMagic(path, EncryptedMagicV2);
+        }
+
+        internal static void ClearKeyCache()
+        {
+            lock (KeyCacheLock)
+            {
+                ClearKeyCacheLocked();
+            }
+        }
+
+        private static void ClearKeyCacheLocked()
+        {
+            if (cachedKeys != null)
+            {
+                cachedKeys.Zero();
+                cachedKeys = null;
+            }
+            cachedKeyId = null;
+            cachedKeysExpiresUtc = DateTime.MinValue;
+        }
+
+        private static string NewTempPath(string path)
+        {
+            return path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        }
+
+        private static void TryDeleteTemp(string temp)
+        {
+            if (string.IsNullOrEmpty(temp)) return;
+            try
+            {
+                if (File.Exists(temp)) File.Delete(temp);
+            }
+            catch
+            {
+            }
         }
 
         private static bool IsCompressedPath(string path)
@@ -141,7 +182,11 @@ namespace Clipman
                     return StartsWithMagic(file, magic);
                 }
             }
-            catch
+            catch (FileNotFoundException)
+            {
+                return false;
+            }
+            catch (DirectoryNotFoundException)
             {
                 return false;
             }
@@ -176,27 +221,42 @@ namespace Clipman
             }
 
             var serialized = SerializeBounded(database);
-            var temp = path + ".tmp";
-            using (var file = File.Create(temp))
+            var temp = NewTempPath(path);
+            try
             {
-                WriteCompressedPayload(file, serialized);
-            }
-            if (new FileInfo(temp).Length > MaximumLocalDatabaseFileBytes)
-            {
-                File.Delete(temp);
-                throw new InvalidDataException("The Paxclip database would exceed the 272 MiB local-container safety limit.");
-            }
+                using (var file = File.Create(temp))
+                {
+                    WriteCompressedPayload(file, serialized);
+                }
+                if (new FileInfo(temp).Length > MaximumLocalDatabaseFileBytes)
+                {
+                    throw new InvalidDataException("The Paxclip database would exceed the 272 MiB local-container safety limit.");
+                }
 
-            ReplaceTemp(temp, path);
+                ReplaceTemp(temp, path);
+            }
+            catch
+            {
+                TryDeleteTemp(temp);
+                throw;
+            }
         }
 
         private static void SavePlainAtomic<T>(string path, T database) where T : new()
         {
             var dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            var temp = path + ".tmp";
-            File.WriteAllBytes(temp, SerializeBounded(database));
-            ReplaceTemp(temp, path);
+            var temp = NewTempPath(path);
+            try
+            {
+                File.WriteAllBytes(temp, SerializeBounded(database));
+                ReplaceTemp(temp, path);
+            }
+            catch
+            {
+                TryDeleteTemp(temp);
+                throw;
+            }
         }
 
         private static string ReadEncryptedText(string path, string password)
@@ -212,12 +272,28 @@ namespace Clipman
                 ValidateLocalDatabaseFileLength(file.Length);
                 bytes = ReadExact(file, checked((int)file.Length));
             }
-            if (bytes.Length < EncryptedMagic.Length + 1 + 16 + 16 + 32)
+            byte[] magic;
+            bool useSha256;
+            if (StartsWithBytes(bytes, EncryptedMagicV3))
+            {
+                magic = EncryptedMagicV3;
+                useSha256 = true;
+            }
+            else if (StartsWithBytes(bytes, EncryptedMagicV2))
+            {
+                magic = EncryptedMagicV2;
+                useSha256 = false;
+            }
+            else
+            {
+                throw new InvalidDataException("This encrypted Paxclip database uses an unsupported format.");
+            }
+            if (bytes.Length < magic.Length + 1 + 16 + 16 + 32)
             {
                 throw new InvalidDataException("The encrypted Paxclip database is incomplete.");
             }
 
-            var offset = EncryptedMagic.Length;
+            var offset = magic.Length;
             var version = bytes[offset++];
             if (version != 1)
             {
@@ -230,28 +306,35 @@ namespace Clipman
             offset += 16;
             var hmac = Slice(bytes, bytes.Length - 32, 32);
             var cipherLength = bytes.Length - offset - 32;
-            var keys = DeriveKeys(password, salt);
-            using (var h = new HMACSHA256(keys.MacKey))
-            using (var signed = new MemoryStream(bytes, 0, bytes.Length - 32, false))
+            var keys = DeriveKeys(password, salt, useSha256);
+            try
             {
-                if (!ConstantTimeEquals(h.ComputeHash(signed), hmac))
+                using (var h = new HMACSHA256(keys.MacKey))
+                using (var signed = new MemoryStream(bytes, 0, bytes.Length - 32, false))
                 {
-                    throw new DatabasePasswordRequiredException("The Paxclip database password is incorrect.");
+                    if (!ConstantTimeEquals(h.ComputeHash(signed), hmac))
+                    {
+                        throw new DatabasePasswordRequiredException("The Paxclip database password is incorrect.");
+                    }
+                }
+
+                using (var aes = Aes.Create())
+                {
+                    aes.Key = keys.EncryptionKey;
+                    aes.IV = iv;
+                    aes.Mode = CipherMode.CBC;
+                    aes.Padding = PaddingMode.PKCS7;
+                    using (var decryptor = aes.CreateDecryptor())
+                    {
+                        var plain = decryptor.TransformFinalBlock(bytes, offset, cipherLength);
+                        var compressed = DecompressBytes(plain);
+                        return DecodeUtf8(compressed);
+                    }
                 }
             }
-
-            using (var aes = Aes.Create())
+            finally
             {
-                aes.Key = keys.EncryptionKey;
-                aes.IV = iv;
-                aes.Mode = CipherMode.CBC;
-                aes.Padding = PaddingMode.PKCS7;
-                using (var decryptor = aes.CreateDecryptor())
-                {
-                    var plain = decryptor.TransformFinalBlock(bytes, offset, cipherLength);
-                    var compressed = DecompressBytes(plain);
-                    return DecodeUtf8(compressed);
-                }
+                keys.Zero();
             }
         }
 
@@ -263,47 +346,63 @@ namespace Clipman
                 Directory.CreateDirectory(dir);
             }
 
-            var temp = path + ".tmp";
-            // Always keep each container on its own salt instead of reusing another file's salt.
-            var salt = ExistingEncryptedSalt(path) ?? RandomBytes(16);
-            var iv = RandomBytes(16);
-            var keys = DeriveKeys(password, salt);
-            var plain = SerializeBounded(database);
-            var compressed = CompressBytes(plain);
-            byte[] cipher;
-            using (var aes = Aes.Create())
+            var temp = NewTempPath(path);
+            try
             {
-                aes.Key = keys.EncryptionKey;
-                aes.IV = iv;
-                aes.Mode = CipherMode.CBC;
-                aes.Padding = PaddingMode.PKCS7;
-                using (var encryptor = aes.CreateEncryptor())
+                // Always keep each container on its own salt instead of reusing another file's salt.
+                // Writes use CLIPDB3 (PBKDF2-HMAC-SHA256, 600,000 iterations); CLIPDB2 stays readable.
+                var salt = ExistingEncryptedSalt(path) ?? RandomBytes(16);
+                var iv = RandomBytes(16);
+                var keys = DeriveKeys(password, salt, true);
+                try
                 {
-                    cipher = encryptor.TransformFinalBlock(compressed, 0, compressed.Length);
-                }
-            }
+                    var plain = SerializeBounded(database);
+                    var compressed = CompressBytes(plain);
+                    byte[] cipher;
+                    using (var aes = Aes.Create())
+                    {
+                        aes.Key = keys.EncryptionKey;
+                        aes.IV = iv;
+                        aes.Mode = CipherMode.CBC;
+                        aes.Padding = PaddingMode.PKCS7;
+                        using (var encryptor = aes.CreateEncryptor())
+                        {
+                            cipher = encryptor.TransformFinalBlock(compressed, 0, compressed.Length);
+                        }
+                    }
 
-            using (var memory = new MemoryStream())
+                    using (var memory = new MemoryStream())
+                    {
+                        memory.Write(EncryptedMagicV3, 0, EncryptedMagicV3.Length);
+                        memory.WriteByte(1);
+                        memory.Write(salt, 0, salt.Length);
+                        memory.Write(iv, 0, iv.Length);
+                        memory.Write(cipher, 0, cipher.Length);
+                        using (var h = new HMACSHA256(keys.MacKey))
+                        {
+                            var mac = h.ComputeHash(memory.GetBuffer(), 0, checked((int)memory.Length));
+                            memory.Write(mac, 0, mac.Length);
+                        }
+                        var payload = memory.ToArray();
+                        if (payload.LongLength > MaximumLocalDatabaseFileBytes)
+                        {
+                            throw new InvalidDataException("The Paxclip database would exceed the 272 MiB local-container safety limit.");
+                        }
+                        File.WriteAllBytes(temp, payload);
+                    }
+                }
+                finally
+                {
+                    keys.Zero();
+                }
+
+                ReplaceTemp(temp, path);
+            }
+            catch
             {
-                memory.Write(EncryptedMagic, 0, EncryptedMagic.Length);
-                memory.WriteByte(1);
-                memory.Write(salt, 0, salt.Length);
-                memory.Write(iv, 0, iv.Length);
-                memory.Write(cipher, 0, cipher.Length);
-                using (var h = new HMACSHA256(keys.MacKey))
-                {
-                    var mac = h.ComputeHash(memory.GetBuffer(), 0, checked((int)memory.Length));
-                    memory.Write(mac, 0, mac.Length);
-                }
-                var payload = memory.ToArray();
-                if (payload.LongLength > MaximumLocalDatabaseFileBytes)
-                {
-                    throw new InvalidDataException("The Paxclip database would exceed the 272 MiB local-container safety limit.");
-                }
-                File.WriteAllBytes(temp, payload);
+                TryDeleteTemp(temp);
+                throw;
             }
-
-            ReplaceTemp(temp, path);
         }
 
         private static byte[] CompressBytes(byte[] value)
@@ -388,40 +487,84 @@ namespace Clipman
             return Encoding.UTF8.GetString(value, offset, value.Length - offset);
         }
 
-        private static KeyPair DeriveKeys(string password, byte[] salt)
+        private static bool StartsWithBytes(byte[] data, byte[] prefix)
         {
-            var cacheId = CacheId(password, salt);
+            if (data == null || prefix == null || data.Length < prefix.Length) return false;
+            for (var i = 0; i < prefix.Length; i++)
+            {
+                if (data[i] != prefix[i]) return false;
+            }
+            return true;
+        }
+
+        private static KeyPair DeriveKeys(string password, byte[] salt, bool useSha256)
+        {
+            var cacheId = CacheId(password, salt, useSha256);
+            var now = DateTime.UtcNow;
             lock (KeyCacheLock)
             {
-                if (cachedKeys != null && string.Equals(cachedKeyId, cacheId, StringComparison.Ordinal))
+                if (cachedKeys != null && now < cachedKeysExpiresUtc &&
+                    string.Equals(cachedKeyId, cacheId, StringComparison.Ordinal))
                 {
                     return cachedKeys.Clone();
                 }
+                if (cachedKeys != null && now >= cachedKeysExpiresUtc)
+                {
+                    ClearKeyCacheLocked();
+                }
             }
 
-            using (var derive = new Rfc2898DeriveBytes(password, salt, 150000))
+            var passwordBytes = Encoding.UTF8.GetBytes(password ?? string.Empty);
+            var derived = useSha256
+                ? DerivePbkdf2Sha256(passwordBytes, salt, CurrentPbkdf2Iterations, 64)
+                : DerivePbkdf2Sha1(passwordBytes, salt, LegacyPbkdf2Iterations, 64);
+            Array.Clear(passwordBytes, 0, passwordBytes.Length);
+            try
             {
                 var keys = new KeyPair
                 {
-                    EncryptionKey = derive.GetBytes(32),
-                    MacKey = derive.GetBytes(32)
+                    EncryptionKey = Slice(derived, 0, 32),
+                    MacKey = Slice(derived, 32, 32)
                 };
 
                 lock (KeyCacheLock)
                 {
+                    ClearKeyCacheLocked();
                     cachedKeyId = cacheId;
                     cachedKeys = keys.Clone();
+                    cachedKeysExpiresUtc = DateTime.UtcNow.Add(KeyCacheTtl);
                 }
 
                 return keys;
             }
+            finally
+            {
+                Array.Clear(derived, 0, derived.Length);
+            }
         }
 
-        private static string CacheId(string password, byte[] salt)
+        private static byte[] DerivePbkdf2Sha256(byte[] passwordBytes, byte[] salt, int iterations, int length)
+        {
+            using (var derive = new Rfc2898DeriveBytes(passwordBytes, salt, iterations, HashAlgorithmName.SHA256))
+            {
+                return derive.GetBytes(length);
+            }
+        }
+
+        private static byte[] DerivePbkdf2Sha1(byte[] passwordBytes, byte[] salt, int iterations, int length)
+        {
+            using (var derive = new Rfc2898DeriveBytes(passwordBytes, salt, iterations, HashAlgorithmName.SHA1))
+            {
+                return derive.GetBytes(length);
+            }
+        }
+
+        private static string CacheId(string password, byte[] salt, bool useSha256)
         {
             using (var sha = SHA256.Create())
             {
-                return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes((password ?? string.Empty) + "\0" + Convert.ToBase64String(salt ?? new byte[0]))));
+                var kdfTag = useSha256 ? "v3-sha256" : "v2-sha1";
+                return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(kdfTag + "\0" + (password ?? string.Empty) + "\0" + Convert.ToBase64String(salt ?? new byte[0]))));
             }
         }
 
@@ -429,13 +572,15 @@ namespace Clipman
         {
             try
             {
-                if (!IsEncryptedFile(path)) return null;
-                var buffer = new byte[EncryptedMagic.Length + 1 + 16];
+                if (!File.Exists(path)) return null;
+                var buffer = new byte[EncryptedMagicV3.Length + 1 + 16];
                 using (var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 {
                     if (file.Read(buffer, 0, buffer.Length) != buffer.Length) return null;
                 }
-                return Slice(buffer, EncryptedMagic.Length + 1, 16);
+                if (!StartsWithBytes(buffer, EncryptedMagicV3) && !StartsWithBytes(buffer, EncryptedMagicV2)) return null;
+                if (buffer[EncryptedMagicV3.Length] != 1) return null;
+                return Slice(buffer, EncryptedMagicV3.Length + 1, 16);
             }
             catch
             {
@@ -495,6 +640,12 @@ namespace Clipman
                     EncryptionKey = (byte[])EncryptionKey.Clone(),
                     MacKey = (byte[])MacKey.Clone()
                 };
+            }
+
+            public void Zero()
+            {
+                if (EncryptionKey != null) Array.Clear(EncryptionKey, 0, EncryptionKey.Length);
+                if (MacKey != null) Array.Clear(MacKey, 0, MacKey.Length);
             }
         }
     }

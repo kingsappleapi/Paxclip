@@ -1,9 +1,32 @@
 import AppKit
 import ClipmanCore
+import CryptoKit
 import Foundation
+
+private final class TrustedUpdateRedirectDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        guard let url = request.url, UpdateService.isTrustedUpdateURL(url, allowApiHost: false) else {
+            completionHandler(nil)
+            return
+        }
+        completionHandler(request)
+    }
+}
 
 @MainActor
 final class UpdateService {
+    private static let maxDownloadBytes: Int64 = 128 * 1024 * 1024
+    private static let maxExtractedBytes: Int64 = 512 * 1024 * 1024
+    private static let maxArchiveEntries = 10_000
+    private static let maxReleasesResponseBytes = 4 * 1024 * 1024
+    private static let sha256DigestRegex = try! NSRegularExpression(pattern: "^sha256:[0-9a-fA-F]{64}$")
+
     private struct GitHubRelease: Decodable {
         let id: Int
         let tag_name: String
@@ -16,6 +39,7 @@ final class UpdateService {
     private struct GitHubAsset: Decodable {
         let name: String
         let browser_download_url: String
+        let digest: String?
     }
 
     private struct UpdateCandidate {
@@ -23,9 +47,45 @@ final class UpdateService {
         let releaseURL: URL
         let downloadURL: URL
         let assetName: String
+        let digest: String?
     }
 
     private let releasesURL = URL(string: "https://api.github.com/repos/kingscodesforyou/Paxclip/releases?per_page=20")!
+    private let downloadSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.timeoutIntervalForRequest = 30
+        config.timeoutIntervalForResource = 120
+        return URLSession(configuration: config, delegate: TrustedUpdateRedirectDelegate(), delegateQueue: nil)
+    }()
+
+    nonisolated static func isTrustedUpdateURL(_ url: URL, allowApiHost: Bool = false) -> Bool {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.scheme?.lowercased() == "https",
+              (components.user ?? "").isEmpty,
+              (components.password ?? "").isEmpty,
+              (components.port == nil || components.port == 443),
+              var host = components.host?.lowercased(),
+              !host.isEmpty
+        else { return false }
+        while host.hasSuffix(".") { host.removeLast() }
+        if host.isEmpty { return false }
+        if allowApiHost && host == "api.github.com" { return true }
+        return host == "github.com" || host.hasSuffix(".githubusercontent.com")
+    }
+
+    nonisolated static func isTrustedReleasePageURL(_ url: URL) -> Bool {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.scheme?.lowercased() == "https",
+              (components.user ?? "").isEmpty,
+              (components.password ?? "").isEmpty,
+              (components.port == nil || components.port == 443),
+              var host = components.host?.lowercased(),
+              !host.isEmpty
+        else { return false }
+        while host.hasSuffix(".") { host.removeLast() }
+        return host == "github.com"
+    }
 
     func check(currentVersion: String, manual: Bool, installSilently: Bool) {
         let request = URLRequest(url: releasesURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
@@ -37,6 +97,7 @@ final class UpdateService {
                     return
                 }
                 guard let data,
+                      data.count <= Self.maxReleasesResponseBytes,
                       let releases = try? JSONDecoder().decode([GitHubRelease].self, from: data)
                 else {
                     if manual { self.showNoUpdate(currentVersion: currentVersion) }
@@ -55,9 +116,9 @@ final class UpdateService {
                 }
 
                 if installSilently {
-                    self.downloadAndInstall(candidate)
+                    self.downloadAndInstall(candidate, currentVersion: currentVersion)
                 } else if manual {
-                    self.promptForUpdate(candidate)
+                    self.promptForUpdate(candidate, currentVersion: currentVersion)
                 } else {
                     self.showUpdateAvailable(candidate)
                 }
@@ -67,8 +128,16 @@ final class UpdateService {
 
     func openVersionHistory() {
         if let url = URL(string: "https://github.com/kingscodesforyou/Paxclip/releases") {
-            NSWorkspace.shared.open(url)
+            openTrustedReleaseURL(url)
         }
+    }
+
+    private func openTrustedReleaseURL(_ url: URL) {
+        guard Self.isTrustedReleasePageURL(url) else {
+            showError("Could Not Open Link", "The release page URL is not a trusted GitHub HTTPS link.")
+            return
+        }
+        NSWorkspace.shared.open(url)
     }
 
     private func bestUpdate(in releases: [GitHubRelease], currentVersion: String) async throws -> UpdateCandidate? {
@@ -99,9 +168,18 @@ final class UpdateService {
             }
             guard let asset,
                   let releaseURL = URL(string: release.html_url),
-                  let downloadURL = URL(string: asset.browser_download_url)
+                  Self.isTrustedReleasePageURL(releaseURL),
+                  let downloadURL = URL(string: asset.browser_download_url),
+                  Self.isTrustedUpdateURL(downloadURL, allowApiHost: false)
             else { continue }
-            return UpdateCandidate(version: version, releaseURL: releaseURL, downloadURL: downloadURL, assetName: asset.name)
+            let digest = asset.digest?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return UpdateCandidate(
+                version: version,
+                releaseURL: releaseURL,
+                downloadURL: downloadURL,
+                assetName: asset.name,
+                digest: (digest?.isEmpty == false) ? digest : nil
+            )
         }
         if let lookupError { throw lookupError }
         return nil
@@ -111,7 +189,9 @@ final class UpdateService {
         let url = URL(string: "https://api.github.com/repos/kingscodesforyou/Paxclip/releases/\(id)/assets?per_page=100")!
         let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+        guard (response as? HTTPURLResponse)?.statusCode == 200,
+              data.count <= Self.maxReleasesResponseBytes
+        else {
             throw NSError(domain: "PaxclipUpdate", code: 2, userInfo: [
                 NSLocalizedDescriptionKey: "GitHub could not provide the release assets. Try again later."
             ])
@@ -119,7 +199,7 @@ final class UpdateService {
         return try JSONDecoder().decode([GitHubAsset].self, from: data)
     }
 
-    private func promptForUpdate(_ candidate: UpdateCandidate) {
+    private func promptForUpdate(_ candidate: UpdateCandidate, currentVersion: String) {
         let alert = NSAlert()
         alert.messageText = Localization.format("Paxclip {0} Is Available", candidate.version)
         alert.informativeText = Localization.format("Download and install {0}, then relaunch Paxclip?", candidate.assetName)
@@ -128,9 +208,9 @@ final class UpdateService {
         alert.addButton(withTitle: Localization.t("Cancel"))
         switch alert.runModal() {
         case .alertFirstButtonReturn:
-            downloadAndInstall(candidate)
+            downloadAndInstall(candidate, currentVersion: currentVersion)
         case .alertSecondButtonReturn:
-            NSWorkspace.shared.open(candidate.releaseURL)
+            openTrustedReleaseURL(candidate.releaseURL)
         default:
             break
         }
@@ -143,7 +223,7 @@ final class UpdateService {
         alert.addButton(withTitle: Localization.t("Version History"))
         alert.addButton(withTitle: Localization.t("Later"))
         if alert.runModal() == .alertFirstButtonReturn {
-            NSWorkspace.shared.open(candidate.releaseURL)
+            openTrustedReleaseURL(candidate.releaseURL)
         }
     }
 
@@ -154,13 +234,31 @@ final class UpdateService {
         alert.runModal()
     }
 
-    private func downloadAndInstall(_ candidate: UpdateCandidate) {
+    private func downloadAndInstall(_ candidate: UpdateCandidate, currentVersion: String) {
+        guard Self.isTrustedUpdateURL(candidate.downloadURL, allowApiHost: false) else {
+            showError("Could Not Download Update", "The update download URL is not a trusted GitHub HTTPS link.")
+            return
+        }
         let request = URLRequest(url: candidate.downloadURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 120)
-        URLSession.shared.downloadTask(with: request) { [weak self] location, _, error in
+        downloadSession.downloadTask(with: request) { [weak self] location, response, error in
             Task { @MainActor in
                 guard let self else { return }
                 if let error {
                     self.showError("Could Not Download Update", error.localizedDescription)
+                    return
+                }
+                guard let httpResponse = response as? HTTPURLResponse,
+                      (200...299).contains(httpResponse.statusCode)
+                else {
+                    self.showError("Could Not Download Update", "The update server returned an unexpected response.")
+                    return
+                }
+                if let finalURL = httpResponse.url, !Self.isTrustedUpdateURL(finalURL, allowApiHost: false) {
+                    self.showError("Could Not Download Update", "The update download redirected to an untrusted host.")
+                    return
+                }
+                if httpResponse.expectedContentLength > Self.maxDownloadBytes {
+                    self.showError("Could Not Download Update", "The update download exceeds the maximum allowed size.")
                     return
                 }
                 guard let location else {
@@ -168,7 +266,12 @@ final class UpdateService {
                     return
                 }
                 do {
-                    try self.stageAndInstall(zipURL: location, version: candidate.version)
+                    try self.stageAndInstall(
+                        zipURL: location,
+                        version: candidate.version,
+                        currentVersion: currentVersion,
+                        expectedDigest: candidate.digest
+                    )
                 } catch {
                     self.showError("Could Not Install Update", error.localizedDescription)
                 }
@@ -176,8 +279,21 @@ final class UpdateService {
         }.resume()
     }
 
-    private func stageAndInstall(zipURL: URL, version: String) throws {
+    private func stageAndInstall(
+        zipURL: URL,
+        version: String,
+        currentVersion: String,
+        expectedDigest: String?
+    ) throws {
         let fileManager = FileManager.default
+        let attributes = try fileManager.attributesOfItem(atPath: zipURL.path)
+        let downloadedBytes = (attributes[.size] as? NSNumber)?.int64Value ?? 0
+        guard downloadedBytes > 0, downloadedBytes <= Self.maxDownloadBytes else {
+            throw NSError(domain: "PaxclipUpdate", code: 5, userInfo: [
+                NSLocalizedDescriptionKey: "The downloaded update ZIP exceeds the allowed size limit."
+            ])
+        }
+
         let staging = fileManager.temporaryDirectory.appendingPathComponent("PaxclipMacUpdate-\(UUID().uuidString)", isDirectory: true)
         var installerStarted = false
         defer {
@@ -191,6 +307,12 @@ final class UpdateService {
             try fileManager.removeItem(at: copiedZip)
         }
         try fileManager.copyItem(at: zipURL, to: copiedZip)
+
+        // Verify publisher-provided SHA-256 digest and inspect archive contents before extraction.
+        if let expectedDigest, !expectedDigest.isEmpty {
+            try verifyZipDigest(at: copiedZip, expectedDigest: expectedDigest)
+        }
+        try inspectArchiveBeforeExtraction(at: copiedZip)
         try run("/usr/bin/ditto", arguments: ["-x", "-k", copiedZip.path, extract.path])
 
         let stagedApp = findPaxclipApp(in: extract)
@@ -198,7 +320,12 @@ final class UpdateService {
             throw NSError(domain: "PaxclipUpdate", code: 1, userInfo: [NSLocalizedDescriptionKey: "The update ZIP did not contain Paxclip.app."])
         }
 
-        try validateUpdate(of: stagedApp, architecture: .current)
+        try validateUpdate(
+            of: stagedApp,
+            architecture: .current,
+            expectedVersion: version,
+            currentVersion: currentVersion
+        )
 
         let targetApp = Bundle.main.bundleURL.path.hasPrefix("/Applications/")
             ? Bundle.main.bundleURL
@@ -255,9 +382,102 @@ final class UpdateService {
         """
     }
 
-    func validateUpdate(of appURL: URL, architecture: MacReleaseAssetSelector.Architecture) throws {
+    func validateUpdate(
+        of appURL: URL,
+        architecture: MacReleaseAssetSelector.Architecture,
+        expectedVersion: String? = nil,
+        currentVersion: String? = nil
+    ) throws {
         try verifyReleaseSignature(of: appURL)
         try verifyArchitecture(of: appURL, architecture: architecture)
+        if let expectedVersion {
+            try verifyBundleVersion(of: appURL, expectedVersion: expectedVersion, currentVersion: currentVersion)
+        }
+    }
+
+    func verifyBundleVersion(of appURL: URL, expectedVersion: String, currentVersion: String?) throws {
+        guard let rawVersion = Bundle(url: appURL)?.infoDictionary?["CFBundleShortVersionString"] as? String else {
+            throw NSError(domain: "PaxclipUpdate", code: 6, userInfo: [
+                NSLocalizedDescriptionKey: "The update does not declare a readable version number. The installed Paxclip app has not been changed."
+            ])
+        }
+        let bundleVersion = normalizedVersion(rawVersion)
+        let targetVersion = normalizedVersion(expectedVersion)
+        guard !bundleVersion.isEmpty, bundleVersion == targetVersion else {
+            throw NSError(domain: "PaxclipUpdate", code: 7, userInfo: [
+                NSLocalizedDescriptionKey: "The downloaded update version (\(bundleVersion)) does not match the expected release version (\(targetVersion))."
+            ])
+        }
+        if let currentVersion, !isVersion(bundleVersion, newerThan: currentVersion) {
+            throw NSError(domain: "PaxclipUpdate", code: 8, userInfo: [
+                NSLocalizedDescriptionKey: "Refusing to install an older or equal version (\(bundleVersion)) over the installed version (\(normalizedVersion(currentVersion)))."
+            ])
+        }
+    }
+
+    private func verifyZipDigest(at url: URL, expectedDigest: String) throws {
+        let trimmed = expectedDigest.trimmingCharacters(in: .whitespacesAndNewlines)
+        let range = NSRange(trimmed.startIndex..<trimmed.endIndex, in: trimmed)
+        guard Self.sha256DigestRegex.firstMatch(in: trimmed, range: range) != nil else {
+            throw NSError(domain: "PaxclipUpdate", code: 9, userInfo: [
+                NSLocalizedDescriptionKey: "The update metadata contained an invalid SHA-256 digest."
+            ])
+        }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while let chunk = try handle.read(upToCount: 64 * 1024), !chunk.isEmpty {
+            hasher.update(data: chunk)
+        }
+        let actualHex = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        guard trimmed.lowercased() == "sha256:\(actualHex)" else {
+            throw NSError(domain: "PaxclipUpdate", code: 10, userInfo: [
+                NSLocalizedDescriptionKey: "The downloaded update failed its SHA-256 integrity check."
+            ])
+        }
+    }
+
+    private func inspectArchiveBeforeExtraction(at zipURL: URL) throws {
+        let process = Process()
+        let pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/zipinfo")
+        process.arguments = ["-l", zipURL.path]
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0,
+              let output = String(data: data, encoding: .utf8)
+        else {
+            throw NSError(domain: "PaxclipUpdate", code: 11, userInfo: [
+                NSLocalizedDescriptionKey: "The update archive could not be inspected before extraction."
+            ])
+        }
+        var totalBytes: Int64 = 0
+        var entryCount = 0
+        for rawLine in output.split(whereSeparator: \.isNewline) {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            // zipinfo -l lines look like: "-rwxr-xr-x  3.0 unx   12345 bx defN 24-Jan-01 12:00 Paxclip.app/..."
+            let fields = line.split(maxSplits: 9, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace)
+            guard fields.count == 10,
+                  let size = Int64(fields[3])
+            else { continue }
+            let entryPath = String(fields[9])
+            if entryPath.hasPrefix("/") || entryPath.contains("\\") ||
+               entryPath.split(separator: "/").contains("..") {
+                throw NSError(domain: "PaxclipUpdate", code: 12, userInfo: [
+                    NSLocalizedDescriptionKey: "The update archive contains an unsafe file path."
+                ])
+            }
+            entryCount += 1
+            totalBytes += size
+            if entryCount > Self.maxArchiveEntries || totalBytes > Self.maxExtractedBytes {
+                throw NSError(domain: "PaxclipUpdate", code: 13, userInfo: [
+                    NSLocalizedDescriptionKey: "The update archive exceeds the allowed extraction size or file count."
+                ])
+            }
+        }
     }
 
     func verifyArchitecture(of appURL: URL, architecture: MacReleaseAssetSelector.Architecture) throws {

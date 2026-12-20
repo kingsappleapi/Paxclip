@@ -204,39 +204,50 @@ namespace Clipman
         public static bool TryGuardExistingPath(string destinationRoot, string fullPath, out string reason)
         {
             reason = string.Empty;
+            if (string.IsNullOrEmpty(destinationRoot) || string.IsNullOrEmpty(fullPath))
+            {
+                reason = "invalid_path";
+                return false;
+            }
             try
             {
-                var rootClean = destinationRoot != null && destinationRoot.StartsWith(@"\\?\", StringComparison.Ordinal)
+                var rootClean = destinationRoot.StartsWith(@"\\?\", StringComparison.Ordinal)
                     ? destinationRoot.Substring(4)
                     : destinationRoot;
-                var fullClean = fullPath != null && fullPath.StartsWith(@"\\?\", StringComparison.Ordinal)
+                var fullClean = fullPath.StartsWith(@"\\?\", StringComparison.Ordinal)
                     ? fullPath.Substring(4)
                     : fullPath;
-                var rootFull = Path.GetFullPath(rootClean);
-                if (!rootFull.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal))
+                var rootTrimmed = Path.GetFullPath(rootClean).TrimEnd(Path.DirectorySeparatorChar);
+                var rootCheck = ToLongPath(rootTrimmed);
+                if (Directory.Exists(rootCheck) &&
+                    (File.GetAttributes(rootCheck) & FileAttributes.ReparsePoint) != 0)
                 {
-                    rootFull += Path.DirectorySeparatorChar;
+                    reason = "reparse_point_in_path";
+                    return false;
                 }
-                var directory = Path.GetDirectoryName(fullClean);
+                var rootFull = rootTrimmed + Path.DirectorySeparatorChar;
+                var targetFull = Path.GetFullPath(fullClean);
+                var directory = Path.GetDirectoryName(targetFull);
                 while (!string.IsNullOrEmpty(directory) &&
                        directory.Length >= rootFull.Length &&
                        directory.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase))
                 {
-                    var dirCheck = directory.Length >= 240 ? @"\\?\" + directory : directory;
+                    var dirCheck = ToLongPath(directory);
                     if (Directory.Exists(dirCheck) &&
                         (File.GetAttributes(dirCheck) & FileAttributes.ReparsePoint) != 0)
                     {
                         reason = "reparse_point_in_path";
                         return false;
                     }
-                    if (string.Equals(directory.TrimEnd(Path.DirectorySeparatorChar), rootFull.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(directory.TrimEnd(Path.DirectorySeparatorChar), rootTrimmed, StringComparison.OrdinalIgnoreCase))
                     {
                         break;
                     }
                     directory = Path.GetDirectoryName(directory);
                 }
-                if (File.Exists(fullPath) &&
-                    (File.GetAttributes(fullPath) & FileAttributes.ReparsePoint) != 0)
+                var targetCheck = ToLongPath(targetFull);
+                if (File.Exists(targetCheck) &&
+                    (File.GetAttributes(targetCheck) & FileAttributes.ReparsePoint) != 0)
                 {
                     reason = "reparse_point_target";
                     return false;
@@ -252,6 +263,16 @@ namespace Clipman
                 reason = "path_inspection_failed";
                 return false;
             }
+        }
+
+        private static string ToLongPath(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return path;
+            if (path.Length >= 240 && !path.StartsWith(@"\\?\", StringComparison.Ordinal))
+            {
+                return @"\\?\" + path;
+            }
+            return path;
         }
     }
 }

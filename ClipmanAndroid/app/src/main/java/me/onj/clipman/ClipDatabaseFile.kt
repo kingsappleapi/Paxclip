@@ -22,7 +22,10 @@ object ClipDatabaseFile {
     internal const val maxDatabaseBlobBytes = 272 * 1024 * 1024
     internal const val maxDecompressedDatabaseBytes = 256 * 1024 * 1024
     private val compressedMagic = "CLIPDB1".toByteArray(Charsets.US_ASCII)
-    private val encryptedMagic = "CLIPDB2".toByteArray(Charsets.US_ASCII)
+    private val encryptedMagicV2 = "CLIPDB2".toByteArray(Charsets.US_ASCII)
+    private val encryptedMagicV3 = "CLIPDB3".toByteArray(Charsets.US_ASCII)
+    private const val LEGACY_PBKDF2_ITERATIONS = 150_000
+    private const val CURRENT_PBKDF2_ITERATIONS = 600_000
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -42,20 +45,23 @@ object ClipDatabaseFile {
         if (bytes.isEmpty()) return ""
         requireDatabaseBlobSize(bytes.size.toLong())
         return when {
-            bytes.startsWith(encryptedMagic) -> readEncryptedText(bytes, password)
+            isEncrypted(bytes) -> readEncryptedText(bytes, password)
             bytes.startsWith(compressedMagic) -> readCompressedText(bytes.copyOfRange(compressedMagic.size, bytes.size))
             else -> readCompressedText(bytes)
         }
     }
 
-    fun isEncrypted(bytes: ByteArray): Boolean = bytes.startsWith(encryptedMagic)
+    fun isEncrypted(bytes: ByteArray): Boolean =
+        bytes.startsWith(encryptedMagicV3) || bytes.startsWith(encryptedMagicV2)
 
     fun encryptedSalt(bytes: ByteArray): ByteArray? {
-        val saltOffset = encryptedMagic.size + 1
-        if (!bytes.startsWith(encryptedMagic) ||
-            bytes.size < saltOffset + 16 ||
-            bytes[encryptedMagic.size].toInt() != 1
-        ) {
+        val magic = when {
+            bytes.startsWith(encryptedMagicV3) -> encryptedMagicV3
+            bytes.startsWith(encryptedMagicV2) -> encryptedMagicV2
+            else -> return null
+        }
+        val saltOffset = magic.size + 1
+        if (bytes.size < saltOffset + 16 || bytes[magic.size].toInt() != 1) {
             return null
         }
         return bytes.copyOfRange(saltOffset, saltOffset + 16)
@@ -133,11 +139,16 @@ object ClipDatabaseFile {
         if (password.isEmpty()) {
             throw DatabasePasswordRequiredException("This Paxclip database is encrypted and needs its history password.")
         }
-        if (bytes.size < encryptedMagic.size + 1 + 16 + 16 + 32) {
+        val (magic, useSha256) = when {
+            bytes.startsWith(encryptedMagicV3) -> encryptedMagicV3 to true
+            bytes.startsWith(encryptedMagicV2) -> encryptedMagicV2 to false
+            else -> throw IllegalArgumentException("This encrypted Paxclip database uses an unsupported format.")
+        }
+        if (bytes.size < magic.size + 1 + 16 + 16 + 32) {
             throw IllegalArgumentException("The encrypted Paxclip database is incomplete.")
         }
 
-        var offset = encryptedMagic.size
+        var offset = magic.size
         val version = bytes[offset++].toInt() and 0xff
         if (version != 1) {
             throw IllegalArgumentException("This encrypted Paxclip database uses an unsupported format.")
@@ -150,7 +161,7 @@ object ClipDatabaseFile {
         val hmac = bytes.copyOfRange(bytes.size - 32, bytes.size)
         val cipherText = bytes.copyOfRange(offset, bytes.size - 32)
         val signed = bytes.copyOfRange(0, bytes.size - 32)
-        val keys = deriveKeys(password, salt)
+        val keys = deriveKeys(password, salt, useSha256)
         val expected = hmacSha256(keys.macKey, signed)
         if (!MessageDigest.isEqual(expected, hmac)) {
             throw DatabasePasswordRequiredException("The Paxclip database password is incorrect.")
@@ -169,15 +180,15 @@ object ClipDatabaseFile {
     ): ByteArray {
         val salt = preferredSalt?.takeIf { it.size == 16 }?.copyOf() ?: randomBytes(16)
         val iv = randomBytes(16)
-        val keys = deriveKeys(password, salt)
+        val keys = deriveKeys(password, salt, useSha256 = true)
         val maximumCompressedBytes = maxDatabaseBlobBytes -
-            encryptedMagic.size - 1 - 16 - 16 - 32 - CipherBlockBytes
+            encryptedMagicV3.size - 1 - 16 - 16 - 32 - CipherBlockBytes
         val compressed = compress(serialized, maximumCompressedBytes)
         val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keys.encryptionKey, "AES"), IvParameterSpec(iv))
         val cipherText = cipher.doFinal(compressed)
         val signed = ByteArrayOutputStream().use { output ->
-            output.write(encryptedMagic)
+            output.write(encryptedMagicV3)
             output.write(byteArrayOf(1))
             output.write(salt)
             output.write(iv)
@@ -250,14 +261,16 @@ object ClipDatabaseFile {
         return bytes
     }
 
-    private fun deriveKeys(password: String, salt: ByteArray): KeyPair {
-        val cacheId = derivedKeyCacheId(password, salt)
+    private fun deriveKeys(password: String, salt: ByteArray, useSha256: Boolean): KeyPair {
+        val cacheId = derivedKeyCacheId(password, salt, useSha256)
         synchronized(derivedKeyCache) {
             derivedKeyCache[cacheId]?.let { return it }
         }
-        val spec = PBEKeySpec(password.toCharArray(), salt, 150_000, 512)
+        val iterations = if (useSha256) CURRENT_PBKDF2_ITERATIONS else LEGACY_PBKDF2_ITERATIONS
+        val algorithm = if (useSha256) "PBKDF2WithHmacSHA256" else "PBKDF2WithHmacSHA1"
+        val spec = PBEKeySpec(password.toCharArray(), salt, iterations, 512)
         val keyBytes = try {
-            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec).encoded
+            SecretKeyFactory.getInstance(algorithm).generateSecret(spec).encoded
         } finally {
             spec.clearPassword()
         }
@@ -272,8 +285,10 @@ object ClipDatabaseFile {
         return keys
     }
 
-    private fun derivedKeyCacheId(password: String, salt: ByteArray): String {
+    private fun derivedKeyCacheId(password: String, salt: ByteArray, useSha256: Boolean): String {
         val digest = MessageDigest.getInstance("SHA-256")
+        digest.update((if (useSha256) "v3-sha256" else "v2-sha1").toByteArray(Charsets.US_ASCII))
+        digest.update(0)
         digest.update(password.toByteArray(Charsets.UTF_8))
         digest.update(0)
         digest.update(salt)

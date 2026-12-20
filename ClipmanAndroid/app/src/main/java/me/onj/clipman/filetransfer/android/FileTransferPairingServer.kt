@@ -45,6 +45,9 @@ class FileTransferPairingServer(
     private val onPaired: (FileTransferTrustStore.Device) -> Unit = {}
 ) {
     private val pairingActive = AtomicBoolean(false)
+    private val throttleLock = Any()
+    private val recentRequests = HashMap<String, MutableList<Long>>()
+    private val declineCooldowns = HashMap<String, Long>()
 
     fun handle(
         input: InputStream,
@@ -130,6 +133,12 @@ class FileTransferPairingServer(
             return FileTransferPairingOutcome(succeeded = false, reason = "pairing_unavailable", message = message)
         }
 
+        if (!tryAdmitPairRequest(peerPin, peerAddress)) {
+            val message = Localization.t("Too many pairing requests from this device recently. Please wait and try again later.")
+            tryWriteHelloAckRefusal(output, mode, "pairing_rate_limited", message)
+            return FileTransferPairingOutcome(succeeded = false, reason = "pairing_rate_limited", message = message)
+        }
+
         if (!pairingActive.compareAndSet(false, true)) {
             val message = Localization.t("Another pairing request is already waiting on this device. Try again in a moment.")
             tryWriteHelloAckRefusal(output, mode, "pairing_busy", message)
@@ -174,6 +183,7 @@ class FileTransferPairingServer(
                 false
             }
             if (!approved) {
+                recordPairDecline(peerPin, peerAddress)
                 val message = Localization.t("The other device did not approve the pairing request.")
                 tryWritePairResult(output, ok = false, reason = "pairing_declined", message = message)
                 return FileTransferPairingOutcome(
@@ -428,6 +438,50 @@ class FileTransferPairingServer(
         return out.toString().trim()
     }
 
+    private fun tryAdmitPairRequest(peerPin: String, peerAddress: String): Boolean {
+        val now = System.currentTimeMillis()
+        val pinKey = "pin:$peerPin"
+        val ipKey = "ip:$peerAddress"
+        synchronized(throttleLock) {
+            pruneThrottleLocked(now)
+            val pinCooldown = declineCooldowns[pinKey] ?: 0L
+            val ipCooldown = declineCooldowns[ipKey] ?: 0L
+            if (now < pinCooldown || now < ipCooldown) return false
+            val pinAttempts = recentRequests.getOrPut(pinKey) { mutableListOf() }
+            val ipAttempts = recentRequests.getOrPut(ipKey) { mutableListOf() }
+            pinAttempts.removeAll { now - it > PAIR_REQUEST_WINDOW_MILLIS }
+            ipAttempts.removeAll { now - it > PAIR_REQUEST_WINDOW_MILLIS }
+            if (pinAttempts.size >= MAX_PAIR_REQUESTS_PER_WINDOW || ipAttempts.size >= MAX_PAIR_REQUESTS_PER_WINDOW) {
+                return false
+            }
+            pinAttempts.add(now)
+            ipAttempts.add(now)
+            return true
+        }
+    }
+
+    private fun recordPairDecline(peerPin: String, peerAddress: String) {
+        val expires = System.currentTimeMillis() + PAIR_DECLINE_COOLDOWN_MILLIS
+        synchronized(throttleLock) {
+            if (peerPin.isNotEmpty()) declineCooldowns["pin:$peerPin"] = expires
+            if (peerAddress.isNotEmpty()) declineCooldowns["ip:$peerAddress"] = expires
+        }
+    }
+
+    private fun pruneThrottleLocked(now: Long) {
+        declineCooldowns.entries.removeAll { now >= it.value }
+        recentRequests.entries.removeAll { entry ->
+            entry.value.removeAll { now - it > PAIR_REQUEST_WINDOW_MILLIS }
+            entry.value.isEmpty()
+        }
+    }
+
     private fun Char.isHexDigit(): Boolean =
         this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
+
+    companion object {
+        private const val MAX_PAIR_REQUESTS_PER_WINDOW = 3
+        private const val PAIR_REQUEST_WINDOW_MILLIS = 60_000L
+        private const val PAIR_DECLINE_COOLDOWN_MILLIS = 5 * 60_000L
+    }
 }

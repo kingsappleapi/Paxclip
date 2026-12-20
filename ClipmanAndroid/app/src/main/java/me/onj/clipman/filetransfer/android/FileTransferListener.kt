@@ -38,7 +38,10 @@ class FileTransferListener(
     private val onTextReceived: (clipId: String, sourceDeviceName: String, text: String) -> Unit = { _, _, _ -> },
     private val onClipServed: (FileTransferPullServer.Result) -> Unit = {}
 ) : AutoCloseable {
-    private val semaphore = Semaphore(MAX_CONCURRENT_SESSIONS)
+    private val globalSemaphore = Semaphore(MAX_GLOBAL_SESSIONS)
+    private val pairedSemaphore = Semaphore(MAX_CONCURRENT_SESSIONS)
+    private val unpairedSemaphore = Semaphore(MAX_UNPAIRED_SESSIONS)
+    private val connectionsByIp = HashMap<String, Int>()
     private val activeSockets = Collections.synchronizedSet(HashSet<SSLSocket>())
     private val pairingServer = FileTransferPairingServer(identity, trustStore, approvePairing, onPaired)
     private val pushReceiver = FileTransferPushReceiver()
@@ -103,7 +106,25 @@ class FileTransferListener(
                 if (!running) break
                 continue
             }
-            if (!semaphore.tryAcquire()) {
+            if (!globalSemaphore.tryAcquire()) {
+                try {
+                    accepted.close()
+                } catch (_: IOException) {
+                }
+                continue
+            }
+            val peerIp = accepted.inetAddress?.hostAddress?.substringBefore('%').orEmpty()
+            val ipAdmitted = synchronized(connectionsByIp) {
+                val count = connectionsByIp[peerIp] ?: 0
+                if (count >= MAX_CONNECTIONS_PER_IP) {
+                    false
+                } else {
+                    connectionsByIp[peerIp] = count + 1
+                    true
+                }
+            }
+            if (!ipAdmitted) {
+                globalSemaphore.release()
                 try {
                     accepted.close()
                 } catch (_: IOException) {
@@ -116,11 +137,16 @@ class FileTransferListener(
                     handleConnection(accepted)
                 } finally {
                     activeSockets.remove(accepted)
+                    synchronized(connectionsByIp) {
+                        val remaining = (connectionsByIp[peerIp] ?: 1) - 1
+                        if (remaining <= 0) connectionsByIp.remove(peerIp)
+                        else connectionsByIp[peerIp] = remaining
+                    }
                     try {
                         accepted.close()
                     } catch (_: IOException) {
                     }
-                    semaphore.release()
+                    globalSemaphore.release()
                 }
             }, "paxclip-ft-session").apply {
                 isDaemon = true
@@ -130,11 +156,12 @@ class FileTransferListener(
     }
 
     private fun handleConnection(socket: SSLSocket) {
+        var sessionPool: Semaphore? = null
         try {
             if (!FileTransferLocalNetworkPolicy.isAllowedAddress(socket.inetAddress)) {
                 return
             }
-            socket.soTimeout = FileTransferProtocol.DefaultTimeoutMillis
+            socket.soTimeout = PRE_AUTH_TIMEOUT_MILLIS
             configureClientProtocols(socket)
             socket.startHandshake()
 
@@ -142,6 +169,12 @@ class FileTransferListener(
             val peerPin = FileTransferProtocol.sha256Hex(peerCert.encoded)
             if (peerPin.length != 64) return
             val peerAddress = socket.inetAddress?.hostAddress?.substringBefore('%').orEmpty()
+
+            val paired = trustStore.findByPin(peerPin)
+            val pool = if (paired != null) pairedSemaphore else unpairedSemaphore
+            if (!pool.tryAcquire()) return
+            sessionPool = pool
+            socket.soTimeout = FileTransferProtocol.DefaultTimeoutMillis
 
             val input = BufferedInputStream(socket.inputStream)
             val output = BufferedOutputStream(socket.outputStream)
@@ -165,7 +198,6 @@ class FileTransferListener(
             val helloDeviceName = FileTransferJson.getString(hello, "device_name")
             val listenPort = FileTransferJson.getInt(hello, "listen_port", 0)
 
-            val paired = trustStore.findByPin(peerPin)
             if (paired == null) {
                 if (mode != FileTransferProtocol.ModePairRequest) {
                     writeHelloAckRefusal(
@@ -342,6 +374,8 @@ class FileTransferListener(
         } catch (error: Exception) {
             // Connection/TLS failures are closed in the worker's finally block.
             onError("Inbound session error", error)
+        } finally {
+            sessionPool?.release()
         }
     }
 
@@ -522,5 +556,9 @@ class FileTransferListener(
 
     companion object {
         private const val MAX_CONCURRENT_SESSIONS = 2
+        private const val MAX_UNPAIRED_SESSIONS = 2
+        private const val MAX_GLOBAL_SESSIONS = 16
+        private const val MAX_CONNECTIONS_PER_IP = 4
+        private const val PRE_AUTH_TIMEOUT_MILLIS = 10_000
     }
 }

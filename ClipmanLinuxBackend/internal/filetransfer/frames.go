@@ -66,11 +66,22 @@ func ReadFrame(reader io.Reader) (Frame, error) {
 	if length == 0 || int(length) > MaximumFrameBytes {
 		return Frame{}, ErrFrameTooLarge
 	}
-	payload := make([]byte, int(length))
-	if _, err := io.ReadFull(reader, payload); err != nil {
+	var typeByte [1]byte
+	if _, err := io.ReadFull(reader, typeByte[:]); err != nil {
 		return Frame{}, err
 	}
-	return Frame{Type: payload[0], Payload: payload[1:]}, nil
+	frameType := typeByte[0]
+	payloadLen := int(length) - 1
+	if frameType != FrameChunkData && payloadLen > MaximumControlBytes {
+		return Frame{}, ErrFrameTooLarge
+	}
+	payload := make([]byte, payloadLen)
+	if payloadLen > 0 {
+		if _, err := io.ReadFull(reader, payload); err != nil {
+			return Frame{}, err
+		}
+	}
+	return Frame{Type: frameType, Payload: payload}, nil
 }
 
 // WriteFrame writes one frame with its length prefix.

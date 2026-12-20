@@ -262,12 +262,19 @@ try {
     }
 
     # 3. PC -> Phone pairing (Schannel client -> JCA server)
-    Run-Step 'PC -> Phone pair_request: decline, approve, and already_paired' {
-        $null = Send-Command $ktA 'SET_APPROVE deny'
-        $declined = Send-Command $winA ("PAIR_REQUEST 127.0.0.1 $($ktAInfo.port) $($ktAInfo.deviceId) -")
+    Run-Step 'PC -> Phone pair_request: decline, cooldown, approve, and already_paired' {
+        $ktDecline = Start-HarnessProcess $java "-cp `"$ktCp`" me.onj.clipman.filetransfer.KotlinInteropHarness"
+        [void]$processes.Add($ktDecline)
+        $ktDeclineInfo = Send-Command $ktDecline ("START " + (Encode-B64 (Join-Path $workspace 'ktDecline')) + " " + (Encode-B64 'ANDROID-DECLINE') + " deny")
+        $declined = Send-Command $winA ("PAIR_REQUEST 127.0.0.1 $($ktDeclineInfo.port) $($ktDeclineInfo.deviceId) -")
         Assert-True ($declined.succeeded -eq 'False' -and $declined.reason -eq 'pairing_declined') "Expected pairing_declined, got $($declined.reason)"
-        $ktTrustAfterDecline = Send-Command $ktA 'TRUST_INFO'
+        $ktTrustAfterDecline = Send-Command $ktDecline 'TRUST_INFO'
         Assert-True ([int]$ktTrustAfterDecline.count -eq 0) 'Declined pairing must not persist trust on Android'
+
+        # Immediate retry after decline must be throttled by the cooldown (F-02).
+        $null = Send-Command $ktDecline 'SET_APPROVE allow'
+        $cooldown = Send-Command $winA ("PAIR_REQUEST 127.0.0.1 $($ktDeclineInfo.port) $($ktDeclineInfo.deviceId) -")
+        Assert-True ($cooldown.succeeded -eq 'False' -and $cooldown.reason -eq 'pairing_rate_limited') "Expected pairing_rate_limited during decline cooldown, got $($cooldown.reason)"
 
         $null = Send-Command $ktA 'SET_APPROVE allow'
         $approved = Send-Command $winA ("PAIR_REQUEST 127.0.0.1 $($ktAInfo.port) $($ktAInfo.deviceId) -")
@@ -286,18 +293,25 @@ try {
     # 4. Phone -> PC pairing (JCA client -> Schannel server) on fresh pair WinB & KtB
     $winB = Start-HarnessProcess $winExe ''
     [void]$processes.Add($winB)
-    $winBInfo = Send-Command $winB ("START " + (Encode-B64 (Join-Path $workspace 'winB')) + " " + (Encode-B64 'WIN-PC-B') + " deny")
+    $winBInfo = Send-Command $winB ("START " + (Encode-B64 (Join-Path $workspace 'winB')) + " " + (Encode-B64 'WIN-PC-B') + " allow")
+    $winBDecline = Start-HarnessProcess $winExe ''
+    [void]$processes.Add($winBDecline)
+    $winBDeclineInfo = Send-Command $winBDecline ("START " + (Encode-B64 (Join-Path $workspace 'winBDecline')) + " " + (Encode-B64 'WIN-PC-DECLINE') + " deny")
     $ktB = Start-HarnessProcess $java "-cp `"$ktCp`" me.onj.clipman.filetransfer.KotlinInteropHarness"
     [void]$processes.Add($ktB)
     $ktBInfo = Send-Command $ktB ("START " + (Encode-B64 (Join-Path $workspace 'ktB')) + " " + (Encode-B64 'ANDROID-B') + " allow")
 
-    Run-Step 'Phone -> PC pair_request: decline, approve, already_paired & listen_port preservation' {
-        $declined = Send-Command $ktB ("PAIR_REQUEST 127.0.0.1 $($winBInfo.port) $($winBInfo.deviceId) $($winBInfo.pin)")
+    Run-Step 'Phone -> PC pair_request: decline, cooldown, approve, already_paired & listen_port preservation' {
+        $declined = Send-Command $ktB ("PAIR_REQUEST 127.0.0.1 $($winBDeclineInfo.port) $($winBDeclineInfo.deviceId) $($winBDeclineInfo.pin)")
         Assert-True ($declined.succeeded -eq 'False' -and $declined.reason -eq 'pairing_declined') "Expected pairing_declined, got $($declined.reason)"
-        $winBTrust0 = Send-Command $winB 'TRUST_INFO'
+        $winBTrust0 = Send-Command $winBDecline 'TRUST_INFO'
         Assert-True ([int]$winBTrust0.count -eq 0) 'Declined pairing must not persist trust on Windows'
 
-        $null = Send-Command $winB 'SET_APPROVE allow'
+        # Immediate retry after decline must be throttled by the cooldown (F-02).
+        $null = Send-Command $winBDecline 'SET_APPROVE allow'
+        $cooldown = Send-Command $ktB ("PAIR_REQUEST 127.0.0.1 $($winBDeclineInfo.port) $($winBDeclineInfo.deviceId) $($winBDeclineInfo.pin)")
+        Assert-True ($cooldown.succeeded -eq 'False' -and $cooldown.reason -eq 'pairing_rate_limited') "Expected pairing_rate_limited during decline cooldown, got $($cooldown.reason)"
+
         $approved = Send-Command $ktB ("PAIR_REQUEST 127.0.0.1 $($winBInfo.port) $($winBInfo.deviceId) $($winBInfo.pin)")
         Assert-True ($approved.succeeded -eq 'True' -and $approved.alreadyPaired -eq 'False') ("Phone->PC pairing failed: " + (Decode-B64 $approved.message))
 

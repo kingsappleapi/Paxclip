@@ -183,6 +183,16 @@ if (Test-Path -LiteralPath $localeSource) {
 
 $sqliteSource = Join-Path $PSScriptRoot 'Assets\sqlite\sqlite3.dll'
 if (Test-Path -LiteralPath $sqliteSource) {
+    $expectedSqliteVersion = '3.53.2'
+    $expectedSqliteSha256 = '73B045C910FC19A069BAE2E2C7EBB5EA66FE6C85F166535A6E07E09155CD9E6D'
+    $actualSqliteSha256 = (Get-FileHash -LiteralPath $sqliteSource -Algorithm SHA256).Hash
+    if ($actualSqliteSha256 -ne $expectedSqliteSha256) {
+        throw "sqlite3.dll SHA-256 mismatch. Expected $expectedSqliteSha256 (SQLite $expectedSqliteVersion), got $actualSqliteSha256."
+    }
+    $actualSqliteVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($sqliteSource).FileVersion
+    if ($actualSqliteVersion -ne $expectedSqliteVersion) {
+        throw "sqlite3.dll version mismatch. Expected $expectedSqliteVersion, got $actualSqliteVersion."
+    }
     Copy-Item -LiteralPath $sqliteSource -Destination (Join-Path (Split-Path -Parent $OutputPath) 'sqlite3.dll') -Force
 }
 

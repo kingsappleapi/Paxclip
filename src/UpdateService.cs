@@ -77,8 +77,9 @@ namespace Clipman
 
                 ShowUpdateAvailableDialog(owner, release, releases, current, remote, exitApp);
             }
-            catch
+            catch (Exception ex)
             {
+                Program.WriteRuntimeLog("Automatic update check failed.", ex);
             }
         }
 
@@ -291,6 +292,7 @@ namespace Clipman
             }
             catch (Exception ex)
             {
+                Program.WriteRuntimeLog("Failed to launch Windows self-updater.", ex);
                 if (silent) return;
                 MessageBox.Show(owner, ex.Message, Localization.T("Paxclip Update"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
@@ -479,11 +481,28 @@ namespace Clipman
         {
             try
             {
-                Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
+                Uri uri;
+                if (!Uri.TryCreate((url ?? string.Empty).Trim(), UriKind.Absolute, out uri) ||
+                    !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+                    !string.IsNullOrEmpty(uri.UserInfo) ||
+                    !uri.IsDefaultPort ||
+                    !IsTrustedReleasePageHost(uri.Host))
+                {
+                    Program.WriteRuntimeLog("Refused to open untrusted update URL: " + (url ?? string.Empty), null);
+                    return;
+                }
+                SafeShellLauncher.OpenWebLink(uri);
             }
-            catch
+            catch (Exception ex)
             {
+                Program.WriteRuntimeLog("Failed to open update URL: " + (url ?? string.Empty), ex);
             }
+        }
+
+        private static bool IsTrustedReleasePageHost(string host)
+        {
+            var normalized = (host ?? string.Empty).Trim().TrimEnd('.').ToLowerInvariant();
+            return normalized == "github.com";
         }
 
         private static string GetUpdaterTempDirectory()

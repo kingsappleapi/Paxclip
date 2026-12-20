@@ -117,7 +117,7 @@ namespace Clipman
             var protectedBytes = File.ReadAllBytes(keyPath);
             var pfx = ProtectedData.Unprotect(protectedBytes, Entropy, DataProtectionScope.CurrentUser);
             certificate = new X509Certificate2(pfx, string.Empty,
-                X509KeyStorageFlags.Exportable | X509KeyStorageFlags.UserKeySet);
+                X509KeyStorageFlags.UserKeySet);
             if (!certificate.HasPrivateKey)
             {
                 throw new InvalidDataException("The stored file-transfer identity has no private key.");

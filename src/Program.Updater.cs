@@ -229,14 +229,24 @@ namespace Clipman
             }
         }
 
+        private static bool IsTrustedUpdateHost(string host)
+        {
+            var normalized = (host ?? string.Empty).Trim().TrimEnd('.').ToLowerInvariant();
+            if (normalized.Length == 0) return false;
+            return normalized == "github.com" || normalized.EndsWith(".githubusercontent.com", StringComparison.Ordinal);
+        }
+
         private static void DownloadUpdateFile(Uri url, Stream destination, int maximumBytes)
         {
             NetworkSecurity.EnableModernTls();
             for (var redirects = 0; redirects < 6; redirects++)
             {
-                if (url.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(url.UserInfo) || !url.IsDefaultPort)
+                if (url.Scheme != Uri.UriSchemeHttps ||
+                    !string.IsNullOrEmpty(url.UserInfo) ||
+                    !url.IsDefaultPort ||
+                    !IsTrustedUpdateHost(url.Host))
                 {
-                    throw new InvalidDataException("The Windows update download must use HTTPS.");
+                    throw new InvalidDataException("The Windows update download must use a trusted GitHub HTTPS URL.");
                 }
 
                 var request = (HttpWebRequest)WebRequest.Create(url);
