@@ -138,6 +138,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
             confirmDeletions: settings.confirmDeletions
         )
         configureHistoryQuickCopyState()
+        configureMainWindowFileTransferSections()
         sounds.isEnabled = settings.soundsEnabled
         monitor.delegate = self
         monitor.isEnabled = settings.monitoringEnabled
@@ -238,6 +239,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
                 ? "Paxclip paired with \(result.peerName)."
                 : "File-transfer pairing failed: \(result.message)")
             self.updateStatusItem()
+            self.historyWindow?.fileTransferDidChange()
         }
         service.onLog = { message in
             RuntimeLogger.write(message)
@@ -264,9 +266,37 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         }
         service.onChanged = { [weak self] in
             self?.updateStatusItem()
+            self?.historyWindow?.fileTransferDidChange()
         }
         fileTransfer = service
         return service
+    }
+
+    private func configureMainWindowFileTransferSections() {
+        historyWindow.configureFileTransferSections(
+            serviceProvider: { [weak self] in self?.ensureFileTransferService() },
+            settingsProvider: { [weak self] in
+                self?.settings ?? ClipmanSettings.defaults(
+                    applicationSupport: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+                        .appendingPathComponent("Paxclip", isDirectory: true)
+                )
+            },
+            applySettings: { [weak self] updated in self?.applyFileTransferSettings(updated) },
+            showPreferences: { [weak self] in self?.showPreferences(nil) },
+            addDevice: { [weak self] in self?.showFileTransferPairing(nil) },
+            sendFiles: { [weak self] device, urls in self?.sendFilesDirectly(urls, to: device) },
+            showUnpairedHintIfNeeded: { [weak self] in self?.maybeShowUnpairedHint() }
+        )
+    }
+
+    private func applyFileTransferSettings(_ updated: ClipmanSettings) {
+        settings = updated
+        try? settingsStore.save(settings)
+        fileTransferDeviceName.update(settings.deviceName)
+        applyFileTransferConfiguration()
+        updateStatusItem()
+        rebuildMenu()
+        historyWindow?.fileTransferSettingsDidChange()
     }
 
     private func applyFileTransferConfiguration() {
@@ -282,7 +312,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         guard settings.fileTransferEnabled, !settings.fileTransferUnpairedHintShown else { return }
         unpairedHintPanel = FileTransferUnpairedHintPanel.present(
             onOpenSettings: { [weak self] in
-                self?.showPreferences(nil)
+                self?.showFileTransferSettings(nil)
             },
             onAcknowledge: { [weak self] in
                 self?.markUnpairedHintShown()
@@ -321,39 +351,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
     private func queueFileTransferFiles(_ files: [String], operation: String, sourceApplication: String = "") {
         guard settings.fileTransferEnabled, !files.isEmpty else { return }
         fileTransfer?.queueClipboardCopy(paths: files, operation: operation, sourceApplication: sourceApplication)
-    }
-
-    private func fileTransferStatusText() -> String {
-        guard let service = fileTransfer else {
-            return "File transfer is unavailable in this session."
-        }
-        var parts: [String] = []
-        if settings.fileTransferEnabled {
-            if let port = service.currentPort {
-                parts.append("Listening on port \(port).")
-            } else {
-                parts.append("The file-transfer listener is not running.")
-            }
-        } else {
-            parts.append("Cross-device file clipboard is off.")
-        }
-        let paired = service.pairedDevices.count
-        parts.append(paired == 1 ? "1 paired device." : "\(paired) paired devices.")
-        let waitingOffers = service.pendingDirectSendOffers()
-        if waitingOffers > 0 {
-            parts.append(waitingOffers == 1
-                ? "1 direct send offer is waiting for your answer."
-                : "\(waitingOffers) direct send offers are waiting for your answer.")
-        }
-        let activities = service.activities()
-        if let latest = activities.first, !latest.state.isEmpty {
-            parts.append("\(latest.summary.isEmpty ? latest.state : latest.summary) (\(latest.state)).")
-        }
-        let error = service.currentLastError
-        if !error.isEmpty {
-            parts.append(error)
-        }
-        return parts.joined(separator: " ")
     }
 
     @objc private func showFileTransferPairing(_ sender: Any?) {
@@ -426,7 +423,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         guard settings.fileTransferEnabled else {
             showInformationalAlert(
                 title: Localization.t("File Transfer Is Off"),
-                message: Localization.t("Turn on “Enable cross-device file clipboard” in File transfer preferences before sending files.")
+                message: Localization.t("Turn on “Cross-device transfer” in Settings before sending files.")
             )
             return
         }
@@ -455,6 +452,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         }
     }
 
+    private func sendFilesDirectly(_ urls: [URL], to device: FileTransferPairedDevice) {
+        let target = FileTransferSendTarget(
+            deviceID: device.deviceID,
+            name: device.name,
+            address: device.address,
+            port: device.port,
+            isPaired: true,
+            preferred: device.preferred,
+            lastSeenUnixMs: device.lastSeenUnixMs
+        )
+        runDirectSend(urls: urls, to: target)
+    }
+
     private func makeFileTransferMenu() -> NSMenu {
         let menu = NSMenu(title: "File Transfer")
         menu.addItem(mainMenuItem(Localization.t("Pair a Device..."), action: #selector(showFileTransferPairing(_:))))
@@ -463,7 +473,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
         menu.addItem(mainMenuItem(Localization.t("Cross-device Files..."), action: #selector(showFileTransferClips(_:))))
         menu.addItem(mainMenuItem(Localization.t("Transfer History..."), action: #selector(showFileTransferHistory(_:))))
         menu.addItem(.separator())
-        menu.addItem(mainMenuItem(Localization.t("Open File Transfer Preferences"), action: #selector(showPreferences(_:))))
+        menu.addItem(mainMenuItem(Localization.t("Open File Transfer Preferences"), action: #selector(showFileTransferSettings(_:))))
         return menu
     }
 
@@ -670,6 +680,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 		windowMenu.addItem(mainMenuItem(Localization.t("Show History"), action: #selector(showHistory(_:))))
 		windowMenu.addItem(mainMenuItem(Localization.t("Show File History"), action: #selector(showFileHistory(_:))))
 		windowMenu.addItem(mainMenuItem(Localization.t("Show File Transfer History"), action: #selector(showFileTransferHistory(_:))))
+		windowMenu.addItem(mainMenuItem(Localization.t("Devices and Transfers"), action: #selector(showDevicesAndTransfers(_:))))
 		windowMenu.addItem(mainMenuItem(Localization.t("Show Preferences"), action: #selector(showPreferences(_:))))
 		windowMenu.addItem(.separator())
 		windowMenu.addItem(mainMenuItem(Localization.t("Minimize"), action: #selector(minimizeFrontWindow(_:)), key: "m"))
@@ -769,6 +780,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
             menu.addItem(.separator())
         }
 		menu.addItem(NSMenuItem(title: Localization.format("Show or Hide History ({0})", settings.showHistoryHotkey.description), action: #selector(toggleHistoryFromStatusMenu(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: Localization.t("Devices and Transfers"), action: #selector(showDevicesAndTransfers(_:)), keyEquivalent: ""))
         let monitorTitle = storageUnavailableReason.isEmpty
             ? (settings.monitoringEnabled
                 ? Localization.t("Turn Monitoring Off")
@@ -830,6 +842,20 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
     @objc private func showFileHistory(_ sender: Any?) {
         showHistory(sender)
         historyWindow.showFileHistory()
+    }
+
+    @objc private func showDevicesAndTransfers(_ sender: Any?) {
+        showHistory(sender)
+        historyWindow.showDevicesSection()
+    }
+
+    @objc private func showFileTransferSettings(_ sender: Any?) {
+        // Opening the file-transfer settings counts as having seen the one-shot direct-send hint.
+        unpairedHintPanel?.close()
+        unpairedHintPanel = nil
+        markUnpairedHintShown()
+        showHistory(sender)
+        historyWindow.showSettingsSection()
     }
 
     @objc private func showSecrets(_ sender: Any?) {
@@ -1181,14 +1207,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, Clip
 
     @objc private func showPreferences(_ sender: Any?) {
         let databasePasswordAvailable = !currentDatabasePassword(for: settings.databasePath).isEmpty
-        // Entering the preferences page counts as having seen the one-shot direct-send hint, and
-        // it never changes FileTransferAllowUnpairedOffers on its own (ADR-012.1).
+        // Entering preferences closes the one-shot direct-send hint without changing the switch.
         unpairedHintPanel?.close()
         unpairedHintPanel = nil
-        if !settings.fileTransferUnpairedHintShown {
-            settings.fileTransferUnpairedHintShown = true
-            try? settingsStore.save(settings)
-        }
         if preferencesWindow == nil {
             preferencesWindow = PreferencesWindowController(
                 settings: settings,
@@ -2253,24 +2274,30 @@ self.clipMergeDetector.completeMerge(
         registerHotkeys()
     }
 
-    func preferencesWindowFileTransferStatus(_ controller: PreferencesWindowController) -> String {
-        fileTransferStatusText()
-    }
-
-    func preferencesWindowShowFileTransferPairing(_ controller: PreferencesWindowController) {
-        showFileTransferPairing(controller)
-    }
-
-    func preferencesWindowShowFileTransferDevices(_ controller: PreferencesWindowController) {
-        showFileTransferDevices(controller)
-    }
-
-    func preferencesWindowClearFileTransferCache(_ controller: PreferencesWindowController) -> Int {
-        (fileTransfer ?? ensureFileTransferService()).clearCache()
-    }
-
-    func preferencesWindow(_ controller: PreferencesWindowController, didUpdate settings: ClipmanSettings, passwordToSave: String?) -> Bool {
+    func preferencesWindow(_ controller: PreferencesWindowController, didUpdate incoming: ClipmanSettings, passwordToSave: String?) -> Bool {
         let previousSettings = self.settings!
+        // Preferences no longer edits cross-device file transfer; keep the live values so a stale
+        // preferences snapshot cannot overwrite changes made in the main window Settings section.
+        var settings = incoming
+        settings.fileTransferEnabled = previousSettings.fileTransferEnabled
+        settings.fileTransferAutoReceive = previousSettings.fileTransferAutoReceive
+        settings.fileTransferSyncText = previousSettings.fileTransferSyncText
+        settings.fileTransferDiscoveryEnabled = previousSettings.fileTransferDiscoveryEnabled
+        settings.fileTransferBroadcastToAll = previousSettings.fileTransferBroadcastToAll
+        settings.fileTransferCacheDirectory = previousSettings.fileTransferCacheDirectory
+        settings.fileTransferCacheMaxBytes = previousSettings.fileTransferCacheMaxBytes
+        settings.fileTransferRetentionHours = previousSettings.fileTransferRetentionHours
+        settings.fileTransferMaxConcurrentTransfers = previousSettings.fileTransferMaxConcurrentTransfers
+        settings.fileTransferListenPort = previousSettings.fileTransferListenPort
+        settings.fileTransferAllowUnpairedOffers = previousSettings.fileTransferAllowUnpairedOffers
+        settings.fileTransferUnpairedHintShown = previousSettings.fileTransferUnpairedHintShown
+        settings.fileTransferPublishToClipboard = previousSettings.fileTransferPublishToClipboard
+        settings.fileTransferAutoCacheMode = previousSettings.fileTransferAutoCacheMode
+        settings.fileTransferAutoCacheMaxBytes = previousSettings.fileTransferAutoCacheMaxBytes
+        settings.fileTransferSkipHiddenFiles = previousSettings.fileTransferSkipHiddenFiles
+        settings.fileTransferSkipSystemFiles = previousSettings.fileTransferSkipSystemFiles
+        settings.fileTransferBlockedExtensions = previousSettings.fileTransferBlockedExtensions
+        settings.fileTransferExcludedDirectories = previousSettings.fileTransferExcludedDirectories
         clipMergeDetector.reset()
         let previousDatabasePath = previousSettings.databasePath
         let previousPassword = currentDatabasePassword(for: previousDatabasePath)
@@ -2377,6 +2404,8 @@ self.clipMergeDetector.completeMerge(
             confirmDeletions: settings.confirmDeletions
         )
         refreshHistoryWindow()
+        historyWindow?.fileTransferSettingsDidChange()
+        historyWindow?.fileTransferDidChange()
         rebuildMenu()
         return true
     }

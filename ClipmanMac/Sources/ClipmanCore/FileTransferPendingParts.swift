@@ -67,6 +67,27 @@ public final class FileTransferPendingPartsStore: @unchecked Sendable {
         return records
     }
 
+    /// Deletes every recorded part file and empties the ledger. Returns how many files were removed.
+    @discardableResult
+    public func removeAll() -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        var removed = 0
+        for record in records {
+            for part in record.parts where FileManager.default.fileExists(atPath: part) {
+                do {
+                    try FileManager.default.removeItem(atPath: part)
+                    removed += 1
+                } catch {
+                    // A part that vanished or cannot be removed does not keep the others.
+                }
+            }
+        }
+        records.removeAll()
+        try? saveLocked()
+        return removed
+    }
+
     /// Deletes the parts of every record older than the retention window and forgets those
     /// records. Returns the removed records so callers can log what happened.
     @discardableResult

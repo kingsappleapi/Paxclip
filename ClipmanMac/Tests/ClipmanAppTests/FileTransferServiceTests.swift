@@ -141,7 +141,7 @@ final class FileTransferServiceTests: XCTestCase {
 
         let serviceA = makeService(directory: folderA, name: "MacA")
         let serviceB = makeService(directory: folderB, name: "MacB")
-        let configuration = FileTransferServiceConfiguration(enabled: true)
+        let configuration = FileTransferServiceConfiguration(enabled: true, publishToClipboard: true)
         serviceA.apply(configuration: configuration)
         serviceB.apply(configuration: configuration)
 
@@ -185,6 +185,48 @@ final class FileTransferServiceTests: XCTestCase {
         // cleanup pass may not delete a protected, finished task.
         XCTAssertEqual(serviceB.clearCache(), 0)
         XCTAssertTrue(FileManager.default.fileExists(atPath: paths[0]))
+    }
+
+    func testAutoCachedFilesStayInCacheWhenPublishToClipboardIsOff() async throws {
+        let folderA = temporaryDirectory("cache-a")
+        let folderB = temporaryDirectory("cache-b")
+        defer {
+            try? FileManager.default.removeItem(at: folderA)
+            try? FileManager.default.removeItem(at: folderB)
+        }
+
+        let serviceA = makeService(directory: folderA, name: "MacA")
+        let serviceB = makeService(directory: folderB, name: "MacB")
+        let configuration = FileTransferServiceConfiguration(enabled: true)
+        serviceA.apply(configuration: configuration)
+        serviceB.apply(configuration: configuration)
+
+        let portB = try await waitForPort(serviceB)
+        let code = serviceB.beginPairing()
+        let pairing = await serviceA.pairWith(address: "127.0.0.1", port: portB, code: code)
+        XCTAssertTrue(pairing.succeeded, "reason: \(pairing.reason) — \(pairing.message)")
+
+        let source = temporaryDirectory("cache-source")
+        defer { try? FileManager.default.removeItem(at: source) }
+        let fileURL = source.appendingPathComponent("stay-cached.txt")
+        let content = Data("Keep this in the Inbox".utf8)
+        try content.write(to: fileURL)
+
+        let published = PublishedFileBox()
+        serviceB.onPublishFiles = { paths in
+            published.store(paths)
+            return true
+        }
+
+        serviceA.queueClipboardCopy(paths: [fileURL.path], operation: "Copy")
+
+        let received = try await waitForReceivedActivity(serviceB, state: .completed, timeout: 20)
+        XCTAssertNil(published.first(), "Files must not reach the clipboard while publishToClipboard is off.")
+        let sent = try await waitForActivity(serviceA, direction: FileTransferTaskRecord.directionSend, state: .completed, timeout: 20)
+        XCTAssertEqual(sent.bytesTransferred, Int64(content.count))
+        XCTAssertEqual(received.bytesTransferred, Int64(content.count))
+        XCTAssertFalse(received.errorMessage.isEmpty)
+        XCTAssertEqual(serviceB.clearCache(), 0, "Received files stay protected in the cache.")
     }
 
     func testTextTransferBetweenTwoServicesOverLoopbackTLS() async throws {

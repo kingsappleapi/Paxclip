@@ -5,8 +5,8 @@ import AppKit
         guard !(window is NSSavePanel), let root = window.contentView else { return false }
         let current = focusedView(in: window)
         var controls: [NSView]
-        if window is HistoryWindow, let current {
-            // History has a roving section tab and an explicit toolbar/list loop.
+        if let historyWindow = window as? HistoryWindow, historyWindow.clipboardShortcutsEnabled, let current {
+            // Clipboard history has a roving section tab and an explicit toolbar/list loop.
             controls = [current]
             var next = current.nextKeyView
             while let view = next, !controls.contains(where: { $0 === view }) {

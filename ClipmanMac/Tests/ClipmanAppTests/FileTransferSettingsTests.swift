@@ -20,6 +20,13 @@ final class FileTransferSettingsTests: XCTestCase {
         // ADR-008/ADR-012.1: the unpaired delivery surface and its one-shot hint stay off.
         XCTAssertFalse(settings.fileTransferAllowUnpairedOffers)
         XCTAssertFalse(settings.fileTransferUnpairedHintShown)
+        XCTAssertFalse(settings.fileTransferPublishToClipboard)
+        XCTAssertEqual(settings.fileTransferAutoCacheMode, FileTransferModes.small)
+        XCTAssertEqual(settings.fileTransferAutoCacheMaxBytes, FileTransferFilterRules.defaultAutoCacheMaxBytes)
+        XCTAssertTrue(settings.fileTransferSkipHiddenFiles)
+        XCTAssertTrue(settings.fileTransferSkipSystemFiles)
+        XCTAssertEqual(settings.fileTransferBlockedExtensions, FileTransferFilterRules.defaultBlockedExtensions)
+        XCTAssertEqual(settings.fileTransferExcludedDirectories, [])
 
         let configuration = settings.fileTransferConfiguration
         XCTAssertFalse(configuration.enabled)
@@ -30,6 +37,13 @@ final class FileTransferSettingsTests: XCTestCase {
         XCTAssertEqual(configuration.retentionHours, 24)
         XCTAssertEqual(configuration.maxConcurrentTransfers, 2)
         XCTAssertFalse(configuration.allowUnpairedOffers)
+        XCTAssertFalse(configuration.publishToClipboard)
+        XCTAssertEqual(configuration.filterRules.autoCacheMode, FileTransferModes.small)
+        XCTAssertEqual(configuration.filterRules.autoCacheMaxBytes, FileTransferFilterRules.defaultAutoCacheMaxBytes)
+        XCTAssertTrue(configuration.filterRules.skipHidden)
+        XCTAssertTrue(configuration.filterRules.skipSystem)
+        XCTAssertEqual(configuration.filterRules.blockedExtensions, FileTransferFilterRules.defaultBlockedExtensions)
+        XCTAssertEqual(configuration.filterRules.excludedDirectories, [])
     }
 
     func testOldSettingsWithoutFileTransferKeysDecodeWithDefaults() throws {
@@ -44,6 +58,13 @@ final class FileTransferSettingsTests: XCTestCase {
         XCTAssertEqual(settings.fileTransferMaxConcurrentTransfers, 2)
         XCTAssertFalse(settings.fileTransferAllowUnpairedOffers)
         XCTAssertFalse(settings.fileTransferUnpairedHintShown)
+        XCTAssertFalse(settings.fileTransferPublishToClipboard)
+        XCTAssertEqual(settings.fileTransferAutoCacheMode, FileTransferModes.small)
+        XCTAssertEqual(settings.fileTransferAutoCacheMaxBytes, FileTransferFilterRules.defaultAutoCacheMaxBytes)
+        XCTAssertTrue(settings.fileTransferSkipHiddenFiles)
+        XCTAssertTrue(settings.fileTransferSkipSystemFiles)
+        XCTAssertEqual(settings.fileTransferBlockedExtensions, FileTransferFilterRules.defaultBlockedExtensions)
+        XCTAssertEqual(settings.fileTransferExcludedDirectories, [])
     }
 
     func testPersistedValuesRoundTripAndClamp() throws {
@@ -59,6 +80,13 @@ final class FileTransferSettingsTests: XCTestCase {
         settings.fileTransferListenPort = 100_000
         settings.fileTransferAllowUnpairedOffers = true
         settings.fileTransferUnpairedHintShown = true
+        settings.fileTransferPublishToClipboard = true
+        settings.fileTransferAutoCacheMode = "TYPES"
+        settings.fileTransferAutoCacheMaxBytes = 5 * 1024 * 1024 * 1024
+        settings.fileTransferSkipHiddenFiles = false
+        settings.fileTransferSkipSystemFiles = false
+        settings.fileTransferBlockedExtensions = [" .pem ", "", ".key", ".PEM"]
+        settings.fileTransferExcludedDirectories = [" /tmp/private ", "/tmp/private", ""]
 
         let data = try JSONEncoder().encode(settings)
         let decoded = try JSONDecoder().decode(ClipmanSettings.self, from: data)
@@ -73,12 +101,26 @@ final class FileTransferSettingsTests: XCTestCase {
         XCTAssertEqual(decoded.fileTransferListenPort, 65_535)
         XCTAssertTrue(decoded.fileTransferAllowUnpairedOffers)
         XCTAssertTrue(decoded.fileTransferUnpairedHintShown)
+        XCTAssertTrue(decoded.fileTransferPublishToClipboard)
+        XCTAssertEqual(decoded.fileTransferAutoCacheMode, FileTransferModes.types)
+        XCTAssertEqual(decoded.fileTransferAutoCacheMaxBytes, 4 * 1024 * 1024 * 1024)
+        XCTAssertFalse(decoded.fileTransferSkipHiddenFiles)
+        XCTAssertFalse(decoded.fileTransferSkipSystemFiles)
+        XCTAssertEqual(decoded.fileTransferBlockedExtensions, [".pem", ".key"])
+        XCTAssertEqual(decoded.fileTransferExcludedDirectories, ["/tmp/private"])
 
         let configuration = decoded.fileTransferConfiguration
         XCTAssertTrue(configuration.enabled)
         XCTAssertFalse(configuration.autoReceive)
         XCTAssertTrue(configuration.broadcastToAll)
         XCTAssertTrue(configuration.allowUnpairedOffers)
+        XCTAssertTrue(configuration.publishToClipboard)
+        XCTAssertEqual(configuration.filterRules.autoCacheMode, FileTransferModes.types)
+        XCTAssertEqual(configuration.filterRules.autoCacheMaxBytes, 4 * 1024 * 1024 * 1024)
+        XCTAssertFalse(configuration.filterRules.skipHidden)
+        XCTAssertFalse(configuration.filterRules.skipSystem)
+        XCTAssertEqual(configuration.filterRules.blockedExtensions, [".pem", ".key"])
+        XCTAssertEqual(configuration.filterRules.excludedDirectories, ["/tmp/private"])
     }
 
     /// Acceptance #9: marking the one-shot hint as seen never changes the unpaired switch.

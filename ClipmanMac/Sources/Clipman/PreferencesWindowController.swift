@@ -6,28 +6,6 @@ import ClipmanCore
 @MainActor
 protocol PreferencesWindowControllerDelegate: AnyObject {
     func preferencesWindow(_ controller: PreferencesWindowController, didUpdate settings: ClipmanSettings, passwordToSave: String?) -> Bool
-    /// Live file-transfer status for the preferences page (listener port, paired devices).
-    func preferencesWindowFileTransferStatus(_ controller: PreferencesWindowController) -> String
-    /// Opens the pairing dialog from the preferences page.
-    func preferencesWindowShowFileTransferPairing(_ controller: PreferencesWindowController)
-    /// Opens the paired-device manager from the preferences page.
-    func preferencesWindowShowFileTransferDevices(_ controller: PreferencesWindowController)
-    /// Clears finished, unreferenced received files and reports how many task folders went away.
-    @discardableResult
-    func preferencesWindowClearFileTransferCache(_ controller: PreferencesWindowController) -> Int
-}
-
-extension PreferencesWindowControllerDelegate {
-    func preferencesWindowFileTransferStatus(_ controller: PreferencesWindowController) -> String {
-        "File transfer is unavailable in this session."
-    }
-
-    func preferencesWindowShowFileTransferPairing(_ controller: PreferencesWindowController) {}
-
-    func preferencesWindowShowFileTransferDevices(_ controller: PreferencesWindowController) {}
-
-    @discardableResult
-    func preferencesWindowClearFileTransferCache(_ controller: PreferencesWindowController) -> Int { 0 }
 }
 
 final class PreferencesWindow: SaveShortcutWindow {
@@ -123,22 +101,6 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
     private let quickClipHotkeyField = HotkeyCaptureField()
     private let passwordField = NSSecureTextField()
     private let ignoredApplicationsView = PreferencesTabTextView()
-    private let fileTransferEnabledCheckbox = NSButton(checkboxWithTitle: Localization.t("Enable cross-device file clipboard"), target: nil, action: nil)
-    private let fileTransferAutoReceiveCheckbox = NSButton(checkboxWithTitle: Localization.t("Automatically receive files from paired devices"), target: nil, action: nil)
-    private let fileTransferDiscoveryCheckbox = NSButton(checkboxWithTitle: Localization.t("Discover nearby Paxclip devices automatically"), target: nil, action: nil)
-    private let fileTransferSyncTextCheckbox = NSButton(checkboxWithTitle: Localization.t("Also send copied text to the paired device"), target: nil, action: nil)
-    private let fileTransferBroadcastCheckbox = NSButton(checkboxWithTitle: Localization.t("Send copies to every paired device"), target: nil, action: nil)
-    private let fileTransferAllowUnpairedCheckbox = NSButton(checkboxWithTitle: Localization.t("Ask before receiving files from devices that are not paired"), target: nil, action: nil)
-    private let fileTransferCacheDirectoryField = NSTextField()
-    private let fileTransferBrowseButton = NSButton(title: Localization.t("Browse..."), target: nil, action: nil)
-    private let fileTransferCacheSizeField = NSTextField()
-    private let fileTransferRetentionField = NSTextField()
-    private let fileTransferConcurrencyPopup = NSPopUpButton()
-    private let fileTransferPairButton = NSButton(title: Localization.t("Pair a Device..."), target: nil, action: nil)
-    private let fileTransferDevicesButton = NSButton(title: Localization.t("Manage Devices..."), target: nil, action: nil)
-    private let fileTransferClearCacheButton = NSButton(title: Localization.t("Clear Cache"), target: nil, action: nil)
-    private let fileTransferStatusLabel = NSTextField(wrappingLabelWithString: "")
-    private var fileTransferRefreshTimer: Timer?
     private let statusLabel = NSTextField(labelWithString: "")
 
     init(settings: ClipmanSettings, historyIsEncrypted: Bool, rememberedPasswordExists: Bool, databasePasswordAvailable: Bool) {
@@ -159,13 +121,6 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         }
         buildUI()
         loadFields()
-        fileTransferRefreshTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            DispatchQueue.main.async {
-                guard let self, self.window?.isVisible == true else { return }
-                self.refreshFileTransferStatus()
-            }
-        }
-        refreshFileTransferStatus()
     }
 
     required init?(coder: NSCoder) {
@@ -332,82 +287,6 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         addRow(Localization.t("Sensitive data mode"), sensitiveDataModePopup)
         addSensitiveDataPresetsRow(to: grid)
 
-        fileTransferEnabledCheckbox.target = self
-        fileTransferEnabledCheckbox.action = #selector(fileTransferEnabledChanged)
-        fileTransferEnabledCheckbox.setAccessibilityLabel(Localization.t("Enable cross-device file clipboard"))
-        fileTransferEnabledCheckbox.setContextHelp(Localization.t("When enabled, copying files or folders can send them to your paired Paxclip devices on this local network. Pairing works even while this is off."))
-        grid.addRow(with: [NSGridCell.emptyContentView, fileTransferEnabledCheckbox])
-
-        fileTransferDiscoveryCheckbox.setAccessibilityLabel(Localization.t("Discover nearby Paxclip devices automatically"))
-        fileTransferDiscoveryCheckbox.setContextHelp(Localization.t("When enabled, this Mac advertises itself and lists other Paxclip devices on the local network in the Pair a Device window. Pairing by address still works when it is off."))
-        grid.addRow(with: [NSGridCell.emptyContentView, fileTransferDiscoveryCheckbox])
-
-        fileTransferAutoReceiveCheckbox.setAccessibilityLabel(Localization.t("Automatically receive files from paired devices"))
-        fileTransferAutoReceiveCheckbox.setContextHelp(Localization.t("When enabled, files sent by a paired device are downloaded, checked and placed on this clipboard automatically."))
-        grid.addRow(with: [NSGridCell.emptyContentView, fileTransferAutoReceiveCheckbox])
-
-        fileTransferSyncTextCheckbox.setAccessibilityLabel(Localization.t("Also send copied text to the paired device"))
-        fileTransferSyncTextCheckbox.setContextHelp(Localization.t("When enabled, copied text is sent to the paired device and can be pasted there without saving a file. Text excluded by your sensitive-data settings is never sent."))
-        grid.addRow(with: [NSGridCell.emptyContentView, fileTransferSyncTextCheckbox])
-
-        fileTransferBroadcastCheckbox.setAccessibilityLabel(Localization.t("Send copies to every paired device"))
-        fileTransferBroadcastCheckbox.setContextHelp(Localization.t("When enabled, a copied selection goes to every paired device. Otherwise it goes only to the preferred device."))
-        grid.addRow(with: [NSGridCell.emptyContentView, fileTransferBroadcastCheckbox])
-
-        fileTransferAllowUnpairedCheckbox.setAccessibilityLabel(Localization.t("Ask before receiving files from devices that are not paired"))
-        fileTransferAllowUnpairedCheckbox.setContextHelp(Localization.t("When enabled, a nearby Paxclip device that is not paired can ask you to accept its files. Every offer still needs your approval, and accepting one never adds the sender to the paired list."))
-        grid.addRow(with: [NSGridCell.emptyContentView, fileTransferAllowUnpairedCheckbox])
-
-        let fileTransferUnpairedNote = NSTextField(wrappingLabelWithString: Localization.t("A direct send always waits for you to choose Save and pick a folder. The sender name comes from the other device; only its certificate pin is verified."))
-        fileTransferUnpairedNote.textColor = .secondaryLabelColor
-        fileTransferUnpairedNote.maximumNumberOfLines = 3
-        grid.addRow(with: [NSGridCell.emptyContentView, fileTransferUnpairedNote])
-
-        fileTransferCacheDirectoryField.setAccessibilityLabel(Localization.t("File transfer cache folder"))
-        fileTransferCacheDirectoryField.setContextHelp(Localization.t("Folder where received files wait until you paste them or the retention period passes. Empty means the default FileTransferCache folder inside the Paxclip data folder."))
-        fileTransferBrowseButton.target = self
-        fileTransferBrowseButton.action = #selector(chooseFileTransferCacheFolder)
-        fileTransferBrowseButton.bezelStyle = .rounded
-        fileTransferBrowseButton.setAccessibilityLabel(Localization.t("Choose the file transfer cache folder"))
-        fileTransferBrowseButton.setContextHelp(Localization.t("Choose the folder where received files are kept. Existing cached transfers stay where they are until the cache is cleared."))
-        addRow(Localization.t("File transfer cache folder"), fileTransferCacheDirectoryField, fileTransferBrowseButton)
-
-        fileTransferCacheSizeField.setAccessibilityLabel(Localization.t("Maximum cache size in gigabytes"))
-        fileTransferCacheSizeField.setContextHelp(Localization.t("Largest amount of disk space received files may use. When the limit is reached, the oldest finished transfers are removed first, but never files the clipboard still references."))
-        addRow(Localization.t("Maximum cache size"), fileTransferCacheSizeField, NSTextField(labelWithString: Localization.t("GB")))
-        fileTransferRetentionField.setAccessibilityLabel(Localization.t("Keep received files for hours"))
-        fileTransferRetentionField.setContextHelp(Localization.t("How long received files stay in the cache before they can be cleaned up. Files still referenced by the clipboard are kept regardless of this value."))
-        addRow(Localization.t("Keep received files for"), fileTransferRetentionField, NSTextField(labelWithString: Localization.t("hours")))
-        fileTransferConcurrencyPopup.addItems(withTitles: ["1", "2", "3", "4"])
-        fileTransferConcurrencyPopup.setAccessibilityLabel(Localization.t("Simultaneous file transfers"))
-        fileTransferConcurrencyPopup.setContextHelp(Localization.t("How many outgoing transfers may run at once. Lower values keep disk and network use predictable on slow machines."))
-        addRow(Localization.t("Simultaneous transfers"), fileTransferConcurrencyPopup)
-
-        fileTransferPairButton.target = self
-        fileTransferPairButton.action = #selector(showFileTransferPairing)
-        fileTransferPairButton.setContextHelp(Localization.t("Pair another Paxclip device on this local network. One Mac shows a six-digit code; the other enters that code together with the address and port shown here."))
-        fileTransferDevicesButton.target = self
-        fileTransferDevicesButton.action = #selector(showFileTransferDevices)
-        fileTransferDevicesButton.setContextHelp(Localization.t("Review paired devices, choose which one receives copies by default, or remove trust from a device."))
-        fileTransferClearCacheButton.target = self
-        fileTransferClearCacheButton.action = #selector(clearFileTransferCache)
-        fileTransferClearCacheButton.setContextHelp(Localization.t("Delete received files that are no longer referenced by the clipboard. Running transfers and files you can still paste are kept."))
-        let fileTransferButtons = NSStackView(views: [fileTransferPairButton, fileTransferDevicesButton, fileTransferClearCacheButton])
-        fileTransferButtons.orientation = .horizontal
-        fileTransferButtons.spacing = 8
-        grid.addRow(with: [NSGridCell.emptyContentView, fileTransferButtons])
-
-        fileTransferStatusLabel.textColor = .secondaryLabelColor
-        fileTransferStatusLabel.lineBreakMode = .byWordWrapping
-        fileTransferStatusLabel.maximumNumberOfLines = 4
-        fileTransferStatusLabel.setAccessibilityLabel(Localization.t("File transfer status"))
-        grid.addRow(with: [NSGridCell.emptyContentView, fileTransferStatusLabel])
-
-        let fileTransferNote = NSTextField(wrappingLabelWithString: Localization.t("Files travel directly between paired devices on this local network. They are checked with SHA-256 before they reach the clipboard. Cut stays on the computer where you pressed it."))
-        fileTransferNote.textColor = .secondaryLabelColor
-        fileTransferNote.maximumNumberOfLines = 3
-        grid.addRow(with: [NSGridCell.emptyContentView, fileTransferNote])
-
         let saveButton = button(title: Localization.t("Save and Close"), action: #selector(saveClicked))
         let buttonStack = NSStackView(views: [saveButton])
         buttonStack.orientation = .horizontal
@@ -483,85 +362,7 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         quickClipHotkeyField.descriptor = settings.quickClipHotkey
         passwordField.stringValue = ""
         ignoredApplicationsView.string = settings.ignoredApplications.joined(separator: "\n")
-        fileTransferEnabledCheckbox.state = settings.fileTransferEnabled ? .on : .off
-        fileTransferDiscoveryCheckbox.state = settings.fileTransferDiscoveryEnabled ? .on : .off
-        fileTransferAutoReceiveCheckbox.state = settings.fileTransferAutoReceive ? .on : .off
-        fileTransferSyncTextCheckbox.state = settings.fileTransferSyncText ? .on : .off
-        fileTransferBroadcastCheckbox.state = settings.fileTransferBroadcastToAll ? .on : .off
-        fileTransferAllowUnpairedCheckbox.state = settings.fileTransferAllowUnpairedOffers ? .on : .off
-        fileTransferCacheDirectoryField.stringValue = settings.fileTransferCacheDirectory
-        let cacheGigabytes = Int((Double(settings.fileTransferCacheMaxBytes) / 1_073_741_824).rounded())
-        fileTransferCacheSizeField.integerValue = min(max(cacheGigabytes, 1), 1024)
-        fileTransferRetentionField.integerValue = settings.fileTransferRetentionHours
-        fileTransferConcurrencyPopup.selectItem(withTitle: "\(settings.fileTransferMaxConcurrentTransfers)")
-        updateFileTransferAvailability()
-        refreshFileTransferStatus()
         statusLabel.stringValue = passwordStatusText()
-    }
-
-    private func updateFileTransferAvailability() {
-        let on = fileTransferEnabledCheckbox.state == .on
-        let controls: [NSControl] = [
-            fileTransferDiscoveryCheckbox,
-            fileTransferAutoReceiveCheckbox,
-            fileTransferSyncTextCheckbox,
-            fileTransferBroadcastCheckbox,
-            fileTransferAllowUnpairedCheckbox,
-            fileTransferCacheDirectoryField,
-            fileTransferBrowseButton,
-            fileTransferCacheSizeField,
-            fileTransferRetentionField,
-            fileTransferConcurrencyPopup,
-            fileTransferClearCacheButton
-        ]
-        for control in controls {
-            control.isEnabled = on
-        }
-    }
-
-    private func refreshFileTransferStatus() {
-        fileTransferStatusLabel.stringValue = preferencesDelegate?.preferencesWindowFileTransferStatus(self)
-            ?? "File transfer is unavailable in this session."
-    }
-
-    @objc private func fileTransferEnabledChanged() {
-        updateFileTransferAvailability()
-    }
-
-    @objc private func chooseFileTransferCacheFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.prompt = Localization.t("Choose")
-        panel.directoryURL = URL(fileURLWithPath: NSHomeDirectory())
-        if panel.runModal() == .OK, let url = panel.url {
-            fileTransferCacheDirectoryField.stringValue = url.path
-        }
-    }
-
-    @objc private func showFileTransferPairing() {
-        preferencesDelegate?.preferencesWindowShowFileTransferPairing(self)
-    }
-
-    @objc private func showFileTransferDevices() {
-        preferencesDelegate?.preferencesWindowShowFileTransferDevices(self)
-    }
-
-    @objc private func clearFileTransferCache() {
-        let alert = NSAlert()
-        alert.messageText = Localization.t("Clear received files?")
-        alert.informativeText = Localization.t("Received files that are no longer on the clipboard will be deleted. Files you can still paste and transfers that are still running are kept.")
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: Localization.t("Clear Cache"))
-        alert.addButton(withTitle: Localization.t("Cancel"))
-        alert.buttons.first?.keyEquivalent = ""
-        alert.buttons.last?.keyEquivalent = "\r"
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let removed = preferencesDelegate?.preferencesWindowClearFileTransferCache(self) ?? 0
-        fileTransferStatusLabel.stringValue = removed > 0
-            ? "Cleared \(removed) finished transfer(s)."
-            : "There were no finished transfers to clear."
     }
 
     @objc private func chooseSettingsFolder() {
@@ -722,19 +523,6 @@ final class PreferencesWindowController: NSWindowController, HotkeyCaptureFieldD
         settings.saveCurrentClipboardHotkey = saveCurrentClipboardHotkey
         settings.quickClipHotkey = quickClipHotkey
         settings.ignoredApplications = normalizedIgnoredApplications(ignoredApplicationsView.string)
-        settings.fileTransferEnabled = fileTransferEnabledCheckbox.state == .on
-        settings.fileTransferDiscoveryEnabled = fileTransferDiscoveryCheckbox.state == .on
-        settings.fileTransferAutoReceive = fileTransferAutoReceiveCheckbox.state == .on
-        settings.fileTransferSyncText = fileTransferSyncTextCheckbox.state == .on
-        settings.fileTransferBroadcastToAll = fileTransferBroadcastCheckbox.state == .on
-        settings.fileTransferAllowUnpairedOffers = fileTransferAllowUnpairedCheckbox.state == .on
-        settings.fileTransferCacheDirectory = ClipmanSettings.normalizeFileTransferCacheDirectory(fileTransferCacheDirectoryField.stringValue)
-        let cacheGigabytes = min(max(fileTransferCacheSizeField.integerValue, 1), 1024)
-        settings.fileTransferCacheMaxBytes = Int64(cacheGigabytes) * 1_073_741_824
-        settings.fileTransferRetentionHours = ClipmanSettings.normalizeFileTransferRetentionHours(fileTransferRetentionField.integerValue)
-        settings.fileTransferMaxConcurrentTransfers = ClipmanSettings.normalizeFileTransferMaxConcurrentTransfers(
-            Int(fileTransferConcurrencyPopup.titleOfSelectedItem ?? "2") ?? 2
-        )
         let password = enteredPassword.isEmpty ? nil : enteredPassword
         guard preferencesDelegate?.preferencesWindow(self, didUpdate: settings, passwordToSave: password) != false else {
             return

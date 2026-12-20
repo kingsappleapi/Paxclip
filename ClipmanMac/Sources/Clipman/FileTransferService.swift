@@ -23,6 +23,9 @@ public struct FileTransferServiceConfiguration: Equatable, Sendable {
     public var allowUnpairedOffers: Bool
     /// Pre-transfer filter and size policy (frozen order in ADR §3.6).
     public var filterRules: FileTransferFilterRules
+    /// Whether auto-received verified files are put straight on the clipboard. Off keeps them
+    /// in the cache (the Inbox) until the user asks for them.
+    public var publishToClipboard: Bool
 
     public init(
         enabled: Bool = false,
@@ -36,7 +39,8 @@ public struct FileTransferServiceConfiguration: Equatable, Sendable {
         maxConcurrentTransfers: Int = 2,
         listenPort: Int = 0,
         allowUnpairedOffers: Bool = false,
-        filterRules: FileTransferFilterRules = .default
+        filterRules: FileTransferFilterRules = .default,
+        publishToClipboard: Bool = false
     ) {
         self.enabled = enabled
         self.autoReceive = autoReceive
@@ -50,6 +54,7 @@ public struct FileTransferServiceConfiguration: Equatable, Sendable {
         self.listenPort = listenPort
         self.allowUnpairedOffers = allowUnpairedOffers
         self.filterRules = filterRules
+        self.publishToClipboard = publishToClipboard
     }
 
     public static let `default` = FileTransferServiceConfiguration()
@@ -540,6 +545,17 @@ public final class FileTransferService: @unchecked Sendable {
             ))
             self.ensureWorkersLocked()
         }
+    }
+
+    /// Deletes every recorded unfinished direct-send part file and empties the ledger.
+    @discardableResult
+    public func removePendingParts() -> Int {
+        let removed = queue.sync { self.pendingParts.removeAll() }
+        if removed > 0 {
+            log("Paxclip removed \(removed) unfinished part file(s).")
+        }
+        notifyChange()
+        return removed
     }
 
     public func clearCache() -> Int {
@@ -2780,7 +2796,7 @@ public final class FileTransferService: @unchecked Sendable {
             if session.manifest?.payload == FileTransferProtocol.payloadText {
                 try await finishTextReceive(session: session, receiver: receiver, cache: cache)
             } else {
-                try await finishFileReceive(session: session, receiver: receiver, cache: cache)
+                try await finishFileReceive(session: session, receiver: receiver, cache: cache, publishToClipboard: config.publishToClipboard)
             }
             handedOffCleanly = true
             // Releasing the connection here would deallocate it and cancel the socket before
@@ -2797,11 +2813,23 @@ public final class FileTransferService: @unchecked Sendable {
     private func finishFileReceive(
         session: FileTransferReceiverSession,
         receiver: FileTransferReceiver,
-        cache: FileTransferCache
+        cache: FileTransferCache,
+        publishToClipboard: Bool
     ) async throws {
         let paths = session.result.publishedPaths
         guard !paths.isEmpty else {
             receiver.fail("nothing_to_publish", "The files arrived but there was nothing to put on the clipboard.")
+            return
+        }
+        guard publishToClipboard else {
+            cache.protectAll(paths, until: Date().addingTimeInterval(cache.retention))
+            let message = Localization.t("The files are in the Paxclip file cache. Copy them from Cross-device files when you need them.")
+            updateActivityLocked(session.manifest?.transferID ?? "") { activity in
+                activity.state = FileTransferTaskState.completed.wireValue
+                activity.bytesTransferred = session.manifest?.totalBytes ?? 0
+                activity.errorMessage = message
+            }
+            log("Received \(paths.count) item(s) from another device and kept them in the cache.")
             return
         }
         let published = await MainActor.run { [weak self] in

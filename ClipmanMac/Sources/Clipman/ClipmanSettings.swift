@@ -66,6 +66,15 @@ struct ClipmanSettings: Codable, Equatable {
     var fileTransferAllowUnpairedOffers: Bool
     /// One-shot flag for the first-launch direct-send guidance panel (ADR-012.1).
     var fileTransferUnpairedHintShown: Bool
+    /// Put verified received files on the clipboard immediately instead of leaving them in the Inbox.
+    var fileTransferPublishToClipboard: Bool
+    /// "off", "small" (default) or "types"; decides auto-cache versus on-demand.
+    var fileTransferAutoCacheMode: String
+    var fileTransferAutoCacheMaxBytes: Int64
+    var fileTransferSkipHiddenFiles: Bool
+    var fileTransferSkipSystemFiles: Bool
+    var fileTransferBlockedExtensions: [String]
+    var fileTransferExcludedDirectories: [String]
 
     enum CodingKeys: String, CodingKey {
         case machineName, deviceName, databasePath, storageMode = "StorageMode", monitoringEnabled, soundsEnabled, clipMergeEnabled, clipMergeWindowMilliseconds, clipMergeSeparatorMode, clipMergeCustomSeparator, multipleEntrySeparatorMode, multipleEntryCustomSeparator, showHistoryHotkey, toggleMonitoringHotkey, saveCurrentClipboardHotkey, quickClipHotkey, windowFrame
@@ -91,6 +100,13 @@ struct ClipmanSettings: Codable, Equatable {
         case fileTransferListenPort = "FileTransferListenPort"
         case fileTransferAllowUnpairedOffers = "FileTransferAllowUnpairedOffers"
         case fileTransferUnpairedHintShown = "FileTransferUnpairedHintShown"
+        case fileTransferPublishToClipboard = "FileTransferPublishToClipboard"
+        case fileTransferAutoCacheMode = "FileTransferAutoCacheMode"
+        case fileTransferAutoCacheMaxBytes = "FileTransferAutoCacheMaxBytes"
+        case fileTransferSkipHiddenFiles = "FileTransferSkipHiddenFiles"
+        case fileTransferSkipSystemFiles = "FileTransferSkipSystemFiles"
+        case fileTransferBlockedExtensions = "FileTransferBlockedExtensions"
+        case fileTransferExcludedDirectories = "FileTransferExcludedDirectories"
     }
 
     init(
@@ -153,7 +169,14 @@ struct ClipmanSettings: Codable, Equatable {
         fileTransferMaxConcurrentTransfers: Int = 2,
         fileTransferListenPort: Int = 0,
         fileTransferAllowUnpairedOffers: Bool = false,
-        fileTransferUnpairedHintShown: Bool = false
+        fileTransferUnpairedHintShown: Bool = false,
+        fileTransferPublishToClipboard: Bool = false,
+        fileTransferAutoCacheMode: String = FileTransferModes.small,
+        fileTransferAutoCacheMaxBytes: Int64 = FileTransferFilterRules.defaultAutoCacheMaxBytes,
+        fileTransferSkipHiddenFiles: Bool = true,
+        fileTransferSkipSystemFiles: Bool = true,
+        fileTransferBlockedExtensions: [String] = FileTransferFilterRules.defaultBlockedExtensions,
+        fileTransferExcludedDirectories: [String] = []
     ) {
         self.machineName = machineName
         self.deviceName = deviceName
@@ -219,6 +242,13 @@ struct ClipmanSettings: Codable, Equatable {
         self.fileTransferListenPort = ClipmanSettings.normalizeFileTransferListenPort(fileTransferListenPort)
         self.fileTransferAllowUnpairedOffers = fileTransferAllowUnpairedOffers
         self.fileTransferUnpairedHintShown = fileTransferUnpairedHintShown
+        self.fileTransferPublishToClipboard = fileTransferPublishToClipboard
+        self.fileTransferAutoCacheMode = FileTransferModes.normalize(fileTransferAutoCacheMode)
+        self.fileTransferAutoCacheMaxBytes = ClipmanSettings.normalizeFileTransferAutoCacheMaxBytes(fileTransferAutoCacheMaxBytes)
+        self.fileTransferSkipHiddenFiles = fileTransferSkipHiddenFiles
+        self.fileTransferSkipSystemFiles = fileTransferSkipSystemFiles
+        self.fileTransferBlockedExtensions = ClipmanSettings.normalizeFileTransferList(fileTransferBlockedExtensions)
+        self.fileTransferExcludedDirectories = ClipmanSettings.normalizeFileTransferList(fileTransferExcludedDirectories)
     }
 
     init(from decoder: Decoder) throws {
@@ -305,6 +335,22 @@ struct ClipmanSettings: Codable, Equatable {
         // upgrade cannot silently open the unpaired delivery surface or re-show the hint.
         fileTransferAllowUnpairedOffers = try container.decodeIfPresent(Bool.self, forKey: .fileTransferAllowUnpairedOffers) ?? false
         fileTransferUnpairedHintShown = try container.decodeIfPresent(Bool.self, forKey: .fileTransferUnpairedHintShown) ?? false
+        fileTransferPublishToClipboard = try container.decodeIfPresent(Bool.self, forKey: .fileTransferPublishToClipboard) ?? false
+        fileTransferAutoCacheMode = FileTransferModes.normalize(
+            try container.decodeIfPresent(String.self, forKey: .fileTransferAutoCacheMode) ?? FileTransferModes.small
+        )
+        fileTransferAutoCacheMaxBytes = ClipmanSettings.normalizeFileTransferAutoCacheMaxBytes(
+            try container.decodeIfPresent(Int64.self, forKey: .fileTransferAutoCacheMaxBytes) ?? FileTransferFilterRules.defaultAutoCacheMaxBytes
+        )
+        fileTransferSkipHiddenFiles = try container.decodeIfPresent(Bool.self, forKey: .fileTransferSkipHiddenFiles) ?? true
+        fileTransferSkipSystemFiles = try container.decodeIfPresent(Bool.self, forKey: .fileTransferSkipSystemFiles) ?? true
+        fileTransferBlockedExtensions = ClipmanSettings.normalizeFileTransferList(
+            try container.decodeIfPresent([String].self, forKey: .fileTransferBlockedExtensions)
+                ?? FileTransferFilterRules.defaultBlockedExtensions
+        )
+        fileTransferExcludedDirectories = ClipmanSettings.normalizeFileTransferList(
+            try container.decodeIfPresent([String].self, forKey: .fileTransferExcludedDirectories) ?? []
+        )
         let legacyQuickCopyHotkey = try container.decodeIfPresent(HotkeyDescriptor.self, forKey: .legacyQuickCopyHotkey)
             ?? HotkeyDescriptor(keyCode: UInt32(kVK_F2), modifiers: [.option, .shift])
         let legacyQuickCopyEntryID = try container.decodeIfPresent(String.self, forKey: .legacyQuickCopyEntryID) ?? ""
@@ -388,6 +434,13 @@ struct ClipmanSettings: Codable, Equatable {
         try container.encode(ClipmanSettings.normalizeFileTransferListenPort(fileTransferListenPort), forKey: .fileTransferListenPort)
         try container.encode(fileTransferAllowUnpairedOffers, forKey: .fileTransferAllowUnpairedOffers)
         try container.encode(fileTransferUnpairedHintShown, forKey: .fileTransferUnpairedHintShown)
+        try container.encode(fileTransferPublishToClipboard, forKey: .fileTransferPublishToClipboard)
+        try container.encode(FileTransferModes.normalize(fileTransferAutoCacheMode), forKey: .fileTransferAutoCacheMode)
+        try container.encode(ClipmanSettings.normalizeFileTransferAutoCacheMaxBytes(fileTransferAutoCacheMaxBytes), forKey: .fileTransferAutoCacheMaxBytes)
+        try container.encode(fileTransferSkipHiddenFiles, forKey: .fileTransferSkipHiddenFiles)
+        try container.encode(fileTransferSkipSystemFiles, forKey: .fileTransferSkipSystemFiles)
+        try container.encode(ClipmanSettings.normalizeFileTransferList(fileTransferBlockedExtensions), forKey: .fileTransferBlockedExtensions)
+        try container.encode(ClipmanSettings.normalizeFileTransferList(fileTransferExcludedDirectories), forKey: .fileTransferExcludedDirectories)
     }
 
     static func defaults(applicationSupport: URL) -> ClipmanSettings {
@@ -452,7 +505,14 @@ struct ClipmanSettings: Codable, Equatable {
             fileTransferMaxConcurrentTransfers: 2,
             fileTransferListenPort: 0,
             fileTransferAllowUnpairedOffers: false,
-            fileTransferUnpairedHintShown: false
+            fileTransferUnpairedHintShown: false,
+            fileTransferPublishToClipboard: false,
+            fileTransferAutoCacheMode: FileTransferModes.small,
+            fileTransferAutoCacheMaxBytes: FileTransferFilterRules.defaultAutoCacheMaxBytes,
+            fileTransferSkipHiddenFiles: true,
+            fileTransferSkipSystemFiles: true,
+            fileTransferBlockedExtensions: FileTransferFilterRules.defaultBlockedExtensions,
+            fileTransferExcludedDirectories: []
         )
     }
 
@@ -477,6 +537,26 @@ struct ClipmanSettings: Codable, Equatable {
 
     static func multipleEntrySeparator(mode: String, custom: String) -> String {
         MultipleEntrySeparator.resolve(mode: mode, custom: custom)
+    }
+
+    static func normalizeFileTransferAutoCacheMaxBytes(_ value: Int64) -> Int64 {
+        let fallback = FileTransferFilterRules.defaultAutoCacheMaxBytes
+        let minimum: Int64 = 64 * 1024
+        let maximum: Int64 = 4 * 1024 * 1024 * 1024
+        if value < minimum { return fallback }
+        return min(value, maximum)
+    }
+
+    static func normalizeFileTransferList(_ values: [String]) -> [String] {
+        var result: [String] = []
+        for raw in values {
+            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !line.isEmpty else { continue }
+            if !result.contains(where: { $0.caseInsensitiveCompare(line) == .orderedSame }) {
+                result.append(line)
+            }
+        }
+        return result
     }
 
     static func normalizeFileTransferCacheDirectory(_ value: String) -> String {

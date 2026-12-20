@@ -642,17 +642,28 @@ final class HistoryWindow: NSWindow {
     var onPageUp: (() -> Void)?
     var onPageDown: (() -> Void)?
     var onHide: (() -> Void)?
+    /// False while Devices, Transfers or Settings is showing, so list shortcuts cannot act on
+    /// the hidden clipboard table.
+    var clipboardShortcutsEnabled = true
 
     override func keyDown(with event: NSEvent) {
-        if handlePaxclipShortcut(event) { return }
-        if handleWindowCommand(event) { return }
+        if clipboardShortcutsEnabled {
+            if handlePaxclipShortcut(event) { return }
+            if handleWindowCommand(event) { return }
+        } else if event.keyCode == UInt16(kVK_Escape),
+                  event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty {
+            onEscape?()
+            return
+        }
         super.keyDown(with: event)
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if handlePaxclipShortcut(event) { return true }
-        if handleListNavigationShortcut(event) { return true }
-        if handleFunctionKeyShortcut(event) { return true }
+        if clipboardShortcutsEnabled {
+            if handlePaxclipShortcut(event) { return true }
+            if handleListNavigationShortcut(event) { return true }
+            if handleFunctionKeyShortcut(event) { return true }
+        }
         return super.performKeyEquivalent(with: event)
     }
 
@@ -912,6 +923,21 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
     }
 
     weak var historyDelegate: HistoryWindowControllerDelegate?
+    private let navBar = NSView()
+    private let sectionHost = NSView()
+    private var navButtons: [String: NSButton] = [:]
+    private(set) var activeSection = "clipboard"
+    private var clipboardStack: NSStackView!
+    private var devicesSectionView: FileTransferDevicesSectionView?
+    private var transfersSectionView: FileTransferTransfersSectionView?
+    private var settingsSectionView: FileTransferSettingsSectionView?
+    private var fileTransferServiceProvider: (() -> FileTransferService?)?
+    private var fileTransferSettingsProvider: (() -> ClipmanSettings)?
+    private var fileTransferApplySettings: ((ClipmanSettings) -> Void)?
+    private var fileTransferShowPreferences: (() -> Void)?
+    private var fileTransferAddDevice: (() -> Void)?
+    private var fileTransferSendFiles: ((FileTransferPairedDevice, [URL]) -> Void)?
+    private var fileTransferShowUnpairedHint: (() -> Void)?
     private let tableView = NSTableView()
     private let scrollView = NSScrollView()
     private let searchField = NSSearchField()
@@ -970,12 +996,13 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
 
     init() {
         let window = HistoryWindow(
-            contentRect: NSRect(x: 100, y: 100, width: 760, height: 520),
+            contentRect: NSRect(x: 100, y: 100, width: 920, height: 620),
             styleMask: [.titled, .closable, .resizable, .miniaturizable],
             backing: .buffered,
             defer: false
         )
         window.title = Localization.t("Paxclip History")
+        window.minSize = NSSize(width: 760, height: 480)
         super.init(window: window)
         window.onEnter = { [weak self] in self?.chooseSelectedEntry(triggeredByEnter: true) }
         window.onShiftEnter = { [weak self] in self?.toggleSelectedPin() }
@@ -1085,10 +1112,12 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
     }
 
     func showFileHistory() {
+        showSection("clipboard")
         setMode(.files, notify: true)
     }
 
     func showHistoryTab(_ tabID: String) {
+        showSection("clipboard")
         setMode(modeForTabID(tabID), notify: false)
     }
 
@@ -1141,7 +1170,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         window.orderFrontRegardless()
         window.makeKeyAndOrderFront(sender)
         NSApp.activate(ignoringOtherApps: true)
-        focusHistoryTable()
+        focusActiveSectionContent()
         beginDelayedFocusAttempts()
     }
 
@@ -1160,8 +1189,27 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
                 NSApp.activate(ignoringOtherApps: true)
                 window.orderFrontRegardless()
                 window.makeKeyAndOrderFront(nil)
-                self.focusHistoryTable()
+                self.focusActiveSectionContent()
             }
+        }
+    }
+
+    private func focusActiveSectionContent() {
+        guard activeSection == "clipboard" else {
+            if let window, let view = activeSectionView() {
+                window.makeFirstResponder(view)
+            }
+            return
+        }
+        focusHistoryTable()
+    }
+
+    private func activeSectionView() -> NSView? {
+        switch activeSection {
+        case "devices": return devicesSectionView
+        case "transfers": return transfersSectionView
+        case "settings": return settingsSectionView
+        default: return nil
         }
     }
 
@@ -1177,18 +1225,24 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
 
     private func buildUI() {
         guard let content = window?.contentView else { return }
+        buildPrimaryNavigation(in: content)
+        sectionHost.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(sectionHost)
+        NSLayoutConstraint.activate([
+            sectionHost.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            sectionHost.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            sectionHost.topAnchor.constraint(equalTo: navBar.bottomAnchor),
+            sectionHost.bottomAnchor.constraint(equalTo: content.bottomAnchor)
+        ])
+
         let stack = NSStackView()
         stack.orientation = .vertical
         stack.spacing = 8
         stack.edgeInsets = NSEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
         stack.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            stack.topAnchor.constraint(equalTo: content.topAnchor),
-            stack.bottomAnchor.constraint(equalTo: content.bottomAnchor)
-        ])
+        sectionHost.addSubview(stack)
+        stack.pin(to: sectionHost)
+        clipboardStack = stack
 
         searchField.placeholderString = Localization.t("Search")
         searchField.delegate = self
@@ -1233,6 +1287,203 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
         updateStatusBar()
         configureMainKeyViewLoop()
     }
+
+    private func buildPrimaryNavigation(in content: NSView) {
+        navBar.translatesAutoresizingMaskIntoConstraints = false
+        navBar.wantsLayer = true
+        navBar.layer?.backgroundColor = RedesignTheme.surfaceMuted.cgColor
+        content.addSubview(navBar)
+
+        let separator = NSBox()
+        separator.boxType = .separator
+        separator.translatesAutoresizingMaskIntoConstraints = false
+        navBar.addSubview(separator)
+
+        let buttonsStack = NSStackView()
+        buttonsStack.orientation = .horizontal
+        buttonsStack.spacing = 4
+        buttonsStack.alignment = .centerY
+        buttonsStack.translatesAutoresizingMaskIntoConstraints = false
+        navBar.addSubview(buttonsStack)
+        for (section, title, label, action) in [
+            ("clipboard", "Clipboard", "Clipboard section", #selector(navClipboardClicked)),
+            ("devices", "Devices", "Devices section", #selector(navDevicesClicked)),
+            ("transfers", "Transfers", "Transfers section", #selector(navTransfersClicked)),
+            ("settings", "Settings", "Settings section", #selector(navSettingsClicked))
+        ] {
+            let button = NSButton(title: Localization.t(title), target: self, action: action)
+            button.bezelStyle = .rounded
+            button.setButtonType(.toggle)
+            button.setAccessibilityLabel(Localization.t(label))
+            button.setContextHelp(Localization.format("Switch the main window to the {0} section.", Localization.t(title).lowercased()))
+            button.translatesAutoresizingMaskIntoConstraints = false
+            button.heightAnchor.constraint(equalToConstant: 30).isActive = true
+            navButtons[section] = button
+            buttonsStack.addArrangedSubview(button)
+        }
+
+        NSLayoutConstraint.activate([
+            navBar.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            navBar.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            navBar.topAnchor.constraint(equalTo: content.topAnchor),
+            navBar.heightAnchor.constraint(equalToConstant: 46),
+            buttonsStack.leadingAnchor.constraint(equalTo: navBar.leadingAnchor, constant: 12),
+            buttonsStack.centerYAnchor.constraint(equalTo: navBar.centerYAnchor),
+            separator.leadingAnchor.constraint(equalTo: navBar.leadingAnchor),
+            separator.trailingAnchor.constraint(equalTo: navBar.trailingAnchor),
+            separator.bottomAnchor.constraint(equalTo: navBar.bottomAnchor)
+        ])
+        updatePrimaryNavStyles()
+    }
+
+    private func updatePrimaryNavStyles() {
+        for (section, button) in navButtons {
+            let selected = section == activeSection
+            button.state = selected ? .on : .off
+            button.bezelColor = selected ? RedesignTheme.accentSoft : nil
+            button.contentTintColor = selected ? RedesignTheme.accentStrong : RedesignTheme.inkSecondary
+            button.font = .systemFont(ofSize: 13, weight: selected ? .semibold : .regular)
+        }
+    }
+
+    /// Switches the main window between Clipboard, Devices, Transfers and Settings.
+    func showSection(_ section: String) {
+        let normalized = section.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let target = ["clipboard", "devices", "transfers", "settings"].contains(normalized) ? normalized : "clipboard"
+        let targetView: NSView?
+        switch target {
+        case "devices":
+            targetView = ensureDevicesSectionView()
+        case "transfers":
+            targetView = ensureTransfersSectionView()
+        case "settings":
+            targetView = ensureSettingsSectionView()
+        default:
+            targetView = nil
+        }
+        clipboardStack?.isHidden = target != "clipboard"
+        devicesSectionView?.isHidden = target != "devices"
+        transfersSectionView?.isHidden = target != "transfers"
+        settingsSectionView?.isHidden = target != "settings"
+        activeSection = target
+        updatePrimaryNavStyles()
+        (window as? HistoryWindow)?.clipboardShortcutsEnabled = target == "clipboard"
+        switch target {
+        case "devices":
+            devicesSectionView?.refresh()
+        case "transfers":
+            transfersSectionView?.refresh()
+        case "settings":
+            settingsSectionView?.reloadFromSettings()
+        default:
+            break
+        }
+        if window?.isVisible == true {
+            if target == "clipboard" {
+                focusHistoryTable()
+            } else if let targetView {
+                window?.makeFirstResponder(targetView)
+            }
+        }
+    }
+
+    func showDevicesSection() {
+        showSection("devices")
+    }
+
+    func showTransfersSection() {
+        showSection("transfers")
+    }
+
+    func showSettingsSection() {
+        showSection("settings")
+    }
+
+    func configureFileTransferSections(
+        serviceProvider: @escaping () -> FileTransferService?,
+        settingsProvider: @escaping () -> ClipmanSettings,
+        applySettings: @escaping (ClipmanSettings) -> Void,
+        showPreferences: @escaping () -> Void,
+        addDevice: @escaping () -> Void,
+        sendFiles: @escaping (FileTransferPairedDevice, [URL]) -> Void,
+        showUnpairedHintIfNeeded: @escaping () -> Void
+    ) {
+        self.fileTransferServiceProvider = serviceProvider
+        self.fileTransferSettingsProvider = settingsProvider
+        self.fileTransferApplySettings = applySettings
+        self.fileTransferShowPreferences = showPreferences
+        self.fileTransferAddDevice = addDevice
+        self.fileTransferSendFiles = sendFiles
+        self.fileTransferShowUnpairedHint = showUnpairedHintIfNeeded
+        settingsSectionView?.reloadFromSettings()
+        devicesSectionView?.refresh()
+        transfersSectionView?.refresh()
+    }
+
+    func fileTransferDidChange() {
+        devicesSectionView?.serviceDidChange()
+        transfersSectionView?.serviceDidChange()
+    }
+
+    func fileTransferSettingsDidChange() {
+        settingsSectionView?.reloadFromSettings()
+    }
+
+    private func resolvedSettingsForSections() -> ClipmanSettings {
+        if let provider = fileTransferSettingsProvider {
+            return provider()
+        }
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+        return ClipmanSettings.defaults(applicationSupport: support.appendingPathComponent("Paxclip", isDirectory: true))
+    }
+
+    private func ensureDevicesSectionView() -> FileTransferDevicesSectionView {
+        if let devicesSectionView { return devicesSectionView }
+        let view = FileTransferDevicesSectionView(
+            serviceProvider: { [weak self] in self?.fileTransferServiceProvider?() },
+            onAddDevice: { [weak self] in self?.fileTransferAddDevice?() },
+            onSendFiles: { [weak self] device, urls in self?.fileTransferSendFiles?(device, urls) }
+        )
+        sectionHost.addSubview(view)
+        view.pin(to: sectionHost)
+        view.isHidden = activeSection != "devices"
+        devicesSectionView = view
+        return view
+    }
+
+    private func ensureTransfersSectionView() -> FileTransferTransfersSectionView {
+        if let transfersSectionView { return transfersSectionView }
+        let view = FileTransferTransfersSectionView(
+            serviceProvider: { [weak self] in self?.fileTransferServiceProvider?() }
+        )
+        sectionHost.addSubview(view)
+        view.pin(to: sectionHost)
+        view.isHidden = activeSection != "transfers"
+        transfersSectionView = view
+        return view
+    }
+
+    private func ensureSettingsSectionView() -> FileTransferSettingsSectionView {
+        if let settingsSectionView { return settingsSectionView }
+        let view = FileTransferSettingsSectionView(
+            settingsProvider: { [weak self] in self?.resolvedSettingsForSections() ?? ClipmanSettings.defaults(applicationSupport: URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)) },
+            serviceProvider: { [weak self] in self?.fileTransferServiceProvider?() },
+            onApplySettings: { [weak self] updated in self?.fileTransferApplySettings?(updated) },
+            onShowFullPreferences: { [weak self] in self?.fileTransferShowPreferences?() },
+            onAllowUnpairedEnabled: { [weak self] in self?.fileTransferShowUnpairedHint?() }
+        )
+        sectionHost.addSubview(view)
+        view.pin(to: sectionHost)
+        view.isHidden = activeSection != "settings"
+        settingsSectionView = view
+        return view
+    }
+
+    @objc private func navClipboardClicked() { showSection("clipboard") }
+    @objc private func navDevicesClicked() { showSection("devices") }
+    @objc private func navTransfersClicked() { showSection("transfers") }
+    @objc private func navSettingsClicked() { showSection("settings") }
 
     private func visibleModes() -> [Mode] {
         HistoryTabID.visibleOrder(historyTabOrder, linksEnabled: linksHistoryEnabled, richTextEnabled: richTextHistoryEnabled)
@@ -1306,8 +1557,9 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
 
     private func configureMainKeyViewLoop() {
         guard let selectedModeButton = modeButtons[mode.tabID] else { return }
-        let keyViews: [NSView] = [searchField, selectedModeButton, groupButton, setToFilterButton,
-                                  groupFilterButton, sortButton, directionButton, preferencesButton, tableView]
+        let navViews = ["clipboard", "devices", "transfers", "settings"].compactMap { navButtons[$0] }
+        let keyViews: [NSView] = navViews + [searchField, selectedModeButton, groupButton, setToFilterButton,
+                                            groupFilterButton, sortButton, directionButton, preferencesButton, tableView]
         for (index, view) in keyViews.enumerated() {
             view.nextKeyView = keyViews[(index + 1) % keyViews.count]
         }
@@ -1416,6 +1668,14 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
                   window.isKeyWindow
             else { return event }
             guard let historyWindow = window as? HistoryWindow else { return event }
+            guard historyWindow.clipboardShortcutsEnabled else {
+                let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+                if event.keyCode == UInt16(kVK_Escape), modifiers.isEmpty {
+                    historyWindow.onEscape?()
+                    return nil
+                }
+                return event
+            }
             if historyWindow.performKeyEquivalent(with: event) {
                 return nil
             }
@@ -1757,6 +2017,7 @@ final class HistoryWindowController: NSWindowController, NSTableViewDataSource, 
     }
 
 	func populateNativeMenu(_ menu: NSMenu, enabled: Bool) {
+		let enabled = enabled && activeSection == "clipboard"
 		let hasTextSelection = enabled && !selectedEntries().isEmpty && mode != .files
 		let hasFileSelection = enabled && !selectedFileEvents().isEmpty && mode == .files
 		let hasSelection = hasTextSelection || hasFileSelection
