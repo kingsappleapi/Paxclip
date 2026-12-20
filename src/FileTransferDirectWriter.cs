@@ -138,6 +138,11 @@ namespace Clipman
                 message = Localization.T("The sending device proposed a path Paxclip will not create.");
                 return false;
             }
+            if (!FileTransferPathPolicy.TryGuardExistingPath(DestinationRoot, full, out reason))
+            {
+                message = Localization.T("The destination folder contains a link or reparse point Paxclip will not follow.");
+                return false;
+            }
             full = ToFileSystemPath(full);
             try
             {
@@ -160,6 +165,11 @@ namespace Clipman
                 direct.Entry = entry;
                 direct.FinalPath = full;
                 direct.PartPath = full + FileTransferProtocol.PartSuffix;
+                if (!FileTransferPathPolicy.TryGuardExistingPath(DestinationRoot, direct.PartPath, out reason))
+                {
+                    message = Localization.T("The destination folder contains a link or reparse point Paxclip will not follow.");
+                    return false;
+                }
                 entries[entry.Index] = direct;
                 return true;
             }
@@ -194,6 +204,12 @@ namespace Clipman
             }
             try
             {
+                if (!FileTransferPathPolicy.TryGuardExistingPath(DestinationRoot, direct.FinalPath, out reason) ||
+                    !FileTransferPathPolicy.TryGuardExistingPath(DestinationRoot, direct.PartPath, out reason))
+                {
+                    message = Localization.T("The destination folder contains a link or reparse point Paxclip will not follow.");
+                    return false;
+                }
                 var partExists = File.Exists(direct.PartPath);
                 long existing = 0;
                 if (partExists) existing = new FileInfo(direct.PartPath).Length;
@@ -342,6 +358,12 @@ namespace Clipman
                     // Never overwrite a file that was already there; the flat layout has no root
                     // folder to rename, so the file itself gets the " (2)" treatment.
                     direct.FinalPath = UniqueFilePath(direct.FinalPath);
+                }
+                if (!FileTransferPathPolicy.TryGuardExistingPath(DestinationRoot, direct.PartPath, out reason) ||
+                    !FileTransferPathPolicy.TryGuardExistingPath(DestinationRoot, direct.FinalPath, out reason))
+                {
+                    message = Localization.T("The destination folder contains a link or reparse point Paxclip will not follow.");
+                    return false;
                 }
                 File.Move(direct.PartPath, direct.FinalPath);
                 direct.Completed = true;

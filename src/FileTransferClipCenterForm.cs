@@ -291,12 +291,29 @@ namespace Clipman
             {
                 if (reveal)
                 {
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe",
-                        "/select,\"" + path + "\"") { UseShellExecute = true });
+                    SafeShellLauncher.RevealInExplorer(path);
+                }
+                else if (SafeShellLauncher.IsDangerousExecutablePath(path))
+                {
+                    var answer = MessageBox.Show(
+                        this,
+                        Localization.T("This received file is an executable or script type and may harm your computer if run.\n\nChoose No to open its containing folder instead."),
+                        Localization.T("Security Warning"),
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Warning,
+                        MessageBoxDefaultButton.Button2);
+                    if (answer == DialogResult.Yes)
+                    {
+                        SafeShellLauncher.OpenLocalFile(path);
+                    }
+                    else
+                    {
+                        SafeShellLauncher.RevealInExplorer(path);
+                    }
                 }
                 else
                 {
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+                    SafeShellLauncher.OpenLocalFile(path);
                 }
             }
             catch (Exception ex)

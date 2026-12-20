@@ -24,7 +24,17 @@ func (s *session) secretPath() string {
 	return filepath.Join(filepath.Dir(s.configPath), safeDeviceName(s.cfg.Machine)+"-secrets.clipdb")
 }
 
+func (s *session) requireSecretPassword() error {
+	if s.password == "" {
+		return errors.New("secrets require a history password")
+	}
+	return nil
+}
+
 func (s *session) loadSecrets() (model.Database, []byte, error) {
+	if err := s.requireSecretPassword(); err != nil {
+		return model.Database{}, nil, err
+	}
 	path := s.secretPath()
 	blob, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
@@ -49,6 +59,9 @@ func (s *session) rekeySecrets(previousPassword string) error {
 	if err != nil {
 		return err
 	}
+	if err := s.requireSecretPassword(); err != nil {
+		return err
+	}
 	database, err := clipdb.Decode(blob, s.password, s.codecLimits())
 	if err == nil {
 		return nil
@@ -61,6 +74,9 @@ func (s *session) rekeySecrets(previousPassword string) error {
 }
 
 func (s *session) saveSecrets(database model.Database, existing []byte) error {
+	if err := s.requireSecretPassword(); err != nil {
+		return err
+	}
 	database.UpdatedUnixMs = time.Now().UnixMilli()
 	blob, err := clipdb.EncodeWithLimits(database, s.password, existing, s.codecLimits())
 	if err != nil {
@@ -91,6 +107,9 @@ func (s *session) listSecrets(raw json.RawMessage) (any, error) {
 	if err := decode(raw, &p); err != nil {
 		return nil, err
 	}
+	if err := s.requireSecretPassword(); err != nil {
+		return nil, err
+	}
 	if !passwordMatches(p.Password, s.password) {
 		return nil, errors.New("the history password did not match")
 	}
@@ -103,12 +122,19 @@ func (s *session) listSecrets(raw json.RawMessage) (any, error) {
 
 func (s *session) putSecret(raw json.RawMessage) (any, error) {
 	var p struct {
-		ID    string `json:"id"`
-		Name  string `json:"name"`
-		Value string `json:"value"`
+		ID       string `json:"id"`
+		Name     string `json:"name"`
+		Value    string `json:"value"`
+		Password string `json:"password"`
 	}
 	if err := decode(raw, &p); err != nil {
 		return nil, err
+	}
+	if err := s.requireSecretPassword(); err != nil {
+		return nil, err
+	}
+	if p.Password != "" && !passwordMatches(p.Password, s.password) {
+		return nil, errors.New("the history password did not match")
 	}
 	p.Name = strings.TrimSpace(p.Name)
 	if p.Name == "" || p.Value == "" {
@@ -144,10 +170,17 @@ func (s *session) putSecret(raw json.RawMessage) (any, error) {
 
 func (s *session) getSecret(raw json.RawMessage) (any, error) {
 	var p struct {
-		ID string `json:"id"`
+		ID       string `json:"id"`
+		Password string `json:"password"`
 	}
 	if err := decode(raw, &p); err != nil {
 		return nil, err
+	}
+	if err := s.requireSecretPassword(); err != nil {
+		return nil, err
+	}
+	if p.Password != "" && !passwordMatches(p.Password, s.password) {
+		return nil, errors.New("the history password did not match")
 	}
 	database, _, err := s.loadSecrets()
 	if err != nil {
@@ -163,10 +196,17 @@ func (s *session) getSecret(raw json.RawMessage) (any, error) {
 
 func (s *session) deleteSecret(raw json.RawMessage) (any, error) {
 	var p struct {
-		ID string `json:"id"`
+		ID       string `json:"id"`
+		Password string `json:"password"`
 	}
 	if err := decode(raw, &p); err != nil {
 		return nil, err
+	}
+	if err := s.requireSecretPassword(); err != nil {
+		return nil, err
+	}
+	if p.Password != "" && !passwordMatches(p.Password, s.password) {
+		return nil, errors.New("the history password did not match")
 	}
 	database, existing, err := s.loadSecrets()
 	if err != nil {

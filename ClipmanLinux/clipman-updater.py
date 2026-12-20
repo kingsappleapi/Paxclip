@@ -60,8 +60,15 @@ def main():
     try:
         if process_exists(args.wait_pid):
             raise RuntimeError("Paxclip did not close before the update timeout.")
+        temp_root = args.temporary.resolve(strict=True)
+        package_dir = args.package.resolve(strict=True)
+        if package_dir == temp_root or temp_root not in package_dir.parents:
+            raise RuntimeError("The staged update package escapes the temporary directory.")
+        installer = package_dir / "install.sh"
+        if installer.is_symlink() or not installer.is_file():
+            raise RuntimeError("The staged installer script is missing or unsafe.")
         completed = subprocess.run(
-            [str(args.package / "install.sh")], cwd=args.package,
+            [str(installer)], cwd=package_dir,
             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             timeout=120, check=False,
         )

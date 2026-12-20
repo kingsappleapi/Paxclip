@@ -1,4 +1,5 @@
 import CryptoKit
+import Darwin
 import Foundation
 
 /// Writes a direct send straight into the folder the receiver chose. There is no cache step:
@@ -139,8 +140,9 @@ public final class FileTransferDirectWriter: @unchecked Sendable {
             resumedIndexes.insert(index)
             let entry = entries[index]
             let part = try partPathLocked(for: entry)
+            try guardNoSymlinkBelowLocked(part)
             guard FileManager.default.fileExists(atPath: part) else { continue }
-            let handle = try FileHandle(forReadingFrom: URL(fileURLWithPath: part))
+            let handle = try openNoFollowLocked(part, flags: O_RDONLY, create: false)
             var length: UInt64 = 0
             do {
                 length = try handle.seekToEnd()
@@ -156,13 +158,13 @@ public final class FileTransferDirectWriter: @unchecked Sendable {
             let complete = Int64(length) >= entry.size ? entryChunkCount(entry) : Int(length / UInt64(size))
             let keep = Int64(complete) * Int64(size)
             if keep < length {
-                let write = try FileHandle(forWritingTo: URL(fileURLWithPath: part))
+                let write = try openNoFollowLocked(part, flags: O_RDWR, create: false)
+                defer { try? write.close() }
                 try write.truncate(atOffset: UInt64(keep))
-                try write.close()
             }
             guard complete > 0 else { continue }
             var hasher = SHA256()
-            let readHandle = try FileHandle(forReadingFrom: URL(fileURLWithPath: part))
+            let readHandle = try openNoFollowLocked(part, flags: O_RDONLY, create: false)
             defer { try? readHandle.close() }
             var remaining = keep
             while remaining > 0 {
@@ -202,12 +204,8 @@ public final class FileTransferDirectWriter: @unchecked Sendable {
         do {
             let part = try partPathLocked(for: entry)
             try createParentDirectoryLocked(for: part)
-            if !FileManager.default.fileExists(atPath: part) {
-                guard FileManager.default.createFile(atPath: part, contents: nil) else {
-                    throw FileTransferProtocolError("direct_write_failed")
-                }
-            }
-            let handle = try FileHandle(forWritingTo: URL(fileURLWithPath: part))
+            try guardNoSymlinkBelowLocked(part)
+            let handle = try openNoFollowLocked(part, flags: O_RDWR | O_CREAT, create: true)
             defer { try? handle.close() }
             let offset = UInt64(chunkIndex) * UInt64(chunkSize)
             let current = try handle.seekToEnd()
@@ -266,11 +264,13 @@ public final class FileTransferDirectWriter: @unchecked Sendable {
         }
 
         let part = try partPathLocked(for: entry)
+        try guardNoSymlinkBelowLocked(part)
         guard FileManager.default.fileExists(atPath: part) else {
             throw failure("part_missing", "A received file disappeared before it could be finalized.")
         }
         let finalPath = try finalPathLocked(for: entry)
         try createParentDirectoryLocked(for: finalPath)
+        try guardNoSymlinkBelowLocked(finalPath)
         if FileManager.default.fileExists(atPath: finalPath) {
             try? FileManager.default.removeItem(atPath: part)
             throw failure("destination_exists", "A file with the same name already existed at the destination.")
@@ -325,6 +325,7 @@ public final class FileTransferDirectWriter: @unchecked Sendable {
         for entry in entries where entry.isDirectory {
             let path = try finalPathLocked(for: entry)
             try createParentDirectoryLocked(for: path)
+            try guardNoSymlinkBelowLocked(path)
             if !FileManager.default.fileExists(atPath: path) {
                 do {
                     try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
@@ -404,9 +405,50 @@ public final class FileTransferDirectWriter: @unchecked Sendable {
         return paths
     }
 
+    private func guardNoSymlinkBelowLocked(_ fullPath: String) throws {
+        guard !resolvedRoot.isEmpty else { throw FileTransferProtocolError("destination_not_resolved") }
+        let rootURL = URL(fileURLWithPath: resolvedRoot).standardizedFileURL
+        let targetURL = URL(fileURLWithPath: fullPath).standardizedFileURL
+        let rootPath = rootURL.path.hasSuffix("/") ? rootURL.path : rootURL.path + "/"
+        guard targetURL.path == rootURL.path || targetURL.path.hasPrefix(rootPath) else {
+            throw FileTransferProtocolError("destination_path_invalid")
+        }
+        guard targetURL.path != rootURL.path else { return }
+        let relative = String(targetURL.path.dropFirst(rootPath.count))
+        var current = rootURL.path
+        for component in relative.split(separator: "/") {
+            current = (current as NSString).appendingPathComponent(String(component))
+            var info = stat()
+            if lstat(current, &info) != 0 {
+                if errno == ENOENT { break }
+                throw FileTransferProtocolError("destination_path_invalid")
+            }
+            if (info.st_mode & S_IFMT) == S_IFLNK {
+                throw FileTransferProtocolError("destination_path_invalid")
+            }
+        }
+    }
+
+    private func openNoFollowLocked(_ path: String, flags: Int32, create: Bool) throws -> FileHandle {
+        try guardNoSymlinkBelowLocked(path)
+        let mode: mode_t = create ? 0o600 : 0
+        let fd = open(path, flags | O_NOFOLLOW, mode)
+        guard fd >= 0 else {
+            throw FileTransferProtocolError("direct_write_failed")
+        }
+        var info = stat()
+        guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else {
+            close(fd)
+            throw FileTransferProtocolError("destination_path_invalid")
+        }
+        return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    }
+
     private func createParentDirectoryLocked(for path: String) throws {
         let parent = (path as NSString).deletingLastPathComponent
-        guard !parent.isEmpty, !createdDirectories.contains(parent) else { return }
+        guard !parent.isEmpty else { return }
+        try guardNoSymlinkBelowLocked(parent)
+        guard !createdDirectories.contains(parent) else { return }
         if FileManager.default.fileExists(atPath: parent) {
             createdDirectories.insert(parent)
             return

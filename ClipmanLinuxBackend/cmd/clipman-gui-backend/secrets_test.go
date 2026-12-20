@@ -41,4 +41,33 @@ func TestSecretsStayEncryptedAndRequireHistoryPasswordForListing(t *testing.T) {
 	if err != nil || secret.(map[string]string)["value"] != "not-for-history" {
 		t.Fatalf("secret retrieval failed: %v %#v", err, secret)
 	}
+	wrongGet, _ := json.Marshal(map[string]string{"id": id, "password": "wrong"})
+	if _, err := s.getSecret(wrongGet); err == nil {
+		t.Fatal("secret retrieval accepted a wrong password")
+	}
+}
+
+func TestSecretsRejectEmptyHistoryPassword(t *testing.T) {
+	directory := t.TempDir()
+	s := &session{
+		configPath: filepath.Join(directory, "settings.json"),
+		cfg:        config.Config{Machine: "Fedora Test"},
+		password:   "",
+	}
+	put, _ := json.Marshal(map[string]string{"name": "Router", "value": "must-not-be-plaintext"})
+	if _, err := s.putSecret(put); err == nil {
+		t.Fatal("putSecret allowed saving a secret without a history password")
+	}
+	if _, err := os.Stat(s.secretPath()); !os.IsNotExist(err) {
+		t.Fatalf("secret file must not be created without a password, err=%v", err)
+	}
+	if _, err := s.listSecrets(json.RawMessage(`{"password":""}`)); err == nil {
+		t.Fatal("listSecrets allowed empty history password")
+	}
+	if _, err := s.getSecret(json.RawMessage(`{"id":"any"}`)); err == nil {
+		t.Fatal("getSecret allowed empty history password")
+	}
+	if _, err := s.deleteSecret(json.RawMessage(`{"id":"any"}`)); err == nil {
+		t.Fatal("deleteSecret allowed empty history password")
+	}
 }

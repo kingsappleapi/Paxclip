@@ -18,6 +18,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/OnjLouis/Clipman/ClipmanLinuxBackend/internal/platform"
 )
 
 // Identity is the local file-transfer identity: one self-signed ECDSA P-256 certificate whose
@@ -34,10 +36,49 @@ type Identity struct {
 }
 
 const (
-	identityKeyFile  = "key.pem"
-	identityCertFile = "certificate.pem"
-	identityMetaFile = "identity.json"
+	identityKeyFile    = "key.pem"
+	identityKeyRefFile = "key.ref"
+	identityCertFile   = "certificate.pem"
+	identityMetaFile   = "identity.json"
 )
+
+var errProtectedKeyUnavailable = errors.New("protected file-transfer private key could not be unlocked")
+
+// saveIdentityKey stores the PKCS#8 private key via platform.Protect (desktop keyring / DPAPI)
+// when available, falling back to a 0600 PEM file only when no keyring service is reachable.
+func saveIdentityKey(directory string, keyPEM []byte) error {
+	if protected, err := platform.Protect(keyPEM); err == nil && protected != "" {
+		if roundTrip, verifyErr := platform.Unprotect(protected); verifyErr == nil && len(roundTrip) > 0 {
+			if err := writePrivate(filepath.Join(directory, identityKeyRefFile), []byte(protected)); err == nil {
+				_ = os.Remove(filepath.Join(directory, identityKeyFile))
+				return nil
+			}
+		}
+	}
+	return writePrivate(filepath.Join(directory, identityKeyFile), keyPEM)
+}
+
+func loadIdentityKey(directory string) ([]byte, error) {
+	refPath := filepath.Join(directory, identityKeyRefFile)
+	if refBytes, err := os.ReadFile(refPath); err == nil {
+		keyPEM, unprotectErr := platform.Unprotect(strings.TrimSpace(string(refBytes)))
+		if unprotectErr != nil {
+			return nil, fmt.Errorf("%w: %v", errProtectedKeyUnavailable, unprotectErr)
+		}
+		return keyPEM, nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	keyPath := filepath.Join(directory, identityKeyFile)
+	keyPEM, err := os.ReadFile(keyPath)
+	if err != nil {
+		return nil, err
+	}
+	_ = os.Chmod(keyPath, 0600)
+	// Best-effort migration of legacy plaintext key.pem into platform protection.
+	_ = saveIdentityKey(directory, keyPEM)
+	return keyPEM, nil
+}
 
 // LoadOrCreateIdentity loads the identity in directory, creating it on first use or when the
 // stored files are damaged. A replaced identity simply needs pairing again.
@@ -60,6 +101,9 @@ func LoadOrCreateIdentity(directory, deviceName string) (*Identity, error) {
 		}
 		return identity, nil
 	}
+	if errors.Is(loadErr, errProtectedKeyUnavailable) {
+		return nil, loadErr
+	}
 	created, err := createIdentity(absolute, deviceName)
 	if err != nil {
 		return nil, err
@@ -72,7 +116,7 @@ func LoadOrCreateIdentity(directory, deviceName string) (*Identity, error) {
 }
 
 func loadIdentity(directory string) (*Identity, error) {
-	keyPEM, err := os.ReadFile(filepath.Join(directory, identityKeyFile))
+	keyPEM, err := loadIdentityKey(directory)
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +191,7 @@ func createIdentity(directory, deviceName string) (*Identity, error) {
 	}
 	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER})
 	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
-	if err := writePrivate(filepath.Join(directory, identityKeyFile), keyPEM); err != nil {
+	if err := saveIdentityKey(directory, keyPEM); err != nil {
 		return nil, err
 	}
 	if err := writePrivate(filepath.Join(directory, identityCertFile), certPEM); err != nil {

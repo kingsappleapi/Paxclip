@@ -235,17 +235,24 @@ class ContextHelpTests(unittest.TestCase):
             data = payload.getvalue()
             candidate = update_service.UpdateCandidate("3.1.9", "https://github.com/kingscodesforyou/Paxclip",
                 "https://github.com/kingscodesforyou/Paxclip/update.tar.gz", "update.tar.gz",
-                "sha256:" + hashlib.sha256(data).hexdigest(), len(data))
-            opener = lambda *_args, **_kwargs: io.BytesIO(data)
-            if not include_help:
-                with self.assertRaisesRegex(update_service.UpdateError, "incomplete"):
-                    update_service.stage_update(candidate, opener)
-            else:
-                package, temporary = update_service.stage_update(candidate, opener)
-                try:
-                    self.assertTrue((package / "context_help.py").is_file())
-                finally:
-                    shutil.rmtree(temporary)
+                "sha256:" + hashlib.sha256(data).hexdigest(), len(data),
+                signature_url="https://github.com/kingscodesforyou/Paxclip/update.tar.gz.sig",
+                architecture="x86_64")
+            fake_sig = b"\x01" * update_service.SIGNATURE_BYTES
+            opener = lambda request, **_kwargs: io.BytesIO(
+                fake_sig if request.full_url.endswith(".sig") else data
+            )
+            from unittest import mock
+            with mock.patch.object(update_service, "verify_publisher_signature"):
+                if not include_help:
+                    with self.assertRaisesRegex(update_service.UpdateError, "incomplete"):
+                        update_service.stage_update(candidate, opener)
+                else:
+                    package, temporary = update_service.stage_update(candidate, opener)
+                    try:
+                        self.assertTrue((package / "context_help.py").is_file())
+                    finally:
+                        shutil.rmtree(temporary)
 
 
 if __name__ == "__main__":

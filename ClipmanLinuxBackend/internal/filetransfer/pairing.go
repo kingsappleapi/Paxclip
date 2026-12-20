@@ -101,13 +101,13 @@ func VerifyPairingProof(expected, supplied string) bool {
 }
 
 // NewPairingCode returns the six-digit code shown on the receiving device.
-func NewPairingCode() string {
+func NewPairingCode() (string, error) {
 	limit := big.NewInt(1000000)
 	value, err := rand.Int(rand.Reader, limit)
 	if err != nil {
-		return "000000"
+		return "", err
 	}
-	return fmt.Sprintf("%06d", value.Int64())
+	return fmt.Sprintf("%06d", value.Int64()), nil
 }
 
 // NormalizePairingCode strips spaces and hyphens that people add while typing.

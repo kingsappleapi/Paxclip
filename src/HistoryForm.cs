@@ -2426,13 +2426,13 @@ namespace Clipman
             {
                 if (File.Exists(path))
                 {
-                    Process.Start("explorer.exe", "/select,\"" + path + "\"");
+                    SafeShellLauncher.RevealInExplorer(path);
                     statusText.Text = Localization.T("Opened file location.");
                     if (closeAfterOpen) CloseHistoryWindow();
                 }
                 else if (Directory.Exists(path))
                 {
-                    Process.Start("explorer.exe", "\"" + path + "\"");
+                    SafeShellLauncher.RevealInExplorer(path);
                     statusText.Text = Localization.T("Opened folder.");
                     if (closeAfterOpen) CloseHistoryWindow();
                 }
@@ -3609,7 +3609,7 @@ namespace Clipman
                     var path = RichImageData.CreateViewerFile(selected[0]);
                     if (path != null)
                     {
-                        Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+                        SafeShellLauncher.OpenLocalFile(path);
                         statusText.Text = Localization.T("Opened image in the default application.");
                         CloseHistoryWindow();
                         return;
@@ -3645,7 +3645,7 @@ namespace Clipman
 
         private static void OpenWebLink(Uri uri)
         {
-            Process.Start(new ProcessStartInfo { FileName = uri.AbsoluteUri, UseShellExecute = true });
+            SafeShellLauncher.OpenWebLink(uri);
         }
 
         private static List<KeyValuePair<string, string>> ClipboardEntryDetails(ClipEntry entry)

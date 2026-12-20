@@ -83,6 +83,13 @@ type ReceivedEvent struct {
 	Summary    string   `json:"summary"`
 }
 
+const (
+	maxInboundConnections = 16
+	maxInboundPerIP       = 4
+	maxPairingAttempts    = 5
+	pairingWindowDuration = 60 * time.Second
+)
+
 // Service runs discovery, the endpoint and the transfer queue.
 type Service struct {
 	directory string
@@ -98,11 +105,14 @@ type Service struct {
 	port        int
 	activities  map[string]*Activity
 	cancels     map[string]chan struct{}
-	pendingPair map[string]chan bool
-	pairCode    string
-	pairExpires time.Time
-	stopped     bool
-	concurrent  chan struct{}
+	pendingPair  map[string]chan bool
+	pairCode     string
+	pairExpires  time.Time
+	pairAttempts int
+	stopped      bool
+	concurrent   chan struct{}
+	inboundSlots chan struct{}
+	inboundByIP  map[string]int
 
 	onActivity   func(Activity)
 	onReceived   func(ReceivedEvent) bool
@@ -154,8 +164,10 @@ func NewService(directory string, settings Settings) (*Service, error) {
 		history:     LoadHistory(absolute),
 		activities:  map[string]*Activity{},
 		cancels:     map[string]chan struct{}{},
-		pendingPair: map[string]chan bool{},
-		concurrent:  make(chan struct{}, settings.MaxConcurrent),
+		pendingPair:  map[string]chan bool{},
+		concurrent:   make(chan struct{}, settings.MaxConcurrent),
+		inboundSlots: make(chan struct{}, maxInboundConnections),
+		inboundByIP:  map[string]int{},
 		offers:      NewOfferQueue(),
 		grants:      NewSessionGrants(),
 		pending:     NewPendingPartsStore(absolute),
@@ -682,16 +694,20 @@ func (s *Service) ClearCache() error {
 	return s.cache.Clear(map[string]bool{})
 }
 
-// BeginPairing opens a five-minute window and returns the six-digit code.
+// BeginPairing opens a 60-second window and returns the six-digit code.
 func (s *Service) BeginPairing() (string, int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.listener == nil {
 		return "", 0, errors.New("file_transfer_disabled")
 	}
-	code := NewPairingCode()
+	code, err := NewPairingCode()
+	if err != nil {
+		return "", 0, errors.New("pairing_rng_failed")
+	}
 	s.pairCode = code
-	s.pairExpires = time.Now().Add(5 * time.Minute)
+	s.pairExpires = time.Now().Add(pairingWindowDuration)
+	s.pairAttempts = 0
 	return code, s.pairExpires.UnixNano() / int64(time.Millisecond), nil
 }
 
@@ -700,6 +716,7 @@ func (s *Service) EndPairing() {
 	s.mu.Lock()
 	s.pairCode = ""
 	s.pairExpires = time.Time{}
+	s.pairAttempts = 0
 	s.mu.Unlock()
 }
 
@@ -849,11 +866,61 @@ func (s *Service) acceptLoop(listener net.Listener) {
 		if err != nil {
 			return
 		}
+		tcpAddr, ok := raw.RemoteAddr().(*net.TCPAddr)
+		if !ok || !IsLocalNetworkIP(tcpAddr.IP) {
+			_ = raw.Close()
+			continue
+		}
+		host := tcpAddr.IP.String()
+		if !s.tryAcquireInbound(host) {
+			_ = raw.Close()
+			continue
+		}
 		s.wg.Add(1)
-		go func(connection net.Conn) {
+		go func(connection net.Conn, remoteHost string) {
 			defer s.wg.Done()
+			defer s.releaseInbound(remoteHost)
 			s.handleInbound(connection)
-		}(raw)
+		}(raw, host)
+	}
+}
+
+func (s *Service) tryAcquireInbound(host string) bool {
+	if s.inboundSlots != nil {
+		select {
+		case s.inboundSlots <- struct{}{}:
+		default:
+			return false
+		}
+	}
+	s.mu.Lock()
+	if s.inboundByIP == nil {
+		s.inboundByIP = map[string]int{}
+	}
+	if s.inboundByIP[host] >= maxInboundPerIP {
+		s.mu.Unlock()
+		if s.inboundSlots != nil {
+			<-s.inboundSlots
+		}
+		return false
+	}
+	s.inboundByIP[host]++
+	s.mu.Unlock()
+	return true
+}
+
+func (s *Service) releaseInbound(host string) {
+	s.mu.Lock()
+	if s.inboundByIP != nil {
+		if s.inboundByIP[host] <= 1 {
+			delete(s.inboundByIP, host)
+		} else {
+			s.inboundByIP[host]--
+		}
+	}
+	s.mu.Unlock()
+	if s.inboundSlots != nil {
+		<-s.inboundSlots
 	}
 }
 
@@ -907,8 +974,16 @@ func (s *Service) handleInbound(raw net.Conn) {
 	}
 	switch hello.Mode {
 	case ModePair:
-		code := s.currentPairCode()
-		if code == "" {
+		s.mu.Lock()
+		code := s.pairCode
+		open := code != "" && time.Now().Before(s.pairExpires) && s.pairAttempts < maxPairingAttempts
+		if !open {
+			s.pairCode = ""
+			s.pairExpires = time.Time{}
+			s.pairAttempts = 0
+		}
+		s.mu.Unlock()
+		if !open {
 			_ = WriteControl(conn, FrameHelloAck, HelloAck{Protocol: ProtocolID, OK: false, Reason: "pairing_closed", Message: "The pairing window on this device has closed."})
 			return
 		}
@@ -918,6 +993,16 @@ func (s *Service) handleInbound(raw net.Conn) {
 			s.mu.Lock()
 			s.pairCode = ""
 			s.pairExpires = time.Time{}
+			s.pairAttempts = 0
+			s.mu.Unlock()
+		} else {
+			s.mu.Lock()
+			s.pairAttempts++
+			if s.pairAttempts >= maxPairingAttempts {
+				s.pairCode = ""
+				s.pairExpires = time.Time{}
+				s.pairAttempts = 0
+			}
 			s.mu.Unlock()
 		}
 	case ModePairRequest:

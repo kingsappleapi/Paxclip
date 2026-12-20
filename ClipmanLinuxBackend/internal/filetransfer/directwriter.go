@@ -127,6 +127,9 @@ func (w *DirectWriter) Prepare(entry StreamEntry) (reason, message string) {
 	if err != nil {
 		return "destination_path_invalid", "The sending device proposed a path Paxclip will not create."
 	}
+	if err := guardNoSymlinkBelow(w.DestinationRoot, full); err != nil {
+		return "destination_path_invalid", "The destination folder contains a symbolic link Paxclip will not follow."
+	}
 	if entry.IsDirectory() {
 		if !pathExists(full) {
 			if err := os.MkdirAll(full, 0700); err != nil {
@@ -143,10 +146,14 @@ func (w *DirectWriter) Prepare(entry StreamEntry) (reason, message string) {
 		}
 		w.created = append(w.created, parent)
 	}
+	partPath := full + PartSuffixV2
+	if err := guardNoSymlinkBelow(w.DestinationRoot, partPath); err != nil {
+		return "destination_path_invalid", "The destination folder contains a symbolic link Paxclip will not follow."
+	}
 	w.entries[entry.Index] = &directEntry{
 		Entry:     entry,
 		FinalPath: full,
-		PartPath:  full + PartSuffixV2,
+		PartPath:  partPath,
 	}
 	return "", ""
 }
@@ -158,19 +165,28 @@ func (w *DirectWriter) Open(entry StreamEntry) (resumeOffset int64, reason, mess
 	if !ok {
 		return 0, "entry_not_prepared", "The receiving side lost track of a file."
 	}
-	existing := int64(0)
-	if info, err := os.Stat(direct.PartPath); err == nil {
-		existing = info.Size()
+	if err := guardNoSymlinkBelow(w.DestinationRoot, direct.FinalPath); err != nil {
+		return 0, "destination_path_invalid", "The destination folder contains a symbolic link Paxclip will not follow."
 	}
-	aligned := existing - existing%int64(w.chunkSize)
-	if aligned != existing {
-		if err := os.Truncate(direct.PartPath, aligned); err != nil {
-			return 0, "destination_unwritable", "Paxclip could not open a file for writing: " + err.Error()
-		}
+	if err := guardNoSymlinkBelow(w.DestinationRoot, direct.PartPath); err != nil {
+		return 0, "destination_path_invalid", "The destination folder contains a symbolic link Paxclip will not follow."
 	}
-	file, err := os.OpenFile(direct.PartPath, os.O_RDWR|os.O_CREATE, 0600)
+	file, err := os.OpenFile(direct.PartPath, os.O_RDWR|os.O_CREATE|openNoFollowFlag, 0600)
 	if err != nil {
 		return 0, "destination_unwritable", "Paxclip could not open a file for writing: " + err.Error()
+	}
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		file.Close()
+		return 0, "destination_path_invalid", "The destination path is not a regular file."
+	}
+	existing := info.Size()
+	aligned := existing - existing%int64(w.chunkSize)
+	if aligned != existing {
+		if err := file.Truncate(aligned); err != nil {
+			file.Close()
+			return 0, "destination_unwritable", "Paxclip could not open a file for writing: " + err.Error()
+		}
 	}
 	direct.file = file
 	direct.rolling = sha256.New()
@@ -255,6 +271,12 @@ func (w *DirectWriter) Complete(entry StreamEntry, expectedSHA256 string, expect
 	}
 	if pathExists(direct.FinalPath) {
 		direct.FinalPath = UniqueFilePath(direct.FinalPath)
+	}
+	if err := guardNoSymlinkBelow(w.DestinationRoot, direct.PartPath); err != nil {
+		return "destination_path_invalid", "The destination folder contains a symbolic link Paxclip will not follow."
+	}
+	if err := guardNoSymlinkBelow(w.DestinationRoot, direct.FinalPath); err != nil {
+		return "destination_path_invalid", "The destination folder contains a symbolic link Paxclip will not follow."
 	}
 	if err := os.Rename(direct.PartPath, direct.FinalPath); err != nil {
 		return "destination_unwritable", "Paxclip could not finish a received file: " + err.Error()
@@ -362,6 +384,38 @@ func UniqueFilePath(fullPath string) string {
 		}
 	}
 	return fullPath
+}
+
+// guardNoSymlinkBelow inspects every existing path component from root down to full with Lstat
+// and rejects symbolic links so pre-existing links cannot redirect writes outside root.
+func guardNoSymlinkBelow(root, full string) error {
+	cleanRoot := filepath.Clean(root)
+	cleanFull := filepath.Clean(full)
+	rel, err := filepath.Rel(cleanRoot, cleanFull)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return os.ErrInvalid
+	}
+	if rel == "." {
+		return nil
+	}
+	current := cleanRoot
+	for _, segment := range strings.Split(rel, string(filepath.Separator)) {
+		if segment == "" || segment == "." {
+			continue
+		}
+		current = filepath.Join(current, segment)
+		info, err := os.Lstat(current)
+		if err != nil {
+			if os.IsNotExist(err) {
+				break
+			}
+			return err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return os.ErrInvalid
+		}
+	}
+	return nil
 }
 
 // safeJoinInside joins a validated relative path below root and proves the result stays inside it.

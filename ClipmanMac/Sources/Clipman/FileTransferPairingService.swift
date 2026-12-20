@@ -2,15 +2,6 @@ import ClipmanCore
 import Foundation
 import Network
 
-private final class PeerPinBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var value = ""
-    var pin: String {
-        get { lock.lock(); defer { lock.unlock() }; return value }
-        set { lock.lock(); value = newValue; lock.unlock() }
-    }
-}
-
 private final class DecisionBox: @unchecked Sendable {
     private let lock = NSLock()
     private var value = false
@@ -67,16 +58,14 @@ public final class FileTransferPairingService: @unchecked Sendable {
             return
         }
         guard let secIdentity = identity.secIdentity else { throw FileTransferTransportError.notReady }
-        let pinBox = PeerPinBox()
         let policy = FileTransferTLSPolicy(
             localIdentity: secIdentity,
             pinnedPeer: nil,
-            requireClientCertificate: true,
-            onPeerPin: { pinBox.pin = $0 }
+            requireClientCertificate: true
         )
         let listener = try FileTransferListener(port: port, policy: policy)
         listener.onConnection = { [weak self] connection in
-            self?.handleInbound(connection, pinBox: pinBox)
+            self?.handleInbound(connection)
         }
         listener.onReady = onReady
         listener.start()
@@ -132,23 +121,26 @@ public final class FileTransferPairingService: @unchecked Sendable {
     // MARK: - Outbound
 
     public func pairWith(address: String, port: UInt16, code: String, listenPort: Int = 0) async -> FTPairingResult {
-        let pinBox = PeerPinBox()
         guard let secIdentity = identity.secIdentity else {
             return .failure("server_certificate_missing", "The local file-transfer identity is unavailable.")
         }
         let policy = FileTransferTLSPolicy(
-            localIdentity: secIdentity, pinnedPeer: nil,
-            onPeerPin: { pinBox.pin = $0 }
+            localIdentity: secIdentity, pinnedPeer: nil
         )
         do {
             let connection = try FileTransferConnector.connect(host: address, port: port, policy: policy)
             try await start(connection)
+            let peerPin = connection.peerPin
+            guard peerPin.count == 64 else {
+                connection.cancel()
+                return .failure("peer_certificate_missing", "The other device did not present a valid certificate.")
+            }
             let initiator = FTPairingInitiator(flow: .code, local: localIdentity, code: code, listenPort: listenPort)
             var outgoing: FileTransferFrame? = try initiator.start()
             while initiator.result == nil {
                 if let outgoing { try await send(outgoing, on: connection) }
                 guard let reply = try await read(from: connection) else { break }
-                outgoing = try initiator.handle(reply, peerPin: pinBox.pin).first
+                outgoing = try initiator.handle(reply, peerPin: peerPin).first
             }
             let result = initiator.result ?? .failure("pairing_cancelled", "The other device closed the pairing request.")
             return try finish(result, address: address)
@@ -158,17 +150,20 @@ public final class FileTransferPairingService: @unchecked Sendable {
     }
 
     public func requestPair(address: String, port: UInt16, expectedPin: String? = nil) async -> FTPairingResult {
-        let pinBox = PeerPinBox()
         guard let secIdentity = identity.secIdentity else {
             return .failure("server_certificate_missing", "The local file-transfer identity is unavailable.")
         }
         let policy = FileTransferTLSPolicy(
-            localIdentity: secIdentity, pinnedPeer: expectedPin,
-            onPeerPin: { pinBox.pin = $0 }
+            localIdentity: secIdentity, pinnedPeer: expectedPin
         )
         do {
             let connection = try FileTransferConnector.connect(host: address, port: port, policy: policy)
             try await start(connection)
+            let peerPin = connection.peerPin
+            guard peerPin.count == 64 else {
+                connection.cancel()
+                return .failure("peer_certificate_missing", "The other device did not present a valid certificate.")
+            }
             let initiator = FTPairingInitiator(
                 flow: .request, local: localIdentity, listenPort: Int(listener?.port ?? 0),
                 expectedPin: expectedPin
@@ -177,7 +172,7 @@ public final class FileTransferPairingService: @unchecked Sendable {
             while initiator.result == nil {
                 if let outgoing { try await send(outgoing, on: connection) }
                 guard let reply = try await read(from: connection) else { break }
-                outgoing = try initiator.handle(reply, peerPin: pinBox.pin).first
+                outgoing = try initiator.handle(reply, peerPin: peerPin).first
             }
             let result = initiator.result ?? .failure("pairing_cancelled", "The other device closed the pairing request.")
             return try finish(result, address: address)
@@ -201,7 +196,7 @@ public final class FileTransferPairingService: @unchecked Sendable {
 
     // MARK: - Inbound
 
-    private func handleInbound(_ connection: FileTransferConnection, pinBox: PeerPinBox) {
+    private func handleInbound(_ connection: FileTransferConnection) {
         let remote = connection.remoteAddress
         if !remote.isEmpty && !FileTransferLocalNetworkPolicy.isAllowedLiteral(remote) {
             connection.cancel()
@@ -215,6 +210,14 @@ public final class FileTransferPairingService: @unchecked Sendable {
                 // A transfer is handed off to the transfer service, which owns it from here on.
                 var ownsConnection = true
                 defer { if ownsConnection { connection.cancel() } }
+                let peerPin = connection.peerPin
+                guard peerPin.count == 64 else {
+                    try? await self.send(FTHelloAck.refusal(
+                        mode: "transfer", reason: "peer_certificate_missing",
+                        message: "The connecting device did not present a valid certificate."
+                    ).frame(ofType: FileTransferFrameType.helloAck), on: connection)
+                    return
+                }
                 guard let first = try await self.read(from: connection),
                       first.type == FileTransferFrameType.hello else {
                     try? await self.send(FTHelloAck.refusal(
@@ -226,23 +229,23 @@ public final class FileTransferPairingService: @unchecked Sendable {
                 let hello = try FileTransferControl.decode(FTHello.self, from: first)
                 switch hello.mode {
                 case "pair":
-                    try await self.acceptCodePairing(connection, hello: hello, pinBox: pinBox)
+                    try await self.acceptCodePairing(connection, hello: hello, peerPin: peerPin)
                 case "pair_request":
-                    try await self.acceptRequestPairing(connection, hello: hello, pinBox: pinBox)
+                    try await self.acceptRequestPairing(connection, hello: hello, peerPin: peerPin)
                 case "transfer":
                     ownsConnection = false
-                    self.onTransfer?(connection, pinBox.pin, first)
+                    self.onTransfer?(connection, peerPin, first)
                 case FileTransferProtocol.modeOffer:
                     // The v2 offer path has its own admission gate and dialog in the transfer
                     // service, so the pairing layer only hands the verified connection over.
                     ownsConnection = false
-                    self.onOffer?(connection, pinBox.pin, first)
+                    self.onOffer?(connection, peerPin, first)
                 case FileTransferProtocol.modeClipMeta:
                     ownsConnection = false
-                    self.onClipMeta?(connection, pinBox.pin, first)
+                    self.onClipMeta?(connection, peerPin, first)
                 case FileTransferProtocol.modePull:
                     ownsConnection = false
-                    self.onPull?(connection, pinBox.pin, first)
+                    self.onPull?(connection, peerPin, first)
                 default:
                     try await self.send(FTHelloAck.refusal(
                         mode: "transfer", reason: "pair_required",
@@ -258,7 +261,7 @@ public final class FileTransferPairingService: @unchecked Sendable {
     private func acceptCodePairing(
         _ connection: FileTransferConnection,
         hello: FTHello,
-        pinBox: PeerPinBox
+        peerPin: String
     ) async throws {
         let (open, code) = withLock { (window?.isOpen() ?? false, window?.code ?? "") }
         guard open else {
@@ -272,7 +275,7 @@ public final class FileTransferPairingService: @unchecked Sendable {
         let acceptor = FTPairingAcceptor(flow: .code, local: localIdentity, code: code)
         var current: FileTransferFrame = try FileTransferControl.frame(type: FileTransferFrameType.hello, hello)
         while acceptor.result == nil {
-            for reply in try acceptor.handle(current, peerPin: pinBox.pin, peerAddress: connection.remoteAddress) {
+            for reply in try acceptor.handle(current, peerPin: peerPin, peerAddress: connection.remoteAddress) {
                 try await send(reply, on: connection)
             }
             if acceptor.result != nil { break }
@@ -290,13 +293,13 @@ public final class FileTransferPairingService: @unchecked Sendable {
     private func acceptRequestPairing(
         _ connection: FileTransferConnection,
         hello: FTHello,
-        pinBox: PeerPinBox
+        peerPin: String
     ) async throws {
         let request = FileTransferPairRequest(
-            deviceID: FileTransferCertificate.deviceID(forPin: pinBox.pin),
+            deviceID: FileTransferCertificate.deviceID(forPin: peerPin),
             deviceName: hello.deviceName,
             address: connection.remoteAddress,
-            certificatePin: pinBox.pin
+            certificatePin: peerPin
         )
         let canBegin = withLock { requestState.begin(request) }
         guard canBegin else {
@@ -329,7 +332,7 @@ public final class FileTransferPairingService: @unchecked Sendable {
 
         var current: FileTransferFrame = try FileTransferControl.frame(type: FileTransferFrameType.hello, hello)
         while acceptor.result == nil {
-            for reply in try acceptor.handle(current, peerPin: pinBox.pin, peerAddress: connection.remoteAddress) {
+            for reply in try acceptor.handle(current, peerPin: peerPin, peerAddress: connection.remoteAddress) {
                 try await send(reply, on: connection)
             }
             if acceptor.result != nil { break }

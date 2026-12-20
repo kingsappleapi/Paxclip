@@ -803,7 +803,7 @@ namespace Clipman
             }
             try
             {
-                Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = true });
+                SafeShellLauncher.RevealInExplorer(path);
             }
             catch (Exception ex)
             {

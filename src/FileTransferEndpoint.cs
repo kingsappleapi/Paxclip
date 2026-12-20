@@ -707,14 +707,17 @@ namespace Clipman
             bool open;
             lock (sync)
             {
-                open = pairingCode.Length > 0 && DateTime.UtcNow < pairingUntilUtc;
+                open = pairingCode.Length > 0 && DateTime.UtcNow < pairingUntilUtc &&
+                    pairingAttempts < FileTransferPairingSession.MaximumAttempts;
                 code = pairingCode;
                 if (!open)
                 {
                     pairingCode = string.Empty;
+                    pairingUntilUtc = DateTime.MinValue;
+                    pairingAttempts = 0;
                 }
             }
-            if (!open || pairingAttempts >= FileTransferPairingSession.MaximumAttempts)
+            if (!open)
             {
                 var refusal = FileTransferJson.NewObject();
                 refusal["ok"] = false;

@@ -67,10 +67,9 @@ namespace Clipman
         }
 
         /// <summary>
-        /// Saves a container that shares its PBKDF2 salt with <paramref name="saltSourcePath"/> when it
-        /// is created for the first time, so one key derivation serves the history database and every
-        /// sync channel beside it (sync-rules-spec.md section 5, "Salt sharing"). An existing file
-        /// always keeps its own salt.
+        /// Saves a container. The <paramref name="saltSourcePath"/> parameter is retained for source
+        /// compatibility only; newly created containers always generate their own independent salt
+        /// rather than sharing a salt across files.
         /// </summary>
         public static void SaveAtomic<T>(string path, T database, string password, string saltSourcePath) where T : new()
         {
@@ -265,9 +264,8 @@ namespace Clipman
             }
 
             var temp = path + ".tmp";
-            var salt = ExistingEncryptedSalt(path) ??
-                (string.IsNullOrEmpty(saltSourcePath) ? null : ExistingEncryptedSalt(saltSourcePath)) ??
-                RandomBytes(16);
+            // Always keep each container on its own salt instead of reusing another file's salt.
+            var salt = ExistingEncryptedSalt(path) ?? RandomBytes(16);
             var iv = RandomBytes(16);
             var keys = DeriveKeys(password, salt);
             var plain = SerializeBounded(database);

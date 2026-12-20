@@ -25,7 +25,38 @@ internal data class AndroidUpdateCandidate(
 internal object AndroidUpdateService {
     internal const val RELEASES_API = "https://api.github.com/repos/kingscodesforyou/Paxclip/releases?per_page=30"
     private const val MAX_APK_BYTES = 250L * 1024L * 1024L
+    private const val MAX_REDIRECTS = 5
+    private val sha256DigestPattern = Regex("^sha256:[0-9a-fA-F]{64}$")
     private val json = Json { ignoreUnknownKeys = true }
+
+    internal fun isAllowedUpdateHost(host: String, allowApiHost: Boolean = false): Boolean {
+        val normalized = host.trim().trimEnd('.').lowercase()
+        if (normalized.isEmpty()) return false
+        if (allowApiHost && normalized == "api.github.com") return true
+        return normalized == "github.com" || normalized.endsWith(".githubusercontent.com")
+    }
+
+    internal fun validateUpdateUrl(rawUrl: String, allowApiHost: Boolean = false): URL {
+        val parsed = URL(rawUrl.trim())
+        require(parsed.protocol.equals("https", ignoreCase = true)) {
+            Localization.t("The Android update download did not use HTTPS.")
+        }
+        require(parsed.userInfo.isNullOrEmpty()) {
+            Localization.t("The Android update URL must not contain credentials.")
+        }
+        require(isAllowedUpdateHost(parsed.host, allowApiHost = allowApiHost)) {
+            Localization.t("The Android update URL host is not trusted.")
+        }
+        return parsed
+    }
+
+    internal fun requireValidSha256Digest(rawDigest: String?): String {
+        val normalized = rawDigest?.trim().orEmpty()
+        require(sha256DigestPattern.matches(normalized)) {
+            Localization.t("The Android update is missing a valid SHA-256 digest.")
+        }
+        return normalized.lowercase()
+    }
 
     suspend fun check(currentVersion: String): AndroidUpdateCandidate? = withContext(Dispatchers.IO) {
         val candidate = readJson<List<GithubRelease>>(RELEASES_API)
@@ -41,10 +72,8 @@ internal object AndroidUpdateService {
             }
             .maxWithOrNull { left, right -> compareVersions(left.version, right.version) }
             ?: return@withContext null
-        val assetUrl = candidate.downloadUrl
-        require(assetUrl.startsWith("https://", ignoreCase = true)) {
-            Localization.t("The Android update download did not use HTTPS.")
-        }
+        validateUpdateUrl(candidate.downloadUrl, allowApiHost = false)
+        requireValidSha256Digest(candidate.digest)
         candidate
     }
 
@@ -52,12 +81,14 @@ internal object AndroidUpdateService {
         context: Context,
         candidate: AndroidUpdateCandidate
     ): File = withContext(Dispatchers.IO) {
+        validateUpdateUrl(candidate.downloadUrl, allowApiHost = false)
+        val expectedDigest = requireValidSha256Digest(candidate.digest)
         val updateDirectory = File(context.cacheDir, "updates").apply { mkdirs() }
         updateDirectory.listFiles()?.forEach { it.delete() }
         val partial = File(updateDirectory, "Paxclip-Android-${candidate.version}.apk.download")
         val target = File(updateDirectory, "Paxclip-Android-${candidate.version}.apk")
         val digest = MessageDigest.getInstance("SHA-256")
-        val connection = open(candidate.downloadUrl)
+        val connection = open(candidate.downloadUrl, allowApiHost = false)
         try {
             val length = connection.contentLengthLong
             require(length in -1..MAX_APK_BYTES) { Localization.t("The Android update is unexpectedly large.") }
@@ -83,10 +114,8 @@ internal object AndroidUpdateService {
         }
 
         val actualDigest = digest.digest().joinToString("") { "%02x".format(it) }
-        candidate.digest?.trim()?.takeIf { it.isNotEmpty() }?.let { expected ->
-            require(expected.equals("sha256:$actualDigest", ignoreCase = true)) {
-                Localization.t("The downloaded Android update failed its SHA-256 check.")
-            }
+        require(expectedDigest == "sha256:$actualDigest") {
+            Localization.t("The downloaded Android update failed its SHA-256 check.")
         }
         require(partial.renameTo(target)) { Localization.t("Could not finish the Android update download.") }
         validatePackage(context, target, candidate.version)
@@ -131,7 +160,7 @@ internal object AndroidUpdateService {
     }
 
     private inline fun <reified T> readJson(url: String): T {
-        val connection = open(url)
+        val connection = open(url, allowApiHost = true)
         try {
             return connection.inputStream.bufferedReader().use { json.decodeFromString(it.readText()) }
         } finally {
@@ -139,21 +168,34 @@ internal object AndroidUpdateService {
         }
     }
 
-    private fun open(url: String): HttpURLConnection {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = 30_000
-        connection.readTimeout = 60_000
-        connection.instanceFollowRedirects = true
-        connection.setRequestProperty("Accept", "application/vnd.github+json")
-        connection.setRequestProperty("User-Agent", "clipvault-Android/${BuildConfig.VERSION_NAME}")
-        connection.connect()
-        require(connection.responseCode in 200..299) {
-            Localization.format("The update service returned HTTP {0}.", connection.responseCode)
+    private fun open(url: String, allowApiHost: Boolean): HttpURLConnection {
+        var current = validateUpdateUrl(url, allowApiHost = allowApiHost)
+        for (hop in 0..MAX_REDIRECTS) {
+            val connection = current.openConnection() as HttpURLConnection
+            connection.connectTimeout = 30_000
+            connection.readTimeout = 60_000
+            connection.instanceFollowRedirects = false
+            connection.setRequestProperty("Accept", "application/vnd.github+json")
+            connection.setRequestProperty("User-Agent", "clipvault-Android/${BuildConfig.VERSION_NAME}")
+            connection.connect()
+            val code = connection.responseCode
+            if (code in setOf(301, 302, 303, 307, 308)) {
+                val location = connection.getHeaderField("Location")
+                connection.disconnect()
+                require(!location.isNullOrBlank()) {
+                    Localization.t("The update service returned a redirect without a target URL.")
+                }
+                val resolved = URL(current, location)
+                current = validateUpdateUrl(resolved.toString(), allowApiHost = allowApiHost)
+                continue
+            }
+            require(code in 200..299) {
+                connection.disconnect()
+                Localization.format("The update service returned HTTP {0}.", code)
+            }
+            return connection
         }
-        require(connection.url.protocol.equals("https", ignoreCase = true)) {
-            Localization.t("The update service redirected outside HTTPS.")
-        }
-        return connection
+        error(Localization.t("The update service redirected too many times."))
     }
 
     @Suppress("DEPRECATION")

@@ -34,4 +34,45 @@ class AndroidUpdateServiceTest {
             AndroidUpdateService.RELEASES_API
         )
     }
+
+    @Test
+    fun updateUrlAllowsOnlyTrustedHttpsHosts() {
+        AndroidUpdateService.validateUpdateUrl("https://github.com/kingscodesforyou/Paxclip/releases/download/v3.1.8/Paxclip-Android-3.1.8.apk")
+        AndroidUpdateService.validateUpdateUrl("https://objects.githubusercontent.com/github-production-release-asset/test")
+        AndroidUpdateService.validateUpdateUrl(AndroidUpdateService.RELEASES_API, allowApiHost = true)
+        assertTrue(!AndroidUpdateService.isAllowedUpdateHost("evilgithub.com"))
+        assertTrue(!AndroidUpdateService.isAllowedUpdateHost("github.com.evil.example"))
+        assertTrue(!AndroidUpdateService.isAllowedUpdateHost("api.github.com", allowApiHost = false))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun updateUrlRejectsUntrustedHost() {
+        AndroidUpdateService.validateUpdateUrl("https://example.com/Paxclip-Android-3.1.8.apk")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun updateUrlRejectsPlainHttp() {
+        AndroidUpdateService.validateUpdateUrl("http://github.com/kingscodesforyou/Paxclip/releases/download/v3.1.8/Paxclip-Android-3.1.8.apk")
+    }
+
+    @Test
+    fun sha256DigestValidationRequiresFullHexDigest() {
+        val valid = "sha256:" + "a".repeat(64)
+        assertEquals(valid, AndroidUpdateService.requireValidSha256Digest(valid.uppercase()))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun missingSha256DigestIsRejected() {
+        AndroidUpdateService.requireValidSha256Digest(null)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun blankSha256DigestIsRejected() {
+        AndroidUpdateService.requireValidSha256Digest("   ")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun malformedSha256DigestIsRejected() {
+        AndroidUpdateService.requireValidSha256Digest("sha256:abcd")
+    }
 }

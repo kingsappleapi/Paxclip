@@ -13,15 +13,6 @@ final class FileTransferReceiverService: @unchecked Sendable {
         var autoReceive: Bool = true
     }
 
-    private final class PinBox: @unchecked Sendable {
-        private let lock = NSLock()
-        private var value = ""
-        var pin: String {
-            get { lock.lock(); defer { lock.unlock() }; return value }
-            set { lock.lock(); value = newValue; lock.unlock() }
-        }
-    }
-
     var onChanged: (@Sendable () -> Void)?
 
     private let dataDirectory: URL
@@ -183,12 +174,10 @@ final class FileTransferReceiverService: @unchecked Sendable {
     private func startListeningLocked() {
         bootstrapIdentityLocked()
         guard listener == nil, let identity, let secIdentity = identity.secIdentity else { return }
-        let pinBox = PinBox()
         let policy = FileTransferTLSPolicy(
             localIdentity: secIdentity,
             pinnedPeer: nil,
-            requireClientCertificate: true,
-            onPeerPin: { pinBox.pin = $0 }
+            requireClientCertificate: true
         )
         let safeName = Self.safeInstanceName(identity.name)
         let txt: [String: String] = [
@@ -211,7 +200,7 @@ final class FileTransferReceiverService: @unchecked Sendable {
                     connection.cancel()
                     return
                 }
-                self.handleInbound(connection, pinBox: pinBox)
+                self.handleInbound(connection)
             }
             created.onReady = { [weak self] port in
                 guard let self else { return }
@@ -268,23 +257,27 @@ final class FileTransferReceiverService: @unchecked Sendable {
 
     // MARK: - Inbound routing
 
-    private func handleInbound(_ connection: FileTransferConnection, pinBox: PinBox) {
+    private func handleInbound(_ connection: FileTransferConnection) {
         Task.detached(priority: .utility) { [weak self] in
             guard let self else { return }
-            await self.processInbound(connection, pinBox: pinBox)
+            await self.processInbound(connection)
         }
     }
 
-    private func processInbound(_ connection: FileTransferConnection, pinBox: PinBox) async {
+    private func processInbound(_ connection: FileTransferConnection) async {
         defer { connection.cancel() }
         do {
             try await connection.startAsync()
+            let peerPin = connection.peerPin
+            guard peerPin.count == 64 else {
+                try? await sendHelloAckRefusal(connection, mode: "transfer", reason: "peer_certificate_missing", message: "The connecting device did not present a valid certificate.")
+                return
+            }
             guard let first = try await connection.readFrameAsync(), first.type == FileTransferFrameType.hello else {
                 try? await sendHelloAckRefusal(connection, mode: "transfer", reason: "hello_missing", message: "The connecting device did not identify itself.")
                 return
             }
             let hello = try FileTransferControl.decode(FTHello.self, from: first)
-            let peerPin = pinBox.pin
             switch hello.mode {
             case "pair", "pair_request":
                 try await acceptPairing(connection, first: first, hello: hello, peerPin: peerPin)

@@ -1795,15 +1795,7 @@ public void ShowQuickClip()
             {
                 try
                 {
-                    var arguments = System.IO.File.Exists(path)
-                        ? "/select,\"" + path + "\""
-                        : "\"" + path + "\"";
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                    {
-                        FileName = "explorer.exe",
-                        Arguments = arguments,
-                        UseShellExecute = true
-                    });
+                    SafeShellLauncher.RevealInExplorer(path);
                 }
                 catch (Exception ex)
                 {

@@ -161,9 +161,12 @@ namespace Clipman
         {
             private IntPtr handle;
 
+            private const int SQLITE_OPEN_READONLY = 0x00000001;
+
             public SqliteDatabase(string path)
             {
-                if (sqlite3_open16(path, out handle) != SQLITE_OK)
+                var utf8Path = Encoding.UTF8.GetBytes((path ?? string.Empty) + "\0");
+                if (sqlite3_open_v2(utf8Path, out handle, SQLITE_OPEN_READONLY, IntPtr.Zero) != SQLITE_OK)
                 {
                     var message = LastError();
                     Close();
@@ -320,8 +323,8 @@ namespace Clipman
             return "\"" + (value ?? string.Empty).Replace("\"", "\"\"") + "\"";
         }
 
-        [DllImport("sqlite3", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
-        private static extern int sqlite3_open16(string filename, out IntPtr db);
+        [DllImport("sqlite3", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int sqlite3_open_v2(byte[] filename, out IntPtr db, int flags, IntPtr zVfs);
 
         [DllImport("sqlite3", CallingConvention = CallingConvention.Cdecl)]
         private static extern int sqlite3_close(IntPtr db);

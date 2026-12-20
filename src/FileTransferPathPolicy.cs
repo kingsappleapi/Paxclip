@@ -206,18 +206,25 @@ namespace Clipman
             reason = string.Empty;
             try
             {
-                var rootFull = Path.GetFullPath(destinationRoot);
+                var rootClean = destinationRoot != null && destinationRoot.StartsWith(@"\\?\", StringComparison.Ordinal)
+                    ? destinationRoot.Substring(4)
+                    : destinationRoot;
+                var fullClean = fullPath != null && fullPath.StartsWith(@"\\?\", StringComparison.Ordinal)
+                    ? fullPath.Substring(4)
+                    : fullPath;
+                var rootFull = Path.GetFullPath(rootClean);
                 if (!rootFull.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal))
                 {
                     rootFull += Path.DirectorySeparatorChar;
                 }
-                var directory = Path.GetDirectoryName(fullPath);
+                var directory = Path.GetDirectoryName(fullClean);
                 while (!string.IsNullOrEmpty(directory) &&
                        directory.Length >= rootFull.Length &&
                        directory.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (Directory.Exists(directory) &&
-                        (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+                    var dirCheck = directory.Length >= 240 ? @"\\?\" + directory : directory;
+                    if (Directory.Exists(dirCheck) &&
+                        (File.GetAttributes(dirCheck) & FileAttributes.ReparsePoint) != 0)
                     {
                         reason = "reparse_point_in_path";
                         return false;

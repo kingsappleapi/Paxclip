@@ -85,14 +85,46 @@ private func fileTransferTLSParameters(_ policy: FileTransferTLSPolicy, queue: D
 public final class FileTransferConnection: @unchecked Sendable {
     private let connection: NWConnection
     private let queue: DispatchQueue
+    private let stateLock = NSLock()
+    private var _peerPin = ""
     private var buffer = Data()
     private var startFinished = false
     private var startResult: Result<Void, Error>?
     private var startCompletion: (@Sendable (Result<Void, Error>) -> Void)?
 
-    init(connection: NWConnection, queue: DispatchQueue) {
+    public var peerPin: String {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return _peerPin
+    }
+
+    private func setPeerPin(_ value: String) {
+        stateLock.lock()
+        _peerPin = value
+        stateLock.unlock()
+    }
+
+    private func extractPeerPin() -> String {
+        guard let tlsMetadata = connection.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata else {
+            return ""
+        }
+        var leafDER: Data?
+        let accessed = sec_protocol_metadata_access_peer_certificate_chain(tlsMetadata.securityProtocolMetadata) { certificate in
+            guard leafDER == nil else { return }
+            let secCert = sec_certificate_copy_ref(certificate).takeRetainedValue()
+            leafDER = SecCertificateCopyData(secCert) as Data?
+        }
+        guard accessed, let der = leafDER else { return "" }
+        let pin = FileTransferCertificate.pin(certificateDER: der)
+        return pin.count == 64 ? pin : ""
+    }
+
+    private var onCancel: (@Sendable () -> Void)?
+
+    init(connection: NWConnection, queue: DispatchQueue, onCancel: (@Sendable () -> Void)? = nil) {
         self.connection = connection
         self.queue = queue
+        self.onCancel = onCancel
     }
 
     /// Idempotent: the pairing listener starts an inbound connection before handing it to the
@@ -108,6 +140,13 @@ public final class FileTransferConnection: @unchecked Sendable {
             guard let self, !self.startFinished else { return }
             switch state {
             case .ready:
+                let pin = self.extractPeerPin()
+                guard pin.count == 64 else {
+                    self.connection.cancel()
+                    self.finishStart(.failure(FileTransferTransportError.peerRejected))
+                    return
+                }
+                self.setPeerPin(pin)
                 self.finishStart(.success(()))
             case .failed(let error):
                 self.finishStart(.failure(error))
@@ -144,7 +183,22 @@ public final class FileTransferConnection: @unchecked Sendable {
         pump(completion: completion)
     }
 
+    deinit {
+        let callback: (@Sendable () -> Void)?
+        stateLock.lock()
+        callback = onCancel
+        onCancel = nil
+        stateLock.unlock()
+        callback?()
+    }
+
     private func pump(completion: @escaping @Sendable (Result<FileTransferFrame?, Error>) -> Void) {
+        let maxBufferedBytes = FileTransferProtocol.maximumFrameBytes + 4
+        if buffer.count > maxBufferedBytes {
+            connection.cancel()
+            completion(.failure(FileTransferTransportError.connectionClosed))
+            return
+        }
         if FileTransferFrames.isFrameAvailable(buffer) {
             do {
                 let frame = try FileTransferFrames.readOne(from: &buffer, allowCleanEnd: false)
@@ -161,7 +215,14 @@ public final class FileTransferConnection: @unchecked Sendable {
                 completion(.failure(error))
                 return
             }
-            if let content { buffer.append(content) }
+            if let content {
+                if buffer.count + content.count > maxBufferedBytes {
+                    connection.cancel()
+                    completion(.failure(FileTransferTransportError.connectionClosed))
+                    return
+                }
+                buffer.append(content)
+            }
             if isComplete {
                 if buffer.isEmpty {
                     completion(.success(nil))
@@ -182,7 +243,13 @@ public final class FileTransferConnection: @unchecked Sendable {
     }
 
     func cancel() {
+        let callback: (@Sendable () -> Void)?
+        stateLock.lock()
+        callback = onCancel
+        onCancel = nil
+        stateLock.unlock()
         connection.cancel()
+        callback?()
     }
 }
 
@@ -208,10 +275,40 @@ extension FileTransferConnection {
 
 /// TLS listener for inbound pairing and (later) inbound transfers.
 public final class FileTransferListener: @unchecked Sendable {
+    public static let maxConcurrentConnections = 16
+    public static let maxConnectionsPerHost = 4
+
     private let listener: NWListener
     private let queue: DispatchQueue
+    private let connectionLock = NSLock()
+    private var activeConnections = 0
+    private var activeByHost: [String: Int] = [:]
 
     public var onConnection: (@Sendable (FileTransferConnection) -> Void)?
+
+    private func tryAcquire(host: String) -> Bool {
+        connectionLock.lock()
+        defer { connectionLock.unlock() }
+        guard activeConnections < Self.maxConcurrentConnections,
+              (activeByHost[host] ?? 0) < Self.maxConnectionsPerHost else {
+            return false
+        }
+        activeConnections += 1
+        activeByHost[host, default: 0] += 1
+        return true
+    }
+
+    private func release(host: String) {
+        connectionLock.lock()
+        activeConnections = max(0, activeConnections - 1)
+        let next = (activeByHost[host] ?? 1) - 1
+        if next <= 0 {
+            activeByHost.removeValue(forKey: host)
+        } else {
+            activeByHost[host] = next
+        }
+        connectionLock.unlock()
+    }
 
     public init(
         port: UInt16,
@@ -247,15 +344,24 @@ public final class FileTransferListener: @unchecked Sendable {
             )
         }
         listener.newConnectionHandler = { [weak self] connection in
-            guard let self else { return }
-            if case .hostPort(let host, _) = connection.endpoint {
-                let remoteHost = String(describing: host)
-                guard FileTransferLocalNetworkPolicy.isAllowedLiteral(remoteHost) else {
-                    connection.cancel()
-                    return
-                }
+            guard let self else {
+                connection.cancel()
+                return
             }
-            self.onConnection?(FileTransferConnection(connection: connection, queue: self.queue))
+            guard case .hostPort(let host, _) = connection.endpoint else {
+                connection.cancel()
+                return
+            }
+            let remoteHost = String(describing: host)
+            guard FileTransferLocalNetworkPolicy.isAllowedLiteral(remoteHost),
+                  self.tryAcquire(host: remoteHost) else {
+                connection.cancel()
+                return
+            }
+            let wrapped = FileTransferConnection(connection: connection, queue: self.queue) { [weak self] in
+                self?.release(host: remoteHost)
+            }
+            self.onConnection?(wrapped)
         }
     }
 

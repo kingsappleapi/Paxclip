@@ -26,14 +26,44 @@ android {
         buildConfigField("String", "CLIPMAN_BUILD_STAMP_UTC_MS", "\"$sharedBuildStamp\"")
     }
 
+    val releaseStoreFile = (project.findProperty("CLIPMAN_RELEASE_STORE_FILE") as String?)
+        ?: System.getenv("CLIPMAN_RELEASE_STORE_FILE")
+    val releaseStorePassword = (project.findProperty("CLIPMAN_RELEASE_STORE_PASSWORD") as String?)
+        ?: System.getenv("CLIPMAN_RELEASE_STORE_PASSWORD")
+    val releaseKeyAlias = (project.findProperty("CLIPMAN_RELEASE_KEY_ALIAS") as String?)
+        ?: System.getenv("CLIPMAN_RELEASE_KEY_ALIAS")
+    val releaseKeyPassword = (project.findProperty("CLIPMAN_RELEASE_KEY_PASSWORD") as String?)
+        ?: System.getenv("CLIPMAN_RELEASE_KEY_PASSWORD")
+    val hasReleaseSigning = listOf(
+        releaseStoreFile,
+        releaseStorePassword,
+        releaseKeyAlias,
+        releaseKeyPassword
+    ).all { !it.isNullOrBlank() }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
         }
         getByName("release") {
-            // Preserve the certificate used by existing direct-download installs.
-            signingConfig = signingConfigs.getByName("debug")
+            // Never fall back to the debug signing key for release builds.
+            // Configure CLIPMAN_RELEASE_STORE_FILE / STORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD
+            // via Gradle properties or environment variables to sign release artifacts.
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
